@@ -11,7 +11,7 @@ export interface AgentDownloadRoutesOptions {
   fetchLatestRelease?: () => Promise<AgentDownloadMetadata | null>;
 }
 
-export const DEFAULT_AGENT_VERSION = '0.1.5';
+export const DEFAULT_AGENT_VERSION = '0.1.6';
 export const DEFAULT_INSTALLER_NAME = 'SnapPrint-Print-Agent.msi' as const;
 
 export const DEFAULT_VERIFIED_RELEASE = {
@@ -20,7 +20,7 @@ export const DEFAULT_VERIFIED_RELEASE = {
   sha256: '3a637ff65f349d88c0f64c0026b064ab8773086da77ed6fc2e188ccf7d7913b1',
   sizeBytes: 29208576,
   releaseUrl:
-    'https://github.com/esparexin/SnapPrint/releases/download/v0.1.5/SnapPrint-Print-Agent-v0.1.5.msi',
+    'https://github.com/esparexin/SnapPrint/releases/download/v0.1.6/SnapPrint-Print-Agent-v0.1.6.msi',
   releaseDate: '2026-11-28T09:11:42.000Z',
 } as const;
 
