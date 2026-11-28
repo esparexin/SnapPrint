@@ -29,16 +29,14 @@ export function CustomerPaymentCard({
   const [error, setError] = useState<string | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<'cash' | 'online' | null>(null);
 
-  const methods = resolveCustomerPaymentMethods(
-    payment ?? {
-      enableCounterPayment: true,
-      enableOnlinePayment: false,
-      isRazorpayConfirmed: false,
-    }
-  );
+  const defaultPayment: PublicPaymentSettings = {
+    enableCounterPayment: true,
+    enableOnlinePayment: false,
+    isRazorpayConfirmed: false,
+  };
+  const methods = resolveCustomerPaymentMethods(payment ?? defaultPayment);
   const enableOnline = methods.includes('razorpay');
-  const paidAmount = order.paidAmountMinor ?? 0;
-  const remainingMinor = Math.max(0, order.totalAmountMinor - paidAmount);
+  const remainingMinor = Math.max(0, order.totalAmountMinor - (order.paidAmountMinor ?? 0));
   const isPaid = order.paymentStatus === 'PAID';
   const amountFormatted = `₹${(remainingMinor / 100).toFixed(2)}`;
 
@@ -118,7 +116,7 @@ export function CustomerPaymentCard({
               Payment Completed (PAID)
             </div>
             <div style={{ fontSize: '12px', color: '#15803d' }}>
-              Full amount of ₹{(paidAmount / 100).toFixed(2)} received
+              Full amount of ₹{((order.paidAmountMinor ?? 0) / 100).toFixed(2)} received
             </div>
           </div>
         </div>
