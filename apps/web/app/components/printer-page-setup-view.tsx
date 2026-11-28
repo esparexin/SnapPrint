@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { AgentDevice, StudioPrinter } from '../../src/printer-client';
-import { useDialog } from '../hooks/use-dialog';
 import { usePrinterFleetData } from '../hooks/use-printer-fleet-data';
 import { portalStyles } from './operator-portal-styles';
 import { PrinterFleetFooter } from './printer-fleet-footer';
@@ -11,21 +10,19 @@ import { PrinterFleetTabContent } from './printer-fleet-tab-content';
 import { PrinterPageSetupSection } from './printer-page-setup-section';
 import { PrinterPageSubModals } from './printer-page-sub-modals';
 
-interface PrinterPageSetupModalProps {
+export interface PrinterPageSetupViewProps {
   studioId: string;
   studioName?: string;
-  onClose: () => void;
-  inShell?: boolean;
+  onClose?: () => void;
   initialTab?: 'printers' | 'workstations' | 'sizes';
 }
 
-export function PrinterPageSetupModal({
+export function PrinterPageSetupView({
   studioId,
   studioName,
   onClose,
-  inShell = false,
   initialTab,
-}: PrinterPageSetupModalProps) {
+}: PrinterPageSetupViewProps) {
   const {
     printers,
     devices,
@@ -52,20 +49,14 @@ export function PrinterPageSetupModal({
     else setShowPairingModal(true);
   };
 
-  const { handleBackdropClick, swipeHandlers } = useDialog({
-    isOpen: !inShell,
-    onClose,
-    enableSwipeDown: true,
-  });
-
-  const content = (
-    <>
+  return (
+    <div className="portal-section-card" style={{ display: 'flex', flexDirection: 'column' }}>
       <PrinterFleetHeader
         studioId={studioId}
         studioName={studioName}
         allowance={allowance}
         onOpenPairing={() => setShowPairingModal(true)}
-        onClose={inShell ? undefined : onClose}
+        onClose={onClose}
       />
       <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
         {error && (
@@ -99,11 +90,7 @@ export function PrinterPageSetupModal({
           />
         )}
       </div>
-      <PrinterFleetFooter
-        loading={loading}
-        onRefresh={loadAll}
-        onClose={inShell ? undefined : onClose}
-      />
+      <PrinterFleetFooter loading={loading} onRefresh={loadAll} onClose={onClose} />
       <PrinterPageSubModals
         studioId={studioId}
         studioName={studioName}
@@ -115,33 +102,6 @@ export function PrinterPageSetupModal({
         onCloseUnbind={() => setDeviceToUnbind(null)}
         onRefresh={loadAll}
       />
-    </>
-  );
-
-  if (inShell) {
-    return (
-      <div className="portal-section-card" style={{ display: 'flex', flexDirection: 'column' }}>
-        {content}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="printer-management-title"
-      className="dialog-overlay"
-      onClick={handleBackdropClick}
-    >
-      <div
-        className="dialog-content"
-        style={{ maxWidth: '850px', display: 'flex', flexDirection: 'column' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        {content}
-      </div>
     </div>
   );
 }
