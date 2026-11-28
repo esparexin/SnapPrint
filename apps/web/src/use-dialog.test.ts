@@ -7,7 +7,7 @@ import {
   pushDialogToStack,
   popDialogFromStack,
   resetDialogStateForTests,
-} from './use-dialog';
+} from '../app/hooks/use-dialog.js';
 
 describe('useDialog Scroll Locking & Restoration Logic', () => {
   let mockScrollTo: ReturnType<typeof vi.fn>;

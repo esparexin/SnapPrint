@@ -19,7 +19,7 @@ import { PhotoUploader } from './photo-uploader';
 import { useStorefrontDocuments } from './use-storefront-documents';
 
 export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
-  const { slug, studioName, sessionId = '', token = '', isNewSession = false } = props;
+  const { slug, studioName, sessionId = '', token = '', isNewSession = false, onSessionCreated } = props;
   const { payment, isAcceptingOrders = true } = props;
   const { printRates, capabilities } = props;
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
@@ -43,7 +43,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     sessionId,
     token,
     isNewSession,
-    Boolean(submittedOrder)
+    Boolean(submittedOrder),
+    onSessionCreated
   );
   const { items, docs, activeConfigs, removingKeys, feedback, setFeedback } = docState;
   const previewTarget = resolvePreviewTarget(docs, activeConfigs, previewAssetId);
