@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
-import { resolveFormatLabel } from '../s/[slug]/format-size-label';
+import { resolveFormatLabel } from '@snapprint/domain';
 import {
   deletedBadgeStyle,
   getPreviewStyle,

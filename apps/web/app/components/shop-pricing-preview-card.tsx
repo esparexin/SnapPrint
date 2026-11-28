@@ -3,7 +3,7 @@
 import React from 'react';
 import { PaperSize } from '@snapprint/contracts';
 import { calculatePrintCostPerCopyMinor, SheetPricingRate } from '@snapprint/domain';
-import { resolveFormatLabel } from '../s/[slug]/format-size-label';
+import { resolveFormatLabel } from '@snapprint/domain';
 
 interface ShopPricingPreviewCardProps {
   paperSize: PaperSize;

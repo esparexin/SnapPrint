@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
-import { resolveFormatLabel } from '../s/[slug]/format-size-label';
+import { resolveFormatLabel } from '@snapprint/domain';
 import { getOperatorDocumentDownloadUrl } from '../../src/order-client';
 import { useDialog } from '../hooks/use-dialog';
 import { useOrderDocumentPreview } from '../hooks/use-order-document-preview';
