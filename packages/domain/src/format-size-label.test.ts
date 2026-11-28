@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CustomPaperSizeSummary } from '@snapprint/contracts';
-import {
-  getPaperSizeButtonLabel,
-  PAPER_SIZE_DISPLAY_NAMES,
-  resolveFormatLabel,
-} from './format-size-label.js';
+import { getPaperSizeButtonLabel, resolveFormatLabel } from './format-size-label.js';
 
 describe('Format Size Label Resolver (@snapprint/domain)', () => {
   const customSummaries: CustomPaperSizeSummary[] = [
-    { id: 'cps_poster_12x18', name: '12x18 Poster', printerId: 'prn_1' },
-    { id: 'cps_unknown', name: 'Unknown', printerId: 'prn_1' },
+    { id: 'cps_poster_12x18', name: '12x18 Poster', width: 12, height: 18, unit: 'in' },
+    { id: 'cps_unknown', name: 'Unknown', width: 10, height: 10, unit: 'in' },
   ];
 
   it('resolves standard paper sizes to uppercase format', () => {

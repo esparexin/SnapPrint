@@ -229,9 +229,9 @@ export function createMockDb(): { db: Db } & MockCollections {
                 (pipeline.find((s) => s.$match)?.$match as Record<string, unknown>) ?? {};
               const matched = list.filter((i) => matchDoc(i, match));
               const group = pipeline.find((s) => s.$group)?.$group as
-                | Record<string, any>
+                | Record<string, { $sum?: string }>
                 | undefined;
-              const sumField = (group?.total?.$sum as string | undefined)?.replace('$', '');
+              const sumField = group?.total?.$sum?.replace('$', '');
               const total = matched.reduce(
                 (s, d) => s + (sumField ? Number(d[sumField] ?? 0) : 0),
                 0
