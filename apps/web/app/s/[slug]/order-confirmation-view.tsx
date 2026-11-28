@@ -3,19 +3,8 @@
 import React, { useState } from 'react';
 import { CustomPaperSizeSummary, OrderRecord, PublicPaymentSettings } from '@snapprint/contracts';
 import { CustomerPaymentCard } from './customer-payment-card';
-import { resolveFormatLabel } from './format-size-label';
-import { confirmationStyles as styles } from './order-confirmation-styles';
+import { confirmationStyles as styles, formatItemSummary } from './order-confirmation-styles';
 import { CheckCircleIcon } from './storefront-icons';
-
-function formatItemSummary(
-  i: OrderRecord['items'][number],
-  customSizes?: readonly CustomPaperSizeSummary[]
-): string {
-  const size = resolveFormatLabel(i.paperSize, customSizes);
-  const color = i.colorMode === 'color' ? 'Color' : 'B&W';
-  const sides = i.sides === 'double_sided' ? 'Duplex' : 'Single-sided';
-  return `(${size}, ${color}, ${sides}, ${i.sheetsCount} sheets × ${i.copies})`;
-}
 
 interface OrderConfirmationViewProps {
   order: OrderRecord;
@@ -24,6 +13,7 @@ interface OrderConfirmationViewProps {
   sessionToken?: string;
   payment?: PublicPaymentSettings;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  initialPaymentMethod?: 'cash' | 'online';
   onNewOrder: () => void;
 }
 
@@ -34,6 +24,7 @@ export function OrderConfirmationView({
   sessionToken,
   payment,
   customPaperSizes,
+  initialPaymentMethod,
   onNewOrder,
 }: OrderConfirmationViewProps) {
   const [order, setOrder] = useState<OrderRecord>(initialOrder);
@@ -84,6 +75,7 @@ export function OrderConfirmationView({
           sessionToken={sessionToken}
           payment={payment}
           studioName={studioName}
+          initialPaymentMethod={initialPaymentMethod}
           onPaymentSuccess={() => {
             setOrder((prev) => ({
               ...prev,

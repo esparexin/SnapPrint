@@ -5,23 +5,27 @@ import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   OrderRecord,
+  PublicPaymentSettings,
   QuoteResponse,
 } from '@snapprint/contracts';
+import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { clearStoredCustomerSession } from '../../../src/customer-client';
 import { OrderApiError, requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
 import { hasInvalidPageSelection } from './document-print-workflow-helpers';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
+import { orderSummaryStyles as s } from './order-summary-styles';
 
 interface OrderSummaryCardProps {
   slug: string;
   sessionId: string;
   token: string;
   configs: DocumentPrintConfig[];
-  onOrderSubmitted: (order: OrderRecord) => void;
+  onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
   isAcceptingOrders?: boolean;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  payment?: PublicPaymentSettings;
 }
 
 export function OrderSummaryCard({
@@ -32,6 +36,7 @@ export function OrderSummaryCard({
   onOrderSubmitted,
   isAcceptingOrders = true,
   customPaperSizes,
+  payment,
 }: OrderSummaryCardProps) {
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
@@ -40,6 +45,13 @@ export function OrderSummaryCard({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
 
+  const fallbackSettings = {
+    enableCounterPayment: true,
+    enableOnlinePayment: false,
+    isRazorpayConfirmed: false,
+  };
+  const methods = resolveCustomerPaymentMethods(payment ?? fallbackSettings);
+  const enableOnline = methods.includes('razorpay');
   const configHash = JSON.stringify(configs);
 
   useEffect(() => {
@@ -83,7 +95,7 @@ export function OrderSummaryCard({
     };
   }, [slug, sessionId, token, configHash]);
 
-  async function handleSubmitOrder() {
+  async function handleSubmitOrder(method: 'cash' | 'online' = 'cash') {
     if (
       configs.length === 0 ||
       submitting ||
@@ -93,7 +105,6 @@ export function OrderSummaryCard({
     }
     setSubmitting(true);
     setError(null);
-
     const idempotencyKey = `idem_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
 
     try {
@@ -103,7 +114,7 @@ export function OrderSummaryCard({
         customerPhone: customerPhone.trim() || undefined,
         items: configs,
       });
-      onOrderSubmitted(order);
+      onOrderSubmitted(order, method);
     } catch (err) {
       if (err instanceof OrderApiError) {
         if (
@@ -136,37 +147,13 @@ export function OrderSummaryCard({
 
   return (
     <div className="sf-order-card">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '10px',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: '#0f172a' }}>
-          Print Order
-        </h3>
-        {loadingQuote && (
-          <span style={{ fontSize: '11.5px', color: '#0284c7', fontWeight: 500 }}>
-            Recalculating...
-          </span>
-        )}
+      <div style={s.header}>
+        <h3 style={s.title}>Print Order</h3>
+        {loadingQuote && <span style={s.recalculating}>Recalculating...</span>}
       </div>
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            padding: '8px 10px',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: '6px',
-            color: '#b91c1c',
-            fontSize: '12px',
-            marginBottom: '10px',
-          }}
-        >
+        <div role="alert" style={s.errorBox}>
           {error}
         </div>
       )}
@@ -174,26 +161,14 @@ export function OrderSummaryCard({
       {quote && (
         <div>
           <OrderItemsBreakdown items={quote.items} customPaperSizes={customPaperSizes} />
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              paddingTop: '8px',
-              borderTop: '1px solid #e2e8f0',
-            }}
-          >
+          <div style={s.totalRow}>
             <div>
-              <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155' }}>
-                Total Estimated Amount
-              </span>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>
+              <span style={s.totalLabel}>Total Estimated Amount</span>
+              <div style={s.totalSheets}>
                 {quote.totalSheets} total printed {quote.totalSheets === 1 ? 'sheet' : 'sheets'}
               </div>
             </div>
-            <div style={{ fontSize: '17px', fontWeight: 700, color: '#0284c7' }}>
-              ₹{(quote.totalAmountMinor / 100).toFixed(2)}
-            </div>
+            <div style={s.totalAmount}>₹{(quote.totalAmountMinor / 100).toFixed(2)}</div>
           </div>
         </div>
       )}
@@ -210,6 +185,7 @@ export function OrderSummaryCard({
         loadingQuote={loadingQuote}
         submitting={submitting}
         isAcceptingOrders={isAcceptingOrders}
+        enableOnline={enableOnline}
         onSubmit={handleSubmitOrder}
       />
     </div>

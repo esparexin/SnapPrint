@@ -2,13 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
-import {
-  clearStoredCustomerActiveOrder,
-  clearStoredCustomerSession,
-  getStoredCustomerActiveOrder,
-  getValidStoredCustomerActiveOrder,
-  storeCustomerActiveOrder,
-} from '../../../src/customer-client';
+import * as customerStore from '../../../src/customer-client';
 import { DocumentConfigForm } from './document-config-form';
 import { DocumentPreviewModal } from './document-preview-modal';
 import { createDefaultConfig, resolvePreviewTarget } from './document-print-workflow-helpers';
@@ -32,16 +26,17 @@ export function DocumentPrintWorkflow({
 }: DocumentPrintWorkflowProps) {
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
   const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
+  const [submittedMethod, setSubmittedMethod] = useState<'cash' | 'online'>('cash');
 
   useEffect(() => {
     if (isNewSession) {
-      clearStoredCustomerActiveOrder(slug);
+      customerStore.clearStoredCustomerActiveOrder(slug);
       setSubmittedOrder(null);
       return;
     }
-    const ord = getStoredCustomerActiveOrder(slug);
+    const ord = customerStore.getStoredCustomerActiveOrder(slug);
     if (ord && ord.status !== 'completed' && ord.status !== 'cancelled') setSubmittedOrder(ord);
-    getValidStoredCustomerActiveOrder(slug, sessionId, token).then(setSubmittedOrder);
+    customerStore.getValidStoredCustomerActiveOrder(slug, sessionId, token).then(setSubmittedOrder);
   }, [slug, sessionId, token, isNewSession]);
 
   const docState = useStorefrontDocuments(
@@ -56,8 +51,8 @@ export function DocumentPrintWorkflow({
   const previewTarget = resolvePreviewTarget(docs, activeConfigs, previewAssetId);
 
   const handleResetOrder = () => {
-    clearStoredCustomerActiveOrder(slug);
-    clearStoredCustomerSession(slug);
+    customerStore.clearStoredCustomerActiveOrder(slug);
+    customerStore.clearStoredCustomerSession(slug);
     setSubmittedOrder(null);
     setPreviewAssetId(null);
     docState.resetDocuments();
@@ -72,6 +67,7 @@ export function DocumentPrintWorkflow({
         sessionToken={token}
         payment={payment}
         customPaperSizes={capabilities?.customPaperSizes}
+        initialPaymentMethod={submittedMethod}
         onNewOrder={handleResetOrder}
       />
     );
@@ -121,12 +117,14 @@ export function DocumentPrintWorkflow({
             sessionId={sessionId}
             token={token}
             configs={activeConfigs}
-            onOrderSubmitted={(order) => {
-              storeCustomerActiveOrder(slug, order);
+            onOrderSubmitted={(order, method) => {
+              customerStore.storeCustomerActiveOrder(slug, order);
+              setSubmittedMethod(method ?? 'cash');
               setSubmittedOrder(order);
             }}
             isAcceptingOrders={isAcceptingOrders}
             customPaperSizes={capabilities?.customPaperSizes}
+            payment={payment}
           />
         </section>
       )}

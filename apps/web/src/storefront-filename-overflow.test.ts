@@ -6,6 +6,7 @@ import type { OrderRecord } from '@snapprint/contracts';
 import { DocumentConfigForm } from '../app/s/[slug]/document-config-form.js';
 import { DocumentPreviewHeader } from '../app/s/[slug]/document-preview-header.js';
 import { OrderConfirmationView } from '../app/s/[slug]/order-confirmation-view.js';
+import { OrderItemsBreakdown } from '../app/s/[slug]/order-items-breakdown.js';
 import { PhotoItemCard } from '../app/s/[slug]/photo-item-card.js';
 import { PhotoUploader } from '../app/s/[slug]/photo-uploader.js';
 import {
@@ -144,6 +145,32 @@ describe('Storefront Lengthy Filename Overflow Protection', () => {
 
     expect(html).toContain('overflow-wrap:anywhere');
     expect(html).toContain('word-break:break-word');
+    expect(html).toContain('min-width:0');
+  });
+
+  it('truncates lengthy filenames and enforces zero horizontal overflow in OrderItemsBreakdown', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OrderItemsBreakdown, {
+        items: [
+          {
+            assetId: 'ast_123',
+            filename: lengthyFilename,
+            paperSize: 'a4',
+            colorMode: 'color',
+            sides: 'single_sided',
+            sheetsCount: 1,
+            copies: 1,
+            unitPriceMinor: 1000,
+            subtotalMinor: 1000,
+          },
+        ],
+      })
+    );
+
+    expect(html).toContain(`title="${lengthyFilename}"`);
+    expect(html).toContain('text-overflow:ellipsis');
+    expect(html).toContain('white-space:nowrap');
+    expect(html).toContain('overflow:hidden');
     expect(html).toContain('min-width:0');
   });
 });

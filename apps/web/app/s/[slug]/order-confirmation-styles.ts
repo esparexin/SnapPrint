@@ -1,4 +1,16 @@
 import React from 'react';
+import { CustomPaperSizeSummary, OrderRecord } from '@snapprint/contracts';
+import { resolveFormatLabel } from './format-size-label';
+
+export function formatItemSummary(
+  i: OrderRecord['items'][number],
+  customSizes?: readonly CustomPaperSizeSummary[]
+): string {
+  const size = resolveFormatLabel(i.paperSize, customSizes);
+  const color = i.colorMode === 'color' ? 'Color' : 'B&W';
+  const sides = i.sides === 'double_sided' ? 'Duplex' : 'Single-sided';
+  return `(${size}, ${color}, ${sides}, ${i.sheetsCount} sheets × ${i.copies})`;
+}
 
 export const confirmationStyles = {
   card: {
