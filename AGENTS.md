@@ -95,3 +95,22 @@ pnpm build                  # Production builds for all apps and packages
 pnpm lint                   # ESLint check
 pnpm format                 # Prettier code formatting
 ```
+
+---
+
+## 8. Permanent Anti-Regression & Stabilization Standards (SSOT)
+
+To prevent the recurrence of issues remediated during the comprehensive audit (Phases 01–14):
+
+1. **Payment Reconciliation & Auto-Dispatch Safety**:
+   - Never evaluate payment completion using `payment.amountMinor` alone. Always reconcile against `order.totalAmountMinor`.
+   - Orders with `amount < order.totalAmountMinor` must remain in `PARTIALLY_PAID` status.
+   - `autoDispatchOrderPrintJobs` must **strictly** be blocked unless the order is completely `PAID`.
+2. **MongoDB Performance & Aggregation Over In-Memory Reductions**:
+   - Never load unbounded collections into Node.js heap memory to calculate totals or metrics via `.toArray().reduce(...)`. Always execute server-side MongoDB aggregations (`$match`, `$group`, `$sum`).
+   - Every collection read must declare explicit field projections (e.g. `{ projection: { _id: 0 } }`).
+   - All list queries across API routes and admin tables must implement pagination (`limit`, `skip`).
+3. **UI/UX & Accessibility Standards**:
+   - Action buttons must use clean, professional B2B typography without casual emojis (`💰`, `🖨️`, `📦`, `🔄`).
+   - All form inputs and textareas must be explicitly bound to `<label htmlFor="id">` via `<input id="id">` for WCAG 2.1 AA accessibility.
+   - Never wrap in-page tabs or view sections in pseudo-modals with scroll-locking overhead. Reserve true dialogs for blocking confirmations.
