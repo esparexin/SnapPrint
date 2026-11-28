@@ -10,10 +10,8 @@ export function SlideToPay({
   enableOnline = true,
   onSelectCash,
   onSelectOnline,
-  selectedMethod,
   loading = false,
   disabled = false,
-  onReset,
 }: SlideToPayProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
@@ -33,18 +31,18 @@ export function SlideToPay({
   }, []);
 
   const maxDist = enableOnline
-    ? Math.max(40, (trackWidth - 48) / 2)
-    : Math.max(40, trackWidth - 64);
+    ? Math.max(35, (trackWidth - 44) / 2)
+    : Math.max(35, trackWidth - 54);
   const resetPos = useCallback(() => {
     resetTrackHandle(handleRef.current, leftRef.current, rightRef.current);
   }, []);
 
   useEffect(() => {
-    if (!selectedMethod && !loading) resetPos();
-  }, [selectedMethod, loading, resetPos]);
+    if (!loading) resetPos();
+  }, [loading, resetPos]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled || loading || selectedMethod) return;
+    if (disabled || loading) return;
     dragRef.current = true;
     startXRef.current = e.clientX;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -85,21 +83,6 @@ export function SlideToPay({
     }
   };
 
-  if (selectedMethod === 'cash') {
-    return (
-      <div ref={trackRef} style={s.track}>
-        <div style={s.confirmedTrack}>
-          <span>✓ Cash Payment Selected · {amountFormatted}</span>
-          {onReset && (
-            <button type="button" onClick={onReset} style={s.resetBtn}>
-              Change ↺
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div ref={trackRef} style={s.track} role="region" aria-label="Payment Method Selector">
       {enableOnline ? (
@@ -129,7 +112,7 @@ export function SlideToPay({
         onPointerCancel={resetPos}
         style={{
           ...s.handle,
-          left: enableOnline ? 'calc(50% - 24px)' : '8px',
+          left: enableOnline ? 'calc(50% - 22px)' : '6px',
           cursor: disabled || loading ? 'not-allowed' : 'grab',
           opacity: disabled ? 0.6 : 1,
         }}

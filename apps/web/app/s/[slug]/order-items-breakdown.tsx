@@ -11,7 +11,7 @@ interface OrderItemsBreakdownProps {
 
 export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreakdownProps) {
   return (
-    <div style={{ display: 'grid', gap: '6px', marginBottom: '10px' }}>
+    <div style={{ display: 'grid', gap: '6px', marginBottom: '10px', minWidth: 0, width: '100%' }}>
       {items.map((item, idx) => (
         <div
           key={idx}
@@ -24,10 +24,14 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
             backgroundColor: '#f8fafc',
             borderRadius: '6px',
             fontSize: '12px',
+            minWidth: 0,
+            width: '100%',
+            boxSizing: 'border-box',
           }}
         >
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
             <div
+              title={item.filename}
               style={{
                 fontWeight: 600,
                 fontSize: '12.5px',
@@ -39,7 +43,16 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
             >
               {item.filename}
             </div>
-            <div style={{ fontSize: '11px', color: '#64748b', lineHeight: 1.3 }}>
+            <div
+              style={{
+                fontSize: '11px',
+                color: '#64748b',
+                lineHeight: 1.3,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {resolveFormatLabel(item.paperSize, customPaperSizes)} ·{' '}
               {item.colorMode === 'color' ? 'Color' : 'B&W'} ·{' '}
               {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'} · {item.sheetsCount}{' '}
@@ -47,7 +60,16 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
               {item.copies === 1 ? 'copy' : 'copies'}
             </div>
           </div>
-          <div style={{ fontWeight: 600, fontSize: '12.5px', color: '#0f172a', flexShrink: 0 }}>
+          <div
+            style={{
+              fontWeight: 600,
+              fontSize: '12.5px',
+              color: '#0f172a',
+              flexShrink: 0,
+              textAlign: 'right',
+              whiteSpace: 'nowrap',
+            }}
+          >
             ₹{(item.subtotalMinor / 100).toFixed(2)}
           </div>
         </div>
