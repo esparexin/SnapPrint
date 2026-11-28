@@ -22,6 +22,7 @@ interface PrinterFleetTabContentProps {
   onConfirmDuplex: (printer: StudioPrinter) => void;
   onUnbindDevice: (device: AgentDevice) => void;
   onRefreshSizes: () => void;
+  onDeletePrinter?: (printerId: string) => void;
 }
 
 const tabBtn = (active: boolean): React.CSSProperties => ({
@@ -51,6 +52,7 @@ export function PrinterFleetTabContent({
   onConfirmDuplex,
   onUnbindDevice,
   onRefreshSizes,
+  onDeletePrinter,
 }: PrinterFleetTabContentProps) {
   const [tab, setTab] = useState<'printers' | 'workstations' | 'sizes'>(initialTab);
 
@@ -93,6 +95,7 @@ export function PrinterFleetTabContent({
           onRoleChange={onRoleChange}
           onPairAgent={onPairAgent}
           onConfirmDuplex={onConfirmDuplex}
+          onDeletePrinter={onDeletePrinter}
           isBound={devices.some((d) => d.status === 'active')}
         />
       )}

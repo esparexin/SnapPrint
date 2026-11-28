@@ -9,6 +9,7 @@ import {
 } from '@snapprint/contracts';
 import {
   AgentDevice,
+  deleteStudioPrinter,
   fetchStudioDevices,
   fetchStudioPrinters,
   StudioFleetAllowance,
@@ -75,6 +76,19 @@ export function usePrinterFleetData(studioId: string) {
     }
   };
 
+  const handleDeletePrinter = async (printerId: string) => {
+    setUpdatingId(printerId);
+    setError(null);
+    try {
+      await deleteStudioPrinter(studioId, printerId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove printer');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   return {
     printers,
     devices,
@@ -88,5 +102,6 @@ export function usePrinterFleetData(studioId: string) {
     updatingId,
     loadAll,
     handleRoleChange,
+    handleDeletePrinter,
   };
 }

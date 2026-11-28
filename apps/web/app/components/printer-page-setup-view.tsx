@@ -36,6 +36,7 @@ export function PrinterPageSetupView({
     updatingId,
     loadAll,
     handleRoleChange,
+    handleDeletePrinter,
   } = usePrinterFleetData(studioId);
 
   const [showPairingModal, setShowPairingModal] = useState(false);
@@ -79,6 +80,7 @@ export function PrinterPageSetupView({
           onConfirmDuplex={setPrinterForDuplex}
           onUnbindDevice={setDeviceToUnbind}
           onRefreshSizes={loadAll}
+          onDeletePrinter={handleDeletePrinter}
         />
         {!loading && printers.length > 0 && studio && (
           <PrinterPageSetupSection

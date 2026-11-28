@@ -72,3 +72,26 @@ export const wizardBoxStyle: CSSProperties = {
   borderRadius: '0.5rem',
   border: '1px solid #e2e8f0',
 };
+
+export const printerCardStyle: CSSProperties = {
+  padding: '14px 16px',
+  border: '1px solid #e2e8f0',
+  borderRadius: '8px',
+  backgroundColor: '#ffffff',
+  display: 'flex',
+  flexWrap: 'wrap',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  gap: '12px',
+};
+
+export const printerPill = (bg: string, fg: string, isBtn = false): CSSProperties => ({
+  fontSize: '11px',
+  padding: '2px 8px',
+  borderRadius: '4px',
+  fontWeight: 600,
+  backgroundColor: bg,
+  color: fg,
+  border: isBtn ? '1px solid #fcd34d' : 'none',
+  cursor: isBtn ? 'pointer' : 'default',
+});
