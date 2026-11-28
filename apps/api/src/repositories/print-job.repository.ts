@@ -113,40 +113,46 @@ export async function findPendingPrintJobsByStudio(
     .toArray();
 }
 
-export async function findPrintJobById(db: Db, jobId: string): Promise<PrintJobDocument | null> {
-  return db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).findOne({ jobId });
-}
-
-export async function findPrintJobsByOrderId(db: Db, orderId: string): Promise<PrintJobDocument[]> {
+export async function findPrintJobById(
+  db: Db,
+  studioId: string,
+  jobId: string
+): Promise<PrintJobDocument | null> {
   return db
     .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
-    .find({ orderId })
+    .findOne({ studioId, jobId }, { projection: { _id: 0 } });
+}
+
+export async function findPrintJobsByOrderId(
+  db: Db,
+  orderId: string,
+  studioId?: string
+): Promise<PrintJobDocument[]> {
+  const filter: Record<string, unknown> = { orderId };
+  if (studioId) filter.studioId = studioId;
+  return db
+    .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
+    .find(filter, { projection: { _id: 0 } })
     .sort({ createdAt: 1 })
     .toArray();
 }
 
 export async function updatePrintJobStatus(
   db: Db,
+  studioId: string,
   jobId: string,
   status: PrintJobStatus,
   errorMessage?: string,
   deviceId?: string
 ): Promise<boolean> {
   const now = new Date();
-  const filter: Record<string, unknown> = { jobId };
+  const filter: Record<string, unknown> = { studioId, jobId };
   if (deviceId) {
     filter.$or = [{ claimedByDeviceId: deviceId }, { claimedByDeviceId: { $exists: false } }];
   }
-  const setPayload: Partial<PrintJobDocument> = {
-    status,
-    updatedAt: now,
-  };
-  if (errorMessage !== undefined) {
-    setPayload.errorMessage = errorMessage;
-  }
-  if (status === 'completed') {
-    setPayload.completedAt = now;
-  }
+  const setPayload: Partial<PrintJobDocument> = { status, updatedAt: now };
+  if (errorMessage !== undefined) setPayload.errorMessage = errorMessage;
+  if (status === 'completed') setPayload.completedAt = now;
 
   const res = await db
     .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)

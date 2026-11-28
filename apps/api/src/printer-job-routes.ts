@@ -86,8 +86,8 @@ export async function registerPrinterJobRoutes(
     const device = await authDevice(request, reply, db);
     if (!device) return;
 
-    const job = await findPrintJobById(db, request.params.jobId);
-    if (!job || job.studioId !== device.studioId) {
+    const job = await findPrintJobById(db, device.studioId, request.params.jobId);
+    if (!job) {
       return reply
         .status(404)
         .send({ statusCode: 404, code: 'JOB_NOT_FOUND', message: 'Print job not found.' });
@@ -141,8 +141,8 @@ export async function registerPrinterJobRoutes(
     const device = await authDevice(request, reply, db);
     if (!device) return;
 
-    const job = await findPrintJobById(db, request.params.jobId);
-    if (!job || job.studioId !== device.studioId) {
+    const job = await findPrintJobById(db, device.studioId, request.params.jobId);
+    if (!job) {
       return reply
         .status(404)
         .send({ statusCode: 404, code: 'JOB_NOT_FOUND', message: 'Print job not found.' });
@@ -159,6 +159,7 @@ export async function registerPrinterJobRoutes(
 
     const updated = await updatePrintJobStatus(
       db,
+      device.studioId,
       job.jobId,
       body.data.status,
       body.data.errorMessage,
@@ -173,7 +174,7 @@ export async function registerPrinterJobRoutes(
     }
 
     if (body.data.status === 'completed') {
-      const siblingJobs = await findPrintJobsByOrderId(db, job.orderId);
+      const siblingJobs = await findPrintJobsByOrderId(db, job.orderId, device.studioId);
       const allDone =
         siblingJobs.length > 0 &&
         siblingJobs.every((j) => (j.jobId === job.jobId ? true : j.status === 'completed'));

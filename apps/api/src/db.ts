@@ -103,6 +103,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { studioId: 1, orderId: 1, createdAt: 1 }, name: 'idx_payment_studio_order_created' },
     { key: { studioId: 1, paymentId: 1 }, unique: true, name: 'uid_payment_studio_id' },
     { key: { gatewayOrderId: 1 }, sparse: true, name: 'idx_payment_gateway_order' },
+    { key: { status: 1 }, name: 'idx_payment_status' },
   ]);
 
   // 9. Webhook events collection: unique eventId for idempotent replay prevention
@@ -121,6 +122,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
   await db.collection('print_jobs').createIndexes([
     { key: { studioId: 1, status: 1, createdAt: 1 }, name: 'idx_print_jobs_studio_status_created' },
     { key: { jobId: 1 }, unique: true, name: 'uid_print_job_id' },
+    { key: { studioId: 1, jobId: 1 }, unique: true, name: 'uid_print_job_studio_id' },
     { key: { orderId: 1 }, name: 'idx_print_jobs_order' },
     { key: { studioId: 1, claimedByDeviceId: 1 }, name: 'idx_print_jobs_device_claim' },
   ]);
@@ -158,5 +160,23 @@ export async function ensureIndexes(db: Db): Promise<void> {
       name: 'uid_sub_order_gateway_payment',
     },
     { key: { studioId: 1, createdAt: -1 }, name: 'idx_sub_order_studio_created' },
+  ]);
+
+  // 16. Studio paper sizes: unique format ID per studio and printer mapping
+  await db.collection('studio_paper_sizes').createIndexes([
+    { key: { studioId: 1, id: 1 }, unique: true, name: 'uid_studio_paper_size_id' },
+    { key: { studioId: 1, printerId: 1 }, name: 'idx_studio_paper_size_printer' },
+  ]);
+
+  // 17. Platform audit logs: chronological query and target resource lookup
+  await db.collection('platform_audit_logs').createIndexes([
+    { key: { timestamp: -1 }, name: 'idx_platform_audit_log_timestamp' },
+    { key: { targetId: 1 }, name: 'idx_platform_audit_log_target' },
+  ]);
+
+  // 18. Subscription plans: unique plan ID and active catalog status
+  await db.collection('subscription_plans').createIndexes([
+    { key: { id: 1 }, unique: true, name: 'uid_subscription_plan_id' },
+    { key: { status: 1 }, name: 'idx_subscription_plan_status' },
   ]);
 }
