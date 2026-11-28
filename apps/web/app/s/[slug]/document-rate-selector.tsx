@@ -66,8 +66,7 @@ export function DocumentRateSelector({
     rates: { singleSidedMinor: number; doubleSidedMinor: number }
   ) => {
     const isSingle = colorMode === mode && (sides === 'single_sided' || isSinglePage);
-    const isDouble =
-      colorMode === mode && sides === 'double_sided' && canShowDuplex;
+    const isDouble = colorMode === mode && sides === 'double_sided' && canShowDuplex;
     const isColorMode = mode === 'color';
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>

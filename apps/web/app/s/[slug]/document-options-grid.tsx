@@ -2,11 +2,16 @@
 
 import React, { useMemo } from 'react';
 import {
-  ColorMode, DocumentPrintConfig, PaperSize, PaperSizeSchema,
-  PrintSides, StudioPrintRatesContract, StudioPublicCapabilities,
+  ColorMode,
+  DocumentPrintConfig,
+  PaperSize,
+  PrintSides,
+  StudioPrintRatesContract,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
 import { getPaperSizeButtonLabel } from './format-size-label';
+import { GRID_STYLE, SELECT_STYLE, parseSizes } from './document-options-helpers';
 
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
@@ -26,10 +31,8 @@ export function DocumentOptionsGrid({
   const isSinglePage = pageCount === 1;
 
   const availableSizes = useMemo(() => {
-    const valid = (s: string[]) =>
-      s.filter((k) => PaperSizeSchema.safeParse(k).success) as PaperSize[];
-    const caps = valid(capabilities?.supportedPaperSizes ?? []);
-    return caps.length > 0 ? caps : valid(Object.keys(printRates || {}));
+    const caps = parseSizes(capabilities?.supportedPaperSizes ?? []);
+    return caps.length > 0 ? caps : parseSizes(Object.keys(printRates || {}));
   }, [printRates, capabilities]);
 
   const customMap = useMemo(
@@ -81,14 +84,7 @@ export function DocumentOptionsGrid({
         isSinglePage={isSinglePage}
         onSelect={handleRateSelect}
       />
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: '8px',
-          marginBottom: '10px',
-        }}
-      >
+      <div style={GRID_STYLE}>
         <div>
           <div className="sf-field-label">Paper Size</div>
           <div role="radiogroup" aria-label="Paper Size" className="sf-segmented-group">
@@ -124,17 +120,7 @@ export function DocumentOptionsGrid({
                 orientation: e.target.value as 'portrait' | 'landscape' | 'auto',
               })
             }
-            style={{
-              width: '100%',
-              padding: '6px 10px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#ffffff',
-              fontSize: '13px',
-              color: '#1e293b',
-              cursor: 'pointer',
-              height: '34px',
-            }}
+            style={SELECT_STYLE}
           >
             <option value="portrait">Portrait</option>
             <option value="landscape">Landscape</option>
