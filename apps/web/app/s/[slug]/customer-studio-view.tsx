@@ -113,6 +113,10 @@ export function CustomerStudioView({
         isAcceptingOrders={studio.isAcceptingOrders !== false}
         printRates={studio.printRates}
         capabilities={studio.capabilities}
+        onSessionCreated={(fresh) => {
+          setSession(fresh);
+          setIsNewSession(false);
+        }}
       />
 
       <footer className="sf-footer">

@@ -18,6 +18,7 @@ import { operatorDocumentRoutes } from './order-document-routes.js';
 import { operatorRetryRoutes } from './order-retry-routes.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import {
+  countOrdersByStudio,
   findOrderById,
   listOrdersByStudio,
   updateOrderStatus,
@@ -45,17 +46,21 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
   await app.register(operatorRetryRoutes, opts);
 
   // Operator Operational Queue: List Orders
-  app.get<{ Params: { studioId: string }; Querystring: { status?: OrderStatus } }>(
+  app.get<{
+    Params: { studioId: string };
+    Querystring: { status?: OrderStatus; limit?: string; skip?: string };
+  }>(
     '/studios/:studioId/orders',
     { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      const orders = await listOrdersByStudio(db, request.studioId!, {
-        status: request.query.status,
-      });
-      return reply
-        .status(200)
-        .send(OrderListResponseSchema.parse({ orders, totalCount: orders.length }));
+      const limit = Math.min(Math.max(1, parseInt(request.query.limit || '50', 10) || 50), 100);
+      const skip = Math.max(0, parseInt(request.query.skip || '0', 10) || 0);
+      const [orders, totalCount] = await Promise.all([
+        listOrdersByStudio(db, request.studioId!, { status: request.query.status, limit, skip }),
+        countOrdersByStudio(db, request.studioId!, request.query.status),
+      ]);
+      return reply.send(OrderListResponseSchema.parse({ orders, totalCount, limit, skip }));
     }
   );
 

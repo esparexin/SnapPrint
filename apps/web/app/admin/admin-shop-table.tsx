@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { PlatformStudioItem, StudioStatus } from '@snapprint/contracts';
 import { AdminShopTableRow } from './admin-shop-table-row';
 import { adminTableStyles } from './admin-table-styles';
+import { AdminTablePagination } from './admin-table-pagination';
 
 export interface AdminShopTableProps {
   studios: PlatformStudioItem[];
@@ -27,15 +28,21 @@ export function AdminShopTable({
   onStatusFilterChange,
 }: AdminShopTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(studios.length / pageSize));
+  const displayedStudios = studios.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const onSearch = (val: string) => {
     setSearchTerm(val);
+    setCurrentPage(1);
     const filter = statusFilter === 'all' ? undefined : (statusFilter as StudioStatus);
     onFilterChange(filter, val.trim() || undefined);
   };
 
   const onStatus = (val: string) => {
     onStatusFilterChange?.(val);
+    setCurrentPage(1);
     const filter = val === 'all' ? undefined : (val as StudioStatus);
     onFilterChange(filter, searchTerm.trim() || undefined);
   };
@@ -100,7 +107,7 @@ export function AdminShopTable({
                 </td>
               </tr>
             ) : (
-              studios.map((s) => (
+              displayedStudios.map((s) => (
                 <AdminShopTableRow
                   key={s.id}
                   studio={s}
@@ -113,6 +120,12 @@ export function AdminShopTable({
           </tbody>
         </table>
       </div>
+      <AdminTablePagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={studios.length}
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 }

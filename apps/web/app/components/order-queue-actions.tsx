@@ -57,7 +57,7 @@ export function OrderQueueActions({
           disabled={updating}
           style={{ ...actionBtn, backgroundColor: '#16a34a' }}
         >
-          💰 Collect Payment
+          Collect Payment
         </button>
       )}
 
@@ -68,7 +68,7 @@ export function OrderQueueActions({
           disabled={updating}
           style={btnStyle('#0284c7', '#0369a1')}
         >
-          {updating ? '⏳ Dispatching...' : '🖨️ Start Printing'}
+          {updating ? 'Dispatching...' : 'Start Printing'}
         </button>
       )}
 
@@ -79,7 +79,7 @@ export function OrderQueueActions({
           disabled={updating}
           style={btnStyle('#d97706', '#b45309')}
         >
-          {updating ? '⏳ Updating...' : '📦 Mark Ready'}
+          {updating ? 'Updating...' : 'Mark Ready'}
         </button>
       )}
 
@@ -91,7 +91,7 @@ export function OrderQueueActions({
           title="Retry printing"
           style={btnStyle('#0284c7', '#0369a1')}
         >
-          🔄 Retry Print
+          Retry Print
         </button>
       )}
 
@@ -106,7 +106,7 @@ export function OrderQueueActions({
           disabled={updating}
           style={btnStyle('#15803d', '#166534')}
         >
-          {updating ? '⏳ Completing...' : '✅ Complete Order'}
+          {updating ? 'Completing...' : 'Complete Order'}
         </button>
       )}
 
@@ -126,7 +126,7 @@ export function OrderQueueActions({
             opacity: updating ? 0.6 : 1,
           }}
         >
-          ✕ Cancel
+          Cancel
         </button>
       )}
 

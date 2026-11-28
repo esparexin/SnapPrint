@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   PlatformAuditEntry,
   PlatformMetricsResponse,
@@ -17,6 +17,15 @@ import {
 } from '../../src/platform-admin-client';
 import { AdminTabType } from './admin-portal-header';
 
+export function getTabFetchRequirements(tab: AdminTabType) {
+  return {
+    needsMetrics: tab === 'overview' || tab === 'studios',
+    needsStudios: tab === 'overview' || tab === 'studios' || tab === 'subscriptions',
+    needsAudit: tab === 'overview' || tab === 'audit',
+    needsUsers: tab === 'users',
+  };
+}
+
 export function useAdminPortalData() {
   const [activeTab, setActiveTab] = useState<AdminTabType>('overview');
   const [metrics, setMetrics] = useState<PlatformMetricsResponse | null>(null);
@@ -32,38 +41,65 @@ export function useAdminPortalData() {
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const loadedTabsRef = useRef<Set<AdminTabType>>(new Set());
 
-  const loadData = useCallback(async (stFilter?: StudioStatus, scFilter?: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [m, s, a, u] = await Promise.all([
-        getPlatformMetrics(),
-        listPlatformStudios({ status: stFilter, search: scFilter }),
-        listPlatformAuditLogs(50),
-        listPlatformUsers(50),
-      ]);
-      setMetrics(m);
-      setStudios(s.studios);
-      setAuditLogs(a.auditLogs);
-      setUsers(u.users);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch platform administration data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadDataForTab = useCallback(
+    async (tab: AdminTabType, stFilter?: StudioStatus, scFilter?: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const req = getTabFetchRequirements(tab);
+        const tasks: Promise<unknown>[] = [];
+        if (req.needsMetrics) {
+          tasks.push(getPlatformMetrics().then(setMetrics));
+        }
+        if (req.needsStudios) {
+          tasks.push(
+            listPlatformStudios({ status: stFilter, search: scFilter }).then((res) =>
+              setStudios(res.studios)
+            )
+          );
+        }
+        if (req.needsAudit) {
+          tasks.push(listPlatformAuditLogs(50).then((res) => setAuditLogs(res.auditLogs)));
+        }
+        if (req.needsUsers) {
+          tasks.push(listPlatformUsers(50).then((res) => setUsers(res.users)));
+        }
+        await Promise.all(tasks);
+        loadedTabsRef.current.add(tab);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'Failed to fetch platform administration data'
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  const loadData = useCallback(
+    (stFilter?: StudioStatus, scFilter?: string) => loadDataForTab(activeTab, stFilter, scFilter),
+    [activeTab, loadDataForTab]
+  );
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!loadedTabsRef.current.has(activeTab)) {
+      loadDataForTab(
+        activeTab,
+        statusFilter === 'all' ? undefined : (statusFilter as StudioStatus),
+        searchTerm || undefined
+      );
+    }
+  }, [activeTab, loadDataForTab, statusFilter, searchTerm]);
 
   const handleToggleStatus = async (userId: string, targetStatus: 'active' | 'suspended') => {
     setTogglingUserId(userId);
     setError(null);
     try {
       await updatePlatformUserStatus(userId, targetStatus);
-      await loadData();
+      await loadDataForTab('users');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update user status');
     } finally {
@@ -73,7 +109,7 @@ export function useAdminPortalData() {
 
   const handleKpiFilter = (flt: StudioStatus | 'all') => {
     setStatusFilter(flt);
-    loadData(flt === 'all' ? undefined : flt, searchTerm || undefined);
+    loadDataForTab(activeTab, flt === 'all' ? undefined : flt, searchTerm || undefined);
   };
 
   return {

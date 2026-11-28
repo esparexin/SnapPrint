@@ -19,3 +19,4 @@ export * from './shop-lifecycle.js';
 export * from './printer-routing.js';
 export * from './mobile-validator.js';
 export * from './subscription-policy.js';
+export * from './format-size-label.js';

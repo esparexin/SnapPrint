@@ -28,7 +28,7 @@ export async function listCustomPaperSizes(
 
   const docs = await db
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
-    .find(query)
+    .find(query, { projection: { _id: 0 } })
     .sort({ createdAt: 1 })
     .toArray();
 
@@ -71,7 +71,7 @@ export async function createCustomPaperSize(
   // Link custom paper size directly into the physical printer's supportedPaperSizes array
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: input.printerId });
+    .findOne({ studioId, id: input.printerId }, { projection: { _id: 0, supportedPaperSizes: 1 } });
   if (printer) {
     const currentSizes = printer.supportedPaperSizes || [];
     if (!currentSizes.includes(id)) {

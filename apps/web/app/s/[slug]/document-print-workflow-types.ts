@@ -1,4 +1,5 @@
 import type {
+  CustomerSessionResponse,
   PublicPaymentSettings,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
@@ -14,4 +15,5 @@ export interface DocumentPrintWorkflowProps {
   isAcceptingOrders?: boolean;
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
+  onSessionCreated?: (session: CustomerSessionResponse) => void;
 }

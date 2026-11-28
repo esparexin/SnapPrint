@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { CustomPaperSize, PaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
 import { DEFAULT_DOCUMENT_PRINT_RATES, PAPER_DIMENSIONS } from '@snapprint/domain';
-import { resolveFormatLabel } from '../s/[slug]/format-size-label';
+import { resolveFormatLabel } from '@snapprint/domain';
 import { getTabBtnStyle } from './operator-portal-styles';
 import { ShopPricingPreviewCard } from './shop-pricing-preview-card';
 import { ShopRateInputsGrid } from './shop-rate-inputs-grid';

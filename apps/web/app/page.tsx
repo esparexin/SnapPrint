@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { fetchCurrentUser, logoutOperator } from '../src/auth-client';
-import { HomePageFooter } from './components/home-page-footer';
+import { HomeLandingContent } from './components/home-landing-content';
 import { buildHomeTopNav } from './components/home-nav-builder';
 import { LegalModals } from './components/legal-modals';
 
@@ -56,22 +56,17 @@ export default function HomePage() {
   return (
     <div
       style={{
-        height: '100dvh',
-        width: '100%',
-        background: 'linear-gradient(to bottom, #0284c7 50%, #ffffff 50%)',
+        minHeight: '100vh',
         display: 'flex',
         flexDirection: 'column',
-        overflow: 'hidden',
+        backgroundColor: '#f8fafc',
       }}
     >
-      <main style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
-        <HomePageFooter
-          topNav={topNav}
-          onOpenPrivacy={() => setShowPrivacyModal(true)}
-          onOpenTerms={() => setShowTermsModal(true)}
-        />
-      </main>
-
+      <HomeLandingContent
+        topNav={topNav}
+        onOpenPrivacy={() => setShowPrivacyModal(true)}
+        onOpenTerms={() => setShowTermsModal(true)}
+      />
       <LegalModals
         showPrivacy={showPrivacyModal}
         showTerms={showTermsModal}

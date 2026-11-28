@@ -24,7 +24,7 @@ const fieldLabelStyle: React.CSSProperties = {
 const fieldInputStyle: React.CSSProperties = {
   width: '100%',
   padding: '8px 10px',
-  fontSize: '0.875rem',
+  fontSize: '1rem',
   border: '1px solid #cbd5e1',
   borderRadius: '6px',
   boxSizing: 'border-box',
@@ -64,7 +64,7 @@ export function ShopProfileFields({
               display: 'block',
             }}
           >
-            {isAcceptingOrders ? '● Accepting Customer Orders' : '⏸ Orders Paused'}
+            {isAcceptingOrders ? '● Accepting Customer Orders' : 'Paused: Orders Closed'}
           </span>
           <span style={{ fontSize: '0.75rem', color: isAcceptingOrders ? '#15803d' : '#be123c' }}>
             {isAcceptingOrders
@@ -91,8 +91,11 @@ export function ShopProfileFields({
       </div>
 
       <div>
-        <label style={fieldLabelStyle}>Shop Tagline</label>
+        <label htmlFor="shop-tagline-input" style={fieldLabelStyle}>
+          Shop Tagline
+        </label>
         <input
+          id="shop-tagline-input"
           type="text"
           placeholder="e.g. Fast A4 Xerox & High-Speed Prints"
           value={tagline}
@@ -102,8 +105,11 @@ export function ShopProfileFields({
       </div>
 
       <div>
-        <label style={fieldLabelStyle}>Customer Support Phone</label>
+        <label htmlFor="shop-contact-phone-input" style={fieldLabelStyle}>
+          Customer Support Phone
+        </label>
         <input
+          id="shop-contact-phone-input"
           type="tel"
           inputMode="numeric"
           pattern="[0-9]*"
@@ -116,8 +122,11 @@ export function ShopProfileFields({
       </div>
 
       <div>
-        <label style={fieldLabelStyle}>Counter Location Address</label>
+        <label htmlFor="shop-address-input" style={fieldLabelStyle}>
+          Counter Location Address
+        </label>
         <input
+          id="shop-address-input"
           type="text"
           placeholder="e.g. Shop #4, Main Road, Hanamkonda"
           value={address}

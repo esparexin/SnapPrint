@@ -144,7 +144,7 @@ describe('ConfirmModal Component', () => {
         onStatusChange: vi.fn(),
       })
     );
-    expect(html).toContain('✕ Cancel');
+    expect(html).toContain('Cancel');
   });
 
   it('renders purge action button in OrderQueueDocumentRow for completed order', () => {

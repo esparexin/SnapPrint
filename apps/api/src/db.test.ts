@@ -163,5 +163,42 @@ describe('Database Indexes & Connection State', () => {
       unique: true,
       name: 'uid_sub_order_gateway_order',
     });
+
+    // Verify newly added indexes
+    expect(createdIndexes['payments']).toContainEqual({
+      key: { status: 1 },
+      name: 'idx_payment_status',
+    });
+    expect(createdIndexes['print_jobs']).toContainEqual({
+      key: { studioId: 1, jobId: 1 },
+      unique: true,
+      name: 'uid_print_job_studio_id',
+    });
+    expect(createdIndexes['studio_paper_sizes']).toContainEqual({
+      key: { studioId: 1, id: 1 },
+      unique: true,
+      name: 'uid_studio_paper_size_id',
+    });
+    expect(createdIndexes['studio_paper_sizes']).toContainEqual({
+      key: { studioId: 1, printerId: 1 },
+      name: 'idx_studio_paper_size_printer',
+    });
+    expect(createdIndexes['platform_audit_logs']).toContainEqual({
+      key: { timestamp: -1 },
+      name: 'idx_platform_audit_log_timestamp',
+    });
+    expect(createdIndexes['platform_audit_logs']).toContainEqual({
+      key: { targetId: 1 },
+      name: 'idx_platform_audit_log_target',
+    });
+    expect(createdIndexes['subscription_plans']).toContainEqual({
+      key: { id: 1 },
+      unique: true,
+      name: 'uid_subscription_plan_id',
+    });
+    expect(createdIndexes['subscription_plans']).toContainEqual({
+      key: { status: 1 },
+      name: 'idx_subscription_plan_status',
+    });
   });
 });

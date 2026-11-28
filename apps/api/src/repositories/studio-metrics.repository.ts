@@ -11,10 +11,20 @@ export async function getTodayStudioMetrics(
 
   const docs = await db
     .collection<OrderDocument>(ORDERS_COLLECTION)
-    .find({
-      studioId,
-      createdAt: { $gte: startOfDay },
-    })
+    .find(
+      { studioId, createdAt: { $gte: startOfDay } },
+      {
+        projection: {
+          _id: 0,
+          paymentStatus: 1,
+          paidAmountMinor: 1,
+          totalAmountMinor: 1,
+          status: 1,
+          totalSheets: 1,
+          items: 1,
+        },
+      }
+    )
     .toArray();
 
   let todayOrdersCount = 0;

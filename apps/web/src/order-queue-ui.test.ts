@@ -73,7 +73,7 @@ describe('Order Queue UI States & Feedback', () => {
     expect(html).toContain('aria-label="Dismiss message"');
   });
 
-  it('renders disabled "⏳ Dispatching..." loading state during active status update', () => {
+  it('renders disabled "Dispatching..." loading state during active status update', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
         order: dummyOrder,
@@ -82,12 +82,12 @@ describe('Order Queue UI States & Feedback', () => {
       })
     );
 
-    expect(html).toContain('⏳ Dispatching...');
+    expect(html).toContain('Dispatching...');
     expect(html).toContain('disabled=""');
     expect(html).toContain('not-allowed');
   });
 
-  it('renders enabled "🖨️ Start Printing" button when idle', () => {
+  it('renders enabled "Start Printing" button when idle', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
         order: dummyOrder,
@@ -96,12 +96,12 @@ describe('Order Queue UI States & Feedback', () => {
       })
     );
 
-    expect(html).toContain('🖨️ Start Printing');
+    expect(html).toContain('Start Printing');
     expect(html).not.toContain('disabled=""');
-    expect(html).not.toContain('⏳ Dispatching...');
+    expect(html).not.toContain('Dispatching...');
   });
 
-  it('renders "💰 Collect Payment" button for active unpaid order', () => {
+  it('renders "Collect Payment" button for active unpaid order', () => {
     const unpaidOrder: OrderRecord = {
       ...dummyOrder,
       status: 'submitted',
@@ -117,7 +117,7 @@ describe('Order Queue UI States & Feedback', () => {
       })
     );
 
-    expect(html).toContain('💰 Collect Payment');
+    expect(html).toContain('Collect Payment');
   });
 
   it('does NOT render "Collect Payment" button for cancelled order even if unpaid', () => {

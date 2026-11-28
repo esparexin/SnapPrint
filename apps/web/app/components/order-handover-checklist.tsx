@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { QuoteItemBreakdown } from '@snapprint/contracts';
-import { resolveFormatLabel } from '../s/[slug]/format-size-label';
+import { resolveFormatLabel } from '@snapprint/domain';
 
 interface OrderHandoverChecklistProps {
   items: QuoteItemBreakdown[];

@@ -91,3 +91,10 @@ export const AlertIcon = ({ size = 15 }: IconProps) => (
     <line x1="12" y1="17" x2="12.01" y2="17" />
   </Svg>
 );
+
+export const CheckCircleIcon = ({ size = 22 }: IconProps) => (
+  <Svg size={size} strokeWidth="2.5">
+    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+    <polyline points="22 4 12 14.01 9 11.01" />
+  </Svg>
+);

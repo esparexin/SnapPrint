@@ -6,31 +6,7 @@ import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { SlideToPay } from '../../../components/ui/slide-to-pay';
 import { initiateOnlinePayment, verifyOnlinePayment } from '../../../src/payment-client';
 import { customerPaymentStyles as styles } from './customer-payment-styles';
-
-interface RazorpayResponse {
-  razorpay_payment_id: string;
-  razorpay_order_id: string;
-  razorpay_signature: string;
-}
-
-interface RazorpayOptions {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  prefill?: { name?: string; contact?: string };
-  theme?: { color?: string };
-  handler: (response: RazorpayResponse) => Promise<void>;
-  modal?: { ondismiss?: () => void };
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayOptions) => { open: () => void };
-  }
-}
+import { RazorpayResponse } from './customer-payment-types';
 
 interface CustomerPaymentCardProps {
   order: OrderRecord;
@@ -53,16 +29,14 @@ export function CustomerPaymentCard({
   const [error, setError] = useState<string | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<'cash' | 'online' | null>(null);
 
-  const methods = resolveCustomerPaymentMethods(
-    payment ?? {
-      enableCounterPayment: true,
-      enableOnlinePayment: false,
-      isRazorpayConfirmed: false,
-    }
-  );
+  const defaultPayment: PublicPaymentSettings = {
+    enableCounterPayment: true,
+    enableOnlinePayment: false,
+    isRazorpayConfirmed: false,
+  };
+  const methods = resolveCustomerPaymentMethods(payment ?? defaultPayment);
   const enableOnline = methods.includes('razorpay');
-  const paidAmount = order.paidAmountMinor ?? 0;
-  const remainingMinor = Math.max(0, order.totalAmountMinor - paidAmount);
+  const remainingMinor = Math.max(0, order.totalAmountMinor - (order.paidAmountMinor ?? 0));
   const isPaid = order.paymentStatus === 'PAID';
   const amountFormatted = `₹${(remainingMinor / 100).toFixed(2)}`;
 
@@ -136,13 +110,13 @@ export function CustomerPaymentCard({
     return (
       <div style={styles.paidBox}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '20px' }}>💳</span>
+          <span style={{ fontSize: '18px', fontWeight: 700, color: '#16a34a' }}>✓</span>
           <div>
             <div style={{ fontWeight: 800, color: '#166534', fontSize: '14px' }}>
               Payment Completed (PAID)
             </div>
             <div style={{ fontSize: '12px', color: '#15803d' }}>
-              Full amount of ₹{(paidAmount / 100).toFixed(2)} received
+              Full amount of ₹{((order.paidAmountMinor ?? 0) / 100).toFixed(2)} received
             </div>
           </div>
         </div>
@@ -165,8 +139,8 @@ export function CustomerPaymentCard({
       />
       {(!enableOnline || selectedMethod === 'cash') && (
         <div style={styles.counterAlert}>
-          💵 <strong>Pay at Counter (Cash or UPI)</strong>: Show Order #{order.orderNumber} at the
-          desk to pay via cash or counter UPI QR stand.
+          <strong>Pay at Counter (Cash or UPI)</strong>: Show Order #{order.orderNumber} at the desk
+          to pay via cash or counter UPI QR stand.
         </div>
       )}
     </div>

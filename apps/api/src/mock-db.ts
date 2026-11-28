@@ -71,10 +71,8 @@ function matchDoc(item: Record<string, unknown>, filter: Record<string, unknown>
         if (!reg.test(String(item[k] ?? ''))) return false;
       }
       for (const op of ['$gt', '$gte', '$lt', '$lte'] as const) {
-        if (op in obj) {
-          hasOp = true;
-          if (!matchComparisonOp(item[k], op, obj[op])) return false;
-        }
+        if (op in obj && !matchComparisonOp(item[k], op, obj[op])) return false;
+        if (op in obj) hasOp = true;
       }
       if (hasOp) continue;
     }
@@ -99,8 +97,7 @@ function applyUpdate(item: Record<string, unknown>, update: Record<string, unkno
   }
   if (update.$push) {
     for (const [k, v] of Object.entries(update.$push as Record<string, unknown>)) {
-      if (!Array.isArray(item[k])) item[k] = [];
-      (item[k] as unknown[]).push(v);
+      ((item[k] as unknown[]) ??= []).push(v);
     }
   }
   if (update.$unset) {
@@ -141,11 +138,11 @@ export function createMockDb(): { db: Db } & MockCollections {
         },
         async insertMany(docs: unknown[]) {
           const insertedIds: Record<number, unknown> = {};
-          for (let i = 0; i < docs.length; i++) {
-            const item = { ...(docs[i] as Record<string, unknown>) };
+          docs.forEach((d, i) => {
+            const item = { ...(d as Record<string, unknown>) };
             list.push(item);
             insertedIds[i] = item.id || item.jobId || i;
-          }
+          });
           return { acknowledged: true, insertedCount: docs.length, insertedIds };
         },
         async findOne(filter: Record<string, unknown>) {
@@ -185,9 +182,7 @@ export function createMockDb(): { db: Db } & MockCollections {
               if (spec) {
                 const [key, dir] = Object.entries(spec)[0] ?? [];
                 if (key) {
-                  matched.sort((a, b) => {
-                    return compareSortValues(a[key], b[key]) * (dir === -1 ? -1 : 1);
-                  });
+                  matched.sort((a, b) => compareSortValues(a[key], b[key]) * (dir === -1 ? -1 : 1));
                 }
               }
               return cursor;
@@ -215,18 +210,35 @@ export function createMockDb(): { db: Db } & MockCollections {
         },
         async deleteMany(filter: Record<string, unknown>) {
           const before = list.length;
-          for (let i = list.length - 1; i >= 0; i--) {
+          for (let i = list.length - 1; i >= 0; i--)
             if (matchDoc(list[i], filter)) list.splice(i, 1);
-          }
           return { deletedCount: before - list.length };
         },
         async updateMany(filter: Record<string, unknown>, update: Record<string, unknown>) {
           const matched = list.filter((i) => matchDoc(i, filter));
-          for (const item of matched) applyUpdate(item, update);
+          matched.forEach((item) => applyUpdate(item, update));
           return { matchedCount: matched.length, modifiedCount: matched.length };
         },
         async createIndexes() {
           return [];
+        },
+        aggregate(pipeline: Array<Record<string, unknown>>) {
+          return {
+            toArray: async () => {
+              const match =
+                (pipeline.find((s) => s.$match)?.$match as Record<string, unknown>) ?? {};
+              const matched = list.filter((i) => matchDoc(i, match));
+              const group = pipeline.find((s) => s.$group)?.$group as
+                | Record<string, { $sum?: string }>
+                | undefined;
+              const sumField = group?.total?.$sum?.replace('$', '');
+              const total = matched.reduce(
+                (s, d) => s + (sumField ? Number(d[sumField] ?? 0) : 0),
+                0
+              );
+              return [{ _id: null, total }];
+            },
+          };
         },
       };
     },

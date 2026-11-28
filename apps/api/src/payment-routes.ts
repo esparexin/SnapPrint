@@ -23,6 +23,7 @@ import {
   updatePaymentStatus,
 } from './repositories/payment.repository.js';
 import {
+  findOrderById,
   findOrderBySessionAndId,
   updateOrderPaymentSummary,
 } from './repositories/order.repository.js';
@@ -175,13 +176,16 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
         return sendErr(reply, 404, 'PAYMENT_NOT_FOUND', 'Payment not found.');
       }
 
+      const order = await findOrderById(db, studio.id, payment.orderId);
+      if (!order) return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order not found.');
+
       const isValid = gw.verifyPaymentSignature(gatewayOrderId, gatewayPaymentId, gatewaySignature);
       if (!isValid) {
         await updatePaymentStatus(db, studio.id, paymentId, 'FAILED', {
           gatewayPaymentId,
           gatewaySignature,
         });
-        await syncPayment(db, studio.id, payment.orderId, payment.amountMinor);
+        await syncPayment(db, studio.id, payment.orderId, order.totalAmountMinor);
         return sendErr(reply, 400, 'INVALID_PAYMENT_SIGNATURE', 'Signature failed.');
       }
 
@@ -192,7 +196,7 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
         gatewayCapturedAt: capturedAt,
       });
 
-      const summary = await syncPayment(db, studio.id, payment.orderId, payment.amountMinor);
+      const summary = await syncPayment(db, studio.id, payment.orderId, order.totalAmountMinor);
       if (summary.paymentStatus === 'PAID') {
         await autoDispatchOrderPrintJobs(db, studio.id, payment.orderId);
       }

@@ -6,8 +6,8 @@ import { StudioOnboardingProfile } from '../../src/studio-client';
 import { fetchStudio } from '../../src/workspace-client';
 import { AgentPairingModal } from './agent-pairing-modal';
 import { OperatorView } from './operator-portal-header';
-import { OrderFulfillmentModal } from './order-fulfillment-modal';
-import { PrinterPageSetupModal } from './printer-page-setup-modal';
+import { OrderFulfillmentView } from './order-fulfillment-view';
+import { PrinterPageSetupView } from './printer-page-setup-view';
 import { SetupWizardModal } from './setup-wizard-modal';
 import { ShopPaymentModal } from './shop-payment-modal';
 import { ShopProfileModal } from './shop-profile-modal';
@@ -101,8 +101,21 @@ export function PortalModals({
       inShell,
     };
     const views: Partial<Record<OperatorView, React.ReactNode>> = {
-      orders: <OrderFulfillmentModal {...base} />,
-      printer_setup: <PrinterPageSetupModal {...base} initialTab={initialPrinterTab} />,
+      orders: (
+        <OrderFulfillmentView
+          studioId={studioId}
+          studioName={currentStudio.name}
+          onClose={inShell ? undefined : handleClose}
+        />
+      ),
+      printer_setup: (
+        <PrinterPageSetupView
+          studioId={studioId}
+          studioName={currentStudio.name}
+          initialTab={initialPrinterTab}
+          onClose={inShell ? undefined : handleClose}
+        />
+      ),
       staff: <StaffManagementModal {...base} />,
       qr: <StudioQrModal studio={qrStudio} onClose={handleClose} inShell={inShell} />,
       profile: <ShopProfileModal key={studioKey} {...studioFormProps} />,

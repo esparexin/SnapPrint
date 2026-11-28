@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AllowedMimeType, DocumentPrintConfig } from '@snapprint/contracts';
+import {
+  AllowedMimeType,
+  CustomerSessionResponse,
+  DocumentPrintConfig,
+} from '@snapprint/contracts';
 import { ensureCustomerSession, getStoredCustomerActiveOrder } from '../../../src/customer-client';
 import { useAutoDismiss } from '../../hooks/use-auto-dismiss';
 import * as docHelpers from './document-print-workflow-helpers';
@@ -12,7 +16,8 @@ export function useStorefrontDocuments(
   sessionId: string,
   token: string,
   isNewSession = false,
-  hasActiveOrder = false
+  hasActiveOrder = false,
+  onSessionCreated?: (session: CustomerSessionResponse) => void
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [configs, setConfigs] = useState<DocumentPrintConfig[]>([]);
@@ -24,8 +29,8 @@ export function useStorefrontDocuments(
 
   useEffect(() => {
     let mounted = true;
-    const hasOrder = Boolean(getStoredCustomerActiveOrder(slug));
-    if (sessionId && token && !isNewSession && !hasActiveOrder && !hasOrder) {
+    const canSync = sessionId && token && !isNewSession && !hasActiveOrder;
+    if (canSync && !getStoredCustomerActiveOrder(slug)) {
       docHelpers.syncSessionPhotos(slug, sessionId, token, (loaded) => mounted && setItems(loaded));
     }
     return () => {
@@ -49,12 +54,11 @@ export function useStorefrontDocuments(
 
       patch({ status: 'uploading', abortController: abort, error: undefined });
       try {
-        let sid = sessionId;
-        let tok = token;
+        let [sid, tok] = [sessionId, token];
         if (!sid || !tok) {
           const fresh = await ensureCustomerSession(slug);
-          sid = fresh.session.sessionId;
-          tok = fresh.token;
+          [sid, tok] = [fresh.session.sessionId, fresh.token];
+          onSessionCreated?.(fresh);
         }
         const asset = await docHelpers.uploadSingleAsset(
           slug,
@@ -114,18 +118,6 @@ export function useStorefrontDocuments(
     }
   };
 
-  const retryUpload = (id: string) => {
-    const item = items.find((i) => i.id === id);
-    if (item) uploadFile(item);
-  };
-
-  const resetDocuments = () => {
-    items.forEach((i) => docHelpers.revokePreviewUrlIfBlob(i.previewUrl));
-    setItems([]);
-    setConfigs([]);
-    setFeedback(null);
-  };
-
   return {
     items,
     docs,
@@ -135,7 +127,10 @@ export function useStorefrontDocuments(
     setFeedback,
     handleFilesSelected,
     handleCancelUpload,
-    handleRetryUpload: retryUpload,
+    handleRetryUpload: (id: string) => {
+      const item = items.find((i) => i.id === id);
+      if (item) uploadFile(item);
+    },
     handleDeleteItem: (id: string) => removeDocument(id, false),
     handleRemoveAsset: (assetId: string) => removeDocument(assetId, true),
     handleUpdateConfig: (assetId: string, updated: DocumentPrintConfig) =>
@@ -144,6 +139,11 @@ export function useStorefrontDocuments(
           .reconcileDocumentConfigs(docs, prev)
           .map((c) => (c.assetId === assetId ? updated : c))
       ),
-    resetDocuments,
+    resetDocuments: () => {
+      items.forEach((i) => docHelpers.revokePreviewUrlIfBlob(i.previewUrl));
+      setItems([]);
+      setConfigs([]);
+      setFeedback(null);
+    },
   };
 }
