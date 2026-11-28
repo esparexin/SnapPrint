@@ -177,5 +177,7 @@ describe('Storefront Lengthy Filename Overflow Protection', () => {
     expect(html).toContain('white-space:nowrap');
     expect(html).toContain('overflow:hidden');
     expect(html).toContain('min-width:0');
+    expect(html).toContain('linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)');
+    expect(html).toContain('₹10.00');
   });
 });

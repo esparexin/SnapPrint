@@ -163,7 +163,7 @@ export function OrderSummaryCard({
           <OrderItemsBreakdown items={quote.items} customPaperSizes={customPaperSizes} />
           <div style={s.totalRow}>
             <div>
-              <span style={s.totalLabel}>Total Estimated Amount</span>
+              <span style={s.totalLabel}>Total Bill</span>
               <div style={s.totalSheets}>
                 {quote.totalSheets} total printed {quote.totalSheets === 1 ? 'sheet' : 'sheets'}
               </div>

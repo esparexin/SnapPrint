@@ -2,17 +2,11 @@
 
 import React, { useMemo } from 'react';
 import {
-  ColorMode,
-  DocumentPrintConfig,
-  PaperSize,
-  PaperSizeSchema,
-  PrintSides,
-  StudioPrintRatesContract,
-  StudioPublicCapabilities,
+  ColorMode, DocumentPrintConfig, PaperSize, PaperSizeSchema,
+  PrintSides, StudioPrintRatesContract, StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
 import { getPaperSizeButtonLabel } from './format-size-label';
-import { AutoOrientIcon, LandscapeIcon, PortraitIcon } from './storefront-icons';
 
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
@@ -21,12 +15,6 @@ interface DocumentOptionsGridProps {
   capabilities?: StudioPublicCapabilities;
   onUpdate: (updated: DocumentPrintConfig) => void;
 }
-
-const ORIENTATION_OPTIONS = [
-  { value: 'portrait' as const, label: 'Portrait', icon: <PortraitIcon size={12} /> },
-  { value: 'landscape' as const, label: 'Landscape', icon: <LandscapeIcon size={12} /> },
-  { value: 'auto' as const, label: 'Auto', icon: <AutoOrientIcon size={12} /> },
-];
 
 export function DocumentOptionsGrid({
   config,
@@ -93,47 +81,65 @@ export function DocumentOptionsGrid({
         isSinglePage={isSinglePage}
         onSelect={handleRateSelect}
       />
-      <div style={{ marginBottom: '10px' }}>
-        <div className="sf-field-label">Paper Size</div>
-        <div role="radiogroup" aria-label="Paper Size" className="sf-segmented-group">
-          {availableSizes.map((size) => {
-            const active = effectivePaperSize === size;
-            const label = getPaperSizeButtonLabel(size, availableSizes.length === 1, customMap);
-            return (
-              <button
-                key={size}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => onUpdate({ ...config, paperSize: size })}
-                className={active ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'}
-              >
-                {label}
-              </button>
-            );
-          })}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+          gap: '8px',
+          marginBottom: '10px',
+        }}
+      >
+        <div>
+          <div className="sf-field-label">Paper Size</div>
+          <div role="radiogroup" aria-label="Paper Size" className="sf-segmented-group">
+            {availableSizes.map((size) => {
+              const active = effectivePaperSize === size;
+              const label = getPaperSizeButtonLabel(size, availableSizes.length === 1, customMap);
+              return (
+                <button
+                  key={size}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onUpdate({ ...config, paperSize: size })}
+                  className={active ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
-      <div style={{ marginBottom: '10px' }}>
-        <div className="sf-field-label">Orientation</div>
-        <div role="radiogroup" aria-label="Orientation" className="sf-orientation-group">
-          {ORIENTATION_OPTIONS.map((opt) => {
-            const active = config.orientation === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => onUpdate({ ...config, orientation: opt.value })}
-                className={active ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'}
-                style={{ width: '100%' }}
-              >
-                {opt.icon}
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
+        <div>
+          <label htmlFor="orientation-select" className="sf-field-label">
+            Orientation
+          </label>
+          <select
+            id="orientation-select"
+            aria-label="Orientation"
+            value={config.orientation}
+            onChange={(e) =>
+              onUpdate({
+                ...config,
+                orientation: e.target.value as 'portrait' | 'landscape' | 'auto',
+              })
+            }
+            style={{
+              width: '100%',
+              padding: '6px 10px',
+              borderRadius: '6px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              fontSize: '13px',
+              color: '#1e293b',
+              cursor: 'pointer',
+              height: '34px',
+            }}
+          >
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+            <option value="auto">Auto</option>
+          </select>
         </div>
       </div>
     </div>

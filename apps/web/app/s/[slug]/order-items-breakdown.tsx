@@ -17,9 +17,8 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
           key={idx}
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '8px',
+            flexDirection: 'column',
+            gap: '4px',
             padding: '7px 10px',
             backgroundColor: '#f8fafc',
             borderRadius: '6px',
@@ -29,7 +28,16 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
             boxSizing: 'border-box',
           }}
         >
-          <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+              gap: '8px',
+              minWidth: 0,
+              width: '100%',
+            }}
+          >
             <div
               title={item.filename}
               style={{
@@ -39,38 +47,58 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
+                minWidth: 0,
+                flex: 1,
               }}
             >
               {item.filename}
             </div>
             <div
               style={{
-                fontSize: '11px',
-                color: '#64748b',
-                lineHeight: 1.3,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
+                fontWeight: 600,
+                fontSize: '12.5px',
+                color: '#0f172a',
+                flexShrink: 0,
+                textAlign: 'right',
                 whiteSpace: 'nowrap',
               }}
             >
+              ₹{(item.subtotalMinor / 100).toFixed(2)}
+            </div>
+          </div>
+          <div
+            style={{
+              fontSize: '11px',
+              color: '#64748b',
+              lineHeight: 1.3,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                flexShrink: 0,
+                background:
+                  item.colorMode === 'color'
+                    ? 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)'
+                    : '#1e293b',
+              }}
+            />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {resolveFormatLabel(item.paperSize, customPaperSizes)} ·{' '}
               {item.colorMode === 'color' ? 'Color' : 'B&W'} ·{' '}
               {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'} · {item.sheetsCount}{' '}
               {item.sheetsCount === 1 ? 'sheet' : 'sheets'} × {item.copies}{' '}
               {item.copies === 1 ? 'copy' : 'copies'}
-            </div>
-          </div>
-          <div
-            style={{
-              fontWeight: 600,
-              fontSize: '12.5px',
-              color: '#0f172a',
-              flexShrink: 0,
-              textAlign: 'right',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            ₹{(item.subtotalMinor / 100).toFixed(2)}
+            </span>
           </div>
         </div>
       ))}
