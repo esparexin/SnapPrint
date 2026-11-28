@@ -30,7 +30,7 @@ export async function getPlatformMetrics(db: Db): Promise<PlatformMetricsRespons
     onboardingStudios,
     suspendedStudios,
     totalOrdersCount,
-    payments,
+    paymentAgg,
   ] = await Promise.all([
     db.collection(STUDIOS_COLLECTION).countDocuments({}),
     db.collection(STUDIOS_COLLECTION).countDocuments({ status: 'active' }),
@@ -39,17 +39,33 @@ export async function getPlatformMetrics(db: Db): Promise<PlatformMetricsRespons
       .countDocuments({ status: { $in: ['onboarding', 'pending_review'] } }),
     db.collection(STUDIOS_COLLECTION).countDocuments({ status: 'suspended' }),
     db.collection('orders').countDocuments({}),
-    db
-      .collection('payments')
-      .find({ status: { $in: ['SUCCEEDED', 'completed'] } })
-      .toArray(),
+    typeof db.collection('payments').aggregate === 'function'
+      ? db
+          .collection('payments')
+          .aggregate<{ total: number }>([
+            { $match: { status: { $in: ['SUCCEEDED', 'completed'] } } },
+            { $group: { _id: null, total: { $sum: '$amountMinor' } } },
+          ])
+          .toArray()
+      : db
+          .collection('payments')
+          .find(
+            { status: { $in: ['SUCCEEDED', 'completed'] } },
+            { projection: { _id: 0, amountMinor: 1 } }
+          )
+          .toArray()
+          .then((items) => [
+            {
+              _id: null,
+              total: items.reduce(
+                (s, p) => s + Number((p as Record<string, unknown>).amountMinor ?? 0),
+                0
+              ),
+            },
+          ]),
   ]);
 
-  const totalPaidVolumeMinor = payments.reduce((sum, p) => {
-    const raw = p as Record<string, unknown>;
-    const amt = Number(raw.amountMinor ?? raw.amount ?? 0);
-    return sum + (Number.isFinite(amt) ? amt : 0);
-  }, 0);
+  const totalPaidVolumeMinor = paymentAgg[0]?.total ?? 0;
 
   return {
     totalStudios,

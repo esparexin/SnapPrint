@@ -7,7 +7,7 @@ import { USERS_COLLECTION, UserDocument } from './user.repository.js';
 export async function listStudioStaff(db: Db, studioId: string): Promise<StaffMember[]> {
   const memberships = await db
     .collection<UserMembershipDocument>(USER_MEMBERSHIPS_COLLECTION)
-    .find({ studioId })
+    .find({ studioId }, { projection: { _id: 0 } })
     .toArray();
 
   if (memberships.length === 0) {
@@ -17,7 +17,7 @@ export async function listStudioStaff(db: Db, studioId: string): Promise<StaffMe
   const userIds = memberships.map((m) => m.userId);
   const users = await db
     .collection<UserDocument>(USERS_COLLECTION)
-    .find({ id: { $in: userIds } })
+    .find({ id: { $in: userIds } }, { projection: { _id: 0, id: 1, email: 1, name: 1 } })
     .toArray();
 
   const userMap = new Map(users.map((u) => [u.id, u]));

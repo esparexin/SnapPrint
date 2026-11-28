@@ -15,20 +15,30 @@ export async function getPlatformStudioDetails(
 ): Promise<PlatformStudioDetailsResponse | null> {
   const doc = (await db
     .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId })) as unknown as StudioDocument | null;
+    .findOne({ id: studioId }, { projection: { _id: 0 } })) as unknown as StudioDocument | null;
 
   if (!doc) {
     return null;
   }
 
   const owner = doc.ownerUserId
-    ? await db.collection('users').findOne({ id: doc.ownerUserId })
+    ? await db
+        .collection('users')
+        .findOne({ id: doc.ownerUserId }, { projection: { _id: 0, name: 1, email: 1 } })
     : null;
 
-  const rawPrinters = await db.collection('studio_printers').find({ studioId }).toArray();
-  const rawDevices = await db.collection('agent_devices').find({ studioId }).toArray();
+  const rawPrinters = await db
+    .collection('studio_printers')
+    .find({ studioId }, { projection: { _id: 0, id: 1 } })
+    .toArray();
+  const rawDevices = await db
+    .collection('agent_devices')
+    .find({ studioId }, { projection: { _id: 0, deviceId: 1, hostname: 1, status: 1 } })
+    .toArray();
 
-  const rawSub = await db.collection('subscriptions').findOne({ studioId });
+  const rawSub = await db
+    .collection('subscriptions')
+    .findOne({ studioId }, { projection: { _id: 0 } });
   const isSubActive = rawSub?.expiresAt
     ? new Date(rawSub.expiresAt).getTime() > Date.now()
     : rawSub?.status === 'active';
