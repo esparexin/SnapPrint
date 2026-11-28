@@ -3,7 +3,8 @@
 import React from 'react';
 import { CustomPaperSize, PrinterRole } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
-import { DUPLEX_BADGES, ROLE_COLORS, UNVERIFIED_DUPLEX } from './operator-portal-styles';
+import { printerCardStyle, printerPill, ROLE_COLORS } from './operator-portal-styles';
+import { PrinterBadges } from './printer-badges';
 
 interface PrinterRowItemProps {
   printer: StudioPrinter;
@@ -11,30 +12,8 @@ interface PrinterRowItemProps {
   isUpdating: boolean;
   onRoleChange: (printerId: string, role: PrinterRole) => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
+  onDeletePrinter?: (printerId: string) => void;
 }
-
-const pill = (bg: string, fg: string, isBtn = false): React.CSSProperties => ({
-  fontSize: '11px',
-  padding: '2px 8px',
-  borderRadius: '4px',
-  fontWeight: 600,
-  backgroundColor: bg,
-  color: fg,
-  border: isBtn ? '1px solid #fcd34d' : 'none',
-  cursor: isBtn ? 'pointer' : 'default',
-});
-
-const cardStyle: React.CSSProperties = {
-  padding: '14px 16px',
-  border: '1px solid #e2e8f0',
-  borderRadius: '8px',
-  backgroundColor: '#ffffff',
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: '12px',
-};
 
 export function PrinterRowItem({
   printer,
@@ -42,23 +21,25 @@ export function PrinterRowItem({
   isUpdating,
   onRoleChange,
   onConfirmDuplex,
+  onDeletePrinter,
 }: PrinterRowItemProps) {
   const isOnline = printer.status === 'online';
-  const duplexBadge =
-    (printer.duplexSupport && DUPLEX_BADGES[printer.duplexSupport]) || UNVERIFIED_DUPLEX;
   const roleTheme = ROLE_COLORS[printer.role] || { bg: '#f8fafc', color: '#475569' };
-  const needsDuplexVerify =
-    Boolean(onConfirmDuplex) &&
-    (printer.duplexSupport === 'unknown' || printer.capabilityProvenance === 'unverified');
+
+  const handleDelete = () => {
+    if (window.confirm(`Remove "${printer.name}" from this studio's printer fleet?`)) {
+      onDeletePrinter?.(printer.id);
+    }
+  };
 
   return (
-    <div style={cardStyle}>
+    <div style={printerCardStyle}>
       <div style={{ flex: '1 1 240px', minWidth: '240px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span
             style={{
-              width: '8px',
-              height: '8px',
+              width: 8,
+              height: 8,
               borderRadius: '50%',
               backgroundColor: isOnline ? '#22c55e' : '#94a3b8',
               display: 'inline-block',
@@ -66,53 +47,18 @@ export function PrinterRowItem({
             }}
           />
           <strong style={{ fontSize: '0.875rem', color: '#0f172a' }}>{printer.name}</strong>
-          {printer.isDefaultOsPrinter && <span style={pill('#e0e7ff', '#3730a3')}>OS Default</span>}
+          {printer.isDefaultOsPrinter && (
+            <span style={printerPill('#e0e7ff', '#3730a3')}>OS Default</span>
+          )}
         </div>
         <div style={{ fontSize: '0.75rem', color: '#64748b', margin: '4px 0 8px' }}>
           Driver: {printer.driverName} {printer.deviceId && `· Host: ${printer.deviceId}`}
         </div>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span
-            style={pill(
-              printer.isColorSupported ? '#fef3c7' : '#f1f5f9',
-              printer.isColorSupported ? '#92400e' : '#475569'
-            )}
-          >
-            {printer.isColorSupported ? '🌈 Color' : '⬛ Monochromatic (B&W)'}
-          </span>
-          <span style={pill(duplexBadge.bg, duplexBadge.fg)}>{duplexBadge.label}</span>
-          {needsDuplexVerify && (
-            <button
-              type="button"
-              onClick={() => onConfirmDuplex?.(printer)}
-              style={pill('#fef3c7', '#92400e', true)}
-            >
-              Confirm Duplex
-            </button>
-          )}
-          {printer.supportedPaperSizes.map((size) => {
-            const match = size.startsWith('cps_')
-              ? customSizes?.find((c) => c.id === size)
-              : undefined;
-            const name = match ? match.name : size;
-            return (
-              <span
-                key={size}
-                title={match ? `${name} (${size})` : size}
-                style={{
-                  fontSize: '11px',
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  fontWeight: match ? 600 : 400,
-                  backgroundColor: match ? '#e0f2fe' : '#f1f5f9',
-                  color: match ? '#0369a1' : '#475569',
-                }}
-              >
-                {name}
-              </span>
-            );
-          })}
-        </div>
+        <PrinterBadges
+          printer={printer}
+          customSizes={customSizes}
+          onConfirmDuplex={onConfirmDuplex}
+        />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
@@ -141,6 +87,27 @@ export function PrinterRowItem({
           </option>
           <option value="standby">Standby (Backup)</option>
         </select>
+        {onDeletePrinter && (
+          <button
+            type="button"
+            aria-label={`Remove ${printer.name}`}
+            disabled={isUpdating}
+            onClick={handleDelete}
+            style={{
+              fontSize: '11px',
+              padding: '3px 8px',
+              marginTop: '4px',
+              borderRadius: '4px',
+              border: '1px solid #fecaca',
+              backgroundColor: '#fff5f5',
+              color: '#dc2626',
+              cursor: isUpdating ? 'not-allowed' : 'pointer',
+              fontWeight: 500,
+            }}
+          >
+            Remove
+          </button>
+        )}
       </div>
     </div>
   );

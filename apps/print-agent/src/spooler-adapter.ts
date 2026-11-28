@@ -103,15 +103,14 @@ export function createSystemSpoolerAdapter(options?: SpoolerAdapterOptions): Spo
               timeout: 5000,
             }
           );
-          const allPrinters = parseWindowsPrintersJson(String(stdout), true);
+          const allPrinters = parseWindowsPrintersJson(String(stdout), allowVirtual);
           const physicalPrinters = allPrinters.filter(
             (p) =>
               !/print to pdf|xps document|cutepdf|adobe pdf|virtual print/i.test(
                 `${p.name} ${p.driverName || ''}`
               )
           );
-          const printers =
-            physicalPrinters.length > 0 && !allowVirtual ? physicalPrinters : allPrinters;
+          const printers = allowVirtual ? allPrinters : physicalPrinters;
           await Promise.all(
             printers.map(async (p) => {
               if (p.connectionType === 'network' && (p.portName || p.hostAddress)) {

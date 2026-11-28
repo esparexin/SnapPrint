@@ -75,6 +75,12 @@ export class PrinterApiError extends Error {
   }
 }
 
+async function handleResponse<T>(res: Response, fallbackMsg: string): Promise<T> {
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new PrinterApiError(data?.message || fallbackMsg, res.status, data?.code);
+  return data;
+}
+
 export async function generateAgentPairingKey(
   studioId: string,
   fetchImpl: typeof fetch = fetch
@@ -86,15 +92,10 @@ export async function generateAgentPairingKey(
     body: JSON.stringify({}),
     credentials: 'include',
   });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to generate agent pairing key',
-      res.status,
-      data?.code
-    );
-  }
+  const data = await handleResponse<AgentPairingKeyResponse>(
+    res,
+    'Failed to generate agent pairing key'
+  );
   clearFleetStatusCache();
   return data;
 }
@@ -104,21 +105,8 @@ export async function fetchStudioPrinters(
   fetchImpl: typeof fetch = fetch
 ): Promise<{ printers: StudioPrinter[]; allowance?: StudioFleetAllowance }> {
   const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers`;
-  const res = await fetchImpl(url, {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to fetch studio printers',
-      res.status,
-      data?.code
-    );
-  }
-  return data;
+  const res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
+  return handleResponse(res, 'Failed to fetch studio printers');
 }
 
 export async function updatePrinterRole(
@@ -134,15 +122,25 @@ export async function updatePrinterRole(
     credentials: 'include',
     body: JSON.stringify({ role }),
   });
+  const data = await handleResponse<{ success: boolean; printerId: string; role: PrinterRole }>(
+    res,
+    'Failed to update printer role'
+  );
+  clearFleetStatusCache();
+  return data;
+}
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to update printer role',
-      res.status,
-      data?.code
-    );
-  }
+export async function deleteStudioPrinter(
+  studioId: string,
+  printerId: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ success: boolean; printerId: string }> {
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`;
+  const res = await fetchImpl(url, { method: 'DELETE', credentials: 'include' });
+  const data = await handleResponse<{ success: boolean; printerId: string }>(
+    res,
+    'Failed to remove printer'
+  );
   clearFleetStatusCache();
   return data;
 }
@@ -152,21 +150,8 @@ export async function fetchStudioDevices(
   fetchImpl: typeof fetch = fetch
 ): Promise<{ devices: AgentDevice[] }> {
   const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/devices`;
-  const res = await fetchImpl(url, {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to fetch studio devices',
-      res.status,
-      data?.code
-    );
-  }
-  return data;
+  const res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
+  return handleResponse(res, 'Failed to fetch studio devices');
 }
 
 export async function revokeAgentDevice(
@@ -181,11 +166,10 @@ export async function revokeAgentDevice(
     body: JSON.stringify({}),
     credentials: 'include',
   });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(data?.message || 'Failed to revoke device', res.status, data?.code);
-  }
+  const data = await handleResponse<{ success: boolean; deviceId: string; status: string }>(
+    res,
+    'Failed to revoke device'
+  );
   clearFleetStatusCache();
   return data;
 }

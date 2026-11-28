@@ -14,6 +14,7 @@ interface PrinterFleetListProps {
   onRoleChange: (printerId: string, role: PrinterRole) => void;
   onPairAgent: () => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
+  onDeletePrinter?: (printerId: string) => void;
   isBound?: boolean;
 }
 
@@ -25,6 +26,7 @@ export function PrinterFleetList({
   onRoleChange,
   onPairAgent,
   onConfirmDuplex,
+  onDeletePrinter,
   isBound = false,
 }: PrinterFleetListProps) {
   return (
@@ -45,6 +47,7 @@ export function PrinterFleetList({
               isUpdating={updatingId === printer.id}
               onRoleChange={onRoleChange}
               onConfirmDuplex={onConfirmDuplex}
+              onDeletePrinter={onDeletePrinter}
             />
           ))}
         </div>
