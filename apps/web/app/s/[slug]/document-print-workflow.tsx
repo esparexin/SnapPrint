@@ -18,10 +18,18 @@ import { OrderSummaryCard } from './order-summary-card';
 import { PhotoUploader } from './photo-uploader';
 import { useStorefrontDocuments } from './use-storefront-documents';
 
-export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
-  const { slug, studioName, sessionId = '', token = '', isNewSession = false, onSessionCreated } = props;
-  const { payment, isAcceptingOrders = true } = props;
-  const { printRates, capabilities } = props;
+export function DocumentPrintWorkflow({
+  slug,
+  studioName,
+  sessionId = '',
+  token = '',
+  isNewSession = false,
+  payment,
+  isAcceptingOrders = true,
+  printRates,
+  capabilities,
+  onSessionCreated,
+}: DocumentPrintWorkflowProps) {
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
   const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
 
@@ -31,10 +39,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       setSubmittedOrder(null);
       return;
     }
-    const cached = getStoredCustomerActiveOrder(slug);
-    if (cached && cached.status !== 'completed' && cached.status !== 'cancelled') {
-      setSubmittedOrder(cached);
-    }
+    const ord = getStoredCustomerActiveOrder(slug);
+    if (ord && ord.status !== 'completed' && ord.status !== 'cancelled') setSubmittedOrder(ord);
     getValidStoredCustomerActiveOrder(slug, sessionId, token).then(setSubmittedOrder);
   }, [slug, sessionId, token, isNewSession]);
 
@@ -71,10 +77,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     );
   }
 
-  const hasStickyCta = activeConfigs.length > 0;
-
   return (
-    <div className={hasStickyCta ? 'sf-workflow--has-sticky' : undefined}>
+    <div className={activeConfigs.length > 0 ? 'sf-workflow--has-sticky' : undefined}>
       <section className="sf-section">
         <h2 className="sf-section-heading">1. Upload Documents (PDF / Images)</h2>
         <PhotoUploader
@@ -110,7 +114,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         </section>
       )}
 
-      {hasStickyCta && (
+      {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
             slug={slug}
