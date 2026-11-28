@@ -5,6 +5,7 @@ import { CustomPaperSizeSummary, OrderRecord, PublicPaymentSettings } from '@sna
 import { CustomerPaymentCard } from './customer-payment-card';
 import { resolveFormatLabel } from './format-size-label';
 import { confirmationStyles as styles } from './order-confirmation-styles';
+import { CheckCircleIcon } from './storefront-icons';
 
 function formatItemSummary(
   i: OrderRecord['items'][number],
@@ -39,20 +40,35 @@ export function OrderConfirmationView({
 
   return (
     <div style={styles.card}>
-      <div style={{ fontSize: '48px', marginBottom: '12px' }}>✅</div>
-      <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', margin: '0 0 8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+        <div
+          style={{
+            width: '44px',
+            height: '44px',
+            borderRadius: '50%',
+            backgroundColor: '#dcfce7',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#16a34a',
+          }}
+        >
+          <CheckCircleIcon size={22} />
+        </div>
+      </div>
+      <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: '0 0 8px' }}>
         Print Job Submitted Successfully!
       </h2>
       <p style={{ fontSize: '14px', color: '#64748b', margin: '0 0 20px' }}>
         Your documents have been received by <strong>{studioName}</strong>.
       </p>
 
-      {/* Order Reference Box */}
+      {/* Primary Order Badge */}
       <div style={styles.orderBox}>
-        <div style={{ fontSize: '12px', fontWeight: 700, color: '#166534', letterSpacing: '1px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 700, color: '#166534', letterSpacing: '1px' }}>
           YOUR ORDER NUMBER
         </div>
-        <div style={{ fontSize: '28px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>
+        <div style={{ fontSize: '26px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>
           {order.orderNumber}
         </div>
         <div style={{ fontSize: '13px', color: '#166534', marginTop: '4px' }}>
@@ -119,12 +135,12 @@ export function OrderConfirmationView({
       </div>
 
       <div style={styles.counterPickup}>
-        📍 <strong>Counter Pickup:</strong> Please show Order <strong>{order.orderNumber}</strong>{' '}
-        at the shop counter. The operator will print and package your documents.
+        <strong>Counter Pickup:</strong> Show this receipt at the shop counter. The operator will
+        print and package your documents.
       </div>
 
       <button type="button" onClick={onNewOrder} style={styles.btn}>
-        ➕ Print Another Document
+        Print Another Document
       </button>
     </div>
   );
