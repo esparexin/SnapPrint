@@ -103,6 +103,17 @@ export async function findOrderBySessionAndId(
 export interface ListOrdersOptions {
   status?: OrderStatus;
   limit?: number;
+  skip?: number;
+}
+
+export async function countOrdersByStudio(
+  db: Db,
+  studioId: string,
+  status?: OrderStatus
+): Promise<number> {
+  const filter: Record<string, unknown> = { studioId };
+  if (status) filter.status = status;
+  return db.collection(ORDERS_COLLECTION).countDocuments(filter);
 }
 
 export async function listOrdersByStudio(
@@ -111,17 +122,19 @@ export async function listOrdersByStudio(
   opts?: ListOrdersOptions | number
 ): Promise<OrderRecord[]> {
   const limit = typeof opts === 'number' ? opts : (opts?.limit ?? 50);
+  const skip = typeof opts === 'object' ? (opts?.skip ?? 0) : 0;
   const filter: Record<string, unknown> = { studioId };
   if (typeof opts === 'object' && opts?.status) {
     filter.status = opts.status;
   }
 
-  const docs = await db
+  const cursor = db
     .collection<OrderDocument>(ORDERS_COLLECTION)
     .find(filter, { projection: { _id: 0 } })
-    .sort({ createdAt: -1 })
-    .limit(Math.min(limit, 100))
-    .toArray();
+    .sort({ createdAt: -1 });
+
+  if (skip > 0) cursor.skip(skip);
+  const docs = await cursor.limit(Math.min(limit, 100)).toArray();
 
   const results: OrderRecord[] = [];
   for (const doc of docs) {

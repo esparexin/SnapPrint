@@ -223,8 +223,17 @@ export const OrderCancellationRequestSchema = z.object({
 });
 export type OrderCancellationRequest = z.infer<typeof OrderCancellationRequestSchema>;
 
+export const OrderListQuerySchema = z.object({
+  status: OrderStatusSchema.optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+  skip: z.coerce.number().int().nonnegative().optional(),
+});
+export type OrderListQuery = z.infer<typeof OrderListQuerySchema>;
+
 export const OrderListResponseSchema = z.object({
   orders: z.array(OrderRecordSchema),
   totalCount: z.number().int().nonnegative(),
+  limit: z.number().int().positive().optional(),
+  skip: z.number().int().nonnegative().optional(),
 });
 export type OrderListResponse = z.infer<typeof OrderListResponseSchema>;

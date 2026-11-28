@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { PlatformAuditEntry } from '@snapprint/contracts';
 import { adminTableStyles } from './admin-table-styles';
+import { AdminTablePagination } from './admin-table-pagination';
 
 export interface AdminAuditTableProps {
   logs: PlatformAuditEntry[];
@@ -10,6 +11,11 @@ export interface AdminAuditTableProps {
 }
 
 export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 15;
+  const totalPages = Math.max(1, Math.ceil(logs.length / pageSize));
+  const displayedLogs = logs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   return (
     <div style={adminTableStyles.card}>
       <div style={adminTableStyles.cardHeader}>
@@ -62,7 +68,7 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
                 </td>
               </tr>
             ) : (
-              logs.map((log) => (
+              displayedLogs.map((log) => (
                 <tr key={log.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={adminTableStyles.tdMono}>
                     {new Date(log.timestamp).toLocaleString()}
@@ -95,6 +101,12 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
           </tbody>
         </table>
       </div>
+      <AdminTablePagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={logs.length}
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 }
