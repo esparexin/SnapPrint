@@ -69,7 +69,7 @@ export async function listStudioPrintersWithLiveness(
     ...p,
     status:
       p.status === 'online' &&
-        (p.deviceId ? onlineDeviceIds.has(p.deviceId) : onlineDeviceIds.size > 0)
+      (p.deviceId ? onlineDeviceIds.has(p.deviceId) : onlineDeviceIds.size > 0)
         ? 'online'
         : 'offline',
   }));
