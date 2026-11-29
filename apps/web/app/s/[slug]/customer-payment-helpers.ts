@@ -1,5 +1,6 @@
 import { OrderRecord } from '@snapprint/contracts';
 import { initiateOnlinePayment, verifyOnlinePayment } from '../../../src/payment-client';
+import { loadRazorpayCheckoutScript } from '../../../src/subscription-client';
 
 export interface RazorpayResponse {
   razorpay_payment_id: string;
@@ -44,6 +45,10 @@ export async function triggerOnlineCheckout({
   onDismiss,
 }: OnlineCheckoutParams): Promise<void> {
   const init = await initiateOnlinePayment(slug, order.orderId, sessionToken);
+
+  if (typeof window !== 'undefined' && !window.Razorpay) {
+    await loadRazorpayCheckoutScript();
+  }
 
   if (typeof window !== 'undefined' && window.Razorpay) {
     const rzp = new window.Razorpay({
