@@ -4,7 +4,6 @@ import React, { useMemo } from 'react';
 import {
   ColorMode,
   DocumentPrintConfig,
-  PaperSize,
   PrintSides,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
