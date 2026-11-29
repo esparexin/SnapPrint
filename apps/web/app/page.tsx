@@ -4,13 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { fetchCurrentUser, logoutOperator } from '../src/auth-client';
 import { HomeLandingContent } from './components/home-landing-content';
-import { buildHomeTopNav } from './components/home-nav-builder';
-import { LegalModals } from './components/legal-modals';
 
 export default function HomePage() {
   const [auth, setAuth] = useState<AuthResponse | null>(null);
-  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
-  const [showTermsModal, setShowTermsModal] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -48,31 +44,5 @@ export default function HomePage() {
     setAuth(null);
   };
 
-  const topNav = buildHomeTopNav({
-    auth,
-    onLogout: handleLogout,
-  });
-
-  return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: '#f8fafc',
-      }}
-    >
-      <HomeLandingContent
-        topNav={topNav}
-        onOpenPrivacy={() => setShowPrivacyModal(true)}
-        onOpenTerms={() => setShowTermsModal(true)}
-      />
-      <LegalModals
-        showPrivacy={showPrivacyModal}
-        showTerms={showTermsModal}
-        onClosePrivacy={() => setShowPrivacyModal(false)}
-        onCloseTerms={() => setShowTermsModal(false)}
-      />
-    </div>
-  );
+  return <HomeLandingContent auth={auth} onLogout={handleLogout} />;
 }

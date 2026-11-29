@@ -2,6 +2,17 @@ import React from 'react';
 import Link from 'next/link';
 import { ErrorFooter, ErrorHeader } from './components/error-shell.js';
 
+const linkBtn: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '10px 22px',
+  minHeight: '44px',
+  borderRadius: '8px',
+  fontSize: '14px',
+  textDecoration: 'none',
+};
+
 export default function NotFound() {
   return (
     <div
@@ -11,115 +22,119 @@ export default function NotFound() {
         flexDirection: 'column',
         backgroundColor: '#f8fafc',
         color: '#0f172a',
-        fontFamily: 'var(--font-family), system-ui, sans-serif',
       }}
     >
-      <ErrorHeader actionHref="/?action=register" actionText="Register Shop" />
-
+      <ErrorHeader actionHref="/portal?action=register" actionText="Register Shop" />
       <main
         style={{
           flex: 1,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '3rem 1.5rem',
+          padding: '48px 20px',
         }}
       >
         <div
           style={{
-            maxWidth: '540px',
+            maxWidth: '560px',
             width: '100%',
             backgroundColor: '#ffffff',
             borderRadius: '20px',
             border: '1px solid #e2e8f0',
             boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.05)',
-            padding: '2.5rem 2rem',
+            padding: 'clamp(28px, 6vw, 44px) clamp(20px, 5vw, 36px)',
             textAlign: 'center',
           }}
         >
           <div
             style={{
               display: 'inline-flex',
-              alignItems: 'center',
-              padding: '0.35rem 0.85rem',
+              padding: '4px 12px',
               borderRadius: '99px',
-              backgroundColor: '#f1f5f9',
-              color: '#475569',
-              fontSize: '0.85rem',
+              backgroundColor: '#fef2f2',
+              color: '#dc2626',
+              fontSize: '12px',
               fontWeight: 700,
-              letterSpacing: '0.04em',
               textTransform: 'uppercase',
-              marginBottom: '1.25rem',
+              marginBottom: '20px',
             }}
           >
             404 • Resource Not Found
           </div>
-
+          <div
+            style={{
+              width: '60px',
+              height: '60px',
+              borderRadius: '16px',
+              backgroundColor: '#f0f9ff',
+              border: '1px solid #bae6fd',
+              color: '#0284c7',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+            }}
+          >
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
           <h1
             style={{
-              fontSize: 'clamp(1.5rem, 3vw, 2rem)',
+              fontSize: 'clamp(22px, 4.5vw, 30px)',
               fontWeight: 800,
               color: '#0f172a',
               letterSpacing: '-0.025em',
-              margin: '0 0 1rem',
+              margin: '0 0 12px',
               lineHeight: 1.25,
             }}
           >
             We couldn’t find that page
           </h1>
-
           <p
-            style={{ fontSize: '0.975rem', color: '#64748b', lineHeight: 1.6, margin: '0 0 2rem' }}
+            style={{
+              fontSize: '15px',
+              color: '#64748b',
+              lineHeight: 1.6,
+              margin: '0 auto 28px',
+              maxWidth: '480px',
+            }}
           >
-            The link you followed may be incorrect, the print session may have expired, or the shop
-            address may have changed. Please verify the URL or return home to start fresh.
+            The print session may have expired (files auto-purge after 120 minutes), the shop slug
+            may have changed, or the URL address was mistyped.
           </p>
-
-          <div
-            style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}
-          >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' }}>
             <Link
               href="/"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '0.75rem 1.75rem',
-                minHeight: '44px',
-                borderRadius: '99px',
-                backgroundColor: '#0284c7',
-                color: '#ffffff',
-                fontSize: '0.925rem',
-                fontWeight: 700,
-                textDecoration: 'none',
-                boxShadow: '0 2px 10px rgba(2, 132, 199, 0.3)',
-              }}
+              style={{ ...linkBtn, backgroundColor: '#0284c7', color: '#ffffff', fontWeight: 700 }}
             >
               Return to Home
             </Link>
             <Link
-              href="/?action=register"
+              href="/portal"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '0.75rem 1.75rem',
-                minHeight: '44px',
-                borderRadius: '99px',
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
+                ...linkBtn,
+                backgroundColor: '#f8fafc',
+                color: '#334155',
                 border: '1px solid #cbd5e1',
-                fontSize: '0.925rem',
                 fontWeight: 600,
-                textDecoration: 'none',
               }}
             >
-              Register Shop
+              Shop Portal
             </Link>
           </div>
         </div>
       </main>
-
       <ErrorFooter />
     </div>
   );

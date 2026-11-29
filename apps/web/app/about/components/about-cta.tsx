@@ -29,9 +29,12 @@ export function AboutCta() {
         to your printers today.
       </p>
       <Link
-        href="/?action=register"
+        href="/portal?action=register"
         style={{
-          display: 'inline-block',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: '44px',
           padding: '0.75rem 2rem',
           borderRadius: '99px',
           backgroundColor: '#ffffff',
