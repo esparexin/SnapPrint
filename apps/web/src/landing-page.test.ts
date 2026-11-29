@@ -21,11 +21,10 @@ describe('Landing Page Modernization & Value Proposition', () => {
     );
 
     expect(html).toContain('SnapPrint');
-    expect(html).toContain('Digital Counter Xerox &amp; Cloud Printing');
-    expect(html).toContain('Instant Local Printing Without Privacy Leaks');
-    expect(html).toContain('Direct Phone Upload');
-    expect(html).toContain('Transparent Rates');
-    expect(html).toContain('Direct Desktop Spooler');
+    expect(html).toContain('The Zero-Friction Print Network for Physical Xerox Centers');
+    expect(html).toContain('How SnapPrint Works at the Counter');
+    expect(html).toContain('Traditional Xerox vs. The SnapPrint Standard');
+    expect(html).toContain('Engineered for Counter Speed &amp; Security');
     expect(html).toContain('Privacy Policy');
     expect(html).toContain('Terms &amp; Conditions');
     expect(html).toContain('Refund Policy');

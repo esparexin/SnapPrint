@@ -1219,3 +1219,21 @@ html:has(.sf-sticky-bar) {
   margin: 8px 0 0 0;
   font-weight: 500;
 }
+
+/* Public Website Responsive Utilities */
+.public-desktop-only {
+  display: flex !important;
+}
+
+.public-mobile-only {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  .public-desktop-only {
+    display: none !important;
+  }
+  .public-mobile-only {
+    display: inline-flex !important;
+  }
+}
