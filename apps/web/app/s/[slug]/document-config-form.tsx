@@ -82,21 +82,27 @@ export function DocumentConfigForm({
             type="button"
             onClick={onPreview}
             aria-label={`Preview ${filename}`}
+            title={`Preview ${filename}`}
             className="sf-doc-action-btn"
             style={{
               backgroundColor: '#f8fafc',
               border: '1px solid #cbd5e1',
               color: '#334155',
+              padding: '6px 8px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            <EyeIcon size={12} />
-            Preview
+            <EyeIcon size={14} />
+            <span className="sr-only">Preview</span>
           </button>
           <button
             type="button"
             onClick={onRemove}
             disabled={isRemoving}
             aria-label={`Delete ${filename}`}
+            title={isRemoving ? 'Deleting...' : `Delete ${filename}`}
             className="sf-doc-action-btn"
             style={{
               backgroundColor: '#fef2f2',
@@ -104,10 +110,14 @@ export function DocumentConfigForm({
               color: '#b91c1c',
               opacity: isRemoving ? 0.6 : 1,
               cursor: isRemoving ? 'not-allowed' : 'pointer',
+              padding: '6px 8px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            <TrashIcon size={12} />
-            {isRemoving ? 'Deleting...' : 'Delete'}
+            <TrashIcon size={14} />
+            <span className="sr-only">{isRemoving ? 'Deleting...' : 'Delete'}</span>
           </button>
         </div>
       </div>

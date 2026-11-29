@@ -45,32 +45,19 @@ export function DocumentRateSelector({
         capabilities.supportedDuplexSizes?.includes(paperSize))
   );
 
+  const canShowDuplex = !isSinglePage && isDuplexSupported;
+
   const singleSublabel = (minor: number) => (
     <>
       <span style={{ fontWeight: 600 }}>{formatRupees(minor)}</span>/page
     </>
   );
 
-  const duplexSublabel = (minor: number) => {
-    const rate = (
-      <>
-        <span style={{ fontWeight: 600 }}>{formatRupees(minor)}</span>/sheet
-      </>
-    );
-    if (isSinglePage)
-      return (
-        <>
-          {rate} · <span style={{ color: '#94a3b8' }}>1-page doc</span>
-        </>
-      );
-    if (!isDuplexSupported)
-      return (
-        <>
-          {rate} · <span style={{ color: '#94a3b8' }}>Simplex only</span>
-        </>
-      );
-    return rate;
-  };
+  const duplexSublabel = (minor: number) => (
+    <>
+      <span style={{ fontWeight: 600 }}>{formatRupees(minor)}</span>/sheet
+    </>
+  );
 
   const renderModeColumn = (
     mode: ColorMode,
@@ -79,8 +66,7 @@ export function DocumentRateSelector({
     rates: { singleSidedMinor: number; doubleSidedMinor: number }
   ) => {
     const isSingle = colorMode === mode && (sides === 'single_sided' || isSinglePage);
-    const isDouble =
-      colorMode === mode && sides === 'double_sided' && !isSinglePage && isDuplexSupported;
+    const isDouble = colorMode === mode && sides === 'double_sided' && canShowDuplex;
     const isColorMode = mode === 'color';
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
@@ -88,7 +74,7 @@ export function DocumentRateSelector({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: isColorSupported ? '1fr' : '1fr 1fr',
+            gridTemplateColumns: isColorSupported || !canShowDuplex ? '1fr' : '1fr 1fr',
             gap: '6px',
           }}
         >
@@ -99,14 +85,15 @@ export function DocumentRateSelector({
             isColor={isColorMode}
             onClick={() => onSelect(mode, 'single_sided')}
           />
-          <DocumentRateOptionButton
-            label="Back-to-Back"
-            sublabel={duplexSublabel(rates.doubleSidedMinor)}
-            isSelected={isDouble}
-            isDisabled={isSinglePage || !isDuplexSupported}
-            isColor={isColorMode}
-            onClick={() => onSelect(mode, 'double_sided')}
-          />
+          {canShowDuplex && (
+            <DocumentRateOptionButton
+              label="Back-to-Back"
+              sublabel={duplexSublabel(rates.doubleSidedMinor)}
+              isSelected={isDouble}
+              isColor={isColorMode}
+              onClick={() => onSelect(mode, 'double_sided')}
+            />
+          )}
         </div>
       </div>
     );
