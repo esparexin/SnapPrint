@@ -1,106 +1,97 @@
 import React from 'react';
+import { featuresStyles as s } from './home-features-styles';
 
 const coreFeatures = [
   {
     title: 'Native Windows Print Agent',
-    badge: 'Desktop Spooler',
     desc: 'Lightweight background service connects physical USB and network printers to cloud jobs using single-use key enrollment.',
+    icon: (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+        <line x1="12" y1="17" x2="12" y2="21" />
+      </svg>
+    ),
   },
   {
     title: 'Custom Rate Matrices',
-    badge: 'Zero Manual Math',
     desc: 'Define custom prices for A4, Legal, Letter, single or double-sided, B&W or Color. The engine auto-quotes before printing.',
+    icon: (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <rect x="4" y="2" width="16" height="20" rx="2" />
+        <line x1="8" y1="6" x2="16" y2="6" />
+        <line x1="16" y1="14" x2="16" y2="18" />
+        <path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01" />
+      </svg>
+    ),
   },
   {
     title: '120m Ephemeral Lifecycle',
-    badge: 'Privacy by Default',
     desc: 'All customer document uploads, converted bitmaps, and spool buffers are purged automatically 120 minutes after completion.',
+    icon: (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    ),
   },
   {
     title: 'Workstation Fleet Routing',
-    badge: 'Multi-Printer Hub',
     desc: 'Route heavy black-and-white print runs to high-speed laser printers while steering photo glossies to color inkjets.',
+    icon: (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <polyline points="16 18 22 12 16 6" />
+        <polyline points="8 6 2 12 8 18" />
+      </svg>
+    ),
   },
 ];
 
 export function HomeFeaturesSection() {
   return (
-    <section
-      id="features"
-      style={{
-        padding: '56px 20px',
-        backgroundColor: '#ffffff',
-        borderTop: '1px solid #e2e8f0',
-        borderBottom: '1px solid #e2e8f0',
-      }}
-    >
-      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 40px' }}>
-          <h2
-            style={{
-              fontSize: 'clamp(24px, 4vw, 36px)',
-              fontWeight: 800,
-              color: '#0f172a',
-              letterSpacing: '-0.025em',
-              margin: '0 0 12px',
-            }}
-          >
-            Engineered for Counter Speed & Security
-          </h2>
-          <p style={{ fontSize: '16px', color: '#64748b', lineHeight: 1.6, margin: 0 }}>
+    <section id="features" style={s.section}>
+      <div style={s.container}>
+        <div style={s.header}>
+          <h2 style={s.title}>Engineered for Counter Speed &amp; Security</h2>
+          <p style={s.subtitle}>
             Every component is built for high-throughput physical copy counters.
           </p>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '20px',
-          }}
-        >
+        <div style={s.grid}>
           {coreFeatures.map((f, i) => (
-            <div
-              key={i}
-              style={{
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '14px',
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-              }}
-            >
+            <div key={i} style={s.card}>
               <div>
-                <div
-                  style={{
-                    display: 'inline-block',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: '#0284c7',
-                    backgroundColor: '#e0f2fe',
-                    padding: '3px 8px',
-                    borderRadius: '6px',
-                    textTransform: 'uppercase',
-                    marginBottom: '12px',
-                  }}
-                >
-                  {f.badge}
-                </div>
-                <h3
-                  style={{
-                    fontSize: '17px',
-                    fontWeight: 700,
-                    color: '#0f172a',
-                    margin: '0 0 10px',
-                  }}
-                >
-                  {f.title}
-                </h3>
-                <p style={{ fontSize: '14px', color: '#475569', lineHeight: 1.55, margin: 0 }}>
-                  {f.desc}
-                </p>
+                <div style={s.iconBox}>{f.icon}</div>
+                <h3 style={s.cardTitle}>{f.title}</h3>
+                <p style={s.cardDesc}>{f.desc}</p>
               </div>
             </div>
           ))}
