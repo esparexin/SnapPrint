@@ -22,9 +22,9 @@ namespace SnapPrint.Service
         {
             this.engine = engine;
 
-            Text = "SnapPrint — Native Windows Print Service";
+            Text = "SnapPrint By Palnadu.dev";
             Width = 460;
-            Height = 560;
+            Height = 580;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -41,7 +41,7 @@ namespace SnapPrint.Service
             {
                 Icon = Icon,
                 ContextMenuStrip = menu,
-                Text = "SnapPrint Print Service",
+                Text = "SnapPrint By Palnadu.dev",
                 Visible = true
             };
             notifyIcon.DoubleClick += (s, e) => RestoreWindow();
@@ -58,15 +58,16 @@ namespace SnapPrint.Service
 
         private void InitControls()
         {
-            var header = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.FromArgb(15, 23, 42) };
-            var lblTitle = new Label { Text = "SnapPrint Workstation", ForeColor = Color.White, Font = new Font("Segoe UI", 12F, FontStyle.Bold), Left = 16, Top = 12, AutoSize = true };
-            var lblSub = new Label { Text = "Native Windows Spooler Service v0.1.7", ForeColor = Color.FromArgb(148, 163, 184), Font = new Font("Segoe UI", 8.5F), Left = 16, Top = 36, AutoSize = true };
+            // Increased title bar / header height to 82px with SnapPrint By Palnadu.dev branding
+            var header = new Panel { Dock = DockStyle.Top, Height = 82, BackColor = Color.FromArgb(15, 23, 42) };
+            var lblTitle = new Label { Text = "SnapPrint", ForeColor = Color.White, Font = new Font("Segoe UI", 16F, FontStyle.Bold), Left = 18, Top = 14, AutoSize = true };
+            var lblSub = new Label { Text = "By Palnadu.dev", ForeColor = Color.FromArgb(56, 189, 248), Font = new Font("Segoe UI", 10F, FontStyle.Bold), Left = 20, Top = 46, AutoSize = true };
             header.Controls.AddRange(new Control[] { lblTitle, lblSub });
 
-            lblStatus = new Label { Left = 16, Top = 76, Width = 412, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.FromArgb(241, 245, 249), Padding = new Padding(8, 0, 0, 0) };
+            lblStatus = new Label { Left = 16, Top = 96, Width = 412, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9F, FontStyle.Bold), BackColor = Color.FromArgb(241, 245, 249), Padding = new Padding(8, 0, 0, 0) };
 
             // Pairing Panel
-            pnlPairing = new Panel { Left = 16, Top = 112, Width = 412, Height = 100, BorderStyle = BorderStyle.FixedSingle };
+            pnlPairing = new Panel { Left = 16, Top = 132, Width = 412, Height = 100, BorderStyle = BorderStyle.FixedSingle };
             var lblPairHint = new Label { Text = "Enter 14-char Pairing Key from Operator Dashboard:", Left = 10, Top = 10, AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold) };
             txtPairCode = new TextBox { Left = 10, Top = 32, Width = 260, Font = new Font("Consolas", 12F, FontStyle.Bold), CharacterCasing = CharacterCasing.Upper };
             var btnPair = new Button { Text = "Pair Device", Left = 280, Top = 30, Width = 118, Height = 30, BackColor = Color.FromArgb(2, 132, 199), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
@@ -75,7 +76,7 @@ namespace SnapPrint.Service
             pnlPairing.Controls.AddRange(new Control[] { lblPairHint, txtPairCode, btnPair, lblPairSub });
 
             // Paired Panel
-            pnlPaired = new Panel { Left = 16, Top = 112, Width = 412, Height = 100, BorderStyle = BorderStyle.FixedSingle, Visible = false };
+            pnlPaired = new Panel { Left = 16, Top = 132, Width = 412, Height = 100, BorderStyle = BorderStyle.FixedSingle, Visible = false };
             lblStudioInfo = new Label { Left = 10, Top = 12, Width = 260, Height = 48, Font = new Font("Segoe UI", 9F) };
             var btnUnbind = new Button { Text = "Unbind PC", Left = 280, Top = 30, Width = 118, Height = 30, BackColor = Color.FromArgb(239, 68, 68), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
             btnUnbind.Click += (s, e) => ExecuteUnbind();
@@ -83,13 +84,13 @@ namespace SnapPrint.Service
             pnlPaired.Controls.AddRange(new Control[] { lblStudioInfo, btnUnbind, lblBoundNote });
 
             // Printers List
-            var lblPrinters = new Label { Text = "Discovered Physical & Network Printers:", Left = 16, Top = 222, AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
-            lstPrinters = new ListBox { Left = 16, Top = 244, Width = 412, Height = 190, Font = new Font("Consolas", 8.5F) };
+            var lblPrinters = new Label { Text = "Discovered Physical & Network Printers:", Left = 16, Top = 242, AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
+            lstPrinters = new ListBox { Left = 16, Top = 264, Width = 412, Height = 186, Font = new Font("Consolas", 8.5F) };
 
             // Footer
-            var btnDash = new Button { Text = "Operator Dashboard", Left = 16, Top = 450, Width = 170, Height = 36, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
+            var btnDash = new Button { Text = "Operator Dashboard", Left = 16, Top = 466, Width = 170, Height = 36, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
             btnDash.Click += (s, e) => OpenDashboard();
-            var btnMin = new Button { Text = "Minimize to Tray", Left = 258, Top = 450, Width = 170, Height = 36, Font = new Font("Segoe UI", 9F) };
+            var btnMin = new Button { Text = "Minimize to Tray", Left = 258, Top = 466, Width = 170, Height = 36, Font = new Font("Segoe UI", 9F) };
             btnMin.Click += (s, e) => Hide();
 
             Controls.AddRange(new Control[] { header, lblStatus, pnlPairing, pnlPaired, lblPrinters, lstPrinters, btnDash, btnMin });
@@ -181,7 +182,13 @@ namespace SnapPrint.Service
 
         private void OpenDashboard()
         {
-            try { Process.Start(engine.Client.Config.ApiUrl); } catch { }
+            string targetUrl = "https://snap.palnadu.dev/operator";
+            string apiUrl = engine.Client.Config.ApiUrl;
+            if (!string.IsNullOrEmpty(apiUrl) && (apiUrl.Contains("localhost") || apiUrl.Contains("127.0.0.1")))
+            {
+                targetUrl = "http://localhost:3000/operator";
+            }
+            try { Process.Start(targetUrl); } catch { }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
