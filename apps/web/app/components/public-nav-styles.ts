@@ -7,6 +7,7 @@ export const publicNavStyles: Record<string, React.CSSProperties> = {
     position: 'sticky',
     top: 0,
     zIndex: 50,
+    paddingTop: 'env(safe-area-inset-top, 0px)',
   },
   headerInner: {
     maxWidth: '1180px',
@@ -112,6 +113,7 @@ export const publicNavStyles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     padding: '20px',
+    paddingTop: 'max(20px, calc(16px + env(safe-area-inset-top, 0px)))',
     overflowY: 'auto',
     zIndex: 1000,
   },

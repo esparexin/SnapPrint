@@ -87,6 +87,7 @@ export const adminLayoutStyles: Record<string, CSSProperties> = {
     top: 0,
     zIndex: 30,
     boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+    paddingTop: 'env(safe-area-inset-top, 0px)',
   },
   headerInner: {
     maxWidth: '1280px',

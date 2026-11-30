@@ -34,7 +34,7 @@ const comparisonRows = [
 
 export function WhyComparison() {
   return (
-    <section style={{ maxWidth: '960px', margin: '0 auto 48px' }}>
+    <section id="comparison" style={{ maxWidth: '960px', margin: '0 auto 48px' }}>
       <div
         style={{
           border: '1px solid #e2e8f0',
