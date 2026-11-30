@@ -144,7 +144,7 @@ export function buildTrayScript(url: string, desktopUrl?: string): string {
     '$exitItem.add_Click({ $notify.Visible = $false; [System.Windows.Forms.Application]::Exit() })',
     '$notify.ContextMenuStrip = $menu',
     `$notify.add_DoubleClick({ try { Start-Process "msedge" "${primaryArgs}" -ErrorAction Stop } catch { Start-Process "${primaryFallback}" } })`,
-    '[System.Windows.Forms.Application]::Run()'
+    'try { [System.Windows.Forms.Application]::Run() } catch { exit 1 }'
   );
 
   return items.join('\n');

@@ -36,7 +36,7 @@ export function extractNetworkHost(portName?: string): string | null {
   return null;
 }
 
-export function probeTcpPort(host: string, port: number, timeoutMs = 800): Promise<boolean> {
+export function probeTcpPort(host: string, port: number, timeoutMs = 2500): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = createConnection({ host, port, timeout: timeoutMs });
 
@@ -55,7 +55,7 @@ export function probeTcpPort(host: string, port: number, timeoutMs = 800): Promi
 export async function checkNetworkPrinterReachable(
   host: string,
   port = 9100,
-  timeoutMs = 800,
+  timeoutMs = 2500,
   isUnc = false
 ): Promise<boolean> {
   if (isUnc) {
@@ -68,7 +68,7 @@ export async function checkNetworkPrinterReachable(
   if (primary) return true;
 
   if (port === 9100) {
-    return probeTcpPort(host, 631, Math.min(timeoutMs, 600));
+    return probeTcpPort(host, 631, Math.min(timeoutMs, 1500));
   }
 
   return false;

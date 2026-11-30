@@ -73,7 +73,8 @@ export function buildWindowsPrinterValidationScript(printerName: string): string
     }
     if ($p.PortName -match 'usb') {
       $pnp = @(Get-PnpDevice -Class PrintQueue, USB -PresentOnly -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FriendlyName);
-      if ($pnp.Count -gt 0 -and -not ($pnp -contains $p.Name)) {
+      $hasUsbPrinter = [bool]($pnp | Where-Object { $_ -match 'USB Printing Support' -or $_ -match [regex]::Escape($p.Name) -or $_ -match [regex]::Escape($p.DriverName) });
+      if ($pnp.Count -gt 0 -and -not $hasUsbPrinter -and $p.WorkOffline) {
         throw 'PRINTER_OFFLINE: USB printer "${safePrinter}" is disconnected or powered off.';
       }
     }
