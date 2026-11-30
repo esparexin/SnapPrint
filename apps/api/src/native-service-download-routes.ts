@@ -9,6 +9,8 @@ export interface NativeServiceDownloadOptions {
 
 export const DEFAULT_SERVICE_VERSION = '0.1.7';
 export const DEFAULT_SERVICE_BINARY_NAME = 'SnapPrintService.exe' as const;
+export const DEFAULT_SERVICE_RELEASE_URL =
+  'https://github.com/esparexin/SnapPrint/releases/download/v0.1.7/SnapPrintService.exe';
 
 export async function nativeServiceDownloadRoutes(
   app: FastifyInstance,
@@ -19,9 +21,21 @@ export async function nativeServiceDownloadRoutes(
     if (process.env.PRINT_SERVICE_BINARY_PATH) return process.env.PRINT_SERVICE_BINARY_PATH;
 
     const candidates = [
+      join(process.cwd(), 'apps', 'print-service', 'bin', DEFAULT_SERVICE_BINARY_NAME),
       join(process.cwd(), 'apps', 'print-service', 'dist', DEFAULT_SERVICE_BINARY_NAME),
+      join(process.cwd(), '..', 'print-service', 'bin', DEFAULT_SERVICE_BINARY_NAME),
       join(process.cwd(), '..', 'print-service', 'dist', DEFAULT_SERVICE_BINARY_NAME),
+      join(import.meta.dirname, '..', '..', 'print-service', 'bin', DEFAULT_SERVICE_BINARY_NAME),
       join(import.meta.dirname, '..', '..', 'print-service', 'dist', DEFAULT_SERVICE_BINARY_NAME),
+      join(
+        import.meta.dirname,
+        '..',
+        '..',
+        '..',
+        'print-service',
+        'bin',
+        DEFAULT_SERVICE_BINARY_NAME
+      ),
       join(
         import.meta.dirname,
         '..',
@@ -89,11 +103,7 @@ export async function nativeServiceDownloadRoutes(
   const handleDownload = async (_request: FastifyRequest, reply: FastifyReply) => {
     const data = getServiceData();
     if (!data) {
-      return reply.status(404).send({
-        statusCode: 404,
-        code: 'SERVICE_BINARY_NOT_FOUND',
-        message: 'SnapPrint native Windows print service binary is not available on this server.',
-      });
+      return reply.redirect(DEFAULT_SERVICE_RELEASE_URL, 302);
     }
 
     return reply
