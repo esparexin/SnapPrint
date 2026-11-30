@@ -61,7 +61,9 @@ export function CustomPaperSizeSection({
     if (busyId) return;
     const current = localSizes.length > 0 ? localSizes : ['A4'];
     if (current.includes(sizeId) && current.length <= 1) return;
-    const next = current.includes(sizeId) ? current.filter((s) => s !== sizeId) : [...current, sizeId];
+    const next = current.includes(sizeId)
+      ? current.filter((s) => s !== sizeId)
+      : [...current, sizeId];
     setLocalSizes(next);
     setBusyId(sizeId);
     try {
