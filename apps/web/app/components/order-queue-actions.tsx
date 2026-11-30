@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { OrderRecord, OrderStatus } from '@snapprint/contracts';
 import { isOrderEligibleForPayment } from '@snapprint/domain';
 import { OrderCancelModal } from './order-cancel-modal';
+import { CancelIcon, CheckIcon, RetryIcon } from './order-queue-icons';
+import { getOrderQueueBtnStyle, orderQueueActionBtn } from './order-queue-styles';
 
 interface OrderQueueActionsProps {
   order: OrderRecord;
@@ -14,20 +16,6 @@ interface OrderQueueActionsProps {
   onRequestHandover?: (order: OrderRecord) => void;
   onRetryPrint?: (order: OrderRecord) => void;
 }
-
-const actionBtn = {
-  minHeight: '32px',
-  padding: '4px 10px',
-  color: '#fff',
-  border: 'none',
-  borderRadius: '4px',
-  fontSize: '12px',
-  fontWeight: 600,
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  whiteSpace: 'nowrap',
-} as const;
 
 export function OrderQueueActions({
   order,
@@ -42,22 +30,25 @@ export function OrderQueueActions({
   const handlePayment = onCollectPayment || onRecordPayment;
   const canCollect = isOrderEligibleForPayment(order) && Boolean(handlePayment);
 
-  const btnStyle = (bg: string, disabledBg: string) => ({
-    ...actionBtn,
-    backgroundColor: updating ? disabledBg : bg,
-    cursor: updating ? 'not-allowed' : 'pointer',
-    opacity: updating ? 0.75 : 1,
-  });
-
   return (
-    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+    <div
+      style={{
+        display: 'flex',
+        gap: '5px',
+        flexWrap: 'nowrap',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+      }}
+    >
       {canCollect && (
         <button
           type="button"
           onClick={() => handlePayment?.(order)}
           disabled={updating}
-          style={{ ...actionBtn, backgroundColor: '#16a34a' }}
+          title="Collect counter payment"
+          style={{ ...orderQueueActionBtn, backgroundColor: '#16a34a' }}
         >
+          <span style={{ fontWeight: 800, marginRight: '3px' }}>₹</span>
           Collect Payment
         </button>
       )}
@@ -67,7 +58,7 @@ export function OrderQueueActions({
           type="button"
           onClick={() => onStatusChange(order.orderId, 'processing')}
           disabled={updating}
-          style={btnStyle('#0284c7', '#0369a1')}
+          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
         >
           {updating ? 'Dispatching...' : 'Start Printing'}
         </button>
@@ -78,8 +69,9 @@ export function OrderQueueActions({
           type="button"
           onClick={() => onStatusChange(order.orderId, 'ready')}
           disabled={updating}
-          style={btnStyle('#d97706', '#b45309')}
+          style={getOrderQueueBtnStyle('#d97706', '#b45309', updating)}
         >
+          <CheckIcon size={12} style={{ marginRight: '3px' }} />
           {updating ? 'Updating...' : 'Mark Ready'}
         </button>
       )}
@@ -90,8 +82,9 @@ export function OrderQueueActions({
           onClick={() => onRetryPrint(order)}
           disabled={updating}
           title="Retry printing"
-          style={btnStyle('#0284c7', '#0369a1')}
+          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
         >
+          <RetryIcon size={11} style={{ marginRight: '3px' }} />
           Retry Print
         </button>
       )}
@@ -105,8 +98,9 @@ export function OrderQueueActions({
               : onStatusChange(order.orderId, 'completed')
           }
           disabled={updating}
-          style={btnStyle('#15803d', '#166534')}
+          style={getOrderQueueBtnStyle('#15803d', '#166534', updating)}
         >
+          <CheckIcon size={12} style={{ marginRight: '3px' }} />
           {updating ? 'Completing...' : 'Complete Order'}
         </button>
       )}
@@ -116,17 +110,18 @@ export function OrderQueueActions({
           type="button"
           onClick={() => setShowCancelModal(true)}
           disabled={updating}
+          title={`Cancel order ${order.orderNumber}`}
+          aria-label={`Cancel order ${order.orderNumber}`}
           style={{
-            ...actionBtn,
+            ...orderQueueActionBtn,
             backgroundColor: '#fff',
             color: '#b91c1c',
-            border: '1px solid #f87171',
-            fontSize: '12px',
-            padding: '8px 12px',
+            border: '1px solid #fca5a5',
             cursor: updating ? 'not-allowed' : 'pointer',
             opacity: updating ? 0.6 : 1,
           }}
         >
+          <CancelIcon size={11} style={{ marginRight: '3px' }} />
           Cancel
         </button>
       )}
@@ -134,10 +129,7 @@ export function OrderQueueActions({
       {showCancelModal && (
         <OrderCancelModal
           orderNumber={order.orderNumber}
-          onConfirm={() => {
-            setShowCancelModal(false);
-            onStatusChange(order.orderId, 'cancelled');
-          }}
+          onConfirm={() => (setShowCancelModal(false), onStatusChange(order.orderId, 'cancelled'))}
           onClose={() => setShowCancelModal(false)}
         />
       )}

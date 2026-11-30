@@ -1,0 +1,108 @@
+using System;
+using System.IO;
+using System.Threading;
+
+namespace SnapPrint.Service
+{
+    public class PrintEngine
+    {
+        private readonly FastifyClient client;
+        private Thread workerThread;
+        private volatile bool isRunning;
+
+        public FastifyClient Client { get { return client; } }
+        public bool IsRunning { get { return isRunning; } }
+
+        public PrintEngine(FastifyClient client)
+        {
+            this.client = client;
+        }
+
+        public void Start()
+        {
+            if (isRunning) return;
+            isRunning = true;
+            workerThread = new Thread(WorkerLoop) { IsBackground = true };
+            workerThread.Start();
+        }
+
+        public void Stop()
+        {
+            isRunning = false;
+        }
+
+        private void WorkerLoop()
+        {
+            int tick = 0;
+            while (isRunning)
+            {
+                try
+                {
+                    string token = client.GetDeviceToken();
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        if (tick % 10 == 0)
+                        {
+                            client.SendHeartbeat();
+                            var printers = Win32Spooler.GetDiscoveredPrinters();
+                            client.SyncPrinters(printers);
+                        }
+
+                        var jobs = client.FetchPendingJobs();
+                        foreach (var job in jobs)
+                        {
+                            ExecuteJob(job);
+                        }
+                    }
+                }
+                catch { }
+
+                tick++;
+                Thread.Sleep(3000);
+            }
+        }
+
+        private void ExecuteJob(PrintJobItem job)
+        {
+            string ext = Path.GetExtension(job.filename);
+            if (string.IsNullOrEmpty(ext)) ext = ".pdf";
+            string tempFile = Path.Combine(Path.GetTempPath(), string.Format("snapprint_{0}_{1}", job.jobId, Path.GetFileName(job.filename)));
+
+            try
+            {
+                client.UpdateJobStatus(job.jobId, "processing", 1, 1);
+                if (client.DownloadDocument(job.jobId, tempFile))
+                {
+                    bool isDuplex = string.Equals(job.sides, "double", StringComparison.OrdinalIgnoreCase);
+                    int copies = Math.Max(1, job.copies);
+
+                    if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                        ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                        ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Win32Spooler.PrintImageDocument(job.printerName, tempFile, copies, isDuplex);
+                    }
+                    else
+                    {
+                        byte[] bytes = File.ReadAllBytes(tempFile);
+                        Win32Spooler.SendRawBytesToPrinter(job.printerName, job.filename, bytes);
+                    }
+
+                    client.UpdateJobStatus(job.jobId, "completed", 1, 1);
+                }
+                else
+                {
+                    client.UpdateJobStatus(job.jobId, "failed", 0, 1, "Failed to download document from server.");
+                }
+            }
+            catch (Exception ex)
+            {
+                client.UpdateJobStatus(job.jobId, "failed", 0, 1, ex.Message);
+            }
+            finally
+            {
+                try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+            }
+        }
+    }
+}

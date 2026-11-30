@@ -3,7 +3,11 @@
 import React, { useState } from 'react';
 import { CustomPaperSizeSummary, OrderRecord, PublicPaymentSettings } from '@snapprint/contracts';
 import { CustomerPaymentCard } from './customer-payment-card';
-import { confirmationStyles as styles, formatItemSummary } from './order-confirmation-styles';
+import {
+  confirmationStyles as styles,
+  formatItemSummary,
+  getOrderStatusLabel,
+} from './order-confirmation-styles';
 import { CheckCircleIcon } from './storefront-icons';
 
 interface OrderConfirmationViewProps {
@@ -32,18 +36,7 @@ export function OrderConfirmationView({
   return (
     <div style={styles.card}>
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
-        <div
-          style={{
-            width: '44px',
-            height: '44px',
-            borderRadius: '50%',
-            backgroundColor: '#dcfce7',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#16a34a',
-          }}
-        >
+        <div style={styles.iconWrapper}>
           <CheckCircleIcon size={22} />
         </div>
       </div>
@@ -63,8 +56,13 @@ export function OrderConfirmationView({
           {order.orderNumber}
         </div>
         <div style={{ fontSize: '13px', color: '#166534', marginTop: '4px' }}>
-          Status: <strong>Submitted ({order.status})</strong>
+          Status: <strong>{getOrderStatusLabel(order.status)}</strong>
         </div>
+        {order.status === 'processing' && (
+          <div style={{ marginTop: '6px', fontSize: '12px', color: '#0369a1', fontWeight: 600 }}>
+            Active at physical print spooler...
+          </div>
+        )}
       </div>
 
       {/* Payment Action Card */}
@@ -109,18 +107,7 @@ export function OrderConfirmationView({
           ))}
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginTop: '12px',
-            paddingTop: '8px',
-            fontWeight: 800,
-            fontSize: '15px',
-            color: '#0f172a',
-          }}
-        >
+        <div style={styles.totalRow}>
           <span>Total Amount:</span>
           <span style={{ color: '#0284c7' }}>₹{(order.totalAmountMinor / 100).toFixed(2)}</span>
         </div>

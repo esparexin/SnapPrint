@@ -9,24 +9,28 @@ export function resolveDocumentPreviewStatus(
   if (isUnavailable) {
     return {
       title: 'Document preview is unavailable (file not found in storage)',
-      label: '🚫 No Preview',
+      label: 'No Preview',
+      iconType: 'eye_off' as const,
     };
   }
   if (isCancelled) {
     return {
       title: 'Document preview is unavailable for cancelled orders',
-      label: '🚫 Preview',
+      label: 'Preview',
+      iconType: 'eye_off' as const,
     };
   }
   if (isDeleted) {
     return {
       title: 'Document was permanently deleted',
-      label: '🔒 Deleted',
+      label: 'Deleted',
+      iconType: 'lock' as const,
     };
   }
   return {
     title: `Preview ${filename}`,
-    label: '📄 Preview',
+    label: 'Preview',
+    iconType: 'eye' as const,
   };
 }
 

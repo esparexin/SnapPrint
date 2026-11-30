@@ -2,8 +2,10 @@ import {
   CapabilityProvenance,
   DuplexSupport,
   PaperSize,
+  PrinterHardwareTelemetry,
   PrinterRole,
   PrinterStatus,
+  StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
 export { getApiBaseUrl };
@@ -29,7 +31,9 @@ export interface StudioPrinter {
   capabilityProvenance?: CapabilityProvenance;
   status: PrinterStatus;
   isDefaultOsPrinter?: boolean;
+  telemetry?: PrinterHardwareTelemetry;
   deviceId?: string;
+  printRates?: StudioPrintRatesContract;
   lastSeenAt: string;
 }
 
@@ -52,15 +56,20 @@ export interface AgentDevice {
   createdAt: string;
 }
 
-export const DEFAULT_AGENT_INSTALLER_NAME = 'SnapPrint-Print-Agent-v0.1.7.msi';
+export const DEFAULT_SERVICE_BINARY_NAME = 'SnapPrintService.exe';
+export const DEFAULT_AGENT_INSTALLER_NAME = DEFAULT_SERVICE_BINARY_NAME;
 export const DEFAULT_AGENT_RELEASE_URL =
-  'https://github.com/esparexin/SnapPrint/releases/download/v0.1.7/SnapPrint-Print-Agent-v0.1.7.msi';
+  'https://github.com/esparexin/SnapPrint/releases/download/v0.1.7/SnapPrintService.exe';
 
 export function getAgentDownloadUrl(): string {
   const b = getApiBaseUrl();
   return b.includes('onrender.com')
     ? DEFAULT_AGENT_RELEASE_URL
-    : `${b}/downloads/windows-agent/latest.msi`;
+    : `${b}/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`;
+}
+
+export function getServiceDownloadUrl(): string {
+  return getAgentDownloadUrl();
 }
 
 export class PrinterApiError extends Error {

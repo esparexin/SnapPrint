@@ -71,6 +71,7 @@ export async function syncDiscoveredPrinters(
         : (p.capabilityProvenance ?? 'unverified'),
       status: p.status,
       isDefaultOsPrinter: p.isDefaultOsPrinter,
+      telemetry: p.telemetry,
       deviceId: p.deviceId || deviceId || existing?.deviceId,
       lastSeenAt: now,
       updatedAt: now,

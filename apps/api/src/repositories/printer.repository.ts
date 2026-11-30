@@ -3,8 +3,10 @@ import {
   CapabilityProvenance,
   DuplexSupport,
   PaperSize,
+  PrinterHardwareTelemetry,
   PrinterRole,
   PrinterStatus,
+  StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import {
   AGENT_DEVICES_COLLECTION,
@@ -27,6 +29,8 @@ export interface StudioPrinterDocument {
   capabilityProvenance: CapabilityProvenance;
   status: PrinterStatus;
   isDefaultOsPrinter: boolean;
+  telemetry?: PrinterHardwareTelemetry;
+  printRates?: StudioPrintRatesContract;
   deviceId?: string;
   lastSeenAt: Date;
   createdAt: Date;
@@ -135,6 +139,16 @@ export async function deleteStudioPrinter(
   return false;
 }
 
+export async function findStudioPrinterById(
+  db: Db,
+  studioId: string,
+  printerId: string
+): Promise<StudioPrinterDocument | null> {
+  return db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .findOne({ studioId, id: printerId });
+}
+
 export async function confirmPrinterCapability(
   db: Db,
   studioId: string,
@@ -152,6 +166,68 @@ export async function confirmPrinterCapability(
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .updateOne({ studioId, id: printerId }, { $set: updateData });
   return res.matchedCount > 0;
+}
+
+export async function updateStudioPrinterConfiguration(
+  db: Db,
+  studioId: string,
+  printerId: string,
+  config: {
+    supportedPaperSizes?: PaperSize[];
+    supportedDuplexSizes?: PaperSize[];
+    printRates?: StudioPrintRatesContract;
+  }
+): Promise<StudioPrinterDocument | null> {
+  const printer = await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .findOne({ studioId, id: printerId });
+  if (!printer) return null;
+
+  const now = new Date();
+  const updateData: Partial<StudioPrinterDocument> = {
+    updatedAt: now,
+  };
+
+  if (config.supportedPaperSizes && config.supportedPaperSizes.length > 0) {
+    updateData.supportedPaperSizes = config.supportedPaperSizes;
+  }
+  if (config.supportedDuplexSizes !== undefined) {
+    updateData.supportedDuplexSizes = config.supportedDuplexSizes;
+  }
+  if (config.printRates !== undefined) {
+    const sanitizedRates: StudioPrintRatesContract = {};
+    for (const [size, rates] of Object.entries(config.printRates)) {
+      if (!rates) continue;
+      const rateEntry: Record<string, { singleSidedMinor: number; doubleSidedMinor: number }> = {
+        black_and_white: {
+          singleSidedMinor: rates.black_and_white?.singleSidedMinor ?? 200,
+          doubleSidedMinor:
+            printer.duplexSupport === 'supported'
+              ? (rates.black_and_white?.doubleSidedMinor ?? 300)
+              : (rates.black_and_white?.singleSidedMinor ?? 200) * 2,
+        },
+      };
+      if (printer.isColorSupported && rates.color) {
+        rateEntry.color = {
+          singleSidedMinor: rates.color.singleSidedMinor ?? 1000,
+          doubleSidedMinor:
+            printer.duplexSupport === 'supported'
+              ? (rates.color.doubleSidedMinor ?? 1800)
+              : (rates.color.singleSidedMinor ?? 1000) * 2,
+        };
+      }
+      sanitizedRates[size as PaperSize] = rateEntry;
+    }
+    updateData.printRates = sanitizedRates;
+  }
+
+  await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .updateOne({ studioId, id: printerId }, { $set: updateData });
+
+  return db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .findOne({ studioId, id: printerId });
 }
 
 export async function hasActivePrinterAssigned(db: Db, studioId: string): Promise<boolean> {

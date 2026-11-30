@@ -95,9 +95,9 @@ describe('Printer Client (apps/web)', () => {
     ).rejects.toThrow(PrinterApiError);
   });
 
-  it('getAgentDownloadUrl returns valid MSI download endpoint', () => {
+  it('getAgentDownloadUrl returns valid service download endpoint', () => {
     const url = getAgentDownloadUrl();
-    expect(url).toContain('/downloads/windows-agent/latest.msi');
+    expect(url).toContain('/downloads/windows-service/SnapPrintService.exe');
   });
 
   it('fetchStudioDevices issues GET /studios/:id/devices', async () => {

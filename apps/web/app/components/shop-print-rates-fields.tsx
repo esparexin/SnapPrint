@@ -14,6 +14,7 @@ export interface ShopPrintRatesFieldsProps {
   customSizes?: CustomPaperSize[];
   supportsColor?: boolean;
   supportsBlackAndWhite?: boolean;
+  supportsDuplex?: boolean;
   onChange: (rates: StudioPrintRatesContract) => void;
 }
 
@@ -25,6 +26,7 @@ export function ShopPrintRatesFields({
   customSizes,
   supportsColor = true,
   supportsBlackAndWhite = true,
+  supportsDuplex = true,
   onChange,
 }: ShopPrintRatesFieldsProps) {
   const configured: PaperSize[] = Object.keys(printRates).filter((k): k is PaperSize =>
@@ -64,7 +66,7 @@ export function ShopPrintRatesFields({
     <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px', marginTop: '8px' }}>
       <div style={{ marginBottom: '10px' }}>
         <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0f172a', display: 'block' }}>
-          🖨️ Paper Sizes &amp; Print Rates
+          Paper Sizes &amp; Print Rates
         </span>
         <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
           Configure rates for each supported paper size. Rates apply to live customer quotes.
@@ -122,6 +124,7 @@ export function ShopPrintRatesFields({
         colorRates={currentSizeRates.color}
         supportsColor={supportsColor}
         supportsBw={supportsBlackAndWhite}
+        supportsDuplex={supportsDuplex}
         onUpdateBwRate={(side, rs) => updateRate('black_and_white', side, rs)}
         onUpdateColorRate={(side, rs) => updateRate('color', side, rs)}
       />
@@ -133,6 +136,7 @@ export function ShopPrintRatesFields({
         colorRates={currentSizeRates.color}
         supportsColor={supportsColor}
         supportsBw={supportsBlackAndWhite}
+        supportsDuplex={supportsDuplex}
       />
     </div>
   );

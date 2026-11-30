@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CustomPaperSize, PrinterRole } from '@snapprint/contracts';
+import { resolveHardwareAlertLabel, resolveHardwareAlertSeverity } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { printerCardStyle, printerPill, ROLE_COLORS } from './operator-portal-styles';
 import { PrinterBadges } from './printer-badges';
@@ -49,6 +50,20 @@ export function PrinterRowItem({
           <strong style={{ fontSize: '0.875rem', color: '#0f172a' }}>{printer.name}</strong>
           {printer.isDefaultOsPrinter && (
             <span style={printerPill('#e0e7ff', '#3730a3')}>OS Default</span>
+          )}
+          {printer.telemetry?.hardwareAlert && printer.telemetry.hardwareAlert !== 'none' && (
+            <span
+              style={printerPill(
+                resolveHardwareAlertSeverity(printer.telemetry.hardwareAlert) === 'error'
+                  ? '#fee2e2'
+                  : '#fef3c7',
+                resolveHardwareAlertSeverity(printer.telemetry.hardwareAlert) === 'error'
+                  ? '#991b1b'
+                  : '#92400e'
+              )}
+            >
+              {resolveHardwareAlertLabel(printer.telemetry.hardwareAlert)}
+            </span>
           )}
         </div>
         <div style={{ fontSize: '0.75rem', color: '#64748b', margin: '4px 0 8px' }}>

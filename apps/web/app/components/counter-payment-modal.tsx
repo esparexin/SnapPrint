@@ -23,8 +23,7 @@ export function CounterPaymentModal({
   onClose,
   onPaymentSuccess,
 }: CounterPaymentModalProps) {
-  const paidMinor = order.paidAmountMinor ?? 0;
-  const remainingMinor = Math.max(0, order.totalAmountMinor - paidMinor);
+  const remainingMinor = Math.max(0, order.totalAmountMinor - (order.paidAmountMinor ?? 0));
   const formattedRemaining = (remainingMinor / 100).toFixed(2);
   const isCancelled = order.status === 'cancelled';
   const [method, setMethod] = useState<'counter_cash' | 'counter_upi'>('counter_cash');
@@ -34,10 +33,7 @@ export function CounterPaymentModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (isCancelled) {
-      setError('Cannot collect payment for a cancelled order.');
-      return;
-    }
+    if (isCancelled) return setError('Cannot collect payment for a cancelled order.');
     setSubmitting(true);
     try {
       const res = await recordOperatorCounterPayment(studioId, order.orderId, {
@@ -98,8 +94,9 @@ export function CounterPaymentModal({
           <div>
             <label style={styles.label}>Select Payment Received</label>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <label style={methodBtnStyle(method === 'counter_cash')}>
+              <label htmlFor="method-cash" style={methodBtnStyle(method === 'counter_cash')}>
                 <input
+                  id="method-cash"
                   type="radio"
                   name="method"
                   value="counter_cash"
@@ -107,10 +104,11 @@ export function CounterPaymentModal({
                   onChange={() => setMethod('counter_cash')}
                   style={{ display: 'none' }}
                 />
-                💵 Cash (నగదు)
+                Cash (నగదు)
               </label>
-              <label style={methodBtnStyle(method === 'counter_upi')}>
+              <label htmlFor="method-upi" style={methodBtnStyle(method === 'counter_upi')}>
                 <input
+                  id="method-upi"
                   type="radio"
                   name="method"
                   value="counter_upi"
@@ -118,7 +116,7 @@ export function CounterPaymentModal({
                   onChange={() => setMethod('counter_upi')}
                   style={{ display: 'none' }}
                 />
-                📱 Shop UPI QR
+                Shop UPI QR
               </label>
             </div>
           </div>

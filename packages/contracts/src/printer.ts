@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { StudioIdSchema } from './tenant.js';
+import { StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
 import { PaperSizeSchema } from './document-print.js';
 
 export const PrinterIdSchema = z
@@ -32,6 +32,36 @@ export const CapabilityProvenanceSchema = z.enum([
 ]);
 export type CapabilityProvenance = z.infer<typeof CapabilityProvenanceSchema>;
 
+export const HardwareAlertCodeSchema = z.enum([
+  'none',
+  'paper_jam',
+  'paper_out',
+  'door_open',
+  'toner_low',
+  'no_toner',
+  'usb_unplugged',
+  'network_unreachable',
+  'spooler_stopped',
+  'user_intervention',
+]);
+export type HardwareAlertCode = z.infer<typeof HardwareAlertCodeSchema>;
+
+export const PrinterHardwareTelemetrySchema = z.object({
+  hardwareAlert: HardwareAlertCodeSchema.default('none'),
+  displayMessage: z.string().max(200).optional(),
+  pendingQueueCount: z.number().int().nonnegative().default(0),
+  isUsbConnected: z.boolean().optional(),
+  activeJobProgress: z
+    .object({
+      jobId: z.string().min(3).max(64),
+      totalPages: z.number().int().positive(),
+      pagesPrinted: z.number().int().nonnegative(),
+      percent: z.number().min(0).max(100),
+    })
+    .optional(),
+});
+export type PrinterHardwareTelemetry = z.infer<typeof PrinterHardwareTelemetrySchema>;
+
 export const DiscoveredPrinterSchema = z.object({
   printerId: PrinterIdSchema,
   deviceId: z.string().trim().min(3).max(64).optional(),
@@ -45,6 +75,8 @@ export const DiscoveredPrinterSchema = z.object({
   capabilityProvenance: CapabilityProvenanceSchema.default('unverified'),
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
+  telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
 });
 export type DiscoveredPrinter = z.infer<typeof DiscoveredPrinterSchema>;
@@ -64,6 +96,8 @@ export const AssignedStudioPrinterSchema = z.object({
   capabilityProvenance: CapabilityProvenanceSchema.default('unverified'),
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
+  telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -136,6 +170,8 @@ export const PrintJobRecordSchema = z.object({
   status: PrintJobStatusSchema.default('pending'),
   claimedByDeviceId: z.string().optional(),
   leaseExpiresAt: z.string().datetime().optional(),
+  pagesPrinted: z.number().int().nonnegative().optional(),
+  totalPages: z.number().int().positive().optional(),
   errorMessage: z.string().optional(),
   createdAt: z.string().datetime(),
   completedAt: z.string().datetime().optional(),
@@ -149,6 +185,8 @@ export type AgentPendingJobsResponse = z.infer<typeof AgentPendingJobsResponseSc
 
 export const AgentJobStatusUpdateRequestSchema = z.object({
   status: PrintJobStatusSchema,
+  pagesPrinted: z.number().int().nonnegative().optional(),
+  totalPages: z.number().int().positive().optional(),
   errorMessage: z.string().max(500).optional(),
 });
 export type AgentJobStatusUpdateRequest = z.infer<typeof AgentJobStatusUpdateRequestSchema>;
@@ -186,3 +224,12 @@ export const OrderPrintRetryResponseSchema = z.object({
   message: z.string(),
 });
 export type OrderPrintRetryResponse = z.infer<typeof OrderPrintRetryResponseSchema>;
+
+export const UpdatePrinterConfigurationRequestSchema = z.object({
+  supportedPaperSizes: z.array(PaperSizeSchema).min(1).optional(),
+  supportedDuplexSizes: z.array(PaperSizeSchema).optional(),
+  printRates: StudioPrintRatesSchema.optional(),
+});
+export type UpdatePrinterConfigurationRequest = z.infer<
+  typeof UpdatePrinterConfigurationRequestSchema
+>;

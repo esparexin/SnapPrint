@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   confirmPrinterCapability,
   createCustomPaperSize,
+  deleteAgentDevice,
   deleteCustomPaperSize,
   fetchStudioPaperSizes,
   unbindAgentDevice,
+  updatePrinterConfiguration,
 } from './printer-capability-client.js';
 
 describe('Printer Capability Client (apps/web)', () => {
@@ -124,5 +126,62 @@ describe('Printer Capability Client (apps/web)', () => {
       mockFetch as unknown as typeof fetch
     );
     expect(deleted.success).toBe(true);
+  });
+
+  it('deleteAgentDevice sends DELETE request to devices endpoint', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, deviceId: 'dev_old_pc' }),
+    });
+
+    const res = await deleteAgentDevice(
+      studioId,
+      'dev_old_pc',
+      mockFetch as unknown as typeof fetch
+    );
+    expect(res.success).toBe(true);
+    expect(res.deviceId).toBe('dev_old_pc');
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/studios/std_test_client/devices/dev_old_pc'),
+      expect.objectContaining({ method: 'DELETE' })
+    );
+  });
+
+  it('updatePrinterConfiguration sends PATCH request to printer configuration endpoint', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        printer: {
+          id: 'prn_1',
+          name: 'HP LaserJet',
+          supportedPaperSizes: ['A4', 'legal'],
+        },
+      }),
+    });
+
+    const res = await updatePrinterConfiguration(
+      studioId,
+      'prn_1',
+      {
+        supportedPaperSizes: ['A4', 'legal'],
+        printRates: {
+          A4: {
+            black_and_white: { singleSidedMinor: 250, doubleSidedMinor: 400 },
+          },
+        },
+      },
+      mockFetch as unknown as typeof fetch
+    );
+
+    expect(res.success).toBe(true);
+    expect(res.printer.supportedPaperSizes).toEqual(['A4', 'legal']);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/studios/std_test_client/printers/prn_1/configuration'),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: expect.stringContaining('"supportedPaperSizes":["A4","legal"]'),
+      })
+    );
   });
 });

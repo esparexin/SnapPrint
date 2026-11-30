@@ -12,6 +12,7 @@ import {
   rowStyle,
 } from './order-document-preview-label';
 import { OrderDocumentPurgeModal } from './order-document-purge-modal';
+import { EyeIcon, EyeOffIcon, LockIcon, TrashIcon } from './order-queue-icons';
 
 interface OrderQueueDocumentRowProps {
   order: OrderRecord;
@@ -35,12 +36,11 @@ export function OrderQueueDocumentRow({
   const isCompleted = order.status === 'completed';
   const isPreviewAvailable = !isDeleted && !isCancelled && !isUnavailable;
 
-  const { title: previewBtnTitle, label: previewBtnText } = resolveDocumentPreviewStatus(
-    isUnavailable,
-    isCancelled,
-    isDeleted,
-    item.filename
-  );
+  const {
+    title: previewBtnTitle,
+    label: previewBtnText,
+    iconType,
+  } = resolveDocumentPreviewStatus(isUnavailable, isCancelled, isDeleted, item.filename);
 
   const handlePurge = async () => {
     setPurging(true);
@@ -56,26 +56,36 @@ export function OrderQueueDocumentRow({
     <div style={rowStyle}>
       <span style={{ display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
         <span style={nameWrapStyle} title={item.filename}>
-          <strong>{item.filename}</strong>
+          <span style={{ fontWeight: 500, color: '#0f172a' }}>{item.filename}</span>
         </span>
-        <span style={{ color: '#475569' }}>
+        <span style={{ color: '#64748b', fontSize: '11px' }}>
           — {resolveFormatLabel(item.paperSize)}, {item.colorMode === 'color' ? 'Color' : 'B&W'},{' '}
           {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'}, {item.sheetsCount} sh ×{' '}
           {item.copies}
         </span>
-        {isDeleted && <span style={deletedBadgeStyle}>🔒 DELETED</span>}
+        {isDeleted && (
+          <span style={deletedBadgeStyle}>
+            <LockIcon size={10} style={{ marginRight: '3px' }} /> DELETED
+          </span>
+        )}
       </span>
 
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-        <span style={{ fontWeight: 600 }}>₹{(item.subtotalMinor / 100).toFixed(2)}</span>
+        <span style={{ fontWeight: 500, fontSize: '11px' }}>
+          ₹{(item.subtotalMinor / 100).toFixed(2)}
+        </span>
         <button
           type="button"
           onClick={() => isPreviewAvailable && onPreview(order, item)}
           disabled={!isPreviewAvailable}
           title={previewBtnTitle}
+          aria-label={previewBtnTitle}
           style={getPreviewStyle(isPreviewAvailable)}
         >
-          {previewBtnText}
+          {iconType === 'eye' && <EyeIcon size={12} style={{ marginRight: '4px' }} />}
+          {iconType === 'eye_off' && <EyeOffIcon size={12} style={{ marginRight: '4px' }} />}
+          {iconType === 'lock' && <LockIcon size={11} style={{ marginRight: '4px' }} />}
+          <span>{previewBtnText}</span>
         </button>
         {isCompleted && !isDeleted && onDeleteDocument && (
           <button
@@ -83,8 +93,10 @@ export function OrderQueueDocumentRow({
             onClick={() => setShowPurgeModal(true)}
             style={purgeBtnStyle}
             title="Purge document binary from storage"
+            aria-label="Purge document binary from storage"
           >
-            🗑️ Purge
+            <TrashIcon size={11} style={{ marginRight: '4px' }} />
+            Purge
           </button>
         )}
       </span>

@@ -1,0 +1,11 @@
+{
+  "name": "@snapprint/print-service",
+  "private": true,
+  "description": "SnapPrint Native C# (.NET) Windows Print Service & Spooler Daemon",
+  "version": "0.1.7",
+  "type": "module",
+  "scripts": {
+    "build": "tsx build.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

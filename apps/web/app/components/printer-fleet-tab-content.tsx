@@ -23,6 +23,7 @@ interface PrinterFleetTabContentProps {
   onUnbindDevice: (device: AgentDevice) => void;
   onRefreshSizes: () => void;
   onDeletePrinter?: (printerId: string) => void;
+  onDeleteDevice?: (deviceId: string) => void;
 }
 
 const tabBtn = (active: boolean): React.CSSProperties => ({
@@ -53,6 +54,7 @@ export function PrinterFleetTabContent({
   onUnbindDevice,
   onRefreshSizes,
   onDeletePrinter,
+  onDeleteDevice,
 }: PrinterFleetTabContentProps) {
   const [tab, setTab] = useState<'printers' | 'workstations' | 'sizes'>(initialTab);
 
@@ -106,6 +108,7 @@ export function PrinterFleetTabContent({
           loading={loading}
           onUnbindDevice={onUnbindDevice}
           onPairAgent={onPairAgent}
+          onDeleteDevice={onDeleteDevice}
         />
       )}
 

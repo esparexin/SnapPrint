@@ -43,7 +43,7 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       })
     );
     expect(modalHeaderHtml).toContain('Sign Out');
-    expect(modalHeaderHtml).toContain('/downloads/windows-agent/latest.msi');
+    expect(modalHeaderHtml).toContain('/downloads/windows-service/SnapPrintService.exe');
     expect(modalHeaderHtml).toContain(`download="${DEFAULT_AGENT_INSTALLER_NAME}"`);
     expect(modalHeaderHtml).toContain('📥');
     expect(modalHeaderHtml).toContain('Download');

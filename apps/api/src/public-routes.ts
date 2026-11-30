@@ -23,6 +23,7 @@ import { getStudioSubscription } from './repositories/subscription.repository.js
 import {
   getStudioActivePrintersAndCapabilities,
   hasOnlineAgentDevice,
+  resolveEffectiveStorefrontRates,
 } from './repositories/printer.repository.js';
 import { signSessionToken } from './session-token.js';
 
@@ -107,7 +108,10 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
       contactPhone: studio.settings.contactPhone,
       contactEmail: studio.settings.contactEmail,
       isAcceptingOrders: avail.allowed,
-      printRates: studio.settings.printRates,
+      printRates: resolveEffectiveStorefrontRates(
+        studio.settings.printRates,
+        printerData.activePrinters
+      ),
       capabilities,
       payment: doc.payment
         ? {

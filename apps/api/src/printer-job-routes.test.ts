@@ -215,12 +215,21 @@ describe('Printer Job Routes (apps/api)', () => {
     expect(docRes.headers['content-type']).toBe('application/pdf');
     expect(docRes.body).toBe(fakePdfBytes.toString());
 
+    // 8.5. Agent reports live streaming progress
+    const progressRes = await app.inject({
+      method: 'POST',
+      url: `/agent/jobs/${jobs[0].jobId}/status`,
+      headers: { 'x-device-token': deviceToken },
+      payload: { status: 'processing', pagesPrinted: 1, totalPages: 2 },
+    });
+    expect(progressRes.statusCode).toBe(200);
+
     // 9. Agent reports job status as completed
     const statusRes = await app.inject({
       method: 'POST',
       url: `/agent/jobs/${jobs[0].jobId}/status`,
       headers: { 'x-device-token': deviceToken },
-      payload: { status: 'completed' },
+      payload: { status: 'completed', pagesPrinted: 2, totalPages: 2 },
     });
     expect(statusRes.statusCode).toBe(200);
     expect(statusRes.json().status).toBe('completed');

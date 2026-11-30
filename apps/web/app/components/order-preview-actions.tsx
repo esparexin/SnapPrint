@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { OrderDocumentPurgeModal } from './order-document-purge-modal';
+import { TrashIcon } from './order-queue-icons';
 
 interface OrderPreviewActionsProps {
   isCompleted: boolean;
@@ -73,9 +74,12 @@ export function OrderPreviewActions({
               fontSize: '13px',
               fontWeight: 600,
               cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
             }}
           >
-            🗑️ Purge Document
+            <TrashIcon size={13} style={{ marginRight: '6px' }} />
+            Purge Document
           </button>
         )}
       </div>
@@ -99,7 +103,7 @@ export function OrderPreviewActions({
               alignItems: 'center',
             }}
           >
-            ⬇️ Download File
+            Download File
           </a>
         )}
         <button

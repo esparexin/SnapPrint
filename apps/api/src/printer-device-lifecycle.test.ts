@@ -193,4 +193,32 @@ describe('Printer Device Lifecycle & Fleet Management (apps/api)', () => {
     });
     expect(jobsRes.statusCode).toBe(401);
   });
+
+  it('deletes device from studio and returns 404 for subsequent operations', async () => {
+    const { ctx, studioId, cookies } = await seedStudioOwner();
+    const pairRes = await ctx.app.inject({
+      method: 'POST',
+      url: `/studios/${studioId}/agent/pairing-keys`,
+      cookies,
+    });
+    const { code } = pairRes.json();
+
+    const enrollRes = await enroll(ctx, code, 'WIN-POS-TO-DELETE');
+    const { deviceId } = enrollRes.json();
+
+    const delRes = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/studios/${studioId}/devices/${deviceId}`,
+      cookies,
+    });
+    expect(delRes.statusCode).toBe(200);
+    expect(delRes.json().success).toBe(true);
+
+    const delAgain = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/studios/${studioId}/devices/${deviceId}`,
+      cookies,
+    });
+    expect(delAgain.statusCode).toBe(404);
+  });
 });
