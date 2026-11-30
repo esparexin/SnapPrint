@@ -75,7 +75,7 @@ namespace SnapPrint.Service
 
             // Paired Panel
             pnlPaired = new Panel { Left = 16, Top = 130, Width = 412, Height = 74, BorderStyle = BorderStyle.FixedSingle, Visible = false };
-            lblStudioInfo = new Label { Left = 10, Top = 12, Width = 260, Height = 48, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
+            lblStudioInfo = new Label { Left = 14, Top = 22, Width = 250, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
             var btnUnbind = new Button { Text = "Unbind PC", Left = 280, Top = 20, Width = 118, Height = 32, BackColor = Color.FromArgb(239, 68, 68), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
             btnUnbind.Click += (s, e) => ExecuteUnbind();
             pnlPaired.Controls.AddRange(new Control[] { lblStudioInfo, btnUnbind });
@@ -111,7 +111,7 @@ namespace SnapPrint.Service
                 lblStatus.Text = "Status: Online";
                 lblStatus.ForeColor = Color.FromArgb(21, 128, 61);
                 lblStatus.BackColor = Color.FromArgb(220, 252, 231);
-                lblStudioInfo.Text = string.Format("Studio: {0}\nDevice: {1}", engine.Client.Config.StudioName ?? engine.Client.Config.StudioId, engine.Client.Config.DeviceId);
+                lblStudioInfo.Text = string.Format("Studio: {0}", engine.Client.Config.StudioName ?? engine.Client.Config.StudioId);
                 pnlPairing.Visible = false;
                 pnlPaired.Visible = true;
             }
