@@ -58,7 +58,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         db,
         studio.id,
         session.sessionId,
-        bodyResult.data.items
+        bodyResult.data.items,
+        studio.settings.printRates
       );
       if (admission.error) {
         return sendError(
@@ -73,7 +74,7 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
       try {
         const quote = calculateOrderQuote({
           items: itemsWithMeta,
-          rates: studio.settings.printRates as PricingMatrix | undefined,
+          rates: (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined,
         });
         return reply.status(200).send(QuoteResponseSchema.parse(quote));
       } catch (err) {
@@ -122,7 +123,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         db,
         studio.id,
         session.sessionId,
-        bodyResult.data.items
+        bodyResult.data.items,
+        studio.settings.printRates
       );
       if (admission.error) {
         return sendError(
@@ -136,7 +138,7 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
 
       const quote = calculateOrderQuote({
         items: itemsWithMeta,
-        rates: studio.settings.printRates as PricingMatrix | undefined,
+        rates: (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined,
       });
       const nowIso = new Date().toISOString();
       const orderId = 'ord_' + randomUUID();

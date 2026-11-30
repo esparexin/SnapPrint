@@ -5,6 +5,7 @@ import {
   PrinterHardwareTelemetry,
   PrinterRole,
   PrinterStatus,
+  StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
 export { getApiBaseUrl };
@@ -32,6 +33,7 @@ export interface StudioPrinter {
   isDefaultOsPrinter?: boolean;
   telemetry?: PrinterHardwareTelemetry;
   deviceId?: string;
+  printRates?: StudioPrintRatesContract;
   lastSeenAt: string;
 }
 

@@ -3,8 +3,14 @@ import {
   CreateCustomPaperSizeRequest,
   CustomPaperSize,
   StandardPaperSizeDefinition,
+  UpdatePrinterConfigurationRequest,
 } from '@snapprint/contracts';
-import { clearFleetStatusCache, getApiBaseUrl, PrinterApiError } from './printer-client.js';
+import {
+  clearFleetStatusCache,
+  getApiBaseUrl,
+  PrinterApiError,
+  StudioPrinter,
+} from './printer-client.js';
 
 export interface StudioPaperSizesResponse {
   standard: StandardPaperSizeDefinition[];
@@ -137,6 +143,31 @@ export async function createCustomPaperSize(
   return data;
 }
 
+export async function toggleCustomPaperSize(
+  studioId: string,
+  id: string,
+  isEnabled: boolean,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ success: boolean; id: string; isEnabled: boolean }> {
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(id)}/toggle`;
+  const res = await fetchImpl(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ isEnabled }),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new PrinterApiError(
+      data?.message || 'Failed to toggle custom paper size',
+      res.status,
+      data?.code
+    );
+  }
+  return data;
+}
+
 export async function deleteCustomPaperSize(
   studioId: string,
   id: string,
@@ -156,5 +187,31 @@ export async function deleteCustomPaperSize(
       data?.code
     );
   }
+  return data;
+}
+
+export async function updatePrinterConfiguration(
+  studioId: string,
+  printerId: string,
+  payload: UpdatePrinterConfigurationRequest,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ success: boolean; printer: StudioPrinter }> {
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/configuration`;
+  const res = await fetchImpl(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new PrinterApiError(
+      data?.message || 'Failed to update printer configuration',
+      res.status,
+      data?.code
+    );
+  }
+  clearFleetStatusCache();
   return data;
 }

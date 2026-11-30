@@ -6,6 +6,7 @@ import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { registerPrinterAgentRoutes } from './printer-agent-routes.js';
 import { registerPrinterCapabilityRoutes } from './printer-capability-routes.js';
+import { registerPrinterConfigRoutes } from './printer-config-routes.js';
 import { registerPrinterDeviceRoutes } from './printer-device-routes.js';
 import { registerPrinterJobRoutes } from './printer-job-routes.js';
 import { requeuePrintJob } from './repositories/print-job-claim.repository.js';
@@ -92,6 +93,7 @@ export async function printerRoutes(
           isDefaultOsPrinter: p.isDefaultOsPrinter,
           deviceId: p.deviceId,
           lastSeenAt: p.lastSeenAt.toISOString(),
+          printRates: p.printRates,
         })),
       });
     }
@@ -178,5 +180,6 @@ export async function printerRoutes(
   await registerPrinterDeviceRoutes(app, opts);
   await registerPrinterAgentRoutes(app, opts);
   await registerPrinterCapabilityRoutes(app, opts);
+  await registerPrinterConfigRoutes(app, opts);
   await registerPrinterJobRoutes(app, opts);
 }

@@ -1,5 +1,9 @@
 import { Db } from 'mongodb';
-import { PaperSize, StudioPublicCapabilities } from '@snapprint/contracts';
+import {
+  PaperSize,
+  StudioPrintRatesContract,
+  StudioPublicCapabilities,
+} from '@snapprint/contracts';
 import { resolveItemsWithMeta } from './photo-asset.repository.js';
 import {
   PRINTERS_COLLECTION,
@@ -177,10 +181,12 @@ export async function prepareOrderAdmission<
   db: Db,
   studioId: string,
   sessionId: string,
-  items: readonly T[]
+  items: readonly T[],
+  studioRates?: StudioPrintRatesContract
 ): Promise<{
   error?: { status: number; code: string; message: string };
   items?: Array<{ config: T; filename: string; documentPageCount: number }>;
+  rates?: StudioPrintRatesContract;
 }> {
   const duplexCheck = await validateOrderDuplexFeasibility(db, studioId, items);
   if (!duplexCheck.allowed) {
@@ -192,9 +198,36 @@ export async function prepareOrderAdmission<
       },
     };
   }
-  const itemsWithMeta = await resolveItemsWithMeta(db, studioId, sessionId, items);
+  const [itemsWithMeta, printerData] = await Promise.all([
+    resolveItemsWithMeta(db, studioId, sessionId, items),
+    getStudioActivePrintersAndCapabilities(db, studioId),
+  ]);
   if (!itemsWithMeta) {
     return { error: { status: 404, code: 'ASSET_NOT_FOUND', message: 'Asset not found.' } };
   }
-  return { items: itemsWithMeta };
+  return {
+    items: itemsWithMeta,
+    rates: resolveEffectiveStorefrontRates(studioRates, printerData.activePrinters),
+  };
+}
+
+export function resolveEffectiveStorefrontRates(
+  studioRates?: StudioPrintRatesContract,
+  activePrinters?: StudioPrinterDocument[]
+): StudioPrintRatesContract {
+  const effective: StudioPrintRatesContract = { ...(studioRates || {}) };
+  if (!activePrinters || activePrinters.length === 0) return effective;
+
+  for (const printer of activePrinters) {
+    if (!printer.printRates) continue;
+    for (const [size, modes] of Object.entries(printer.printRates)) {
+      if (!modes) continue;
+      effective[size] = {
+        ...(effective[size] || {}),
+        black_and_white: modes.black_and_white ?? effective[size]?.black_and_white,
+        ...(printer.isColorSupported && modes.color ? { color: modes.color } : {}),
+      };
+    }
+  }
+  return effective;
 }

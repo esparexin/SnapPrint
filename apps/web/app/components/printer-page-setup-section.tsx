@@ -1,13 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CustomPaperSize, PaperSize, Studio, StudioPrintRatesContract } from '@snapprint/contracts';
-import { DEFAULT_DOCUMENT_PRINT_RATES } from '@snapprint/domain';
+import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
-import { WorkspaceApiError, updateStudioSettings } from '../../src/workspace-client';
-import { useAutoDismiss } from '../hooks/use-auto-dismiss';
-import { getNoticeBoxStyle } from './operator-portal-styles';
-import { ShopPrintRatesFields } from './shop-print-rates-fields';
+import { PrinterConfigEditor } from './printer-config-editor';
+import { getPrinterTabStyle } from './printer-config-styles';
+import { StudioDefaultRatesSection } from './studio-default-rates-section';
 
 interface PrinterPageSetupSectionProps {
   studioId: string;
@@ -15,25 +13,7 @@ interface PrinterPageSetupSectionProps {
   studio: Studio;
   customSizes?: CustomPaperSize[];
   enabledSizes?: string[];
-}
-
-function deriveSupportedSizes(printers: StudioPrinter[], enabledSizes?: string[]): PaperSize[] {
-  const seen = new Set<PaperSize>();
-  for (const p of printers) {
-    for (const size of p.supportedPaperSizes) {
-      if (!enabledSizes || enabledSizes.includes(size)) {
-        seen.add(size);
-      }
-    }
-  }
-  return seen.size > 0 ? Array.from(seen) : ['A4'];
-}
-
-function deriveCapabilities(printers: StudioPrinter[]) {
-  return {
-    supportsColor: printers.some((p) => p.isColorSupported),
-    supportsBlackAndWhite: true,
-  };
+  onRefresh?: () => void;
 }
 
 export function PrinterPageSetupSection({
@@ -42,79 +22,89 @@ export function PrinterPageSetupSection({
   studio,
   customSizes,
   enabledSizes,
+  onRefresh,
 }: PrinterPageSetupSectionProps) {
-  const supportedSizes = deriveSupportedSizes(printers, enabledSizes);
-  const { supportsColor, supportsBlackAndWhite } = deriveCapabilities(printers);
-  const initialRates: StudioPrintRatesContract =
-    studio.settings?.printRates || DEFAULT_DOCUMENT_PRINT_RATES;
-  const [printRates, setPrintRates] = useState<StudioPrintRatesContract>(initialRates);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
+  const [selectedPrinterId, setSelectedPrinterId] = useState<string>(printers[0]?.id || '');
 
-  useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
+  if (printers.length === 0) {
+    return (
+      <StudioDefaultRatesSection
+        studioId={studioId}
+        studio={studio}
+        customSizes={customSizes}
+        enabledSizes={enabledSizes}
+        onSaved={onRefresh}
+      />
+    );
+  }
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setNotice(null);
-    try {
-      await updateStudioSettings(studioId, { printRates });
-      setNotice({ kind: 'saved', text: '✓ Print rates saved.' });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof WorkspaceApiError ? err.message : 'Failed to save print rates.',
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const activePrinter = printers.find((p) => p.id === selectedPrinterId) || printers[0];
 
   return (
-    <div
-      style={{
-        borderTop: '2px solid #e2e8f0',
-        paddingTop: '20px',
-        marginTop: '8px',
-      }}
-    >
-      {notice && (
-        <div
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          style={{ ...getNoticeBoxStyle(notice.kind), marginBottom: '12px' }}
-        >
-          {notice.text}
-        </div>
-      )}
-      <form onSubmit={handleSave}>
-        <ShopPrintRatesFields
-          printRates={printRates}
-          supportedPaperSizes={supportedSizes}
-          customSizes={customSizes}
-          supportsColor={supportsColor}
-          supportsBlackAndWhite={supportsBlackAndWhite}
-          onChange={setPrintRates}
-        />
-        <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              padding: '8px 20px',
-              minHeight: '44px',
-              backgroundColor: saving ? '#9ca3af' : '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              cursor: saving ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {saving ? 'Saving...' : 'Save Print Rates'}
-          </button>
-        </div>
-      </form>
+    <div style={{ borderTop: '2px solid #e2e8f0', paddingTop: '16px', marginTop: '12px' }}>
+      <div style={{ marginBottom: '12px' }}>
+        <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+          Printer Configuration &amp; Pricing
+        </h4>
+        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+          Select a printer to independently configure its supported paper sizes, print modes, and
+          pricing.
+        </span>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Studio Printers"
+        style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}
+      >
+        {printers.map((p) => {
+          const isSelected = p.id === activePrinter.id;
+          const roleLabel =
+            p.role === 'active_color' ? 'Color' : p.role === 'active_bw' ? 'B&W' : 'Standby';
+
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setSelectedPrinterId(p.id)}
+              style={getPrinterTabStyle(isSelected)}
+            >
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: p.status === 'online' ? '#10b981' : '#94a3b8',
+                  display: 'inline-block',
+                }}
+              />
+              <span>{p.name}</span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  padding: '1px 5px',
+                  borderRadius: '3px',
+                  backgroundColor: isSelected ? 'rgba(255,255,255,0.25)' : '#e2e8f0',
+                  color: isSelected ? '#ffffff' : '#475569',
+                }}
+              >
+                {roleLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <PrinterConfigEditor
+        key={activePrinter.id}
+        studioId={studioId}
+        printer={activePrinter}
+        customSizes={customSizes}
+        studioRates={studio.settings?.printRates}
+        onConfigSaved={onRefresh}
+      />
     </div>
   );
 }

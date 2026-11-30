@@ -84,13 +84,14 @@ export function PrinterPageSetupView({
           onDeletePrinter={handleDeletePrinter}
           onDeleteDevice={handleDeleteDevice}
         />
-        {!loading && printers.length > 0 && studio && (
+        {!loading && studio && (
           <PrinterPageSetupSection
             studioId={studioId}
             printers={printers}
             studio={studio}
             customSizes={customSizes}
             enabledSizes={enabledSizes}
+            onRefresh={loadAll}
           />
         )}
       </div>

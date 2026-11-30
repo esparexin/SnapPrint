@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { StudioIdSchema } from './tenant.js';
+import { StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
 import { PaperSizeSchema } from './document-print.js';
 
 export const PrinterIdSchema = z
@@ -76,6 +76,7 @@ export const DiscoveredPrinterSchema = z.object({
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
 });
 export type DiscoveredPrinter = z.infer<typeof DiscoveredPrinterSchema>;
@@ -96,6 +97,7 @@ export const AssignedStudioPrinterSchema = z.object({
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -222,3 +224,12 @@ export const OrderPrintRetryResponseSchema = z.object({
   message: z.string(),
 });
 export type OrderPrintRetryResponse = z.infer<typeof OrderPrintRetryResponseSchema>;
+
+export const UpdatePrinterConfigurationRequestSchema = z.object({
+  supportedPaperSizes: z.array(PaperSizeSchema).min(1).optional(),
+  supportedDuplexSizes: z.array(PaperSizeSchema).optional(),
+  printRates: StudioPrintRatesSchema.optional(),
+});
+export type UpdatePrinterConfigurationRequest = z.infer<
+  typeof UpdatePrinterConfigurationRequestSchema
+>;

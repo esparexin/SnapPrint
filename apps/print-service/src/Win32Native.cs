@@ -14,6 +14,8 @@ namespace SnapPrint.Service
         public int PendingQueueCount { get; set; }
         public bool IsUsbConnected { get; set; }
         public bool IsColorSupported { get; set; }
+        public bool CanDuplex { get; set; }
+        public System.Collections.Generic.List<string> SupportedPaperSizes { get; set; }
         public bool IsDefault { get; set; }
         public string ConnectionType { get; set; }
     }

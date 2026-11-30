@@ -105,6 +105,38 @@ namespace SnapPrint.Service
                         bool isUsb = !string.IsNullOrEmpty(info.pPortName) && Regex.IsMatch(info.pPortName, "^USB[0-9]*", RegexOptions.IgnoreCase);
                         bool isOffline = (info.Status & Win32Native.PRINTER_STATUS_OFFLINE) != 0 || (info.Attributes & 0x00000400) != 0;
 
+                        bool canDuplex = false;
+                        bool supportsColor = true;
+                        var paperSizes = new List<string>();
+
+                        try
+                        {
+                            var settings = new PrinterSettings { PrinterName = info.pPrinterName };
+                            if (settings.IsValid)
+                            {
+                                canDuplex = settings.CanDuplex;
+                                supportsColor = settings.SupportsColor;
+                                foreach (PaperSize ps in settings.PaperSizes)
+                                {
+                                    string pname = (ps.PaperName ?? "").ToLowerInvariant();
+                                    if (pname.Contains("a4") && !paperSizes.Contains("A4")) paperSizes.Add("A4");
+                                    else if (pname.Contains("a3") && !paperSizes.Contains("A3")) paperSizes.Add("A3");
+                                    else if (pname.Contains("a5") && !paperSizes.Contains("A5")) paperSizes.Add("A5");
+                                    else if (pname.Contains("a6") && !paperSizes.Contains("A6")) paperSizes.Add("A6");
+                                    else if (pname.Contains("legal") && !paperSizes.Contains("legal")) paperSizes.Add("legal");
+                                    else if (pname.Contains("letter") && !paperSizes.Contains("letter")) paperSizes.Add("letter");
+                                    else if ((pname.Contains("4x6") || pname.Contains("4 x 6") || pname.Contains("10x15")) && !paperSizes.Contains("4x6")) paperSizes.Add("4x6");
+                                    else if ((pname.Contains("5x7") || pname.Contains("5 x 7") || pname.Contains("13x18")) && !paperSizes.Contains("5x7")) paperSizes.Add("5x7");
+                                }
+                            }
+                        }
+                        catch { }
+
+                        if (paperSizes.Count == 0)
+                        {
+                            paperSizes.Add("A4");
+                        }
+
                         results.Add(new PrinterTelemetryInfo
                         {
                             Name = info.pPrinterName,
@@ -115,7 +147,9 @@ namespace SnapPrint.Service
                             DisplayMessage = alert != null ? "Printer status: " + alert : (isOffline ? "Printer is offline" : "Ready"),
                             PendingQueueCount = (int)info.cJobs,
                             IsUsbConnected = isUsb,
-                            IsColorSupported = true,
+                            IsColorSupported = supportsColor,
+                            CanDuplex = canDuplex,
+                            SupportedPaperSizes = paperSizes,
                             IsDefault = (info.Attributes & 0x00000004) != 0,
                             ConnectionType = isUsb ? "usb" : "network"
                         });
