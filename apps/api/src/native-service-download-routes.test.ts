@@ -1,0 +1,86 @@
+import { writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import fastify, { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { nativeServiceDownloadRoutes } from './native-service-download-routes.js';
+
+describe('Native Windows Print Service Download Routes', () => {
+  let app: FastifyInstance;
+  let tempExePath: string;
+
+  beforeEach(() => {
+    app = fastify({ logger: false });
+    tempExePath = join(tmpdir(), `test-service-${Date.now()}.exe`);
+  });
+
+  afterEach(async () => {
+    await app.close();
+    try {
+      unlinkSync(tempExePath);
+    } catch {}
+  });
+
+  it('GET /downloads/windows-service/metadata returns 404 when service binary is not on disk', async () => {
+    await app.register(nativeServiceDownloadRoutes, {
+      servicePath: join(tmpdir(), 'non-existent-service.exe'),
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/downloads/windows-service/metadata',
+    });
+
+    expect(res.statusCode).toBe(404);
+    const body = res.json();
+    expect(body.code).toBe('SERVICE_BINARY_NOT_FOUND');
+  });
+
+  it('GET /downloads/windows-service/metadata returns valid metadata and headers when present', async () => {
+    // Write fake PE header ('MZ' = 0x4D, 0x5A) followed by padding > 1024 bytes
+    const buf = Buffer.alloc(2048, 0);
+    buf[0] = 0x4d;
+    buf[1] = 0x5a;
+    writeFileSync(tempExePath, buf);
+
+    await app.register(nativeServiceDownloadRoutes, { servicePath: tempExePath });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/downloads/windows-service/metadata',
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.binaryName).toBe('SnapPrintService.exe');
+    expect(body.sizeBytes).toBe(2048);
+    expect(body.sha256).toBeDefined();
+    expect(body.downloadUrl).toContain('/downloads/windows-service/SnapPrintService.exe');
+  });
+
+  it('GET /downloads/windows-service streams binary with correct content-type and disposition', async () => {
+    const buf = Buffer.alloc(2048, 0xaa);
+    buf[0] = 0x4d;
+    buf[1] = 0x5a;
+    writeFileSync(tempExePath, buf);
+
+    await app.register(nativeServiceDownloadRoutes, { servicePath: tempExePath });
+
+    for (const url of [
+      '/downloads/windows-service',
+      '/downloads/windows-service/SnapPrintService.exe',
+    ]) {
+      const res = await app.inject({
+        method: 'GET',
+        url,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toBe('application/vnd.microsoft.portable-executable');
+      expect(res.headers['content-disposition']).toContain(
+        'attachment; filename="SnapPrintService.exe"'
+      );
+      expect(res.rawPayload.length).toBe(2048);
+    }
+  });
+});
