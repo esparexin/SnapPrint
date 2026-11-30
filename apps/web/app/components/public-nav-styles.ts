@@ -36,16 +36,6 @@ export const publicNavStyles: Record<string, React.CSSProperties> = {
     color: '#0f172a',
     letterSpacing: '-0.025em',
   },
-  brandBadge: {
-    fontSize: '11px',
-    fontWeight: 700,
-    color: '#0284c7',
-    backgroundColor: '#e0f2fe',
-    padding: '2px 8px',
-    borderRadius: '9999px',
-    letterSpacing: '0.04em',
-    textTransform: 'uppercase',
-  },
   desktopNav: {
     display: 'flex',
     alignItems: 'center',

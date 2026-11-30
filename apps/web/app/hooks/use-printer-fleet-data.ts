@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CustomPaperSize,
   PrinterRole,
@@ -30,21 +30,30 @@ export function usePrinterFleetData(studioId: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const loadAll = async () => {
-    setLoading(true);
+  const loadAll = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const fetchWithSignal: typeof fetch = (input, init) =>
+      fetch(input, { ...init, signal: controller.signal });
+
     try {
       const [pData, dData, sData, studioData] = await Promise.all([
-        fetchStudioPrinters(studioId),
-        fetchStudioDevices(studioId),
-        fetchStudioPaperSizes(studioId).catch(() => ({
+        fetchStudioPrinters(studioId, fetchWithSignal),
+        fetchStudioDevices(studioId, fetchWithSignal),
+        fetchStudioPaperSizes(studioId, undefined, fetchWithSignal).catch(() => ({
           standard: [],
           custom: [],
           enabledSizes: [],
         })),
-        fetchStudio(studioId).catch(() => null),
+        fetchStudio(studioId, fetchWithSignal).catch(() => null),
       ]);
+      if (controller.signal.aborted) return;
       setPrinters(pData.printers);
       setAllowance(pData.allowance ?? null);
       setDevices(dData.devices);
@@ -53,14 +62,22 @@ export function usePrinterFleetData(studioId: string) {
       setEnabledSizes(sData.enabledSizes || ['A4']);
       setStudio(studioData?.studio ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load printers');
+      if (err instanceof Error && err.name === 'AbortError') return;
+      if (!controller.signal.aborted) {
+        setError(err instanceof Error ? err.message : 'Failed to load printers');
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted && !silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadAll();
+    loadAll(false);
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [studioId]);
 
   const handleRoleChange = async (printerId: string, role: PrinterRole) => {
@@ -68,7 +85,7 @@ export function usePrinterFleetData(studioId: string) {
     setError(null);
     try {
       await updatePrinterRole(studioId, printerId, role);
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update printer role');
     } finally {
@@ -81,7 +98,7 @@ export function usePrinterFleetData(studioId: string) {
     setError(null);
     try {
       await deleteStudioPrinter(studioId, printerId);
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to remove printer');
     } finally {

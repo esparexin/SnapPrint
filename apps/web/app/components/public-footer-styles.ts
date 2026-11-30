@@ -17,17 +17,6 @@ export const publicFooterStyles: Record<string, React.CSSProperties> = {
   footerBrandBlock: {
     maxWidth: '320px',
   },
-  footerBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    fontSize: '12px',
-    fontWeight: 600,
-    color: '#059669',
-    backgroundColor: '#ecfdf5',
-    padding: '4px 10px',
-    borderRadius: '999px',
-  },
   footerColTitle: {
     fontSize: '14px',
     fontWeight: 700,

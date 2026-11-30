@@ -32,19 +32,28 @@ export function AboutPillars() {
           letterSpacing: '-0.025em',
           margin: '0 0 24px',
         }}
+        className="mobile-section-title"
       >
         Our Core Architectural Pillars
       </h2>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div
+        className="mobile-2col-grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+          gap: '20px',
+        }}
+      >
         {pillars.map((p) => (
           <div
             key={p.num}
+            className="mobile-2col-card"
             style={{
               backgroundColor: '#ffffff',
               border: '1px solid #e2e8f0',
               borderRadius: '16px',
-              padding: '28px 24px',
+              padding: '24px 20px',
               boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.04)',
             }}
           >
@@ -58,15 +67,10 @@ export function AboutPillars() {
             </div>
             <div
               style={{
-                display: 'inline-block',
-                fontSize: '11px',
-                fontWeight: 700,
-                color: '#0369a1',
-                backgroundColor: '#e0f2fe',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                textTransform: 'uppercase',
-                marginBottom: '12px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: '#0284c7',
+                marginBottom: '10px',
               }}
             >
               {p.subtitle}

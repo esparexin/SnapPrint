@@ -5,7 +5,6 @@ import { AuthResponse } from '@snapprint/contracts';
 import { PublicShell } from './public-shell';
 import { HomeHeroSection } from './home-hero-section';
 import { HomeWorkflowSection } from './home-workflow-section';
-import { HomeComparisonSection } from './home-comparison-section';
 import { HomeFeaturesSection } from './home-features-section';
 import { HomeCtaSection } from './home-cta-section';
 
@@ -27,7 +26,6 @@ export function HomeLandingContent({ auth, onLogout }: HomeLandingContentProps) 
     <PublicShell auth={auth} onLogout={onLogout}>
       <HomeHeroSection />
       <HomeWorkflowSection />
-      <HomeComparisonSection />
       <HomeFeaturesSection />
       <HomeCtaSection />
     </PublicShell>

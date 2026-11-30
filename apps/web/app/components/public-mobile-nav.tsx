@@ -13,8 +13,8 @@ export interface PublicMobileNavProps {
 
 const navLinks = [
   { label: 'Home', href: '/' },
-  { label: 'How It Works', href: '/#workflow' },
-  { label: 'Why SnapPrint', href: '/#comparison' },
+  { label: 'How It Works', href: '/how-it-works' },
+  { label: 'Why SnapPrint', href: '/why' },
   { label: 'About Us', href: '/about' },
   { label: 'Privacy Policy', href: '/privacy' },
   { label: 'Terms & Conditions', href: '/terms' },

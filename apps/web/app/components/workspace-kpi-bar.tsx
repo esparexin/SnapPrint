@@ -14,16 +14,20 @@ export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
 
   useEffect(() => {
     let mounted = true;
+    let inFlight = false;
     async function load() {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
       }
+      if (inFlight) return;
+      inFlight = true;
       try {
         const data = await fetchStudioMetrics(studioId);
         if (mounted) setMetrics(data);
       } catch {
         // Fallback silently if offline or unauthorized
       } finally {
+        inFlight = false;
         if (mounted) setLoading(false);
       }
     }

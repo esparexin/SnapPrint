@@ -4,10 +4,8 @@
   "apps/api/src/auth-registration-routes.ts": 225,
   "apps/api/src/order-routes-operator.ts": 201,
   "apps/api/src/payment-routes.ts": 235,
-  "apps/api/src/printer-routes.ts": 204,
   "apps/web/app/components/error-shell.tsx": 169,
   "apps/web/app/components/operator-portal.tsx": 189,
-  "apps/web/app/components/order-queue-item.tsx": 193,
   "apps/web/app/components/owner-login-otp-form.tsx": 178,
   "apps/web/app/components/owner-register-details-step.tsx": 197,
   "apps/web/app/components/owner-register-form.tsx": 240,
@@ -17,6 +15,6 @@
   "apps/web/app/components/shop-details-step.tsx": 202,
   "apps/web/app/error.tsx": 164,
   "apps/web/app/global-error.tsx": 181,
-  "apps/web/app/s/[slug]/order-summary-card.tsx": 218,
+  "apps/web/app/s/[slug]/order-summary-card.tsx": 194,
   "apps/web/app/s/[slug]/photo-item-card.tsx": 184
 }

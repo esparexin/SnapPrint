@@ -3,6 +3,18 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@snapprint/contracts', '@snapprint/domain'],
+  redirects: async () => [
+    {
+      source: '/why-snapprint',
+      destination: '/why',
+      permanent: true,
+    },
+    {
+      source: '/workflow',
+      destination: '/how-it-works',
+      permanent: true,
+    },
+  ],
   headers: async () => [
     {
       source: '/:path*',
