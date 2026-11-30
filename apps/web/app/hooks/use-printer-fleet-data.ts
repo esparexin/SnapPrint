@@ -16,7 +16,7 @@ import {
   StudioPrinter,
   updatePrinterRole,
 } from '../../src/printer-client';
-import { fetchStudioPaperSizes } from '../../src/printer-capability-client';
+import { deleteAgentDevice, fetchStudioPaperSizes } from '../../src/printer-capability-client';
 import { fetchStudio } from '../../src/workspace-client';
 
 export function usePrinterFleetData(studioId: string) {
@@ -106,6 +106,19 @@ export function usePrinterFleetData(studioId: string) {
     }
   };
 
+  const handleDeleteDevice = async (deviceId: string) => {
+    setUpdatingId(deviceId);
+    setError(null);
+    try {
+      await deleteAgentDevice(studioId, deviceId);
+      await loadAll(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete workstation');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   return {
     printers,
     devices,
@@ -120,5 +133,6 @@ export function usePrinterFleetData(studioId: string) {
     loadAll,
     handleRoleChange,
     handleDeletePrinter,
+    handleDeleteDevice,
   };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   confirmPrinterCapability,
   createCustomPaperSize,
+  deleteAgentDevice,
   deleteCustomPaperSize,
   fetchStudioPaperSizes,
   unbindAgentDevice,
@@ -124,5 +125,24 @@ describe('Printer Capability Client (apps/web)', () => {
       mockFetch as unknown as typeof fetch
     );
     expect(deleted.success).toBe(true);
+  });
+
+  it('deleteAgentDevice sends DELETE request to devices endpoint', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, deviceId: 'dev_old_pc' }),
+    });
+
+    const res = await deleteAgentDevice(
+      studioId,
+      'dev_old_pc',
+      mockFetch as unknown as typeof fetch
+    );
+    expect(res.success).toBe(true);
+    expect(res.deviceId).toBe('dev_old_pc');
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/studios/std_test_client/devices/dev_old_pc'),
+      expect.objectContaining({ method: 'DELETE' })
+    );
   });
 });

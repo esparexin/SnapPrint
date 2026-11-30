@@ -63,7 +63,7 @@ describe('PC Agent Pairing Flow & Single Binding Governance', () => {
 
     it('hides "+ Pair Workstation" when an active PC is bound, requiring unbind first', () => {
       const html = renderToStaticMarkup(
-        WorkstationFleetSection({
+        React.createElement(WorkstationFleetSection, {
           devices: [activeDevice],
           loading: false,
           onPairAgent: vi.fn(),
@@ -77,7 +77,7 @@ describe('PC Agent Pairing Flow & Single Binding Governance', () => {
 
     it('shows "+ Pair Workstation" when all devices are unbound or fleet is empty', () => {
       const emptyHtml = renderToStaticMarkup(
-        WorkstationFleetSection({
+        React.createElement(WorkstationFleetSection, {
           devices: [],
           loading: false,
           onPairAgent: vi.fn(),
@@ -87,7 +87,7 @@ describe('PC Agent Pairing Flow & Single Binding Governance', () => {
       expect(emptyHtml).toContain('+ Pair Workstation');
 
       const unboundHtml = renderToStaticMarkup(
-        WorkstationFleetSection({
+        React.createElement(WorkstationFleetSection, {
           devices: [unboundDevice],
           loading: false,
           onPairAgent: vi.fn(),
@@ -95,6 +95,40 @@ describe('PC Agent Pairing Flow & Single Binding Governance', () => {
         })
       );
       expect(unboundHtml).toContain('+ Pair Workstation');
+    });
+
+    it('renders Active, Inactive, and All filter tabs with counts and Delete Workstation buttons', () => {
+      const html = renderToStaticMarkup(
+        React.createElement(WorkstationFleetSection, {
+          devices: [activeDevice, unboundDevice],
+          loading: false,
+          onPairAgent: vi.fn(),
+          onUnbindDevice: vi.fn(),
+          onDeleteDevice: vi.fn(),
+        })
+      );
+
+      expect(html).toContain('All (2)');
+      expect(html).toContain('Active (1)');
+      expect(html).toContain('Inactive (1)');
+      expect(html).toContain('Delete Workstation');
+      expect(html).toContain('SHOP-DESKTOP-POS');
+      expect(html).toContain('Unbound');
+    });
+
+    it('renders delete buttons for unbound workstations when onDeleteDevice is provided', () => {
+      const html = renderToStaticMarkup(
+        React.createElement(WorkstationFleetSection, {
+          devices: [unboundDevice],
+          loading: false,
+          onPairAgent: vi.fn(),
+          onUnbindDevice: vi.fn(),
+          onDeleteDevice: vi.fn(),
+        })
+      );
+
+      expect(html).toContain('Delete Workstation');
+      expect(html).not.toContain('Unbind Workstation');
     });
   });
 

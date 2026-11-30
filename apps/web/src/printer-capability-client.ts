@@ -4,7 +4,7 @@ import {
   CustomPaperSize,
   StandardPaperSizeDefinition,
 } from '@snapprint/contracts';
-import { getApiBaseUrl, PrinterApiError } from './printer-client.js';
+import { clearFleetStatusCache, getApiBaseUrl, PrinterApiError } from './printer-client.js';
 
 export interface StudioPaperSizesResponse {
   standard: StandardPaperSizeDefinition[];
@@ -64,6 +64,29 @@ export async function unbindAgentDevice(
       data?.code
     );
   }
+  return data;
+}
+
+export async function deleteAgentDevice(
+  studioId: string,
+  deviceId: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ success: boolean; deviceId: string }> {
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}`;
+  const res = await fetchImpl(url, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new PrinterApiError(
+      data?.message || 'Failed to delete workstation device',
+      res.status,
+      data?.code
+    );
+  }
+  clearFleetStatusCache();
   return data;
 }
 

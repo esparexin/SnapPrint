@@ -46,8 +46,8 @@ export function PrinterTroubleshootingPopover({
         <li>Check whether the printer cable is properly connected.</li>
         <li>Make sure the printer is connected to the shop computer.</li>
         <li>
-          If the printer is powered ON and the cable is properly connected, download and install the
-          SnapPrint Windows Print Agent, then pair the PC Agent with your shop.
+          If the printer is powered ON and the cable is properly connected, download and run the
+          SnapPrint Windows Print Service, then pair it with your shop.
         </li>
       </ol>
 
@@ -59,7 +59,7 @@ export function PrinterTroubleshootingPopover({
           rel="noopener noreferrer"
           className="portal-troubleshoot-download-btn"
         >
-          📥 Download Agent (.msi)
+          📥 Download Print Service (.exe)
         </a>
       </div>
 

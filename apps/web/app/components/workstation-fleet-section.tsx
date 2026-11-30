@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { AgentDevice } from '../../src/printer-client';
 import { S } from './workstation-fleet-styles';
 
@@ -9,6 +9,7 @@ interface WorkstationFleetSectionProps {
   loading: boolean;
   onUnbindDevice: (device: AgentDevice) => void;
   onPairAgent: () => void;
+  onDeleteDevice?: (deviceId: string) => void;
 }
 
 export function WorkstationFleetSection({
@@ -16,8 +17,24 @@ export function WorkstationFleetSection({
   loading,
   onUnbindDevice,
   onPairAgent,
+  onDeleteDevice,
 }: WorkstationFleetSectionProps) {
+  const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const hasActiveDevice = devices.some((d) => d.status === 'active');
+  const activeCount = devices.filter((d) => d.status === 'active').length;
+  const inactiveCount = devices.filter((d) => d.status !== 'active').length;
+
+  const filteredDevices = devices.filter((d) => {
+    if (filter === 'active') return d.status === 'active';
+    if (filter === 'inactive') return d.status !== 'active';
+    return true;
+  });
+
+  const handleDelete = (device: AgentDevice) => {
+    if (window.confirm(`Delete workstation "${device.hostname}"?`)) {
+      onDeleteDevice?.(device.deviceId);
+    }
+  };
 
   return (
     <div style={{ marginTop: '16px' }}>
@@ -46,6 +63,22 @@ export function WorkstationFleetSection({
         )}
       </div>
 
+      {!loading && devices.length > 0 && (
+        <div style={S.filterBar}>
+          {(['all', 'active', 'inactive'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setFilter(st)}
+              style={S.filterBtn(filter === st)}
+            >
+              {st === 'all' ? 'All' : st === 'active' ? 'Active' : 'Inactive'} (
+              {st === 'all' ? devices.length : st === 'active' ? activeCount : inactiveCount})
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading && (
         <div
           style={{ padding: '24px 0', textAlign: 'center', color: '#64748b', fontSize: '0.875rem' }}
@@ -54,22 +87,16 @@ export function WorkstationFleetSection({
         </div>
       )}
       {!loading && devices.length === 0 && (
-        <div
-          style={{
-            padding: '24px',
-            textAlign: 'center',
-            border: '1px dashed #cbd5e1',
-            borderRadius: '8px',
-            color: '#64748b',
-            fontSize: '0.875rem',
-          }}
-        >
+        <div style={S.emptyState}>
           No computers enrolled yet. Click &quot;Pair Workstation&quot; to link your first computer.
         </div>
       )}
-      {!loading && devices.length > 0 && (
+      {!loading && devices.length > 0 && filteredDevices.length === 0 && (
+        <div style={S.emptyState}>No {filter} workstations found.</div>
+      )}
+      {!loading && filteredDevices.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {devices.map((device) => {
+          {filteredDevices.map((device) => {
             const isUnbound = device.status === 'unbound';
             return (
               <div key={device.deviceId} style={S.cardStyle(isUnbound)}>
@@ -89,11 +116,23 @@ export function WorkstationFleetSection({
                     {new Date(device.lastHeartbeatAt).toLocaleTimeString()}
                   </div>
                 </div>
-                {!isUnbound && (
-                  <button type="button" onClick={() => onUnbindDevice(device)} style={S.unbindBtn}>
-                    Unbind Workstation
-                  </button>
-                )}
+                <div style={S.actionsRow}>
+                  {!isUnbound && (
+                    <button type="button" onClick={() => onUnbindDevice(device)} style={S.unbindBtn}>
+                      Unbind Workstation
+                    </button>
+                  )}
+                  {onDeleteDevice && (
+                    <button
+                      type="button"
+                      aria-label={`Delete workstation ${device.hostname}`}
+                      onClick={() => handleDelete(device)}
+                      style={S.deleteBtn}
+                    >
+                      Delete Workstation
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}

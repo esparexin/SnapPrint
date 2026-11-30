@@ -98,7 +98,7 @@ export function AgentPairingCodeCard({ code, copied, onCopy }: AgentPairingCodeC
         }}
       >
         <span>📥</span>
-        <span>Download Windows Print Agent (.msi)</span>
+        <span>Download Windows Print Service (.exe)</span>
       </a>
 
       <div
@@ -122,9 +122,9 @@ export function AgentPairingCodeCard({ code, copied, onCopy }: AgentPairingCodeC
             gap: '4px',
           }}
         >
-          <li>Click the button above to download and install {DEFAULT_AGENT_INSTALLER_NAME}.</li>
-          <li>Launch the agent from your desktop and enter this 15-minute Pairing Code.</li>
-          <li>The agent runs in the background and connects your local printers automatically.</li>
+          <li>Click the button above to download {DEFAULT_AGENT_INSTALLER_NAME}.</li>
+          <li>Launch the service and enter this 15-minute Pairing Code.</li>
+          <li>The service connects your local printers automatically.</li>
         </ol>
       </div>
     </>

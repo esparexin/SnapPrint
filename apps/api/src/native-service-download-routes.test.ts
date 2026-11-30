@@ -18,7 +18,9 @@ describe('Native Windows Print Service Download Routes', () => {
     await app.close();
     try {
       unlinkSync(tempExePath);
-    } catch {}
+    } catch {
+      // Ignore if file was not created or already unlinked
+    }
   });
 
   it('GET /downloads/windows-service/metadata returns 404 when service binary is not on disk', async () => {

@@ -175,3 +175,27 @@ export async function findActiveOrUnboundDevice(
 
   return { isUnbound: false };
 }
+
+export async function deleteAgentDevice(
+  db: Db,
+  studioId: string,
+  deviceId: string
+): Promise<boolean> {
+  const existing = await db
+    .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
+    .findOne({ studioId, deviceId });
+  if (!existing) return false;
+
+  const res = await db
+    .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
+    .deleteOne({ studioId, deviceId });
+
+  if (res.deletedCount > 0) {
+    const now = new Date();
+    await db
+      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+      .updateMany({ studioId, deviceId }, { $set: { status: 'offline', updatedAt: now } });
+    return true;
+  }
+  return false;
+}

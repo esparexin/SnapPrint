@@ -2,7 +2,11 @@ import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
-import { listStudioDevices, revokeAgentDevice } from './repositories/printer.repository.js';
+import {
+  deleteAgentDevice,
+  listStudioDevices,
+  revokeAgentDevice,
+} from './repositories/printer.repository.js';
 
 export interface PrinterDeviceRoutesOptions {
   db?: Db;
@@ -55,6 +59,24 @@ export async function registerPrinterDeviceRoutes(
         });
       }
       return reply.send({ success: true, deviceId: request.params.deviceId, status: 'revoked' });
+    }
+  );
+
+  // 3. Operator: Delete Agent Device Workstation
+  app.delete<{ Params: { studioId: string; deviceId: string } }>(
+    '/studios/:studioId/devices/:deviceId',
+    { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
+    async (request, reply) => {
+      const db = getEffectiveDb();
+      const deleted = await deleteAgentDevice(db, request.params.studioId, request.params.deviceId);
+      if (!deleted) {
+        return reply.status(404).send({
+          statusCode: 404,
+          code: 'DEVICE_NOT_FOUND',
+          message: 'Device not found in this studio.',
+        });
+      }
+      return reply.send({ success: true, deviceId: request.params.deviceId });
     }
   );
 }

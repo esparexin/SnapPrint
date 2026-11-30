@@ -70,13 +70,13 @@ describe('Printer Status Badge & Troubleshooting Help', () => {
     expect(html).toContain('Check whether the printer cable is properly connected.');
     expect(html).toContain('Make sure the printer is connected to the shop computer.');
     expect(html).toContain(
-      'If the printer is powered ON and the cable is properly connected, download and install the SnapPrint Windows Print Agent, then pair the PC Agent with your shop.'
+      'If the printer is powered ON and the cable is properly connected, download and run the SnapPrint Windows Print Service, then pair it with your shop.'
     );
 
-    // Download Agent .msi
-    expect(html).toContain('Download Agent (.msi)');
+    // Download Print Service .exe
+    expect(html).toContain('Download Print Service (.exe)');
     expect(html).toContain(`download="${DEFAULT_AGENT_INSTALLER_NAME}"`);
-    expect(html).toContain('/downloads/windows-agent/latest.msi');
+    expect(html).toContain('/downloads/windows-service/SnapPrintService.exe');
 
     // Support phone
     expect(html).toContain('9030787819');
