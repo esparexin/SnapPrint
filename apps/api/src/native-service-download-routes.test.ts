@@ -38,6 +38,20 @@ describe('Native Windows Print Service Download Routes', () => {
     expect(body.code).toBe('SERVICE_BINARY_NOT_FOUND');
   });
 
+  it('GET /downloads/windows-service redirects to verified GitHub release when binary is missing', async () => {
+    await app.register(nativeServiceDownloadRoutes, {
+      servicePath: join(tmpdir(), 'missing-binary.exe'),
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/downloads/windows-service',
+    });
+
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toContain('https://github.com/esparexin/SnapPrint/releases');
+  });
+
   it('GET /downloads/windows-service/metadata returns valid metadata and headers when present', async () => {
     // Write fake PE header ('MZ' = 0x4D, 0x5A) followed by padding > 1024 bytes
     const buf = Buffer.alloc(2048, 0);

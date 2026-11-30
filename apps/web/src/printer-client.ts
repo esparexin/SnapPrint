@@ -63,9 +63,13 @@ export const DEFAULT_AGENT_RELEASE_URL =
 
 export function getAgentDownloadUrl(): string {
   const b = getApiBaseUrl();
-  return b.includes('onrender.com')
-    ? DEFAULT_AGENT_RELEASE_URL
-    : `${b}/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`;
+  if (
+    b.includes('onrender.com') ||
+    (typeof window !== 'undefined' && window.location?.hostname.includes('palnadu.dev'))
+  ) {
+    return DEFAULT_AGENT_RELEASE_URL;
+  }
+  return `${b}/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`;
 }
 
 export function getServiceDownloadUrl(): string {
