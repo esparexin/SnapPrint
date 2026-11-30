@@ -25,6 +25,8 @@ export interface PrintJobDocument {
   claimedByDeviceId?: string;
   claimedAt?: Date;
   leaseExpiresAt?: Date;
+  pagesPrinted?: number;
+  totalPages?: number;
   errorMessage?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -49,21 +51,12 @@ export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
     pageRange: doc.pageRange,
     status: doc.status,
     claimedByDeviceId: doc.claimedByDeviceId,
-    leaseExpiresAt: doc.leaseExpiresAt
-      ? doc.leaseExpiresAt instanceof Date
-        ? doc.leaseExpiresAt.toISOString()
-        : new Date(doc.leaseExpiresAt).toISOString()
-      : undefined,
+    pagesPrinted: doc.pagesPrinted,
+    totalPages: doc.totalPages,
+    leaseExpiresAt: doc.leaseExpiresAt ? new Date(doc.leaseExpiresAt).toISOString() : undefined,
     errorMessage: doc.errorMessage,
-    createdAt:
-      doc.createdAt instanceof Date
-        ? doc.createdAt.toISOString()
-        : new Date(doc.createdAt).toISOString(),
-    completedAt: doc.completedAt
-      ? doc.completedAt instanceof Date
-        ? doc.completedAt.toISOString()
-        : new Date(doc.completedAt).toISOString()
-      : undefined,
+    createdAt: new Date(doc.createdAt).toISOString(),
+    completedAt: doc.completedAt ? new Date(doc.completedAt).toISOString() : undefined,
   };
 }
 
@@ -143,16 +136,22 @@ export async function updatePrintJobStatus(
   jobId: string,
   status: PrintJobStatus,
   errorMessage?: string,
-  deviceId?: string
+  deviceId?: string,
+  progress?: { pagesPrinted?: number; totalPages?: number }
 ): Promise<boolean> {
   const now = new Date();
   const filter: Record<string, unknown> = { studioId, jobId };
   if (deviceId) {
     filter.$or = [{ claimedByDeviceId: deviceId }, { claimedByDeviceId: { $exists: false } }];
   }
-  const setPayload: Partial<PrintJobDocument> = { status, updatedAt: now };
+  const setPayload: Partial<PrintJobDocument> & Record<string, unknown> = {
+    status,
+    updatedAt: now,
+  };
   if (errorMessage !== undefined) setPayload.errorMessage = errorMessage;
   if (status === 'completed') setPayload.completedAt = now;
+  if (progress?.pagesPrinted !== undefined) setPayload.pagesPrinted = progress.pagesPrinted;
+  if (progress?.totalPages !== undefined) setPayload.totalPages = progress.totalPages;
 
   const res = await db
     .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)

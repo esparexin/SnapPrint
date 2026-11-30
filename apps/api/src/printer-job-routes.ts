@@ -163,7 +163,8 @@ export async function registerPrinterJobRoutes(
       job.jobId,
       body.data.status,
       body.data.errorMessage,
-      device.deviceId
+      device.deviceId,
+      { pagesPrinted: body.data.pagesPrinted, totalPages: body.data.totalPages }
     );
     if (!updated) {
       return reply.status(409).send({

@@ -20,3 +20,4 @@ export * from './printer-routing.js';
 export * from './mobile-validator.js';
 export * from './subscription-policy.js';
 export * from './format-size-label.js';
+export * from './printer-telemetry.js';

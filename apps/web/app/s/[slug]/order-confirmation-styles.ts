@@ -12,6 +12,12 @@ export function formatItemSummary(
   return `(${size}, ${color}, ${sides}, ${i.sheetsCount} sheets × ${i.copies})`;
 }
 
+export function getOrderStatusLabel(status: string): string {
+  if (status === 'processing') return 'Printing in Progress';
+  if (status === 'ready') return 'Ready for Counter Pickup';
+  return status.toUpperCase();
+}
+
 export const confirmationStyles = {
   card: {
     padding: '32px 20px',
@@ -20,6 +26,16 @@ export const confirmationStyles = {
     borderRadius: '16px',
     textAlign: 'center',
     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)',
+  } as React.CSSProperties,
+  iconWrapper: {
+    width: '44px',
+    height: '44px',
+    borderRadius: '50%',
+    backgroundColor: '#dcfce7',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: '#16a34a',
   } as React.CSSProperties,
   orderBox: {
     display: 'inline-block',
@@ -53,6 +69,16 @@ export const confirmationStyles = {
     fontSize: '13px',
     borderBottom: '1px solid #e2e8f0',
     paddingBottom: '6px',
+  } as React.CSSProperties,
+  totalRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: '12px',
+    paddingTop: '8px',
+    fontWeight: 800,
+    fontSize: '15px',
+    color: '#0f172a',
   } as React.CSSProperties,
   btn: {
     padding: '10px 20px',

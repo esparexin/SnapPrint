@@ -3,6 +3,7 @@ import {
   CapabilityProvenance,
   DuplexSupport,
   PaperSize,
+  PrinterHardwareTelemetry,
   PrinterRole,
   PrinterStatus,
 } from '@snapprint/contracts';
@@ -27,6 +28,7 @@ export interface StudioPrinterDocument {
   capabilityProvenance: CapabilityProvenance;
   status: PrinterStatus;
   isDefaultOsPrinter: boolean;
+  telemetry?: PrinterHardwareTelemetry;
   deviceId?: string;
   lastSeenAt: Date;
   createdAt: Date;

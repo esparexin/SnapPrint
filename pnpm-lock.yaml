@@ -98,6 +98,8 @@ importers:
         specifier: ~5.8.0
         version: 5.8.3
 
+  apps/print-service: {}
+
   apps/web:
     dependencies:
       '@snapprint/contracts':
