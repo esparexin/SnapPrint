@@ -1,4 +1,12 @@
 export const S = {
+  headerRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '12px',
+    flexWrap: 'wrap' as const,
+    gap: '8px',
+  },
   cardStyle: (unbound: boolean) => ({
     padding: '12px 16px',
     border: '1px solid #e2e8f0',

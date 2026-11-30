@@ -38,16 +38,7 @@ export function WorkstationFleetSection({
 
   return (
     <div style={{ marginTop: '16px' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '12px',
-          flexWrap: 'wrap',
-          gap: '8px',
-        }}
-      >
+      <div style={S.headerRow}>
         <div>
           <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a', margin: 0 }}>
             Connected Computers &amp; Workstations
@@ -118,7 +109,11 @@ export function WorkstationFleetSection({
                 </div>
                 <div style={S.actionsRow}>
                   {!isUnbound && (
-                    <button type="button" onClick={() => onUnbindDevice(device)} style={S.unbindBtn}>
+                    <button
+                      type="button"
+                      onClick={() => onUnbindDevice(device)}
+                      style={S.unbindBtn}
+                    >
                       Unbind Workstation
                     </button>
                   )}
