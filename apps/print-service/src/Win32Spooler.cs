@@ -8,309 +8,170 @@ using System.Text.RegularExpressions;
 
 namespace SnapPrint.Service
 {
-    public class PrinterTelemetryInfo
-    {
-        public string Name { get; set; }
-        public string PortName { get; set; }
-        public string DriverName { get; set; }
-        public string Status { get; set; }
-        public string HardwareAlert { get; set; }
-        public string DisplayMessage { get; set; }
-        public int PendingQueueCount { get; set; }
-        public bool IsUsbConnected { get; set; }
-        public bool IsColorSupported { get; set; }
-        public bool IsDefault { get; set; }
-        public string ConnectionType { get; set; }
-    }
-
     public static class Win32Spooler
     {
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        public struct DOCINFO
+        public static bool SendRawBytesToPrinter(string printerName, string docName, byte[] bytes)
         {
-            [MarshalAs(UnmanagedType.LPTStr)] public string pDocName;
-            [MarshalAs(UnmanagedType.LPTStr)] public string pOutputFile;
-            [MarshalAs(UnmanagedType.LPTStr)] public string pDataType;
+            IntPtr hPrinter;
+            if (!Win32Native.OpenPrinter(printerName, out hPrinter, IntPtr.Zero))
+                throw new Exception("Unable to open printer: " + printerName);
+
+            try
+            {
+                var docInfo = new Win32Native.DOCINFO { pDocName = docName, pDataType = "RAW" };
+                if (Win32Native.StartDocPrinter(hPrinter, 1, ref docInfo) == 0)
+                    throw new Exception("StartDocPrinter failed on printer: " + printerName);
+
+                try
+                {
+                    if (!Win32Native.StartPagePrinter(hPrinter))
+                        throw new Exception("StartPagePrinter failed on printer: " + printerName);
+
+                    IntPtr pUnmanagedBytes = Marshal.AllocCoTaskMem(bytes.Length);
+                    try
+                    {
+                        Marshal.Copy(bytes, 0, pUnmanagedBytes, bytes.Length);
+                        int written;
+                        if (!Win32Native.WritePrinter(hPrinter, pUnmanagedBytes, bytes.Length, out written))
+                            throw new Exception("WritePrinter failed.");
+                    }
+                    finally
+                    {
+                        Marshal.FreeCoTaskMem(pUnmanagedBytes);
+                        Win32Native.EndPagePrinter(hPrinter);
+                    }
+                }
+                finally
+                {
+                    Win32Native.EndDocPrinter(hPrinter);
+                }
+            }
+            finally
+            {
+                Win32Native.ClosePrinter(hPrinter);
+            }
+            return true;
         }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        public struct PRINTER_INFO_2
+        public static void PrintImageDocument(string printerName, string imagePath, int copies, bool duplex)
         {
-            public string pServerName;
-            public string pPrinterName;
-            public string pShareName;
-            public string pPortName;
-            public string pDriverName;
-            public string pComment;
-            public string pLocation;
-            public IntPtr pDevMode;
-            public string pSepFile;
-            public string pPrintProcessor;
-            public string pDatatype;
-            public string pParameters;
-            public IntPtr pSecurityDescriptor;
-            public uint Attributes;
-            public uint Priority;
-            public uint DefaultPriority;
-            public uint StartTime;
-            public uint UntilTime;
-            public uint Status;
-            public uint cJobs;
-            public uint AveragePPM;
+            using (var doc = new PrintDocument())
+            {
+                doc.PrinterSettings.PrinterName = printerName;
+                doc.PrinterSettings.Copies = (short)Math.Max(1, copies);
+                if (duplex && doc.PrinterSettings.CanDuplex)
+                {
+                    doc.PrinterSettings.Duplex = Duplex.Vertical;
+                }
+                doc.PrintPage += (s, ev) =>
+                {
+                    using (Image img = Image.FromFile(imagePath))
+                    {
+                        Rectangle pageBounds = ev.MarginBounds;
+                        float ratio = Math.Min((float)pageBounds.Width / img.Width, (float)pageBounds.Height / img.Height);
+                        int w = (int)(img.Width * ratio);
+                        int h = (int)(img.Height * ratio);
+                        int x = pageBounds.X + (pageBounds.Width - w) / 2;
+                        int y = pageBounds.Y + (pageBounds.Height - h) / 2;
+                        ev.Graphics.DrawImage(img, x, y, w, h);
+                    }
+                    ev.HasMorePages = false;
+                };
+                doc.Print();
+            }
         }
-
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        public struct JOB_INFO_2
-        {
-            public uint JobId;
-            public string pPrinterName;
-            public string pMachineName;
-            public string pUserName;
-            public string pDocument;
-            public string pNotifyName;
-            public string pDatatype;
-            public string pPrintProcessor;
-            public string pParameters;
-            public string pDriverName;
-            public IntPtr pDevMode;
-            public string pStatus;
-            public IntPtr pSecurityDescriptor;
-            public uint Status;
-            public uint Priority;
-            public uint Position;
-            public uint StartTime;
-            public uint UntilTime;
-            public uint TotalPages;
-            public uint Size;
-            public uint Time;
-            public uint PagesPrinted;
-        }
-
-        [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
-        public static extern bool OpenPrinter(string pPrinterName, out IntPtr phPrinter, IntPtr pDefault);
-
-        [DllImport("winspool.drv", SetLastError = true)]
-        public static extern bool ClosePrinter(IntPtr hPrinter);
-
-        [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
-        public static extern int StartDocPrinter(IntPtr hPrinter, int Level, [In] ref DOCINFO pDocInfo);
-
-        [DllImport("winspool.drv", SetLastError = true)]
-        public static extern bool EndDocPrinter(IntPtr hPrinter);
-
-        [DllImport("winspool.drv", SetLastError = true)]
-        public static extern bool StartPagePrinter(IntPtr hPrinter);
-
-        [DllImport("winspool.drv", SetLastError = true)]
-        public static extern bool EndPagePrinter(IntPtr hPrinter);
-
-        [DllImport("winspool.drv", SetLastError = true)]
-        public static extern bool WritePrinter(IntPtr hPrinter, IntPtr pBuf, int cdBuf, out int pcWritten);
-
-        [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
-        public static extern bool GetPrinter(IntPtr hPrinter, int Level, IntPtr pPrinter, int cbBuf, out int pcbNeeded);
-
-        [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
-        public static extern bool EnumPrinters(int Flags, string Name, uint Level, IntPtr pPrinterEnum, uint cbBuf, out uint pcbNeeded, out uint pcReturned);
-
-        [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
-        public static extern bool EnumJobs(IntPtr hPrinter, uint FirstJob, uint NoJobs, uint Level, IntPtr pJob, uint cbBuf, out uint pcbNeeded, out uint pcReturned);
-
-        public const int PRINTER_ENUM_LOCAL = 0x00000002;
-        public const int PRINTER_ENUM_CONNECTIONS = 0x00000004;
-        public const uint PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x00000400;
-
-        public const uint PRINTER_STATUS_PAUSED = 0x00000001;
-        public const uint PRINTER_STATUS_ERROR = 0x00000002;
-        public const uint PRINTER_STATUS_PAPER_JAM = 0x00000008;
-        public const uint PRINTER_STATUS_PAPER_OUT = 0x00000010;
-        public const uint PRINTER_STATUS_OFFLINE = 0x00000080;
-        public const uint PRINTER_STATUS_BUSY = 0x00000200;
-        public const uint PRINTER_STATUS_PRINTING = 0x00000400;
-        public const uint PRINTER_STATUS_TONER_LOW = 0x00020000;
-        public const uint PRINTER_STATUS_NO_TONER = 0x00040000;
-        public const uint PRINTER_STATUS_DOOR_OPEN = 0x00400000;
-        public const uint PRINTER_STATUS_USER_INTERVENTION = 0x00100000;
 
         public static List<PrinterTelemetryInfo> GetDiscoveredPrinters()
         {
-            var list = new List<PrinterTelemetryInfo>();
-            uint cbNeeded = 0;
-            uint cReturned = 0;
-            int flags = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS;
+            var results = new List<PrinterTelemetryInfo>();
+            uint flags = (uint)(Win32Native.PRINTER_ENUM_LOCAL | Win32Native.PRINTER_ENUM_CONNECTIONS);
+            uint needed, returned;
+            Win32Native.EnumPrinters((int)flags, null, 2, IntPtr.Zero, 0, out needed, out returned);
+            if (needed == 0) return results;
 
-            EnumPrinters(flags, null, 2, IntPtr.Zero, 0, out cbNeeded, out cReturned);
-            if (cbNeeded == 0) return list;
-
-            IntPtr pAddr = Marshal.AllocHGlobal((int)cbNeeded);
+            IntPtr pPrinters = Marshal.AllocHGlobal((int)needed);
             try
             {
-                if (EnumPrinters(flags, null, 2, pAddr, cbNeeded, out cbNeeded, out cReturned))
+                if (Win32Native.EnumPrinters((int)flags, null, 2, pPrinters, needed, out needed, out returned))
                 {
-                    int structSize = Marshal.SizeOf(typeof(PRINTER_INFO_2));
-                    for (int i = 0; i < cReturned; i++)
+                    IntPtr current = pPrinters;
+                    int structSize = Marshal.SizeOf(typeof(Win32Native.PRINTER_INFO_2));
+                    for (int i = 0; i < returned; i++)
                     {
-                        IntPtr current = new IntPtr(pAddr.ToInt64() + (i * structSize));
-                        PRINTER_INFO_2 pInfo = (PRINTER_INFO_2)Marshal.PtrToStructure(current, typeof(PRINTER_INFO_2));
+                        var info = (Win32Native.PRINTER_INFO_2)Marshal.PtrToStructure(current, typeof(Win32Native.PRINTER_INFO_2));
+                        current = (IntPtr)((long)current + structSize);
 
-                        string name = pInfo.pPrinterName ?? string.Empty;
-                        if (IsVirtualPrinter(name, pInfo.pDriverName ?? string.Empty)) continue;
+                        string alert = DetectHardwareAlert(info.Status);
+                        bool isUsb = !string.IsNullOrEmpty(info.pPortName) && Regex.IsMatch(info.pPortName, "^USB[0-9]*", RegexOptions.IgnoreCase);
+                        bool isOffline = (info.Status & Win32Native.PRINTER_STATUS_OFFLINE) != 0 || (info.Attributes & 0x00000400) != 0;
 
-                        string alert = "none";
-                        string status = "online";
-                        string msg = "Ready";
-
-                        if ((pInfo.Attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0 || (pInfo.Status & PRINTER_STATUS_OFFLINE) != 0)
+                        results.Add(new PrinterTelemetryInfo
                         {
-                            status = "offline";
-                            alert = "none";
-                            msg = "Printer offline or disconnected.";
-                        }
-                        else if ((pInfo.Status & PRINTER_STATUS_PAPER_JAM) != 0)
-                        {
-                            status = "error";
-                            alert = "paper_jam";
-                            msg = "Paper jam detected in feeder or paper path.";
-                        }
-                        else if ((pInfo.Status & PRINTER_STATUS_PAPER_OUT) != 0)
-                        {
-                            status = "error";
-                            alert = "paper_out";
-                            msg = "Paper tray is empty. Please load paper.";
-                        }
-                        else if ((pInfo.Status & PRINTER_STATUS_DOOR_OPEN) != 0)
-                        {
-                            status = "error";
-                            alert = "door_open";
-                            msg = "Printer access cover or door is open.";
-                        }
-                        else if ((pInfo.Status & PRINTER_STATUS_NO_TONER) != 0)
-                        {
-                            status = "error";
-                            alert = "no_toner";
-                            msg = "Ink or toner is empty.";
-                        }
-                        else if ((pInfo.Status & PRINTER_STATUS_TONER_LOW) != 0)
-                        {
-                            alert = "toner_low";
-                            msg = "Ink or toner is low.";
-                        }
-                        else if ((pInfo.Status & (PRINTER_STATUS_BUSY | PRINTER_STATUS_PRINTING)) != 0)
-                        {
-                            status = "busy";
-                            msg = "Printing active jobs.";
-                        }
-
-                        string port = (pInfo.pPortName ?? string.Empty).ToLowerInvariant();
-                        string connType = "unknown";
-                        bool isUsb = port.Contains("usb");
-                        if (isUsb) connType = "usb";
-                        else if (port.Contains("ip_") || port.Contains("wsd") || port.StartsWith("\\\\")) connType = "network";
-
-                        bool isColor = Regex.IsMatch(name + " " + (pInfo.pDriverName ?? string.Empty), "color|cmyk|photo|l3150|l3250|l805|ecotank|pixma", RegexOptions.IgnoreCase);
-
-                        list.Add(new PrinterTelemetryInfo
-                        {
-                            Name = name,
-                            PortName = pInfo.pPortName ?? string.Empty,
-                            DriverName = pInfo.pDriverName ?? name,
-                            Status = status,
+                            Name = info.pPrinterName,
+                            PortName = info.pPortName,
+                            DriverName = info.pDriverName,
+                            Status = isOffline ? "offline" : (alert != null ? "warning" : "online"),
                             HardwareAlert = alert,
-                            DisplayMessage = msg,
-                            PendingQueueCount = (int)pInfo.cJobs,
+                            DisplayMessage = alert != null ? "Printer status: " + alert : (isOffline ? "Printer is offline" : "Ready"),
+                            PendingQueueCount = (int)info.cJobs,
                             IsUsbConnected = isUsb,
-                            IsColorSupported = isColor,
-                            ConnectionType = connType
+                            IsColorSupported = true,
+                            IsDefault = (info.Attributes & 0x00000004) != 0,
+                            ConnectionType = isUsb ? "usb" : "network"
                         });
                     }
                 }
             }
             finally
             {
-                Marshal.FreeHGlobal(pAddr);
+                Marshal.FreeHGlobal(pPrinters);
             }
-
-            return list;
+            return results;
         }
 
-        private static bool IsVirtualPrinter(string name, string driver)
+        public static string DetectHardwareAlert(uint status)
         {
-            return Regex.IsMatch(name + " " + driver, "onenote|anydesk|fax|root print queue|microsoft print to pdf|xps document", RegexOptions.IgnoreCase);
+            if ((status & Win32Native.PRINTER_STATUS_PAPER_JAM) != 0) return "paper_jam";
+            if ((status & Win32Native.PRINTER_STATUS_PAPER_OUT) != 0) return "paper_out";
+            if ((status & Win32Native.PRINTER_STATUS_DOOR_OPEN) != 0) return "door_open";
+            if ((status & Win32Native.PRINTER_STATUS_TONER_LOW) != 0) return "toner_low";
+            if ((status & Win32Native.PRINTER_STATUS_OUT_OF_MEMORY) != 0) return "out_of_memory";
+            if ((status & Win32Native.PRINTER_STATUS_OFFLINE) != 0) return "offline";
+            if ((status & Win32Native.PRINTER_STATUS_ERROR) != 0) return "hardware_error";
+            return null;
         }
 
-        public static bool SendRawBytesToPrinter(string printerName, string docName, byte[] bytes)
+        public static void GetActiveJobProgress(string printerName, out int pagesPrinted, out int totalPages)
         {
+            pagesPrinted = 0;
+            totalPages = 0;
             IntPtr hPrinter;
-            if (!OpenPrinter(printerName, out hPrinter, IntPtr.Zero)) return false;
+            if (!Win32Native.OpenPrinter(printerName, out hPrinter, IntPtr.Zero)) return;
 
             try
             {
-                DOCINFO di = new DOCINFO();
-                di.pDocName = docName;
-                di.pDataType = "RAW";
+                uint needed, returned;
+                Win32Native.EnumJobs(hPrinter, 0, 1, 2, IntPtr.Zero, 0, out needed, out returned);
+                if (needed == 0) return;
 
-                int jobId = StartDocPrinter(hPrinter, 1, ref di);
-                if (jobId == 0) return false;
-
+                IntPtr pJobs = Marshal.AllocHGlobal((int)needed);
                 try
                 {
-                    if (!StartPagePrinter(hPrinter)) return false;
-                    try
+                    if (Win32Native.EnumJobs(hPrinter, 0, 1, 2, pJobs, needed, out needed, out returned) && returned > 0)
                     {
-                        IntPtr pUnmanagedBytes = Marshal.AllocCoTaskMem(bytes.Length);
-                        try
-                        {
-                            Marshal.Copy(bytes, 0, pUnmanagedBytes, bytes.Length);
-                            int written;
-                            return WritePrinter(hPrinter, pUnmanagedBytes, bytes.Length, out written);
-                        }
-                        finally
-                        {
-                            Marshal.FreeCoTaskMem(pUnmanagedBytes);
-                        }
-                    }
-                    finally
-                    {
-                        EndPagePrinter(hPrinter);
+                        var job = (Win32Native.JOB_INFO_2)Marshal.PtrToStructure(pJobs, typeof(Win32Native.JOB_INFO_2));
+                        pagesPrinted = (int)job.PagesPrinted;
+                        totalPages = (int)job.TotalPages;
                     }
                 }
                 finally
                 {
-                    EndDocPrinter(hPrinter);
+                    Marshal.FreeHGlobal(pJobs);
                 }
             }
             finally
             {
-                ClosePrinter(hPrinter);
-            }
-        }
-
-        public static void PrintImageDocument(string printerName, string filePath, int copies, bool isDuplex)
-        {
-            using (PrintDocument doc = new PrintDocument())
-            {
-                doc.PrinterSettings.PrinterName = printerName;
-                doc.PrinterSettings.Copies = (short)Math.Max(1, copies);
-                if (doc.PrinterSettings.CanDuplex)
-                {
-                    doc.PrinterSettings.Duplex = isDuplex ? Duplex.Vertical : Duplex.Simplex;
-                }
-
-                using (Image img = Image.FromFile(filePath))
-                {
-                    doc.PrintPage += (sender, e) =>
-                    {
-                        Rectangle bounds = e.MarginBounds;
-                        float ratio = Math.Min((float)bounds.Width / img.Width, (float)bounds.Height / img.Height);
-                        int w = (int)(img.Width * ratio);
-                        int h = (int)(img.Height * ratio);
-                        int x = bounds.X + (bounds.Width - w) / 2;
-                        int y = bounds.Y + (bounds.Height - h) / 2;
-                        e.Graphics.DrawImage(img, x, y, w, h);
-                        e.HasMorePages = false;
-                    };
-                    doc.Print();
-                }
+                Win32Native.ClosePrinter(hPrinter);
             }
         }
     }

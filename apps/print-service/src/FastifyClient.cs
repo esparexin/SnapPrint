@@ -9,28 +9,6 @@ using System.Web.Script.Serialization;
 
 namespace SnapPrint.Service
 {
-    public class AgentConfig
-    {
-        public string ApiUrl { get; set; }
-        public string StudioId { get; set; }
-        public string StudioName { get; set; }
-        public string DeviceId { get; set; }
-        public string DeviceTokenEncrypted { get; set; }
-    }
-
-    public class PrintJobItem
-    {
-        public string jobId { get; set; }
-        public string studioId { get; set; }
-        public string orderId { get; set; }
-        public string printerName { get; set; }
-        public string filename { get; set; }
-        public int copies { get; set; }
-        public string sides { get; set; }
-        public string paperSize { get; set; }
-        public string status { get; set; }
-    }
-
     public class FastifyClient
     {
         private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
@@ -62,16 +40,10 @@ namespace SnapPrint.Service
                     string json = File.ReadAllText(path, Encoding.UTF8);
                     config = serializer.Deserialize<AgentConfig>(json);
                 }
-                catch
-                {
-                    config = new AgentConfig();
-                }
+                catch { config = new AgentConfig(); }
             }
             if (config == null) config = new AgentConfig();
-            if (string.IsNullOrEmpty(config.ApiUrl))
-            {
-                config.ApiUrl = "https://snapprint.onrender.com";
-            }
+            if (string.IsNullOrEmpty(config.ApiUrl)) config.ApiUrl = "https://snapprint.onrender.com";
         }
 
         public void SaveConfig()
@@ -110,10 +82,7 @@ namespace SnapPrint.Service
                 byte[] bytes = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
                 return Encoding.UTF8.GetString(bytes);
             }
-            catch
-            {
-                return string.Empty;
-            }
+            catch { return string.Empty; }
         }
 
         public string GetDeviceToken()
@@ -181,11 +150,7 @@ namespace SnapPrint.Service
                     wc.UploadString(url, "POST", "{}");
                     return true;
                 }
-                catch (WebException ex)
-                {
-                    CheckIfUnbound(ex);
-                    return false;
-                }
+                catch (WebException ex) { CheckIfUnbound(ex); return false; }
             }
         }
 
@@ -204,7 +169,7 @@ namespace SnapPrint.Service
                 string pid = rawId.Length >= 3 ? rawId : "printer_" + rawId;
                 if (pid.Length > 60) pid = pid.Substring(0, 60);
 
-                var d = new Dictionary<string, object>
+                dtoList.Add(new Dictionary<string, object>
                 {
                     { "printerId", pid },
                     { "name", p.Name },
@@ -222,15 +187,8 @@ namespace SnapPrint.Service
                         { "pendingQueueCount", p.PendingQueueCount },
                         { "isUsbConnected", p.IsUsbConnected }
                     }}
-                };
-                dtoList.Add(d);
+                });
             }
-
-            var root = new Dictionary<string, object>
-            {
-                { "timestamp", now },
-                { "printers", dtoList }
-            };
 
             using (var wc = new WebClient())
             {
@@ -239,14 +197,10 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try
                 {
-                    wc.UploadString(url, "POST", serializer.Serialize(root));
+                    wc.UploadString(url, "POST", serializer.Serialize(new Dictionary<string, object> { { "timestamp", now }, { "printers", dtoList } }));
                     return true;
                 }
-                catch (WebException ex)
-                {
-                    CheckIfUnbound(ex);
-                    return false;
-                }
+                catch (WebException ex) { CheckIfUnbound(ex); return false; }
             }
         }
 
@@ -270,17 +224,12 @@ namespace SnapPrint.Service
                         var arr = (System.Collections.ArrayList)dict["jobs"];
                         foreach (var item in arr)
                         {
-                            string itemJson = serializer.Serialize(item);
-                            list.Add(serializer.Deserialize<PrintJobItem>(itemJson));
+                            list.Add(serializer.Deserialize<PrintJobItem>(serializer.Serialize(item)));
                         }
                     }
                     return list;
                 }
-                catch (WebException ex)
-                {
-                    CheckIfUnbound(ex);
-                    return new List<PrintJobItem>();
-                }
+                catch (WebException ex) { CheckIfUnbound(ex); return new List<PrintJobItem>(); }
             }
         }
 
@@ -293,15 +242,7 @@ namespace SnapPrint.Service
             using (var wc = new WebClient())
             {
                 wc.Headers["x-device-token"] = token;
-                try
-                {
-                    wc.DownloadFile(url, targetPath);
-                    return true;
-                }
-                catch
-                {
-                    return false;
-                }
+                try { wc.DownloadFile(url, targetPath); return true; } catch { return false; }
             }
         }
 
@@ -311,10 +252,7 @@ namespace SnapPrint.Service
             if (string.IsNullOrEmpty(token)) return;
 
             string url = string.Format("{0}/agent/jobs/{1}/status", config.ApiUrl.TrimEnd('/'), Uri.EscapeDataString(jobId));
-            var d = new Dictionary<string, object>
-            {
-                { "status", status }
-            };
+            var d = new Dictionary<string, object> { { "status", status } };
             if (pagesPrinted > 0) d["pagesPrinted"] = pagesPrinted;
             if (totalPages > 0) d["totalPages"] = totalPages;
             if (!string.IsNullOrEmpty(error)) d["errorMessage"] = error;
@@ -324,26 +262,16 @@ namespace SnapPrint.Service
                 wc.Headers[HttpRequestHeader.ContentType] = "application/json";
                 wc.Headers["x-device-token"] = token;
                 wc.Encoding = Encoding.UTF8;
-                try
-                {
-                    wc.UploadString(url, "POST", serializer.Serialize(d));
-                }
-                catch (WebException ex)
-                {
-                    CheckIfUnbound(ex);
-                }
+                try { wc.UploadString(url, "POST", serializer.Serialize(d)); }
+                catch (WebException ex) { CheckIfUnbound(ex); }
             }
         }
 
         private void CheckIfUnbound(WebException ex)
         {
-            if (ex.Response is HttpWebResponse)
+            if (ex.Response is HttpWebResponse && ((HttpWebResponse)ex.Response).StatusCode == HttpStatusCode.Unauthorized)
             {
-                var resp = (HttpWebResponse)ex.Response;
-                if (resp.StatusCode == HttpStatusCode.Unauthorized)
-                {
-                    ClearCredentials();
-                }
+                ClearCredentials();
             }
         }
     }

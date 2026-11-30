@@ -1,36 +1,7 @@
 import { CSSProperties } from 'react';
 import { OrderPaymentStatus, OrderStatus } from '@snapprint/contracts';
 
-export function formatOrderDateTime(dateStr: string): string {
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  const month = months[d.getMonth()];
-  const day = d.getDate();
-  const year = d.getFullYear();
-
-  let hours = d.getHours();
-  const minutes = d.getMinutes().toString().padStart(2, '0');
-  const ampm = hours >= 12 ? 'pm' : 'am';
-  hours = hours % 12;
-  hours = hours ? hours : 12;
-
-  return `${day} ${month} ${year}, ${hours}:${minutes} ${ampm}`;
-}
+export { formatOrderDateTime } from '../../src/format-order-date';
 
 export const statusColors: Record<OrderStatus, { bg: string; text: string }> = {
   submitted: { bg: '#f1f5f9', text: '#475569' },
@@ -68,9 +39,9 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     borderBottom: '1px solid #e2e8f0',
   },
   th: {
-    padding: '10px 12px',
+    padding: '8px 12px',
     color: '#475569',
-    fontWeight: 700,
+    fontWeight: 600,
     fontSize: '11px',
     textTransform: 'uppercase',
     letterSpacing: '0.04em',
@@ -80,7 +51,7 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     borderBottom: '1px solid #f1f5f9',
   },
   td: {
-    padding: '8px 12px',
+    padding: '6px 12px',
     verticalAlign: 'middle',
   },
   dismissBtn: {
@@ -108,19 +79,52 @@ export const orderTableStyles: Record<string, CSSProperties> = {
 };
 
 export const orderItemStyles: Record<string, CSSProperties> = {
-  orderNumber: { fontWeight: 800, color: '#0f172a', fontSize: '13px' },
-  date: { fontSize: '11px', color: '#64748b', marginTop: '2px', whiteSpace: 'nowrap' },
-  customer: { fontSize: '11px', color: '#334155', fontWeight: 600, marginTop: '2px' },
-  lastEvent: { fontSize: '10px', color: '#94a3b8', marginTop: '2px' },
-  total: { fontSize: '13px', fontWeight: 800, color: '#0f172a' },
-  sheets: { fontSize: '11px', color: '#64748b', marginTop: '2px' },
-  paid: { fontSize: '10px', color: '#16a34a', fontWeight: 600, marginTop: '2px' },
-  statusStack: { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' },
+  orderNumber: { fontWeight: 600, color: '#0f172a', fontSize: '12px' },
+  date: { fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap' },
+  customer: { fontSize: '11px', color: '#334155', fontWeight: 500 },
+  lastEvent: { fontSize: '10px', color: '#94a3b8' },
+  total: { fontSize: '12px', fontWeight: 600, color: '#0f172a' },
+  sheets: { fontSize: '11px', color: '#64748b' },
+  paid: { fontSize: '10px', color: '#16a34a', fontWeight: 500 },
+  statusStack: {
+    display: 'flex',
+    flexDirection: 'row',
+    gap: '4px',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
   badge: {
-    padding: '2px 7px',
+    padding: '1px 6px',
     borderRadius: '4px',
     fontSize: '10px',
-    fontWeight: 700,
+    fontWeight: 600,
     whiteSpace: 'nowrap',
   },
 };
+
+export const orderQueueActionBtn = {
+  minHeight: '32px',
+  padding: '3px 8px',
+  color: '#fff',
+  border: 'none',
+  borderRadius: '4px',
+  fontSize: '11px',
+  fontWeight: 600,
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  whiteSpace: 'nowrap',
+} as const;
+
+export function getOrderQueueBtnStyle(
+  bg: string,
+  disabledBg: string,
+  updating: boolean
+): CSSProperties {
+  return {
+    ...orderQueueActionBtn,
+    backgroundColor: updating ? disabledBg : bg,
+    cursor: updating ? 'not-allowed' : 'pointer',
+    opacity: updating ? 0.75 : 1,
+  };
+}

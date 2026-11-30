@@ -189,7 +189,8 @@ describe('Order Queue UI States & Feedback', () => {
 
     expect(html).toContain('disabled=""');
     expect(html).toContain('not-allowed');
-    expect(html).toContain('🚫 Preview');
+    expect(html).toContain('Preview');
+    expect(html).toContain('<svg');
   });
 
   it('renders disabled (inactive) preview button when document is deleted', () => {
@@ -203,7 +204,8 @@ describe('Order Queue UI States & Feedback', () => {
 
     expect(html).toContain('disabled=""');
     expect(html).toContain('not-allowed');
-    expect(html).toContain('🔒 Deleted');
+    expect(html).toContain('Deleted');
+    expect(html).toContain('<svg');
   });
 
   it('renders active enabled preview button when order is active and document exists', () => {
@@ -216,7 +218,8 @@ describe('Order Queue UI States & Feedback', () => {
     );
 
     expect(html).not.toContain('disabled=""');
-    expect(html).toContain('📄 Preview');
+    expect(html).toContain('Preview');
+    expect(html).toContain('<svg');
   });
 
   it('renders "Preview Unavailable" feedback and hides full page link in modal when order is cancelled', () => {

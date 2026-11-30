@@ -45,19 +45,24 @@ export function OrderQueueItem({
   return (
     <tr style={orderTableStyles.row}>
       <td style={orderTableStyles.td}>
-        <div style={orderItemStyles.orderNumber}>{order.orderNumber}</div>
-        <div style={orderItemStyles.date}>{formatOrderDateTime(order.createdAt)}</div>
-        {order.customerName && (
-          <div style={orderItemStyles.customer}>
-            {order.customerName} {order.customerPhone && `(${order.customerPhone})`}
-          </div>
-        )}
-        {lastEvent && (
-          <div style={orderItemStyles.lastEvent}>Last: {lastEvent.toStatus.toUpperCase()}</div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <span style={orderItemStyles.orderNumber}>{order.orderNumber}</span>
+          {order.customerName && (
+            <span style={orderItemStyles.customer}>· {order.customerName}</span>
+          )}
+        </div>
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}
+          title={lastEvent ? `Last event: ${lastEvent.toStatus.toUpperCase()}` : undefined}
+        >
+          <span style={orderItemStyles.date}>{formatOrderDateTime(order.createdAt)}</span>
+          {order.customerPhone && (
+            <span style={{ fontSize: '11px', color: '#64748b' }}>({order.customerPhone})</span>
+          )}
+        </div>
       </td>
 
-      <td style={{ ...orderTableStyles.td, minWidth: '240px' }}>
+      <td style={{ ...orderTableStyles.td, minWidth: '220px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
           {order.items.map((item, idx) => (
             <OrderQueueDocumentRow
@@ -76,12 +81,13 @@ export function OrderQueueItem({
         <div style={orderItemStyles.total}>₹{(order.totalAmountMinor / 100).toFixed(2)}</div>
         <div style={orderItemStyles.sheets}>
           {order.totalSheets} {order.totalSheets === 1 ? 'sheet' : 'sheets'}
+          {(order.paidAmountMinor ?? 0) > 0 && paymentStatus !== 'PAID' && (
+            <span style={orderItemStyles.paid}>
+              {' '}
+              · Paid: ₹{((order.paidAmountMinor ?? 0) / 100).toFixed(2)}
+            </span>
+          )}
         </div>
-        {(order.paidAmountMinor ?? 0) > 0 && paymentStatus !== 'PAID' && (
-          <div style={orderItemStyles.paid}>
-            (Paid: ₹{((order.paidAmountMinor ?? 0) / 100).toFixed(2)})
-          </div>
-        )}
       </td>
 
       <td style={orderTableStyles.td}>

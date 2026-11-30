@@ -46,7 +46,7 @@ const dummyOrder: OrderRecord = {
 const sampleItem: QuoteItemBreakdown = dummyOrder.items[0];
 
 describe('Order Document Preview 404 & Unavailable Handling', () => {
-  it('renders disabled preview button with "🚫 No Preview" when document is unavailable (e.g. 404)', () => {
+  it('renders disabled preview button with "No Preview" when document is unavailable (e.g. 404)', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueDocumentRow, {
         order: dummyOrder,
@@ -58,7 +58,7 @@ describe('Order Document Preview 404 & Unavailable Handling', () => {
 
     expect(html).toContain('disabled=""');
     expect(html).toContain('not-allowed');
-    expect(html).toContain('🚫 No Preview');
+    expect(html).toContain('No Preview');
     expect(html).toContain('title="Document preview is unavailable (file not found in storage)"');
   });
 
@@ -73,7 +73,7 @@ describe('Order Document Preview 404 & Unavailable Handling', () => {
     );
 
     expect(html).not.toContain('disabled=""');
-    expect(html).toContain('📄 Preview');
+    expect(html).toContain('Preview');
     expect(html).toContain('title="Preview document_expired.pdf"');
   });
 
@@ -92,7 +92,7 @@ describe('Order Document Preview 404 & Unavailable Handling', () => {
       })
     );
 
-    expect(html).toContain('🚫 No Preview');
+    expect(html).toContain('No Preview');
     expect(html).toContain('disabled=""');
   });
 
