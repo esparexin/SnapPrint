@@ -7,7 +7,7 @@ import { AgentDownloadMetadata, AgentDownloadMetadataSchema } from '@snapprint/c
 import { resolveGitHubFallback } from './github-release-resolver.js';
 import { launchTrampolineUpdater } from './update-trampoline.js';
 
-export const AGENT_VERSION = '0.1.6';
+export const AGENT_VERSION = '0.1.7';
 
 export interface UpdateCheckResult {
   updateAvailable: boolean;
