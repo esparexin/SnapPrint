@@ -3,11 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { Studio } from '@snapprint/contracts';
-import { PrinterConfigEditor } from '../app/components/printer-config-editor.js';
 import { PrinterPageSetupSection } from '../app/components/printer-page-setup-section.js';
 import { PrinterPaperSizePicker } from '../app/components/printer-paper-size-picker.js';
 import { ShopRateInputsGrid } from '../app/components/shop-rate-inputs-grid.js';
-import { StudioDefaultRatesSection } from '../app/components/studio-default-rates-section.js';
 import { StudioPrinter } from './printer-client.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
