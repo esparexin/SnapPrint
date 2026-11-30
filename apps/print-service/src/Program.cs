@@ -66,8 +66,18 @@ namespace SnapPrint.Service
             singleInstanceMutex = new Mutex(true, "Global\\SnapPrintServiceSingletonMutex", out createdNew);
             if (!createdNew)
             {
+                var cur = Process.GetCurrentProcess();
+                foreach (var p in Process.GetProcessesByName(cur.ProcessName))
+                {
+                    if (p.Id != cur.Id && p.MainWindowHandle != IntPtr.Zero)
+                    {
+                        Win32Native.ShowWindow(p.MainWindowHandle, Win32Native.SW_RESTORE);
+                        Win32Native.SetForegroundWindow(p.MainWindowHandle);
+                        return;
+                    }
+                }
                 MessageBox.Show(
-                    "SnapPrint Print Service is already running in your system tray.\nDouble-click the green SnapPrint icon near the Windows clock to view status.",
+                    "SnapPrint is already running in your taskbar system tray.\nLook near the Windows clock on the bottom-right taskbar.",
                     "SnapPrint Active",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information
@@ -77,6 +87,10 @@ namespace SnapPrint.Service
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) => { };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => { };
+
             Application.Run(new SetupWindow(engine));
         }
     }

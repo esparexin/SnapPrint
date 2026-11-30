@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -19,38 +18,12 @@ namespace SnapPrint.Service
         public FastifyClient()
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            LoadConfig();
-        }
-
-        public string GetConfigPath()
-        {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            string dir = Path.Combine(appData, ".snapprint");
-            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-            return Path.Combine(dir, "agent-config.json");
-        }
-
-        public void LoadConfig()
-        {
-            string path = GetConfigPath();
-            if (File.Exists(path))
-            {
-                try
-                {
-                    string json = File.ReadAllText(path, Encoding.UTF8);
-                    config = serializer.Deserialize<AgentConfig>(json);
-                }
-                catch { config = new AgentConfig(); }
-            }
-            if (config == null) config = new AgentConfig();
-            if (string.IsNullOrEmpty(config.ApiUrl)) config.ApiUrl = "https://snapprint.onrender.com";
+            config = ConfigStore.Load();
         }
 
         public void SaveConfig()
         {
-            string path = GetConfigPath();
-            string json = serializer.Serialize(config);
-            File.WriteAllText(path, json, Encoding.UTF8);
+            ConfigStore.Save(config);
         }
 
         public void ClearCredentials()
@@ -65,30 +38,10 @@ namespace SnapPrint.Service
             }
         }
 
-        private string Protect(string plain)
-        {
-            if (string.IsNullOrEmpty(plain)) return string.Empty;
-            byte[] bytes = Encoding.UTF8.GetBytes(plain);
-            byte[] enc = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
-            return Convert.ToBase64String(enc);
-        }
-
-        private string Unprotect(string cipher)
-        {
-            if (string.IsNullOrEmpty(cipher)) return string.Empty;
-            try
-            {
-                byte[] enc = Convert.FromBase64String(cipher);
-                byte[] bytes = ProtectedData.Unprotect(enc, null, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(bytes);
-            }
-            catch { return string.Empty; }
-        }
-
         public string GetDeviceToken()
         {
             if (config == null) return string.Empty;
-            return Unprotect(config.DeviceTokenEncrypted);
+            return ConfigStore.Unprotect(config.DeviceTokenEncrypted);
         }
 
         public bool Enroll(string pairingCode)
@@ -117,7 +70,7 @@ namespace SnapPrint.Service
                         config.StudioId = dict["studioId"].ToString();
                         config.StudioName = dict.ContainsKey("studioName") ? dict["studioName"].ToString() : config.StudioId;
                         config.DeviceId = dict.ContainsKey("deviceId") ? dict["deviceId"].ToString() : string.Empty;
-                        config.DeviceTokenEncrypted = Protect(dict["deviceToken"].ToString());
+                        config.DeviceTokenEncrypted = ConfigStore.Protect(dict["deviceToken"].ToString());
                         SaveConfig();
                         return true;
                     }
@@ -264,6 +217,25 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try { wc.UploadString(url, "POST", serializer.Serialize(d)); }
                 catch (WebException ex) { CheckIfUnbound(ex); }
+            }
+        }
+
+        public bool CheckUpdate(out string latestVersion, out string downloadUrl)
+        {
+            latestVersion = "0.1.7";
+            downloadUrl = string.Empty;
+            string url = config.ApiUrl.TrimEnd('/') + "/downloads/windows-service/metadata";
+            using (var wc = new WebClient())
+            {
+                try
+                {
+                    string json = wc.DownloadString(url);
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    if (dict.ContainsKey("version")) latestVersion = dict["version"].ToString();
+                    if (dict.ContainsKey("downloadUrl")) downloadUrl = dict["downloadUrl"].ToString();
+                    return !string.Equals(latestVersion, "0.1.7", StringComparison.OrdinalIgnoreCase);
+                }
+                catch { return false; }
             }
         }
 

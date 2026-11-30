@@ -111,6 +111,14 @@ namespace SnapPrint.Service
         [DllImport("winspool.drv", CharSet = CharSet.Auto, SetLastError = true)]
         public static extern bool EnumJobs(IntPtr hPrinter, uint FirstJob, uint NoJobs, uint Level, IntPtr pJob, uint cbBuf, out uint pcbNeeded, out uint pcReturned);
 
+        [DllImport("user32.dll")]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        public const int SW_RESTORE = 9;
+
         public const int PRINTER_ENUM_LOCAL = 0x00000002;
         public const int PRINTER_ENUM_CONNECTIONS = 0x00000004;
         public const uint PRINTER_STATUS_PAUSED = 0x00000001;
