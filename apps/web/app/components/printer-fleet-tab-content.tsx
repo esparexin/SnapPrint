@@ -1,14 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CustomPaperSize, PrinterRole, StandardPaperSizeDefinition } from '@snapprint/contracts';
+import {
+  CustomPaperSize,
+  PrinterRole,
+  StandardPaperSizeDefinition,
+  Studio,
+} from '@snapprint/contracts';
 import { AgentDevice, StudioPrinter } from '../../src/printer-client';
 import { CustomPaperSizeSection } from './custom-paper-size-section';
 import { PrinterFleetList } from './printer-fleet-list';
+import { PrinterPageSetupSection } from './printer-page-setup-section';
 import { WorkstationFleetSection } from './workstation-fleet-section';
 
 interface PrinterFleetTabContentProps {
   studioId: string;
+  studio?: Studio | null;
   printers: StudioPrinter[];
   devices: AgentDevice[];
   standardSizes: StandardPaperSizeDefinition[];
@@ -40,6 +47,7 @@ const tabBtn = (active: boolean): React.CSSProperties => ({
 
 export function PrinterFleetTabContent({
   studioId,
+  studio,
   printers,
   devices,
   standardSizes,
@@ -89,17 +97,29 @@ export function PrinterFleetTabContent({
       </div>
 
       {tab === 'printers' && (
-        <PrinterFleetList
-          printers={printers}
-          customSizes={customSizes}
-          loading={loading}
-          updatingId={updatingId}
-          onRoleChange={onRoleChange}
-          onPairAgent={onPairAgent}
-          onConfirmDuplex={onConfirmDuplex}
-          onDeletePrinter={onDeletePrinter}
-          isBound={devices.some((d) => d.status === 'active')}
-        />
+        <>
+          <PrinterFleetList
+            printers={printers}
+            customSizes={customSizes}
+            loading={loading}
+            updatingId={updatingId}
+            onRoleChange={onRoleChange}
+            onPairAgent={onPairAgent}
+            onConfirmDuplex={onConfirmDuplex}
+            onDeletePrinter={onDeletePrinter}
+            isBound={devices.some((d) => d.status === 'active')}
+          />
+          {!loading && printers.length > 0 && studio && (
+            <PrinterPageSetupSection
+              studioId={studioId}
+              printers={printers}
+              studio={studio}
+              customSizes={customSizes}
+              enabledSizes={enabledSizes}
+              onRefresh={onRefreshSizes}
+            />
+          )}
+        </>
       )}
 
       {tab === 'workstations' && (

@@ -54,23 +54,33 @@ export function OrderQueueDocumentRow({
 
   return (
     <div style={rowStyle}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
-        <span style={nameWrapStyle} title={item.filename}>
-          <span style={{ fontWeight: 500, color: '#0f172a' }}>{item.filename}</span>
-        </span>
-        <span style={{ color: '#64748b', fontSize: '11px' }}>
-          — {resolveFormatLabel(item.paperSize)}, {item.colorMode === 'color' ? 'Color' : 'B&W'},{' '}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minWidth: 0,
+          flex: 1,
+          marginRight: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+          <span style={nameWrapStyle} title={item.filename}>
+            <span style={{ fontWeight: 500, color: '#0f172a' }}>{item.filename}</span>
+          </span>
+          {isDeleted && (
+            <span style={deletedBadgeStyle}>
+              <LockIcon size={10} style={{ marginRight: '3px' }} /> DELETED
+            </span>
+          )}
+        </div>
+        <div style={{ color: '#64748b', fontSize: '11px', marginTop: '1px' }}>
+          {resolveFormatLabel(item.paperSize)}, {item.colorMode === 'color' ? 'Color' : 'B&W'},{' '}
           {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'}, {item.sheetsCount} sh ×{' '}
           {item.copies}
-        </span>
-        {isDeleted && (
-          <span style={deletedBadgeStyle}>
-            <LockIcon size={10} style={{ marginRight: '3px' }} /> DELETED
-          </span>
-        )}
-      </span>
+        </div>
+      </div>
 
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
         <span style={{ fontWeight: 500, fontSize: '11px' }}>
           ₹{(item.subtotalMinor / 100).toFixed(2)}
         </span>

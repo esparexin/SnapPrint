@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { OrderRecord, OrderStatus } from '@snapprint/contracts';
 import { isOrderEligibleForPayment } from '@snapprint/domain';
 import { OrderCancelModal } from './order-cancel-modal';
-import { CancelIcon, CheckIcon, RetryIcon } from './order-queue-icons';
+import { CheckIcon } from './order-queue-icons';
+import { OrderQueueMoreMenu } from './order-queue-more-menu';
 import { getOrderQueueBtnStyle, orderQueueActionBtn } from './order-queue-styles';
 
 interface OrderQueueActionsProps {
@@ -34,7 +35,7 @@ export function OrderQueueActions({
     <div
       style={{
         display: 'flex',
-        gap: '5px',
+        gap: '6px',
         flexWrap: 'nowrap',
         justifyContent: 'flex-end',
         alignItems: 'center',
@@ -64,31 +65,6 @@ export function OrderQueueActions({
         </button>
       )}
 
-      {order.status === 'processing' && (
-        <button
-          type="button"
-          onClick={() => onStatusChange(order.orderId, 'ready')}
-          disabled={updating}
-          style={getOrderQueueBtnStyle('#d97706', '#b45309', updating)}
-        >
-          <CheckIcon size={12} style={{ marginRight: '3px' }} />
-          {updating ? 'Updating...' : 'Mark Ready'}
-        </button>
-      )}
-
-      {order.status === 'processing' && onRetryPrint && (
-        <button
-          type="button"
-          onClick={() => onRetryPrint(order)}
-          disabled={updating}
-          title="Retry printing"
-          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
-        >
-          <RetryIcon size={11} style={{ marginRight: '3px' }} />
-          Retry Print
-        </button>
-      )}
-
       {order.status === 'ready' && (
         <button
           type="button"
@@ -105,31 +81,21 @@ export function OrderQueueActions({
         </button>
       )}
 
-      {order.status !== 'completed' && order.status !== 'cancelled' && (
-        <button
-          type="button"
-          onClick={() => setShowCancelModal(true)}
-          disabled={updating}
-          title={`Cancel order ${order.orderNumber}`}
-          aria-label={`Cancel order ${order.orderNumber}`}
-          style={{
-            ...orderQueueActionBtn,
-            backgroundColor: '#fff',
-            color: '#b91c1c',
-            border: '1px solid #fca5a5',
-            cursor: updating ? 'not-allowed' : 'pointer',
-            opacity: updating ? 0.6 : 1,
-          }}
-        >
-          <CancelIcon size={11} style={{ marginRight: '3px' }} />
-          Cancel
-        </button>
-      )}
+      <OrderQueueMoreMenu
+        order={order}
+        updating={updating}
+        onStatusChange={onStatusChange}
+        onRetryPrint={onRetryPrint}
+        onOpenCancelModal={() => setShowCancelModal(true)}
+      />
 
       {showCancelModal && (
         <OrderCancelModal
           orderNumber={order.orderNumber}
-          onConfirm={() => (setShowCancelModal(false), onStatusChange(order.orderId, 'cancelled'))}
+          onConfirm={() => {
+            setShowCancelModal(false);
+            onStatusChange(order.orderId, 'cancelled');
+          }}
           onClose={() => setShowCancelModal(false)}
         />
       )}

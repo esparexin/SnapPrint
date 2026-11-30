@@ -121,7 +121,7 @@ describe('ConfirmModal Component', () => {
     expect(html).toBe('');
   });
 
-  it('renders cancel action button in OrderQueueActions', () => {
+  it('renders cancel action via options menu in OrderQueueActions', () => {
     const dummyOrder: OrderRecord = {
       orderId: 'ord_1',
       orderNumber: 'DSP-101',
@@ -144,7 +144,7 @@ describe('ConfirmModal Component', () => {
         onStatusChange: vi.fn(),
       })
     );
-    expect(html).toContain('Cancel');
+    expect(html).toContain('More options');
   });
 
   it('renders purge action button in OrderQueueDocumentRow for completed order', () => {

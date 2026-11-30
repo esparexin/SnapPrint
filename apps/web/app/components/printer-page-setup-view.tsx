@@ -7,7 +7,6 @@ import { portalStyles } from './operator-portal-styles';
 import { PrinterFleetFooter } from './printer-fleet-footer';
 import { PrinterFleetHeader } from './printer-fleet-header';
 import { PrinterFleetTabContent } from './printer-fleet-tab-content';
-import { PrinterPageSetupSection } from './printer-page-setup-section';
 import { PrinterPageSubModals } from './printer-page-sub-modals';
 
 export interface PrinterPageSetupViewProps {
@@ -68,6 +67,7 @@ export function PrinterPageSetupView({
         )}
         <PrinterFleetTabContent
           studioId={studioId}
+          studio={studio}
           printers={printers}
           devices={devices}
           standardSizes={standardSizes}
@@ -84,16 +84,6 @@ export function PrinterPageSetupView({
           onDeletePrinter={handleDeletePrinter}
           onDeleteDevice={handleDeleteDevice}
         />
-        {!loading && studio && (
-          <PrinterPageSetupSection
-            studioId={studioId}
-            printers={printers}
-            studio={studio}
-            customSizes={customSizes}
-            enabledSizes={enabledSizes}
-            onRefresh={loadAll}
-          />
-        )}
       </div>
       <PrinterFleetFooter loading={loading} onRefresh={loadAll} onClose={onClose} />
       <PrinterPageSubModals
