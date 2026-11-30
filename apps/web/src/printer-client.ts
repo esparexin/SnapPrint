@@ -52,9 +52,9 @@ export interface AgentDevice {
   createdAt: string;
 }
 
-export const DEFAULT_AGENT_INSTALLER_NAME = 'SnapPrint-Print-Agent-v0.1.6.msi';
+export const DEFAULT_AGENT_INSTALLER_NAME = 'SnapPrint-Print-Agent-v0.1.7.msi';
 export const DEFAULT_AGENT_RELEASE_URL =
-  'https://github.com/esparexin/SnapPrint/releases/download/v0.1.6/SnapPrint-Print-Agent-v0.1.6.msi';
+  'https://github.com/esparexin/SnapPrint/releases/download/v0.1.7/SnapPrint-Print-Agent-v0.1.7.msi';
 
 export function getAgentDownloadUrl(): string {
   const b = getApiBaseUrl();
