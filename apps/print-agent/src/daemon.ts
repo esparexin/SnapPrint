@@ -49,19 +49,17 @@ export class AgentDaemon {
 
   private handleAuthError(err: unknown): boolean {
     const msg = err instanceof Error ? err.message : String(err);
-    const isAuth =
-      err instanceof AgentClientError
-        ? err.statusCode === 401 ||
-          err.code === 'DEVICE_UNBOUND' ||
-          err.code === 'DEVICE_UNAUTHORIZED' ||
-          err.code === 'DEVICE_REVOKED'
-        : msg.includes('401') ||
-          msg.includes('DEVICE_UNAUTHORIZED') ||
-          msg.includes('DEVICE_REVOKED') ||
-          msg.includes('DEVICE_UNBOUND') ||
-          msg.includes('unbound by the operator');
+    const isExplicitUnbound =
+      (err instanceof AgentClientError &&
+        (err.code === 'DEVICE_UNBOUND' ||
+          err.code === 'DEVICE_REVOKED' ||
+          err.code === 'DEVICE_UNAUTHORIZED')) ||
+      msg.includes('DEVICE_UNBOUND') ||
+      msg.includes('DEVICE_REVOKED') ||
+      msg.includes('DEVICE_UNAUTHORIZED') ||
+      msg.includes('unbound by the operator');
 
-    if (isAuth) {
+    if (isExplicitUnbound) {
       const log = this.options.logger || console.error;
       log('[CRITICAL] Workstation unbound or revoked by studio operator. Halting operations.');
       this.isRevoked = true;

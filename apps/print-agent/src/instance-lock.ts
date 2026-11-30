@@ -11,10 +11,8 @@ export function isPidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (err: unknown) {
-    // ESRCH means process does not exist
-    const nodeErr = err as NodeJS.ErrnoException;
-    return nodeErr.code === 'EPERM'; // EPERM means exists but owned by other user
+  } catch {
+    return false;
   }
 }
 
