@@ -97,9 +97,9 @@ namespace SnapPrint.Service
             string api = cfg.ApiUrl ?? "";
             if (api.Contains("localhost") || api.Contains("127.0.0.1"))
             {
-                return "http://localhost:3000/operator";
+                return "http://localhost:3000/portal";
             }
-            return "https://snap.palnadu.dev/operator";
+            return "https://snap.palnadu.dev/portal";
         }
     }
 }
