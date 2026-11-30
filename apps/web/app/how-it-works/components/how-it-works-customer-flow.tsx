@@ -20,7 +20,7 @@ const customerSteps = [
 
 export function HowItWorksCustomerFlow() {
   return (
-    <section style={{ maxWidth: '960px', margin: '0 auto 52px' }}>
+    <section id="customer-flow" style={{ maxWidth: '960px', margin: '0 auto 52px' }}>
       <div style={{ textAlign: 'center', marginBottom: '28px' }}>
         <h2
           style={{

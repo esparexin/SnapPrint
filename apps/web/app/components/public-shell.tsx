@@ -24,6 +24,7 @@ export function PublicShell({ children, auth, onLogout, maxWidth, padding }: Pub
     >
       <PublicHeader auth={auth} onLogout={onLogout} />
       <main
+        className="public-main-content"
         style={{
           flex: 1,
           width: '100%',

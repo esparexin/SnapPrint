@@ -20,7 +20,7 @@ const benefits = [
 
 export function WhyBenefits() {
   return (
-    <section style={{ maxWidth: '960px', margin: '0 auto 48px' }}>
+    <section id="benefits" style={{ maxWidth: '960px', margin: '0 auto 48px' }}>
       <h2
         style={{
           fontSize: 'clamp(22px, 3.5vw, 28px)',

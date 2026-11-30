@@ -25,11 +25,19 @@ export const SHOP_MENU_TABS: { id: OperatorView; label: string }[] = [
 
 export function OperatorStudioHub({ studioId, activeView, onNavigate }: OperatorStudioHubProps) {
   const tabRefs = useRef<Partial<Record<OperatorView, HTMLButtonElement | null>>>({});
+  const menuNavRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const activeEl = tabRefs.current[activeView];
-    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
-      activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const nav = menuNavRef.current;
+    if (activeEl && nav) {
+      const navRect = nav.getBoundingClientRect();
+      const elRect = activeEl.getBoundingClientRect();
+      if (elRect.left < navRect.left) {
+        nav.scrollLeft += elRect.left - navRect.left - 12;
+      } else if (elRect.right > navRect.right) {
+        nav.scrollLeft += elRect.right - navRect.right + 12;
+      }
     }
   }, [activeView]);
 
@@ -51,7 +59,7 @@ export function OperatorStudioHub({ studioId, activeView, onNavigate }: Operator
     <>
       {studioId && <WorkspaceKpiBar studioId={studioId} />}
 
-      <nav aria-label="Shop Portal Menu" className="portal-menu-nav">
+      <nav ref={menuNavRef} aria-label="Shop Portal Menu" className="portal-menu-nav">
         <div role="tablist" aria-label="Shop Sections" className="portal-tablist">
           {SHOP_MENU_TABS.map((tab, idx) => {
             const isSelected = activeView === tab.id;
