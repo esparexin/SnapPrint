@@ -13,7 +13,7 @@ describe('Public Website Navigation & Footer', () => {
   it('renders PublicHeader with brand, desktop nav, and mobile menu button', () => {
     const html = render(React.createElement(PublicHeader));
     expect(html).toContain('SnapPrint');
-    expect(html).toContain('Cloud Xerox');
+    expect(html).not.toContain('Cloud Xerox');
     expect(html).toContain('How It Works');
     expect(html).toContain('Why SnapPrint');
     expect(html).toContain('About Us');
@@ -73,15 +73,23 @@ describe('Public Website Navigation & Footer', () => {
     expect(html).toContain('Privacy Policy');
     expect(html).toContain('Terms &amp; Conditions');
     expect(html).toContain('Refund Policy');
-    expect(html).toContain('120m Ephemeral Document Purge');
+    expect(html).toContain('Zero WhatsApp leaks');
+    expect(html).not.toContain('120m Ephemeral Document Purge');
     expect(html).toContain('Developed by');
     expect(html).toContain('https://www.palnadu.dev');
+    expect(html).toContain('public-footer-grid');
+    expect(html).toContain('public-footer-brand');
+    expect(html).toContain('public-footer-col');
   });
 
   it('renders modern AboutView with story narrative and architectural pillars without carousels', () => {
     const html = render(React.createElement(AboutView));
+    expect(html).toContain('Our Story &amp; Purpose');
+    expect(html).not.toContain('●');
     expect(html).toContain('Modernizing Physical Xerox Counters Without WhatsApp Privacy Leaks');
     expect(html).toContain('Our Core Architectural Pillars');
+    expect(html).toContain('mobile-2col-grid');
+    expect(html).toContain('mobile-2col-card');
     expect(html).toContain('Ephemeral Privacy by Architecture');
     expect(html).toContain('Edge-to-Cloud Hardware Spooling');
     expect(html).toContain('Fair Economics for Local Operators');

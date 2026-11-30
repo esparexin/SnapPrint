@@ -8,19 +8,26 @@ export function usePcAgentStatus(activeStudioId?: string): boolean {
 
   useEffect(() => {
     let mounted = true;
+    let isChecking = false;
     if (!activeStudioId) {
       setIsPcBound(false);
       return;
     }
 
-    const checkDevices = () => {
-      fetchStudioDevices(activeStudioId)
-        .then((res) => {
-          if (mounted) {
-            setIsPcBound(res.devices.some((d) => d.status === 'active'));
-          }
-        })
-        .catch(() => {});
+    const checkDevices = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (isChecking) return;
+      isChecking = true;
+      try {
+        const res = await fetchStudioDevices(activeStudioId);
+        if (mounted) {
+          setIsPcBound(res.devices.some((d) => d.status === 'active'));
+        }
+      } catch {
+        // Ignore background polling errors
+      } finally {
+        isChecking = false;
+      }
     };
 
     checkDevices();

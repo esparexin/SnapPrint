@@ -35,10 +35,9 @@ export const rowStyle: React.CSSProperties = {
   justifyContent: 'space-between',
   alignItems: 'center',
   fontSize: '12px',
-  marginBottom: '6px',
-  flexWrap: 'wrap',
+  marginBottom: '2px',
   gap: '6px',
-  padding: '4px 0',
+  padding: '2px 0',
 };
 
 export const nameWrapStyle: React.CSSProperties = {
@@ -50,8 +49,8 @@ export const nameWrapStyle: React.CSSProperties = {
 };
 
 export const getPreviewStyle = (avail: boolean): React.CSSProperties => ({
-  minHeight: '36px',
-  padding: '4px 10px',
+  minHeight: '26px',
+  padding: '2px 8px',
   backgroundColor: !avail ? '#f1f5f9' : '#f0f9ff',
   border: `1px solid ${!avail ? '#cbd5e1' : '#bae6fd'}`,
   borderRadius: '4px',
@@ -62,11 +61,12 @@ export const getPreviewStyle = (avail: boolean): React.CSSProperties => ({
   opacity: !avail ? 0.65 : 1,
   display: 'inline-flex',
   alignItems: 'center',
+  whiteSpace: 'nowrap',
 });
 
 export const purgeBtnStyle: React.CSSProperties = {
-  minHeight: '36px',
-  padding: '4px 8px',
+  minHeight: '26px',
+  padding: '2px 8px',
   backgroundColor: '#fee2e2',
   border: '1px solid #fecaca',
   borderRadius: '4px',
@@ -76,6 +76,7 @@ export const purgeBtnStyle: React.CSSProperties = {
   cursor: 'pointer',
   display: 'inline-flex',
   alignItems: 'center',
+  whiteSpace: 'nowrap',
 };
 
 export const deletedBadgeStyle: React.CSSProperties = {

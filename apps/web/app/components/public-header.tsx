@@ -25,15 +25,14 @@ export function PublicHeader({ auth, onLogout }: PublicHeaderProps) {
         <Link href="/" style={s.brand}>
           <img src="/favicon.png" alt="SnapPrint" style={s.brandImg} />
           <span style={s.brandText}>SnapPrint</span>
-          <span style={s.brandBadge}>Cloud Xerox</span>
         </Link>
 
         {/* Desktop Navigation Links */}
         <nav className="public-desktop-only" style={s.desktopNav}>
-          <Link href="/#workflow" style={s.navLink}>
+          <Link href="/how-it-works" style={s.navLink}>
             How It Works
           </Link>
-          <Link href="/#comparison" style={s.navLink}>
+          <Link href="/why" style={s.navLink}>
             Why SnapPrint
           </Link>
           <Link href="/about" style={s.navLink}>

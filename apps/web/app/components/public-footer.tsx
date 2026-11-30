@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { publicFooterStyles as s } from './public-footer-styles';
 
 const productLinks = [
-  { label: 'How It Works', href: '/#workflow' },
-  { label: 'Why SnapPrint', href: '/#comparison' },
+  { label: 'How It Works', href: '/how-it-works' },
+  { label: 'Why SnapPrint', href: '/why' },
   { label: 'Register Shop (Free)', href: '/portal?action=register', highlight: true },
   { label: 'Operator Portal', href: '/portal' },
 ];
@@ -19,8 +19,8 @@ const companyLinks = [
 export function PublicFooter() {
   return (
     <footer style={s.footer}>
-      <div style={s.footerGrid}>
-        <div style={s.footerBrandBlock}>
+      <div style={s.footerGrid} className="public-footer-grid">
+        <div style={s.footerBrandBlock} className="public-footer-brand">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
             <img
               src="/favicon.png"
@@ -29,16 +29,13 @@ export function PublicFooter() {
             />
             <span style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>SnapPrint</span>
           </div>
-          <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#64748b', margin: '0 0 16px' }}>
+          <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#64748b', margin: 0 }}>
             The digital counter print network for local Xerox shops, copy centers, and colleges.
             Zero WhatsApp leaks, zero driver hassles.
           </p>
-          <div style={s.footerBadge}>
-            <span>●</span> 120m Ephemeral Document Purge
-          </div>
         </div>
 
-        <div>
+        <div className="public-footer-col">
           <h4 style={s.footerColTitle}>Product</h4>
           <ul
             style={{
@@ -68,7 +65,7 @@ export function PublicFooter() {
           </ul>
         </div>
 
-        <div>
+        <div className="public-footer-col">
           <h4 style={s.footerColTitle}>Company</h4>
           <ul
             style={{

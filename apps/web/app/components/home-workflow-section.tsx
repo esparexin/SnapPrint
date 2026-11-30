@@ -1,51 +1,70 @@
-import React from 'react';
+'use client';
+
+import React, { useRef, useState } from 'react';
 import { workflowStyles as s } from './home-workflow-styles';
 
 const workflowSteps = [
   {
     step: '01',
-    title: 'Scan Counter QR',
-    tag: 'Instant Mobile Web',
-    desc: 'Customer arrives at your counter and scans the printed shop QR. Opens an instant mobile storefront without creating an account or downloading an app.',
+    title: 'Scan Shop QR Code',
+    desc: 'Customers scan the QR code on your shop counter with their phone. It opens immediately in their browser—no app to install and no account to create.',
   },
   {
     step: '02',
-    title: 'Instant Engine Inspection',
-    tag: 'Dynamic Page Rates',
-    desc: 'Customer uploads PDFs or photos. SnapPrint inspects page counts, detects dimensions, and calculates the exact binding quotation for B&W, Color, or Duplex.',
+    title: 'Upload and Choose Options',
+    desc: 'Customers upload their PDF or images. SnapPrint counts the pages and shows the exact price for color, black & white, or two-sided prints.',
   },
   {
     step: '03',
-    title: 'Direct Hardware Spool',
-    tag: 'Windows Desktop Daemon',
-    desc: 'Upon counter cash or UPI confirmation, our native Windows Print Agent spools jobs directly to shop hardware. No pendrive swaps, zero WhatsApp clutter.',
+    title: 'Pay and Print',
+    desc: 'Customers pay with UPI or cash. The print job goes directly to your shop printer—no WhatsApp messages, no shared phone numbers, and no pen drives.',
   },
 ];
 
 export function HomeWorkflowSection() {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const handleScroll = () => {
+    if (!scrollRef.current) return;
+    const el = scrollRef.current;
+    const card = el.firstElementChild as HTMLElement | null;
+    if (!card) return;
+    const cardWidth = card.offsetWidth + 16;
+    const index = Math.round(el.scrollLeft / cardWidth);
+    setActiveIndex(Math.max(0, Math.min(workflowSteps.length - 1, index)));
+  };
+
   return (
     <section id="workflow" style={s.section}>
       <div style={s.container}>
         <div style={s.header}>
-          <h2 style={s.title}>How SnapPrint Works at the Counter</h2>
-          <p style={s.subtitle}>
-            Designed specifically for physical copy shops, Xerox centers, and college print kiosks.
+          <h2 style={s.title} className="mobile-section-title">
+            How SnapPrint Works at the Counter
+          </h2>
+          <p style={s.subtitle} className="mobile-section-subtitle">
+            Simple 3-step printing for Xerox shops, copy centers, and colleges.
           </p>
         </div>
 
-        <div style={s.grid}>
+        <div ref={scrollRef} onScroll={handleScroll} className="home-carousel-track">
           {workflowSteps.map((step) => (
-            <div key={step.step} style={s.stepCard}>
+            <div key={step.step} className="home-carousel-card" style={s.stepCard}>
               <div>
-                <div style={s.stepTopRow}>
-                  <span style={s.stepNumber}>{step.step}</span>
-                  <span style={s.stepBadge}>• {step.tag}</span>
-                </div>
+                <span style={s.stepNumber}>{step.step}</span>
                 <h3 style={s.stepTitle}>{step.title}</h3>
                 <p style={s.stepDesc}>{step.desc}</p>
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Clean scroll progress indicator without dots or pills */}
+        <div className="home-carousel-progress" aria-label="Step progress">
+          <div
+            className="home-carousel-progress-bar"
+            style={{ width: `${((activeIndex + 1) / workflowSteps.length) * 100}%` }}
+          />
         </div>
       </div>
     </section>

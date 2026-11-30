@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CustomPaperSize, PaperSize, StandardPaperSizeDefinition } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
 import { deleteCustomPaperSize } from '../../src/printer-capability-client';
@@ -16,6 +16,23 @@ interface CustomPaperSizeSectionProps {
   onRefreshSizes: () => void;
 }
 
+const sizeBtnStyle = (active: boolean, busy: boolean): React.CSSProperties => ({
+  fontSize: '12px',
+  padding: '4px 10px',
+  borderRadius: '6px',
+  minHeight: '36px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  cursor: busy ? 'wait' : 'pointer',
+  fontWeight: active ? 600 : 400,
+  backgroundColor: active ? '#e0f2fe' : '#f8fafc',
+  color: active ? '#0369a1' : '#64748b',
+  border: active ? '1px solid #7dd3fc' : '1px dashed #cbd5e1',
+});
+
+const customBadge: React.CSSProperties = sizeBtnStyle(true, false);
+
 export function CustomPaperSizeSection({
   studioId,
   printers,
@@ -25,25 +42,29 @@ export function CustomPaperSizeSection({
   onRefreshSizes,
 }: CustomPaperSizeSectionProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [localSizes, setLocalSizes] = useState<string[]>(enabledSizes ?? ['A4']);
+
+  useEffect(() => {
+    if (!busyId && enabledSizes) setLocalSizes(enabledSizes);
+  }, [enabledSizes, busyId]);
 
   const handleDelete = async (id: string) => {
     try {
       await deleteCustomPaperSize(studioId, id);
       onRefreshSizes();
     } catch {
-      // Ignored
+      /* ignore */
     }
   };
 
-  const handleToggleStandardSize = async (sizeId: string) => {
-    const current = enabledSizes && enabledSizes.length > 0 ? enabledSizes : ['A4'];
-    let next: string[];
-    if (current.includes(sizeId)) {
-      if (current.length <= 1) return;
-      next = current.filter((s) => s !== sizeId);
-    } else {
-      next = [...current, sizeId];
-    }
+  const handleToggle = async (sizeId: string) => {
+    if (busyId) return;
+    const current = localSizes.length > 0 ? localSizes : ['A4'];
+    if (current.includes(sizeId) && current.length <= 1) return;
+    const next = current.includes(sizeId)
+      ? current.filter((s) => s !== sizeId)
+      : [...current, sizeId];
+    setLocalSizes(next);
     setBusyId(sizeId);
     try {
       await updateStudioProfile(studioId, {
@@ -51,13 +72,13 @@ export function CustomPaperSizeSection({
       });
       onRefreshSizes();
     } catch {
-      // Ignored
+      setLocalSizes(current);
     } finally {
       setBusyId(null);
     }
   };
 
-  const activeSet = new Set(enabledSizes ?? ['A4']);
+  const activeSet = new Set(localSizes);
 
   return (
     <div style={{ marginTop: '20px', borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
@@ -72,30 +93,16 @@ export function CustomPaperSizeSection({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
         {standardSizes.map((s) => {
           const active = activeSet.has(s.id);
-          const busy = busyId === s.id;
           return (
             <button
               key={s.id}
               type="button"
               role="switch"
               aria-checked={active}
-              disabled={busy}
-              onClick={() => handleToggleStandardSize(s.id)}
+              disabled={!!busyId}
+              onClick={() => handleToggle(s.id)}
               title={active ? `Disable ${s.name}` : `Enable ${s.name}`}
-              style={{
-                fontSize: '12px',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                minHeight: '36px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                cursor: busy ? 'wait' : 'pointer',
-                fontWeight: active ? 600 : 400,
-                backgroundColor: active ? '#e0f2fe' : '#f8fafc',
-                color: active ? '#0369a1' : '#64748b',
-                border: active ? '1px solid #7dd3fc' : '1px dashed #cbd5e1',
-              }}
+              style={sizeBtnStyle(active, busyId === s.id)}
             >
               <span>{active ? '✓' : '✕'}</span>
               <span>
@@ -106,21 +113,7 @@ export function CustomPaperSizeSection({
           );
         })}
         {customSizes.map((c) => (
-          <span
-            key={c.id}
-            style={{
-              fontSize: '12px',
-              padding: '4px 10px',
-              borderRadius: '6px',
-              minHeight: '36px',
-              backgroundColor: '#e0f2fe',
-              color: '#0369a1',
-              border: '1px solid #7dd3fc',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
+          <span key={c.id} style={customBadge}>
             ★ {c.name} ({c.width}×{c.height}
             {c.unit})
             <button

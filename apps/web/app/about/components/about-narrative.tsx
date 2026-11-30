@@ -5,21 +5,15 @@ export function AboutNarrative() {
     <section style={{ maxWidth: '800px', margin: '0 auto 48px' }}>
       <div
         style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '4px 12px',
-          borderRadius: '999px',
-          backgroundColor: '#e0f2fe',
-          color: '#0284c7',
-          fontSize: '12px',
+          fontSize: '13px',
           fontWeight: 700,
+          color: '#0284c7',
           textTransform: 'uppercase',
-          letterSpacing: '0.04em',
-          marginBottom: '16px',
+          letterSpacing: '0.06em',
+          marginBottom: '14px',
         }}
       >
-        <span>●</span> Our Story & Purpose
+        Our Story &amp; Purpose
       </div>
 
       <h1

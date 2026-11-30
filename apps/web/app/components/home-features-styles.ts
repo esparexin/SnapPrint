@@ -6,6 +6,7 @@ export const featuresStyles: Record<string, React.CSSProperties> = {
     backgroundColor: '#ffffff',
     borderTop: '1px solid #f1f5f9',
     borderBottom: '1px solid #f1f5f9',
+    overflow: 'hidden',
   },
   container: {
     maxWidth: '1120px',
@@ -42,18 +43,6 @@ export const featuresStyles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'space-between',
-  },
-  iconBox: {
-    width: '36px',
-    height: '36px',
-    borderRadius: '8px',
-    backgroundColor: '#f0f9ff',
-    border: '1px solid #bae6fd',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: '#0284c7',
-    marginBottom: '14px',
   },
   cardTitle: {
     fontSize: '16.5px',

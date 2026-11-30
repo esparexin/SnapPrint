@@ -6,6 +6,7 @@ export const workflowStyles: Record<string, React.CSSProperties> = {
     backgroundColor: '#ffffff',
     borderTop: '1px solid #f1f5f9',
     borderBottom: '1px solid #f1f5f9',
+    overflow: 'hidden',
   },
   container: {
     maxWidth: '1120px',
@@ -44,23 +45,14 @@ export const workflowStyles: Record<string, React.CSSProperties> = {
     justifyContent: 'space-between',
     position: 'relative',
   },
-  stepTopRow: {
-    display: 'flex',
-    alignItems: 'baseline',
-    gap: '10px',
-    marginBottom: '12px',
-  },
   stepNumber: {
+    display: 'block',
     fontSize: '22px',
     fontWeight: 900,
     color: '#0284c7',
     letterSpacing: '-0.02em',
     fontVariantNumeric: 'tabular-nums',
-  },
-  stepBadge: {
-    fontSize: '12px',
-    fontWeight: 600,
-    color: '#0369a1',
+    marginBottom: '10px',
   },
   stepTitle: {
     fontSize: '17px',

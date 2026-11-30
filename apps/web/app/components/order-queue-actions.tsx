@@ -16,16 +16,17 @@ interface OrderQueueActionsProps {
 }
 
 const actionBtn = {
-  minHeight: '44px',
-  padding: '8px 14px',
+  minHeight: '32px',
+  padding: '4px 10px',
   color: '#fff',
   border: 'none',
-  borderRadius: '6px',
-  fontSize: '13px',
+  borderRadius: '4px',
+  fontSize: '12px',
   fontWeight: 600,
   cursor: 'pointer',
   display: 'inline-flex',
   alignItems: 'center',
+  whiteSpace: 'nowrap',
 } as const;
 
 export function OrderQueueActions({
@@ -49,7 +50,7 @@ export function OrderQueueActions({
   });
 
   return (
-    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
       {canCollect && (
         <button
           type="button"

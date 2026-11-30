@@ -4,6 +4,7 @@ import React from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
 import { OrderQueueEmptyState } from './order-queue-empty-state';
 import { OrderQueueItem } from './order-queue-item';
+import { orderTableStyles } from './order-queue-styles';
 
 interface OrderFulfillmentListProps {
   orders: OrderRecord[];
@@ -22,30 +23,6 @@ interface OrderFulfillmentListProps {
   onDismissError?: () => void;
   onDismissSuccess?: () => void;
 }
-
-const dismissBtn: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  fontWeight: 700,
-  fontSize: '14px',
-  minHeight: '44px',
-  minWidth: '44px',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
-
-const bannerBase: React.CSSProperties = {
-  padding: '12px 14px',
-  borderRadius: '6px',
-  marginBottom: '16px',
-  fontSize: '13px',
-  fontWeight: 500,
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-};
 
 export function OrderFulfillmentList({
   orders,
@@ -70,7 +47,7 @@ export function OrderFulfillmentList({
         <div
           role="alert"
           style={{
-            ...bannerBase,
+            ...orderTableStyles.bannerBase,
             backgroundColor: '#fef2f2',
             border: '1px solid #fecaca',
             color: '#b91c1c',
@@ -82,7 +59,7 @@ export function OrderFulfillmentList({
               type="button"
               onClick={onDismissError}
               aria-label="Dismiss error"
-              style={{ ...dismissBtn, color: '#b91c1c' }}
+              style={{ ...orderTableStyles.dismissBtn, color: '#b91c1c' }}
             >
               ✕
             </button>
@@ -94,7 +71,7 @@ export function OrderFulfillmentList({
         <div
           role="status"
           style={{
-            ...bannerBase,
+            ...orderTableStyles.bannerBase,
             backgroundColor: '#f0fdf4',
             border: '1px solid #bbf7d0',
             color: '#15803d',
@@ -106,7 +83,7 @@ export function OrderFulfillmentList({
               type="button"
               onClick={onDismissSuccess}
               aria-label="Dismiss message"
-              style={{ ...dismissBtn, color: '#15803d' }}
+              style={{ ...orderTableStyles.dismissBtn, color: '#15803d' }}
             >
               ✕
             </button>
@@ -121,22 +98,35 @@ export function OrderFulfillmentList({
       ) : orders.length === 0 ? (
         <OrderQueueEmptyState />
       ) : (
-        <div style={{ display: 'grid', gap: '10px' }}>
-          {orders.map((order) => (
-            <OrderQueueItem
-              key={order.orderId}
-              order={order}
-              updating={updatingId === order.orderId}
-              unavailableAssetIds={unavailableAssetIds}
-              onStatusChange={onStatusChange}
-              onCollectPayment={onCollectPayment}
-              onRecordPayment={onRecordPayment}
-              onRequestHandover={onRequestHandover}
-              onPreviewItem={onPreviewItem}
-              onDeleteDocument={onDeleteDocument}
-              onRetryPrint={onRetryPrint}
-            />
-          ))}
+        <div style={orderTableStyles.tableResponsive}>
+          <table style={orderTableStyles.table}>
+            <thead>
+              <tr style={orderTableStyles.headerRow}>
+                <th style={orderTableStyles.th}>Order & Date</th>
+                <th style={orderTableStyles.th}>Documents & Specs</th>
+                <th style={orderTableStyles.th}>Sheets & Total</th>
+                <th style={orderTableStyles.th}>Status</th>
+                <th style={{ ...orderTableStyles.th, textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order) => (
+                <OrderQueueItem
+                  key={order.orderId}
+                  order={order}
+                  updating={updatingId === order.orderId}
+                  unavailableAssetIds={unavailableAssetIds}
+                  onStatusChange={onStatusChange}
+                  onCollectPayment={onCollectPayment}
+                  onRecordPayment={onRecordPayment}
+                  onRequestHandover={onRequestHandover}
+                  onPreviewItem={onPreviewItem}
+                  onDeleteDocument={onDeleteDocument}
+                  onRetryPrint={onRetryPrint}
+                />
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

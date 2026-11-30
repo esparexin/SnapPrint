@@ -58,7 +58,7 @@ export function OrderFulfillmentHeader({
             cursor: loading ? 'not-allowed' : 'pointer',
           }}
         >
-          🔄 Refresh
+          Refresh
         </button>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
