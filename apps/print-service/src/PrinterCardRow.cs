@@ -1,0 +1,141 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Windows.Forms;
+
+namespace SnapPrint.Service
+{
+    public class PrinterCardItemModel
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Subtitle { get; set; }
+        public string StatusText { get; set; }
+        public Color StatusBg { get; set; }
+        public Color StatusFg { get; set; }
+        public string ConnText { get; set; }
+        public string ActionText { get; set; }
+        public bool ActionEnabled { get; set; }
+        public bool IsPrimaryAction { get; set; }
+        public string DetailsText { get; set; }
+        public object TagData { get; set; }
+    }
+
+    public class PrinterCardRow : Control
+    {
+        private readonly ModernButton btnAction;
+        private PrinterCardItemModel model;
+        private bool isHovered;
+        private bool isSelected;
+
+        public event Action<PrinterCardItemModel> CardClicked;
+        public event Action<PrinterCardItemModel> ActionClicked;
+
+        public PrinterCardItemModel Model
+        {
+            get { return model; }
+            set { model = value; SyncButton(); Invalidate(); }
+        }
+
+        public bool IsSelected
+        {
+            get { return isSelected; }
+            set { isSelected = value; Invalidate(); }
+        }
+
+        public PrinterCardRow()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Height = 62;
+            Margin = new Padding(0, 0, 0, 6);
+            Cursor = Cursors.Hand;
+
+            btnAction = new ModernButton { Width = 92, Height = 28, Font = new Font("Segoe UI", 8.25F, FontStyle.Bold) };
+            btnAction.Click += (s, e) =>
+            {
+                if (model != null && model.ActionEnabled && ActionClicked != null)
+                {
+                    ActionClicked(model);
+                }
+            };
+            Controls.Add(btnAction);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            btnAction.Left = Width - btnAction.Width - 12;
+            btnAction.Top = (Height - btnAction.Height) / 2;
+        }
+
+        private void SyncButton()
+        {
+            if (model == null) return;
+            btnAction.Text = model.ActionText ?? string.Empty;
+            btnAction.Enabled = model.ActionEnabled;
+            if (model.IsPrimaryAction)
+            {
+                btnAction.NormalBg = BrandTheme.AccentViolet;
+                btnAction.HoverBg = BrandTheme.AccentVioletHover;
+                btnAction.NormalFg = Color.White;
+                btnAction.BorderCol = Color.Transparent;
+            }
+            else
+            {
+                btnAction.NormalBg = BrandTheme.DangerBg;
+                btnAction.HoverBg = BrandTheme.DangerSolid;
+                btnAction.NormalFg = BrandTheme.DangerFg;
+                btnAction.BorderCol = Color.FromArgb(252, 165, 165);
+            }
+            btnAction.Left = Width - btnAction.Width - 12;
+            btnAction.Top = (Height - btnAction.Height) / 2;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { isHovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { isHovered = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnClick(EventArgs e)
+        {
+            if (model != null && CardClicked != null) CardClicked(model);
+            base.OnClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (model == null) return;
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            Color bg = isSelected ? BrandTheme.InfoBg : (isHovered ? BrandTheme.CardHoverBg : BrandTheme.CardBg);
+            Color border = isSelected ? BrandTheme.AccentSky : BrandTheme.CardBorder;
+            Rectangle rect = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+            BrandTheme.DrawRoundedBox(g, rect, 8, bg, border);
+
+            int rightLimit = btnAction.Left - 10;
+            int x = 12;
+            int y1 = 10;
+
+            using (var titleFont = new Font("Segoe UI", 9.25F, FontStyle.Bold))
+            using (var pillFont = new Font("Segoe UI", 7.5F, FontStyle.Bold))
+            using (var subFont = new Font("Segoe UI", 8F, FontStyle.Regular))
+            {
+                Size titleSize = TextRenderer.MeasureText(g, model.Title ?? "", titleFont, new Size(260, 22), TextFormatFlags.NoPadding);
+                int titleW = Math.Min(titleSize.Width, Math.Max(90, rightLimit - x - 145));
+                TextRenderer.DrawText(g, model.Title ?? "", titleFont, new Rectangle(x, y1, titleW, 20), BrandTheme.TextPrimary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+                int px = x + titleW + 8;
+                if (!string.IsNullOrEmpty(model.StatusText) && px + 70 < rightLimit)
+                {
+                    px += BrandTheme.DrawPill(g, model.StatusText, px, y1 + 1, pillFont, model.StatusBg, model.StatusFg) + 6;
+                }
+                if (!string.IsNullOrEmpty(model.ConnText) && px + 60 < rightLimit)
+                {
+                    BrandTheme.DrawPill(g, model.ConnText, px, y1 + 1, pillFont, BrandTheme.NeutralBg, BrandTheme.NeutralFg);
+                }
+
+                TextRenderer.DrawText(g, model.Subtitle ?? "", subFont, new Rectangle(x, 34, Math.Max(60, rightLimit - x), 18), BrandTheme.TextSecondary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+        }
+    }
+}

@@ -1,103 +1,135 @@
 using System;
-using System.Collections.Generic;
+using System.Drawing;
 using System.Text;
 
 namespace SnapPrint.Service
 {
     public static class PrinterUiFormatter
     {
-        public static string FormatAvailableItem(PrinterTelemetryInfo p)
+        public static PrinterCardItemModel ToAvailableCardModel(PrinterTelemetryInfo p, bool isPaired, bool isBusyConnecting)
         {
-            if (p == null) return string.Empty;
-            string name = Truncate(p.Name ?? "Printer", 26);
-            string status = string.IsNullOrEmpty(p.Status) ? "online" : p.Status.ToUpperInvariant();
-            string conn = string.IsNullOrEmpty(p.ConnectionType) ? "UNKNOWN" : p.ConnectionType.ToUpperInvariant();
-            if (!string.IsNullOrEmpty(p.PortName))
-            {
-                conn = string.Format("{0} ({1})", conn, Truncate(p.PortName, 14));
-            }
-            string caps = string.Format("{0}{1}", p.IsColorSupported ? "Color" : "B&W", p.CanDuplex ? ", Duplex" : "");
+            Color sBg, sFg;
+            string sLabel = ResolveStatusVisual(p.Status, true, false, out sBg, out sFg);
+
             string sizes = p.SupportedPaperSizes != null && p.SupportedPaperSizes.Count > 0
                 ? string.Join("/", p.SupportedPaperSizes.ToArray())
                 : "A4";
-            return string.Format("{0,-26} | {1,-7} | {2,-20} | {3} [{4}]", name, status, Truncate(conn, 20), caps, sizes);
+            string connLabel = string.IsNullOrEmpty(p.ConnectionType) ? "UNKNOWN" : p.ConnectionType.ToUpperInvariant();
+            string mfgModel = BuildMfgModel(p.Manufacturer, p.Model);
+            string sub = string.Format("{0}{1} · {2}{3} · {4}",
+                string.IsNullOrEmpty(mfgModel) ? (p.DriverName ?? "Printer") : mfgModel,
+                string.IsNullOrEmpty(p.PortName) ? "" : " · " + p.PortName,
+                p.IsColorSupported ? "Color" : "B&W",
+                p.CanDuplex ? " · Duplex" : "",
+                sizes);
+
+            return new PrinterCardItemModel
+            {
+                Id = !string.IsNullOrEmpty(p.PrinterId) ? p.PrinterId : Win32Spooler.BuildPrinterId(p.Name),
+                Title = p.Name,
+                Subtitle = sub,
+                StatusText = sLabel,
+                StatusBg = sBg,
+                StatusFg = sFg,
+                ConnText = connLabel,
+                ActionText = isBusyConnecting ? "Adding..." : (isPaired ? "Connect" : "Pair First"),
+                ActionEnabled = isPaired && !isBusyConnecting,
+                IsPrimaryAction = true,
+                DetailsText = FormatAvailableDetails(p),
+                TagData = p
+            };
         }
 
-        public static string FormatRegisteredItem(RegisteredPrinterInfo p)
+        public static PrinterCardItemModel ToRegisteredCardModel(RegisteredPrinterInfo p, bool isBusyRemoving)
         {
-            if (p == null) return string.Empty;
-            string name = Truncate(p.name ?? "Printer", 24);
-            string stateLabel;
-            if (!p.isOsInstalled)
-            {
-                stateLabel = "REMOVED";
-            }
-            else if (string.Equals(p.status, "online", StringComparison.OrdinalIgnoreCase))
-            {
-                stateLabel = "CONNECTED";
-            }
-            else if (string.IsNullOrEmpty(p.status))
-            {
-                stateLabel = "OFFLINE";
-            }
-            else
-            {
-                stateLabel = p.status.ToUpperInvariant();
-            }
-
-            string roleLabel = string.IsNullOrEmpty(p.role) ? "standby" : p.role.ToUpperInvariant();
+            Color sBg, sFg;
+            string sLabel = ResolveStatusVisual(p.status, p.isOsInstalled, true, out sBg, out sFg);
+            string roleText = string.IsNullOrEmpty(p.role) ? "standby" : p.role.Replace("_", " ").ToUpperInvariant();
             string caps = string.Format("{0}{1}",
                 p.isColorSupported ? "Color" : "B&W",
-                string.Equals(p.duplexSupport, "supported", StringComparison.OrdinalIgnoreCase) ? ", Duplex" : "");
-            string scope = p.isOwnedByCurrentDevice ? "" : " [Other PC]";
-            string lockTag = p.isAdminLocked ? " [Admin]" : "";
-            return string.Format("{0,-24} | {1,-9} | {2,-12} | {3}{4}{5}", name, stateLabel, roleLabel, caps, scope, lockTag);
+                string.Equals(p.duplexSupport, "supported", StringComparison.OrdinalIgnoreCase) ? " · Duplex" : "");
+            string scope = !p.isOwnedByCurrentDevice ? " · Another PC" : (p.isAdminLocked ? " · Admin Locked" : "");
+            string sub = string.Format("{0} · {1}{2}{3}",
+                roleText,
+                caps,
+                string.IsNullOrEmpty(p.portName) ? "" : " · " + p.portName,
+                scope);
+
+            string actionLabel = isBusyRemoving ? "Removing..." : (p.isAdminLocked ? "Locked" : (p.isOwnedByCurrentDevice ? "Disconnect" : "Other PC"));
+            return new PrinterCardItemModel
+            {
+                Id = p.id,
+                Title = p.name,
+                Subtitle = sub,
+                StatusText = sLabel,
+                StatusBg = sBg,
+                StatusFg = sFg,
+                ConnText = string.IsNullOrEmpty(p.role) ? "STANDBY" : (p.role == "standby" ? "STANDBY" : "ACTIVE"),
+                ActionText = actionLabel,
+                ActionEnabled = p.isOwnedByCurrentDevice && !p.isAdminLocked && !isBusyRemoving,
+                IsPrimaryAction = false,
+                DetailsText = FormatRegisteredDetails(p),
+                TagData = p
+            };
+        }
+
+        private static string ResolveStatusVisual(string status, bool isOsInstalled, bool isRegistered, out Color bg, out Color fg)
+        {
+            if (!isOsInstalled)
+            {
+                bg = BrandTheme.DangerBg;
+                fg = BrandTheme.DangerFg;
+                return "REMOVED";
+            }
+            string st = (status ?? "offline").ToLowerInvariant();
+            if (st == "online")
+            {
+                bg = BrandTheme.SuccessBg;
+                fg = BrandTheme.SuccessFg;
+                return isRegistered ? "CONNECTED" : "READY";
+            }
+            if (st == "busy") { bg = BrandTheme.InfoBg; fg = BrandTheme.InfoFg; return "PRINTING"; }
+            if (st == "error") { bg = BrandTheme.DangerBg; fg = BrandTheme.DangerFg; return "ERROR"; }
+            bg = BrandTheme.WarningBg;
+            fg = BrandTheme.WarningFg;
+            return "OFFLINE";
+        }
+
+        private static string BuildMfgModel(string mfg, string model)
+        {
+            string combined = string.Format("{0} {1}", mfg ?? "", model ?? "").Trim();
+            return combined;
         }
 
         public static string FormatAvailableDetails(PrinterTelemetryInfo p)
         {
-            if (p == null) return "Select a printer to view driver, port, and capability details.";
-            var sb = new StringBuilder();
-            sb.AppendFormat("{0} — Status: {1}", p.Name, (p.Status ?? "online").ToUpperInvariant());
-            if (!string.IsNullOrEmpty(p.Manufacturer) || !string.IsNullOrEmpty(p.Model))
-            {
-                sb.AppendFormat(" | Device: {0} {1}", p.Manufacturer ?? "", p.Model ?? "");
-            }
-            sb.AppendLine();
+            if (p == null) return "Click any printer card to inspect driver & capabilities, or click Connect to add it to SnapPrint.";
             string sizes = p.SupportedPaperSizes != null && p.SupportedPaperSizes.Count > 0
                 ? string.Join(", ", p.SupportedPaperSizes.ToArray())
                 : "A4";
-            sb.AppendFormat("Driver: {0} | Port: {1} | {2} | Duplex: {3} | Sizes: {4}",
-                Truncate(p.DriverName ?? "Unknown", 32),
-                string.IsNullOrEmpty(p.PortName) ? "N/A" : Truncate(p.PortName, 18),
-                p.IsColorSupported ? "Color + B&W" : "B&W Only",
-                p.CanDuplex ? "Yes" : "No",
+            string device = BuildMfgModel(p.Manufacturer, p.Model);
+            return string.Format("{0}{1}  |  Driver: {2}  |  Port: {3}  |  Sizes: {4}",
+                p.Name,
+                string.IsNullOrEmpty(device) ? "" : " (" + device + ")",
+                Truncate(p.DriverName ?? "Unknown", 34),
+                string.IsNullOrEmpty(p.PortName) ? "N/A" : p.PortName,
                 sizes);
-            return sb.ToString();
         }
 
         public static string FormatRegisteredDetails(RegisteredPrinterInfo p)
         {
             if (p == null) return string.Empty;
-            var sb = new StringBuilder();
             string stateNote = !p.isOsInstalled
-                ? "REMOVED FROM WINDOWS (config preserved)"
-                : (string.Equals(p.status, "online", StringComparison.OrdinalIgnoreCase) ? "Connected & Ready" : (p.status ?? "offline").ToUpperInvariant());
-            sb.AppendFormat("{0} — {1}", p.name, stateNote);
-            if (!string.IsNullOrEmpty(p.displayMessage) && p.isOsInstalled)
-            {
-                sb.AppendFormat(" ({0})", Truncate(p.displayMessage, 40));
-            }
-            sb.AppendLine();
+                ? "Removed from Windows (studio config & rates preserved)"
+                : (string.Equals(p.status, "online", StringComparison.OrdinalIgnoreCase) ? "Connected & Ready" : (p.displayMessage ?? p.status ?? "Offline"));
             string sizes = p.supportedPaperSizes != null && p.supportedPaperSizes.Length > 0
                 ? string.Join(", ", p.supportedPaperSizes)
                 : "A4";
-            sb.AppendFormat("Driver: {0} | Port: {1} | Role: {2} | Sizes: {3}",
+            return string.Format("{0} — {1}  |  Driver: {2}  |  Sizes: {3}",
+                p.name,
+                stateNote,
                 Truncate(p.driverName ?? "Unknown", 30),
-                string.IsNullOrEmpty(p.portName) ? "N/A" : Truncate(p.portName, 16),
-                string.IsNullOrEmpty(p.role) ? "standby" : p.role,
                 sizes);
-            return sb.ToString();
         }
 
         private static string Truncate(string value, int maxLen)
