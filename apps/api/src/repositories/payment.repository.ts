@@ -169,18 +169,12 @@ export async function updatePaymentStatus(
     }
   }
 
+  const filter =
+    status === 'SUCCEEDED' || status === 'FAILED'
+      ? { studioId, paymentId, status: { $in: ['CREATED', 'PENDING', 'FAILED'] } }
+      : { studioId, paymentId };
   const result = await db
     .collection<PaymentDocument>(PAYMENTS_COLLECTION)
-    .findOneAndUpdate(
-      {
-        studioId,
-        paymentId,
-        ...(status === 'SUCCEEDED' || status === 'FAILED'
-          ? { status: { $in: ['CREATED', 'PENDING', 'FAILED'] } }
-          : {}),
-      },
-      { $set: updateFields },
-      { returnDocument: 'after', projection: { _id: 0 } }
-    );
+    .findOneAndUpdate(filter, { $set: updateFields }, { returnDocument: 'after', projection: { _id: 0 } });
   return result ? toPaymentContract(result) : null;
 }
