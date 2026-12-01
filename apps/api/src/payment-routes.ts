@@ -11,17 +11,10 @@ import { deriveOrderPaymentStatus, validatePaymentAttempt } from '@snapprint/dom
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createPaymentGatewayService, PaymentGatewayService } from './payment/gateway-service.js';
-import {
-  createPaymentRecord,
-  findPaymentById,
-  listPaymentsByOrder,
-  updatePaymentStatus,
-} from './repositories/payment.repository.js';
-import { findOrderById, findOrderBySessionAndId } from './repositories/order.repository.js';
-import { validatePaymentVerification } from './payment-verification-guards.js';
+import { createPaymentRecord, listPaymentsByOrder } from './repositories/payment.repository.js';
+import { findOrderBySessionAndId } from './repositories/order.repository.js';
+import { verifyAndReconcilePayment } from './payment-verification-guards.js';
 import { resolvePaymentCustomerContext } from './payment-studio-gateway.js';
-import { syncPayment } from './payment-sync.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 
 export interface PaymentRouteOptions {
@@ -82,7 +75,6 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
         },
         order.totalAmountMinor - paidMinor
       );
-
       if (!validation.valid) {
         return sendErr(
           reply,
@@ -145,66 +137,22 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
         opts?.gateway
       );
       if (!ctx) return;
-      const { studio, gw, sessionId } = ctx;
 
       const bodyResult = PaymentVerifyRequestSchema.safeParse(request.body);
       if (!bodyResult.success) return sendErr(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
 
-      const { paymentId, gatewayOrderId, gatewayPaymentId, gatewaySignature } = bodyResult.data;
-      const payment = await findPaymentById(db, studio.id, paymentId);
-      const guard = validatePaymentVerification(
-        payment,
+      const result = await verifyAndReconcilePayment(
+        db,
+        ctx.studio.id,
         request.params.orderId,
-        sessionId,
-        gatewayOrderId
+        ctx.sessionId,
+        bodyResult.data,
+        ctx.gw
       );
-      if (guard) return sendErr(reply, guard.status, guard.code, guard.message);
-      if (!payment) return sendErr(reply, 404, 'PAYMENT_NOT_FOUND', 'Payment not found.');
-
-      const order = await findOrderById(db, studio.id, payment.orderId);
-      if (!order || order.sessionId !== sessionId) {
-        return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order not found.');
+      if (!result.ok) {
+        return sendErr(reply, result.error.status, result.error.code, result.error.message);
       }
-      if (payment.status === 'SUCCEEDED') {
-        return reply.status(200).send(PaymentRecordSchema.parse(payment));
-      }
-
-      const isValid = gw.verifyPaymentSignature(
-        payment.gatewayOrderId!,
-        gatewayPaymentId,
-        gatewaySignature
-      );
-      if (!isValid) {
-        const failedUpdate = await updatePaymentStatus(db, studio.id, paymentId, 'FAILED', {
-          gatewayPaymentId,
-          gatewaySignature,
-        });
-        if (failedUpdate) {
-          await syncPayment(db, studio.id, payment.orderId, order.totalAmountMinor);
-        }
-        return sendErr(reply, 400, 'INVALID_PAYMENT_SIGNATURE', 'Signature failed.');
-      }
-
-      const capturedAt = new Date().toISOString();
-      const updatedPayment = await updatePaymentStatus(db, studio.id, paymentId, 'SUCCEEDED', {
-        gatewayPaymentId,
-        gatewaySignature,
-        gatewayCapturedAt: capturedAt,
-      });
-      if (!updatedPayment) {
-        const latest = await findPaymentById(db, studio.id, paymentId);
-        if (latest?.status === 'SUCCEEDED') {
-          return reply.status(200).send(PaymentRecordSchema.parse(latest));
-        }
-        return sendErr(reply, 409, 'PAYMENT_STATE_CONFLICT', 'Payment state conflict.');
-      }
-
-      const summary = await syncPayment(db, studio.id, payment.orderId, order.totalAmountMinor);
-      if (summary.paymentStatus === 'PAID') {
-        await autoDispatchOrderPrintJobs(db, studio.id, payment.orderId);
-      }
-
-      return reply.status(200).send(PaymentRecordSchema.parse(updatedPayment));
+      return reply.status(200).send(PaymentRecordSchema.parse(result.payment));
     }
   );
 
