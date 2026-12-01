@@ -1,18 +1,182 @@
 import { Db } from 'mongodb';
-import { DiscoveredPrinter, PrinterRole } from '@snapprint/contracts';
-import { PRINTERS_COLLECTION, StudioPrinterDocument } from './printer.repository.js';
+import { AgentSyncMode, DiscoveredPrinter, PrinterRole } from '@snapprint/contracts';
+import {
+  deleteStudioPrinter,
+  PRINTERS_COLLECTION,
+  StudioPrinterDocument,
+} from './printer.repository.js';
+
+async function upsertStudioPrinter(
+  db: Db,
+  studioId: string,
+  p: DiscoveredPrinter,
+  deviceId: string | undefined,
+  now: Date
+): Promise<StudioPrinterDocument> {
+  const existing = await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .findOne({ studioId, id: p.printerId });
+
+  const isManualVerified =
+    existing?.capabilityProvenance === 'manual_verified' ||
+    Boolean(existing?.configLock?.capabilitiesLocked);
+  const isPaperSizesLocked = Boolean(existing?.configLock?.paperSizesLocked);
+  const existingCustomSizes =
+    existing?.supportedPaperSizes?.filter((s) => typeof s === 'string' && s.startsWith('cps_')) ??
+    [];
+  const mergedSupportedPaperSizes =
+    isPaperSizesLocked && existing?.supportedPaperSizes?.length
+      ? existing.supportedPaperSizes
+      : Array.from(new Set([...p.supportedPaperSizes, ...existingCustomSizes]));
+
+  const pFields: Partial<StudioPrinterDocument> = {
+    name: p.name,
+    driverName: p.driverName,
+    ...(p.manufacturer ? { manufacturer: p.manufacturer } : {}),
+    ...(p.model ? { model: p.model } : {}),
+    ...(p.portName ? { portName: p.portName } : {}),
+    isColorSupported: isManualVerified ? existing!.isColorSupported : p.isColorSupported,
+    supportedPaperSizes: mergedSupportedPaperSizes,
+    duplexSupport: isManualVerified ? existing!.duplexSupport : (p.duplexSupport ?? 'unknown'),
+    supportedDuplexSizes: isManualVerified
+      ? existing!.supportedDuplexSizes
+      : (p.supportedDuplexSizes ?? []),
+    capabilityProvenance: isManualVerified
+      ? 'manual_verified'
+      : (p.capabilityProvenance ?? 'unverified'),
+    status: p.status,
+    isDefaultOsPrinter: p.isDefaultOsPrinter,
+    isOsInstalled: p.isOsInstalled ?? true,
+    isEnabled: existing?.isEnabled ?? true,
+    telemetry: p.telemetry,
+    deviceId: p.deviceId || deviceId || existing?.deviceId,
+    lastSeenAt: now,
+    updatedAt: now,
+  };
+
+  if (existing) {
+    await db
+      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+      .updateOne({ studioId, id: p.printerId }, { $set: pFields });
+    return { ...existing, ...pFields } as StudioPrinterDocument;
+  }
+
+  const inserted: StudioPrinterDocument = {
+    id: p.printerId,
+    studioId,
+    role: 'standby',
+    assignmentType: 'agent_discovered',
+    ...(pFields as Omit<StudioPrinterDocument, 'id' | 'studioId' | 'role' | 'createdAt'>),
+    createdAt: now,
+  } as StudioPrinterDocument;
+  await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).insertOne(inserted);
+  return inserted;
+}
+
+async function ensureStudioHasActivePrinter(
+  db: Db,
+  studioId: string,
+  candidates: DiscoveredPrinter[],
+  now: Date
+): Promise<void> {
+  const activeCount = await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .countDocuments({
+      studioId,
+      role: { $in: ['active_bw', 'active_color'] },
+    });
+  if (activeCount === 0 && candidates.length > 0) {
+    const target = candidates.find((p) => p.isDefaultOsPrinter) || candidates[0];
+    const targetRole: PrinterRole = target.isColorSupported ? 'active_color' : 'active_bw';
+    await db
+      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+      .updateOne(
+        { studioId, id: target.printerId },
+        { $set: { role: targetRole, updatedAt: now } }
+      );
+  }
+}
+
+export async function registerSelectedPrinters(
+  db: Db,
+  studioId: string,
+  printers: DiscoveredPrinter[],
+  deviceId: string
+): Promise<StudioPrinterDocument[]> {
+  const now = new Date();
+  const saved: StudioPrinterDocument[] = [];
+  for (const p of printers) {
+    saved.push(
+      await upsertStudioPrinter(db, studioId, { ...p, isOsInstalled: true }, deviceId, now)
+    );
+  }
+  await ensureStudioHasActivePrinter(db, studioId, printers, now);
+  return saved;
+}
+
+export async function unregisterAgentPrinter(
+  db: Db,
+  studioId: string,
+  deviceId: string,
+  printerId: string
+): Promise<{ ok: true } | { ok: false; reason: 'NOT_FOUND' | 'LOCKED' | 'DEVICE_MISMATCH' }> {
+  const printer = await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .findOne({ studioId, id: printerId });
+  if (!printer) return { ok: false, reason: 'NOT_FOUND' };
+  if (printer.configLock?.managedByAdmin) return { ok: false, reason: 'LOCKED' };
+  if (printer.deviceId && printer.deviceId !== deviceId) {
+    return { ok: false, reason: 'DEVICE_MISMATCH' };
+  }
+  const deleted = await deleteStudioPrinter(db, studioId, printerId);
+  return deleted ? { ok: true } : { ok: false, reason: 'NOT_FOUND' };
+}
 
 export async function syncDiscoveredPrinters(
   db: Db,
   studioId: string,
   printers: DiscoveredPrinter[],
-  deviceId?: string
-): Promise<void> {
+  deviceId?: string,
+  syncMode: AgentSyncMode = 'full'
+): Promise<number> {
   const now = new Date();
+  if (syncMode === 'status_only' && deviceId) {
+    const registered = await db
+      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+      .find({ studioId, deviceId }, { projection: { _id: 0 } })
+      .toArray();
+    const byId = new Map(printers.map((p) => [p.printerId, p]));
+    let syncedCount = 0;
+    for (const reg of registered) {
+      const match = byId.get(reg.id);
+      if (match) {
+        await upsertStudioPrinter(db, studioId, { ...match, isOsInstalled: true }, deviceId, now);
+        syncedCount += 1;
+      } else {
+        await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
+          { studioId, id: reg.id },
+          {
+            $set: {
+              status: 'offline',
+              isOsInstalled: false,
+              telemetry: {
+                hardwareAlert: 'spooler_stopped',
+                displayMessage: 'Printer removed or unavailable in operating system',
+                pendingQueueCount: 0,
+                isUsbConnected: false,
+              },
+              updatedAt: now,
+            },
+          }
+        );
+      }
+    }
+    return syncedCount;
+  }
+
   const allowVirtual =
     process.env.SNAPPRINT_ALLOW_VIRTUAL_PRINTERS === '1' ||
     process.env.SNAPPRINT_ALLOW_VIRTUAL_PRINTERS === 'true';
-
   const spamRegex = /anydesk|onenote|xps document|fax|cutepdf|adobe pdf|virtual print/i;
   const pdfRegex = /print to pdf/i;
 
@@ -22,7 +186,6 @@ export async function syncDiscoveredPrinters(
   const physicalOnly = nonSpamPrinters.filter(
     (p) => !pdfRegex.test(`${p.name} ${p.driverName || ''}`)
   );
-
   const eligiblePrinters =
     physicalOnly.length > 0 && !allowVirtual ? physicalOnly : nonSpamPrinters;
   const deleteRegex =
@@ -46,72 +209,8 @@ export async function syncDiscoveredPrinters(
   }
 
   for (const p of eligiblePrinters) {
-    const existing = await db
-      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .findOne({ studioId, id: p.printerId });
-
-    const isManualVerified =
-      existing?.capabilityProvenance === 'manual_verified' ||
-      Boolean(existing?.configLock?.capabilitiesLocked);
-    const isPaperSizesLocked = Boolean(existing?.configLock?.paperSizesLocked);
-    const existingCustomSizes =
-      existing?.supportedPaperSizes?.filter((s) => typeof s === 'string' && s.startsWith('cps_')) ??
-      [];
-    const mergedSupportedPaperSizes =
-      isPaperSizesLocked && existing?.supportedPaperSizes?.length
-        ? existing.supportedPaperSizes
-        : Array.from(new Set([...p.supportedPaperSizes, ...existingCustomSizes]));
-
-    const pFields: Partial<StudioPrinterDocument> = {
-      name: p.name,
-      driverName: p.driverName,
-      isColorSupported: isManualVerified ? existing!.isColorSupported : p.isColorSupported,
-      supportedPaperSizes: mergedSupportedPaperSizes,
-      duplexSupport: isManualVerified ? existing!.duplexSupport : (p.duplexSupport ?? 'unknown'),
-      supportedDuplexSizes: isManualVerified
-        ? existing!.supportedDuplexSizes
-        : (p.supportedDuplexSizes ?? []),
-      capabilityProvenance: isManualVerified
-        ? 'manual_verified'
-        : (p.capabilityProvenance ?? 'unverified'),
-      status: p.status,
-      isDefaultOsPrinter: p.isDefaultOsPrinter,
-      isEnabled: existing?.isEnabled ?? true,
-      telemetry: p.telemetry,
-      deviceId: p.deviceId || deviceId || existing?.deviceId,
-      lastSeenAt: now,
-      updatedAt: now,
-    };
-
-    if (existing) {
-      await db
-        .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-        .updateOne({ studioId, id: p.printerId }, { $set: pFields });
-    } else {
-      await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).insertOne({
-        id: p.printerId,
-        studioId,
-        role: 'standby',
-        ...pFields,
-        createdAt: now,
-      } as StudioPrinterDocument);
-    }
+    await upsertStudioPrinter(db, studioId, { ...p, isOsInstalled: true }, deviceId, now);
   }
-
-  const activeCount = await db
-    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .countDocuments({
-      studioId,
-      role: { $in: ['active_bw', 'active_color'] },
-    });
-  if (activeCount === 0 && eligiblePrinters.length > 0) {
-    const target = eligiblePrinters.find((p) => p.isDefaultOsPrinter) || eligiblePrinters[0];
-    const targetRole: PrinterRole = target.isColorSupported ? 'active_color' : 'active_bw';
-    await db
-      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .updateOne(
-        { studioId, id: target.printerId },
-        { $set: { role: targetRole, updatedAt: now } }
-      );
-  }
+  await ensureStudioHasActivePrinter(db, studioId, eligiblePrinters, now);
+  return printers.length;
 }

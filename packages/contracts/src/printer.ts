@@ -68,6 +68,9 @@ export const DiscoveredPrinterSchema = z.object({
   deviceId: z.string().trim().min(3).max(64).optional(),
   name: z.string().trim().min(1).max(120),
   driverName: z.string().trim().min(1).max(160),
+  manufacturer: z.string().trim().max(120).optional(),
+  model: z.string().trim().max(120).optional(),
+  portName: z.string().trim().max(120).optional(),
   connectionType: PrinterConnectionTypeSchema.default('unknown'),
   isColorSupported: z.boolean().default(false),
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).default(['A4']),
@@ -76,6 +79,7 @@ export const DiscoveredPrinterSchema = z.object({
   capabilityProvenance: CapabilityProvenanceSchema.default('unverified'),
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
+  isOsInstalled: z.boolean().default(true).optional(),
   isEnabled: z.boolean().default(true).optional(),
   assignmentType: PrinterAssignmentTypeSchema.optional(),
   configLock: PrinterConfigLockSchema.optional(),
@@ -92,6 +96,9 @@ export const AssignedStudioPrinterSchema = z.object({
   boundUserId: z.string().trim().min(3).max(64).optional(),
   name: z.string().trim().min(1).max(120),
   driverName: z.string().trim().min(1).max(160),
+  manufacturer: z.string().trim().max(120).optional(),
+  model: z.string().trim().max(120).optional(),
+  portName: z.string().trim().max(120).optional(),
   role: PrinterRoleSchema.default('standby'),
   isColorSupported: z.boolean().default(false),
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).default(['A4']),
@@ -100,6 +107,7 @@ export const AssignedStudioPrinterSchema = z.object({
   capabilityProvenance: CapabilityProvenanceSchema.default('unverified'),
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
+  isOsInstalled: z.boolean().default(true).optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
@@ -136,17 +144,16 @@ export const AgentEnrollmentRequestSchema = z.object({
 });
 export type AgentEnrollmentRequest = z.infer<typeof AgentEnrollmentRequestSchema>;
 
+export type AgentSyncMode = 'full' | 'status_only';
+export const AgentSyncModeSchema = z.enum(['full', 'status_only']);
 export const AgentSyncPrintersRequestSchema = z.object({
   printers: z.array(DiscoveredPrinterSchema),
   timestamp: z.string().datetime(),
+  syncMode: AgentSyncModeSchema.optional(),
 });
 export type AgentSyncPrintersRequest = z.infer<typeof AgentSyncPrintersRequestSchema>;
-
-export const UpdatePrinterRoleRequestSchema = z.object({
-  role: PrinterRoleSchema,
-});
+export const UpdatePrinterRoleRequestSchema = z.object({ role: PrinterRoleSchema });
 export type UpdatePrinterRoleRequest = z.infer<typeof UpdatePrinterRoleRequestSchema>;
-
 export const PrintJobStatusSchema = z.enum([
   'pending',
   'processing',
@@ -216,12 +223,10 @@ export const ConfirmPrinterCapabilityRequestSchema = z.object({
   isColorSupported: z.boolean().optional(),
 });
 export type ConfirmPrinterCapabilityRequest = z.infer<typeof ConfirmPrinterCapabilityRequestSchema>;
-
 export const UnbindDeviceRequestSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 export type UnbindDeviceRequest = z.infer<typeof UnbindDeviceRequestSchema>;
-
 export const OrderPrintRetryResponseSchema = z.object({
   success: z.boolean(),
   orderId: z.string(),
@@ -229,7 +234,6 @@ export const OrderPrintRetryResponseSchema = z.object({
   message: z.string(),
 });
 export type OrderPrintRetryResponse = z.infer<typeof OrderPrintRetryResponseSchema>;
-
 export const UpdatePrinterConfigurationRequestSchema = z.object({
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).optional(),
   supportedDuplexSizes: z.array(PaperSizeSchema).optional(),

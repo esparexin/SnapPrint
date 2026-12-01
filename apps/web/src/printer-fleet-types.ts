@@ -29,7 +29,11 @@ export interface StudioPrinter {
   capabilityProvenance?: CapabilityProvenance;
   status: PrinterStatus;
   isDefaultOsPrinter?: boolean;
+  isOsInstalled?: boolean;
   isEnabled?: boolean;
+  portName?: string;
+  manufacturer?: string;
+  model?: string;
   assignmentType?: string;
   configLock?: { managedByAdmin?: boolean };
   telemetry?: PrinterHardwareTelemetry;

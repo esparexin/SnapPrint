@@ -107,14 +107,10 @@ namespace SnapPrint.Service
             }
         }
 
-        public bool SyncPrinters(List<PrinterTelemetryInfo> printers)
+        private List<Dictionary<string, object>> BuildPrinterDtoList(List<PrinterTelemetryInfo> printers, string now)
         {
-            string token = GetDeviceToken();
-            if (string.IsNullOrEmpty(token)) return false;
-
-            string url = config.ApiUrl.TrimEnd('/') + "/agent/sync-printers";
             var dtoList = new List<Dictionary<string, object>>();
-            string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
+            if (printers == null) return dtoList;
 
             foreach (var p in printers)
             {
@@ -122,16 +118,13 @@ namespace SnapPrint.Service
                 if (safeName.Length > 120) safeName = safeName.Substring(0, 120);
                 string safeDriver = string.IsNullOrEmpty(p.DriverName) ? safeName : p.DriverName.Trim();
                 if (safeDriver.Length > 160) safeDriver = safeDriver.Substring(0, 160);
-
-                string rawId = Regex.Replace(safeName, "[^a-zA-Z0-9_-]", "_").ToLowerInvariant();
-                string pid = rawId.Length >= 3 ? rawId : "printer_" + rawId;
-                if (pid.Length > 60) pid = pid.Substring(0, 60);
+                string pid = !string.IsNullOrEmpty(p.PrinterId) ? p.PrinterId : Win32Spooler.BuildPrinterId(safeName);
 
                 string safeAlert = string.IsNullOrEmpty(p.HardwareAlert) ? "none" : p.HardwareAlert;
                 string safeMsg = string.IsNullOrEmpty(p.DisplayMessage) ? "Ready" : p.DisplayMessage;
                 if (safeMsg.Length > 200) safeMsg = safeMsg.Substring(0, 200);
 
-                dtoList.Add(new Dictionary<string, object>
+                var entry = new Dictionary<string, object>
                 {
                     { "printerId", pid },
                     { "name", safeName },
@@ -149,8 +142,132 @@ namespace SnapPrint.Service
                         { "pendingQueueCount", Math.Max(0, p.PendingQueueCount) },
                         { "isUsbConnected", p.IsUsbConnected }
                     }}
-                });
+                };
+                if (!string.IsNullOrEmpty(p.PortName)) entry["portName"] = p.PortName.Length > 120 ? p.PortName.Substring(0, 120) : p.PortName;
+                if (!string.IsNullOrEmpty(p.Manufacturer)) entry["manufacturer"] = p.Manufacturer.Length > 120 ? p.Manufacturer.Substring(0, 120) : p.Manufacturer;
+                if (!string.IsNullOrEmpty(p.Model)) entry["model"] = p.Model.Length > 120 ? p.Model.Substring(0, 120) : p.Model;
+                dtoList.Add(entry);
             }
+            return dtoList;
+        }
+
+        private string ExtractApiError(WebException ex)
+        {
+            try
+            {
+                if (ex.Response != null)
+                {
+                    using (var stream = ex.Response.GetResponseStream())
+                    using (var reader = new StreamReader(stream, Encoding.UTF8))
+                    {
+                        string body = reader.ReadToEnd();
+                        var dict = serializer.Deserialize<Dictionary<string, object>>(body);
+                        if (dict != null && dict.ContainsKey("message") && dict["message"] != null)
+                        {
+                            return dict["message"].ToString();
+                        }
+                    }
+                }
+            }
+            catch { }
+            return ex.Message;
+        }
+
+        public List<RegisteredPrinterInfo> GetRegisteredPrinters(out string errorMessage)
+        {
+            errorMessage = string.Empty;
+            var result = new List<RegisteredPrinterInfo>();
+            string token = GetDeviceToken();
+            if (string.IsNullOrEmpty(token))
+            {
+                errorMessage = "Workstation is not paired with a studio.";
+                return result;
+            }
+
+            string url = config.ApiUrl.TrimEnd('/') + "/agent/printers";
+            using (var wc = new WebClient())
+            {
+                wc.Headers["x-device-token"] = token;
+                wc.Encoding = Encoding.UTF8;
+                try
+                {
+                    string json = wc.DownloadString(url);
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    if (dict != null && dict.ContainsKey("printers") && dict["printers"] is System.Collections.ArrayList)
+                    {
+                        foreach (var obj in (System.Collections.ArrayList)dict["printers"])
+                        {
+                            var row = obj as Dictionary<string, object>;
+                            if (row == null) continue;
+                            var info = new RegisteredPrinterInfo
+                            {
+                                id = GetString(row, "id"),
+                                name = GetString(row, "name"),
+                                driverName = GetString(row, "driverName"),
+                                manufacturer = GetString(row, "manufacturer"),
+                                model = GetString(row, "model"),
+                                portName = GetString(row, "portName"),
+                                role = GetString(row, "role"),
+                                status = GetString(row, "status"),
+                                isOsInstalled = !row.ContainsKey("isOsInstalled") || GetBool(row, "isOsInstalled"),
+                                isColorSupported = GetBool(row, "isColorSupported"),
+                                duplexSupport = GetString(row, "duplexSupport"),
+                                isDefaultOsPrinter = GetBool(row, "isDefaultOsPrinter"),
+                                deviceId = GetString(row, "deviceId"),
+                                isOwnedByCurrentDevice = GetBool(row, "isOwnedByCurrentDevice"),
+                                assignmentType = GetString(row, "assignmentType")
+                            };
+                            if (row.ContainsKey("configLock") && row["configLock"] is Dictionary<string, object>)
+                            {
+                                info.isAdminLocked = GetBool((Dictionary<string, object>)row["configLock"], "managedByAdmin");
+                            }
+                            if (row.ContainsKey("telemetry") && row["telemetry"] is Dictionary<string, object>)
+                            {
+                                var tel = (Dictionary<string, object>)row["telemetry"];
+                                info.hardwareAlert = GetString(tel, "hardwareAlert");
+                                info.displayMessage = GetString(tel, "displayMessage");
+                            }
+                            if (row.ContainsKey("supportedPaperSizes") && row["supportedPaperSizes"] is System.Collections.ArrayList)
+                            {
+                                var sizes = new List<string>();
+                                foreach (var s in (System.Collections.ArrayList)row["supportedPaperSizes"])
+                                {
+                                    if (s != null) sizes.Add(s.ToString());
+                                }
+                                info.supportedPaperSizes = sizes.ToArray();
+                            }
+                            result.Add(info);
+                        }
+                    }
+                    return result;
+                }
+                catch (WebException ex)
+                {
+                    CheckIfUnbound(ex);
+                    errorMessage = ExtractApiError(ex);
+                    return result;
+                }
+            }
+        }
+
+        public bool RegisterPrinters(List<PrinterTelemetryInfo> printers, out string errorMessage)
+        {
+            errorMessage = string.Empty;
+            string token = GetDeviceToken();
+            if (string.IsNullOrEmpty(token))
+            {
+                errorMessage = "Workstation is not paired with a studio.";
+                return false;
+            }
+            if (printers == null || printers.Count == 0)
+            {
+                errorMessage = "Select at least one printer to connect.";
+                return false;
+            }
+
+            string url = config.ApiUrl.TrimEnd('/') + "/agent/printers/register";
+            string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
+            var dtoList = BuildPrinterDtoList(printers, now);
 
             using (var wc = new WebClient())
             {
@@ -159,11 +276,82 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try
                 {
-                    wc.UploadString(url, "POST", serializer.Serialize(new Dictionary<string, object> { { "timestamp", now }, { "printers", dtoList } }));
+                    wc.UploadString(url, "POST", serializer.Serialize(new Dictionary<string, object> { { "printers", dtoList } }));
+                    return true;
+                }
+                catch (WebException ex)
+                {
+                    CheckIfUnbound(ex);
+                    errorMessage = ExtractApiError(ex);
+                    return false;
+                }
+            }
+        }
+
+        public bool RemoveRegisteredPrinter(string printerId, out string errorMessage)
+        {
+            errorMessage = string.Empty;
+            string token = GetDeviceToken();
+            if (string.IsNullOrEmpty(token))
+            {
+                errorMessage = "Workstation is not paired with a studio.";
+                return false;
+            }
+
+            string url = string.Format("{0}/agent/printers/{1}", config.ApiUrl.TrimEnd('/'), Uri.EscapeDataString(printerId));
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = "DELETE";
+                req.Headers["x-device-token"] = token;
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                {
+                    return (int)resp.StatusCode >= 200 && (int)resp.StatusCode < 300;
+                }
+            }
+            catch (WebException ex)
+            {
+                CheckIfUnbound(ex);
+                errorMessage = ExtractApiError(ex);
+                return false;
+            }
+        }
+
+        public bool SyncPrinters(List<PrinterTelemetryInfo> printers, string syncMode = "status_only")
+        {
+            string token = GetDeviceToken();
+            if (string.IsNullOrEmpty(token)) return false;
+
+            string url = config.ApiUrl.TrimEnd('/') + "/agent/sync-printers";
+            string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
+            var dtoList = BuildPrinterDtoList(printers, now);
+
+            using (var wc = new WebClient())
+            {
+                wc.Headers[HttpRequestHeader.ContentType] = "application/json";
+                wc.Headers["x-device-token"] = token;
+                wc.Encoding = Encoding.UTF8;
+                try
+                {
+                    wc.UploadString(url, "POST", serializer.Serialize(new Dictionary<string, object> { { "timestamp", now }, { "syncMode", syncMode }, { "printers", dtoList } }));
                     return true;
                 }
                 catch (WebException ex) { CheckIfUnbound(ex); return false; }
             }
+        }
+
+        private static string GetString(Dictionary<string, object> dict, string key)
+        {
+            return dict.ContainsKey(key) && dict[key] != null ? dict[key].ToString() : string.Empty;
+        }
+
+        private static bool GetBool(Dictionary<string, object> dict, string key)
+        {
+            object val;
+            if (!dict.TryGetValue(key, out val) || val == null) return false;
+            if (val is bool) return (bool)val;
+            bool parsed;
+            return bool.TryParse(val.ToString(), out parsed) && parsed;
         }
 
         public List<PrintJobItem> FetchPendingJobs()

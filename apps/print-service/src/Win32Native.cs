@@ -5,9 +5,13 @@ namespace SnapPrint.Service
 {
     public class PrinterTelemetryInfo
     {
+        public string PrinterId { get; set; }
         public string Name { get; set; }
         public string PortName { get; set; }
         public string DriverName { get; set; }
+        public string Manufacturer { get; set; }
+        public string Model { get; set; }
+        public bool IsVirtual { get; set; }
         public string Status { get; set; }
         public string HardwareAlert { get; set; }
         public string DisplayMessage { get; set; }
@@ -18,6 +22,29 @@ namespace SnapPrint.Service
         public System.Collections.Generic.List<string> SupportedPaperSizes { get; set; }
         public bool IsDefault { get; set; }
         public string ConnectionType { get; set; }
+    }
+
+    public class RegisteredPrinterInfo
+    {
+        public string id { get; set; }
+        public string name { get; set; }
+        public string driverName { get; set; }
+        public string manufacturer { get; set; }
+        public string model { get; set; }
+        public string portName { get; set; }
+        public string role { get; set; }
+        public string status { get; set; }
+        public bool isOsInstalled { get; set; }
+        public bool isColorSupported { get; set; }
+        public string duplexSupport { get; set; }
+        public string[] supportedPaperSizes { get; set; }
+        public bool isDefaultOsPrinter { get; set; }
+        public string deviceId { get; set; }
+        public bool isOwnedByCurrentDevice { get; set; }
+        public string assignmentType { get; set; }
+        public bool isAdminLocked { get; set; }
+        public string hardwareAlert { get; set; }
+        public string displayMessage { get; set; }
     }
 
     public static class Win32Native

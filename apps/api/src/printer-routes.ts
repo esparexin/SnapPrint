@@ -5,6 +5,7 @@ import { generatePairingCode } from '@snapprint/domain';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
+import { registerPrinterAgentRegistrationRoutes } from './printer-agent-registration-routes.js';
 import { registerPrinterAgentRoutes } from './printer-agent-routes.js';
 import { registerPrinterCapabilityRoutes } from './printer-capability-routes.js';
 import { registerPrinterConfigRoutes } from './printer-config-routes.js';
@@ -50,13 +51,12 @@ export async function printerRoutes(
       }
       const code = generatePairingCode();
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-      const boundUserId = request.operator?.user.id;
       const created = await createPairingKey(
         db,
         request.params.studioId,
         code,
         expiresAt,
-        boundUserId
+        request.operator?.user.id
       );
       return reply.status(201).send({
         code: created.code,
@@ -94,7 +94,12 @@ export async function printerRoutes(
           capabilityProvenance: p.capabilityProvenance || 'unverified',
           status: p.status,
           isDefaultOsPrinter: p.isDefaultOsPrinter,
+          isOsInstalled: p.isOsInstalled !== false,
           isEnabled: p.isEnabled !== false,
+          portName: p.portName,
+          manufacturer: p.manufacturer,
+          model: p.model,
+          telemetry: p.telemetry,
           assignmentType: p.assignmentType || 'agent_discovered',
           configLock: p.configLock,
           deviceId: p.deviceId,
@@ -187,6 +192,7 @@ export async function printerRoutes(
 
   await registerPrinterDeviceRoutes(app, opts);
   await registerPrinterAgentRoutes(app, opts);
+  await registerPrinterAgentRegistrationRoutes(app, opts);
   await registerPrinterCapabilityRoutes(app, opts);
   await registerPrinterConfigRoutes(app, opts);
   await registerPrinterJobRoutes(app, opts);

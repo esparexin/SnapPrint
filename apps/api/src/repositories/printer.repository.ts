@@ -23,6 +23,9 @@ export interface StudioPrinterDocument {
   studioId: string;
   name: string;
   driverName: string;
+  manufacturer?: string;
+  model?: string;
+  portName?: string;
   role: PrinterRole;
   isColorSupported: boolean;
   supportedPaperSizes: PaperSize[];
@@ -31,6 +34,7 @@ export interface StudioPrinterDocument {
   capabilityProvenance: CapabilityProvenance;
   status: PrinterStatus;
   isDefaultOsPrinter: boolean;
+  isOsInstalled?: boolean;
   isEnabled?: boolean;
   assignmentType?: PrinterAssignmentType;
   configLock?: PrinterConfigLock;
@@ -42,7 +46,11 @@ export interface StudioPrinterDocument {
   updatedAt: Date;
 }
 
-export { syncDiscoveredPrinters } from './printer-sync.repository.js';
+export {
+  registerSelectedPrinters,
+  syncDiscoveredPrinters,
+  unregisterAgentPrinter,
+} from './printer-sync.repository.js';
 
 export async function listStudioPrinters(
   db: Db,

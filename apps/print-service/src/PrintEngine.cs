@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 
@@ -12,6 +13,7 @@ namespace SnapPrint.Service
 
         public FastifyClient Client { get { return client; } }
         public bool IsRunning { get { return isRunning; } }
+        public event Action OnStateSynced;
 
         public PrintEngine(FastifyClient client)
         {
@@ -44,8 +46,9 @@ namespace SnapPrint.Service
                         if (tick % 10 == 0)
                         {
                             client.SendHeartbeat();
-                            var printers = Win32Spooler.GetDiscoveredPrinters();
-                            client.SyncPrinters(printers);
+                            SyncRegisteredPrintersStatus();
+                            var handler = OnStateSynced;
+                            if (handler != null) handler();
                         }
 
                         var jobs = client.FetchPendingJobs();
@@ -60,6 +63,35 @@ namespace SnapPrint.Service
                 tick++;
                 Thread.Sleep(3000);
             }
+        }
+
+        public void SyncRegisteredPrintersStatus()
+        {
+            string err;
+            var registered = client.GetRegisteredPrinters(out err);
+            if (!string.IsNullOrEmpty(err)) return;
+
+            var ownedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var reg in registered)
+            {
+                if (reg.isOwnedByCurrentDevice && !string.IsNullOrEmpty(reg.id))
+                {
+                    ownedIds.Add(reg.id);
+                }
+            }
+            if (ownedIds.Count == 0) return;
+
+            var discovered = Win32Spooler.GetDiscoveredPrinters();
+            var matched = new List<PrinterTelemetryInfo>();
+            foreach (var p in discovered)
+            {
+                string pid = !string.IsNullOrEmpty(p.PrinterId) ? p.PrinterId : Win32Spooler.BuildPrinterId(p.Name);
+                if (ownedIds.Contains(pid))
+                {
+                    matched.Add(p);
+                }
+            }
+            client.SyncPrinters(matched, "status_only");
         }
 
         private void ExecuteJob(PrintJobItem job)

@@ -39,7 +39,7 @@ export function PrinterRowItem({
   return (
     <div style={printerCardStyle}>
       <div style={{ flex: '1 1 240px', minWidth: '240px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <span
             style={{
               width: 8,
@@ -53,6 +53,9 @@ export function PrinterRowItem({
           <strong style={{ fontSize: '0.875rem', color: '#0f172a' }}>{printer.name}</strong>
           {printer.isDefaultOsPrinter && (
             <span style={printerPill('#e0e7ff', '#3730a3')}>OS Default</span>
+          )}
+          {printer.isOsInstalled === false && (
+            <span style={printerPill('#fee2e2', '#991b1b')}>Removed from PC</span>
           )}
           {printer.telemetry?.hardwareAlert && printer.telemetry.hardwareAlert !== 'none' && (
             <span
@@ -70,7 +73,8 @@ export function PrinterRowItem({
           )}
         </div>
         <div style={{ fontSize: '0.75rem', color: '#64748b', margin: '4px 0 8px' }}>
-          Driver: {printer.driverName} {printer.deviceId && `· Host: ${printer.deviceId}`}
+          Driver: {printer.driverName} {printer.portName && `· Port: ${printer.portName}`}{' '}
+          {printer.deviceId && `· Host: ${printer.deviceId}`}
         </div>
         <PrinterBadges
           printer={printer}
