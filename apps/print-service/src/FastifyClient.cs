@@ -405,15 +405,13 @@ namespace SnapPrint.Service
             }
         }
 
-        public void UpdateJobStatus(string jobId, string status, int pagesPrinted = 0, int totalPages = 0, string error = null)
+        public bool UpdateJobStatus(string jobId, string status, string error = null)
         {
             string token = GetDeviceToken();
-            if (string.IsNullOrEmpty(token)) return;
+            if (string.IsNullOrEmpty(token)) return false;
 
             string url = string.Format("{0}/agent/jobs/{1}/status", config.ApiUrl.TrimEnd('/'), Uri.EscapeDataString(jobId));
             var d = new Dictionary<string, object> { { "status", status } };
-            if (pagesPrinted > 0) d["pagesPrinted"] = pagesPrinted;
-            if (totalPages > 0) d["totalPages"] = totalPages;
             if (!string.IsNullOrEmpty(error)) d["errorMessage"] = error;
 
             using (var wc = new WebClient())
@@ -421,8 +419,14 @@ namespace SnapPrint.Service
                 wc.Headers[HttpRequestHeader.ContentType] = "application/json";
                 wc.Headers["x-device-token"] = token;
                 wc.Encoding = Encoding.UTF8;
-                try { wc.UploadString(url, "POST", serializer.Serialize(d)); }
-                catch (WebException ex) { CheckIfUnbound(ex); }
+                try
+                {
+                    string json = wc.UploadString(url, "POST", serializer.Serialize(d));
+                    var result = serializer.Deserialize<Dictionary<string, object>>(json);
+                    return result != null && GetBool(result, "success") &&
+                        GetString(result, "jobId") == jobId && GetString(result, "status") == status;
+                }
+                catch (WebException ex) { CheckIfUnbound(ex); return false; }
             }
         }
 
