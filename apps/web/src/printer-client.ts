@@ -10,10 +10,10 @@ import type {
 export * from './printer-fleet-types.js';
 export { getApiBaseUrl };
 
-export const DEFAULT_SERVICE_BINARY_NAME = 'SnapPrintService.exe';
+export const DEFAULT_SERVICE_VERSION = process.env.NEXT_PUBLIC_SERVICE_VERSION || '0.1.9';
+export const DEFAULT_SERVICE_BINARY_NAME = `SnapPrintService-v${DEFAULT_SERVICE_VERSION}.exe`;
 export const DEFAULT_AGENT_INSTALLER_NAME = DEFAULT_SERVICE_BINARY_NAME;
-export const DEFAULT_AGENT_RELEASE_URL =
-  'https://github.com/esparexin/SnapPrint/releases/latest/download/SnapPrintService.exe';
+export const DEFAULT_AGENT_RELEASE_URL = `https://github.com/esparexin/SnapPrint/releases/download/v${DEFAULT_SERVICE_VERSION}/${DEFAULT_SERVICE_BINARY_NAME}`;
 
 export function getAgentDownloadUrl(): string {
   const b = getApiBaseUrl();

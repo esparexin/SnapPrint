@@ -13,10 +13,6 @@ export interface NativeServiceDownloadOptions {
   fetchLatestRelease?: () => Promise<ServiceReleaseMetadata | null>;
 }
 
-export const DEFAULT_SERVICE_BINARY_NAME = 'SnapPrintService.exe' as const;
-export const DEFAULT_SERVICE_RELEASE_URL =
-  'https://github.com/esparexin/SnapPrint/releases/latest/download/SnapPrintService.exe';
-
 function resolveBundledServiceVersion(): string {
   const candidates = [
     join(process.cwd(), 'apps', 'print-service', 'package.json'),
@@ -33,10 +29,12 @@ function resolveBundledServiceVersion(): string {
       // Ignore parse failures and fall through
     }
   }
-  return '0.1.7';
+  return '0.1.9';
 }
 
 export const DEFAULT_SERVICE_VERSION = resolveBundledServiceVersion();
+export const DEFAULT_SERVICE_BINARY_NAME = `SnapPrintService-v${DEFAULT_SERVICE_VERSION}.exe`;
+export const DEFAULT_SERVICE_RELEASE_URL = `https://github.com/esparexin/SnapPrint/releases/latest/download/SnapPrintService.exe`;
 
 function isNewerSemver(candidate: string, baseline: string): boolean {
   const parse = (v: string) =>
@@ -73,11 +71,11 @@ export async function nativeServiceDownloadRoutes(
     ];
     for (const dir of subdirs) {
       for (const folder of ['bin', 'dist']) {
-        const candidate = join(dir, folder, DEFAULT_SERVICE_BINARY_NAME);
+        const candidate = join(dir, folder, 'SnapPrintService.exe');
         if (existsSync(candidate)) return candidate;
       }
     }
-    return join(subdirs[0], 'bin', DEFAULT_SERVICE_BINARY_NAME);
+    return join(subdirs[0], 'bin', 'SnapPrintService.exe');
   };
 
   const getServiceData = () => {
@@ -148,5 +146,6 @@ export async function nativeServiceDownloadRoutes(
 
   app.get('/downloads/windows-service', handleDownload);
   app.get('/downloads/windows-service/latest', handleDownload);
+  app.get('/downloads/windows-service/SnapPrintService.exe', handleDownload);
   app.get(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`, handleDownload);
 }

@@ -26,7 +26,7 @@ namespace SnapPrint.Service
                 if (v != null) return string.Format("{0}.{1}.{2}", v.Major, v.Minor, Math.Max(0, v.Build));
             }
             catch { }
-            return "0.1.7";
+            return "0.1.9";
         }
 
         public static bool IsNewerVersion(string latest, string current)
@@ -42,6 +42,18 @@ namespace SnapPrint.Service
                    !string.Equals(cleanLatest, cleanCurrent, StringComparison.OrdinalIgnoreCase);
         }
 
+        public static void ConfigureTls()
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)12288;
+            }
+            catch
+            {
+                try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; } catch { }
+            }
+        }
+
         public static bool ApplyUpdate(string downloadUrl, string expectedSha256, out string errorMessage)
         {
             errorMessage = string.Empty;
@@ -52,7 +64,9 @@ namespace SnapPrint.Service
 
             try
             {
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                ConfigureTls();
+                if (File.Exists(stagedPath)) File.Delete(stagedPath);
+
                 using (var wc = new WebClient())
                 {
                     wc.Headers["User-Agent"] = "SnapPrint-WindowsService-Updater";
@@ -100,7 +114,8 @@ namespace SnapPrint.Service
                     FileName = "powershell.exe",
                     Arguments = string.Format("-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{0}\"", scriptPath),
                     UseShellExecute = false,
-                    CreateNoWindow = true
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
                 };
                 Process.Start(psi);
                 return true;
@@ -122,18 +137,28 @@ namespace SnapPrint.Service
                 string.Format("$TargetExe = '{0}'", esc(targetExe)),
                 string.Format("$LogFile = '{0}'", esc(logPath)),
                 "function WriteLog($m) { Add-Content -Path $LogFile -Value \"[$(Get-Date -Format 's')] $m\" -ErrorAction SilentlyContinue }",
-                "WriteLog 'Starting SnapPrintService update trampoline'",
+                "WriteLog 'Starting silent SnapPrintService in-place replacement'",
                 "$p = Get-Process -Id $ParentPid -ErrorAction SilentlyContinue",
                 "if ($p) { $p | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue }",
                 "$p = Get-Process -Id $ParentPid -ErrorAction SilentlyContinue",
-                "if ($p) { Stop-Process -Id $ParentPid -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }",
+                "if ($p) { Stop-Process -Id $ParentPid -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }",
                 "$bak = \"$TargetExe.bak\"",
-                "try {",
-                "  if (Test-Path $TargetExe) { Copy-Item -Path $TargetExe -Destination $bak -Force }",
-                "  Move-Item -Path $StagedExe -Destination $TargetExe -Force",
-                "  WriteLog 'Binary replaced successfully'",
-                "} catch {",
-                "  WriteLog \"Replace failed: $_\"",
+                "if (Test-Path $TargetExe) { Copy-Item -Path $TargetExe -Destination $bak -Force -ErrorAction SilentlyContinue }",
+                "$replaced = $false",
+                "for ($i = 0; $i -lt 12; $i++) {",
+                "  try {",
+                "    Copy-Item -Path $StagedExe -Destination $TargetExe -Force -ErrorAction Stop",
+                "    $replaced = $true",
+                "    break",
+                "  } catch {",
+                "    Start-Sleep -Milliseconds 500",
+                "  }",
+                "}",
+                "if ($replaced) {",
+                "  WriteLog 'Binary replaced silently in place'",
+                "  Remove-Item -Path $StagedExe -Force -ErrorAction SilentlyContinue",
+                "} else {",
+                "  WriteLog 'Replacement failed after retries; restoring backup'",
                 "  if (Test-Path $bak) { Copy-Item -Path $bak -Destination $TargetExe -Force -ErrorAction SilentlyContinue }",
                 "}",
                 "Start-Process -FilePath $TargetExe",

@@ -17,7 +17,7 @@ namespace SnapPrint.Service
 
         public FastifyClient()
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            SelfUpdater.ConfigureTls();
             config = ConfigStore.Load();
         }
 
@@ -285,18 +285,29 @@ namespace SnapPrint.Service
                     ver = dict["tag_name"].ToString().Trim().TrimStart('v');
                     var assets = dict.ContainsKey("assets") ? dict["assets"] as System.Collections.ArrayList : null;
                     if (assets == null) return false;
+                    string versionedName = string.Format("SnapPrintService-v{0}.exe", ver);
+                    Dictionary<string, object> chosen = null;
                     foreach (var obj in assets)
                     {
                         var asset = obj as Dictionary<string, object>;
                         if (asset == null || !asset.ContainsKey("name")) continue;
                         string name = asset["name"].ToString();
-                        if (name.Equals("SnapPrintService.exe", StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals(versionedName, StringComparison.OrdinalIgnoreCase))
                         {
-                            dlUrl = asset.ContainsKey("browser_download_url") ? asset["browser_download_url"].ToString() : string.Empty;
-                            string digest = asset.ContainsKey("digest") && asset["digest"] != null ? asset["digest"].ToString() : string.Empty;
-                            if (digest.StartsWith("sha256:")) sha = digest.Substring(7);
-                            return !string.IsNullOrEmpty(ver) && !string.IsNullOrEmpty(dlUrl);
+                            chosen = asset;
+                            break;
                         }
+                        if (chosen == null && name.Equals("SnapPrintService.exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            chosen = asset;
+                        }
+                    }
+                    if (chosen != null)
+                    {
+                        dlUrl = chosen.ContainsKey("browser_download_url") ? chosen["browser_download_url"].ToString() : string.Empty;
+                        string digest = chosen.ContainsKey("digest") && chosen["digest"] != null ? chosen["digest"].ToString() : string.Empty;
+                        if (digest.StartsWith("sha256:")) sha = digest.Substring(7);
+                        return !string.IsNullOrEmpty(ver) && !string.IsNullOrEmpty(dlUrl);
                     }
                 }
             }

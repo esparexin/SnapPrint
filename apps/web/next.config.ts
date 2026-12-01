@@ -1,7 +1,27 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { NextConfig } from 'next';
+
+function resolvePrintServiceVersion(): string {
+  try {
+    const pkgPath = path.resolve(process.cwd(), '../print-service/package.json');
+    const altPath = path.resolve(process.cwd(), 'apps/print-service/package.json');
+    const target = fs.existsSync(pkgPath) ? pkgPath : altPath;
+    if (fs.existsSync(target)) {
+      const parsed = JSON.parse(fs.readFileSync(target, 'utf8')) as { version?: string };
+      if (parsed.version) return parsed.version.trim();
+    }
+  } catch {
+    // Fallback below
+  }
+  return '0.1.9';
+}
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_SERVICE_VERSION: resolvePrintServiceVersion(),
+  },
   transpilePackages: ['@snapprint/contracts', '@snapprint/domain'],
   redirects: async () => [
     {

@@ -60,6 +60,7 @@ jobs:
           if ($info.ProductVersion.Trim() -ne $pkgVer) {
             throw "Version mismatch: ProductVersion=$($info.ProductVersion) vs package.json=$pkgVer"
           }
+          Copy-Item $exePath "apps/print-service/dist/SnapPrintService-v$pkgVer.exe" -Force
 
       - name: Run Print Service Build Verification Tests
         run: pnpm vitest run apps/print-service/src/service-build.test.ts
@@ -68,7 +69,8 @@ jobs:
         shell: pwsh
         run: |
           cd apps/print-service/dist
-          Get-FileHash -Algorithm SHA256 SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
+          $pkgVer = (Get-Content "../package.json" | ConvertFrom-Json).version.Trim()
+          Get-FileHash -Algorithm SHA256 "SnapPrintService-v$pkgVer.exe", SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
           Get-Content SnapPrintService-checksums.txt
 
       - name: Upload Windows Print Service Artifacts
@@ -76,6 +78,7 @@ jobs:
         with:
           name: snapprint-windows-print-service
           path: |
+            apps/print-service/dist/SnapPrintService-v*.exe
             apps/print-service/dist/SnapPrintService.exe
             apps/print-service/dist/SnapPrintService-checksums.txt
           if-no-files-found: error
@@ -85,6 +88,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            apps/print-service/dist/SnapPrintService-v*.exe
             apps/print-service/dist/SnapPrintService.exe
             apps/print-service/dist/SnapPrintService-checksums.txt
         env:
