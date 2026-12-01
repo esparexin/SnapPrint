@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestApp } from './auth-test-helper.js';
+import { signSessionToken } from './session-token.js';
 
 describe('Payment Reconciliation & Partial Payment Logic', () => {
   const setupFixture = async () => {
@@ -43,11 +44,19 @@ describe('Payment Reconciliation & Partial Payment Logic', () => {
     };
     ctx.orders.push(order);
 
-    return { ctx, studio, order };
+    const sessionToken = signSessionToken(
+      {
+        sessionId: order.sessionId,
+        studioId: studio.id,
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      },
+      'test-session-secret-at-least-32-chars-long!'
+    );
+    return { ctx, studio, order, sessionToken };
   };
 
   it('keeps order in PARTIALLY_PAID and prevents auto-dispatch on partial online payment verification', async () => {
-    const { ctx, studio, order } = await setupFixture();
+    const { ctx, studio, order, sessionToken } = await setupFixture();
     const paymentId = 'pay_partial_12345678';
     const now = new Date().toISOString();
 
@@ -68,6 +77,7 @@ describe('Payment Reconciliation & Partial Payment Logic', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId,
         gatewayOrderId: 'order_gw_partial_1',
@@ -91,7 +101,7 @@ describe('Payment Reconciliation & Partial Payment Logic', () => {
   });
 
   it('correctly transitions order to PAID and enables auto-dispatch when final balance is verified', async () => {
-    const { ctx, studio, order } = await setupFixture();
+    const { ctx, studio, order, sessionToken } = await setupFixture();
     const paymentId = 'pay_full_1234567890';
     const now = new Date().toISOString();
 
@@ -112,6 +122,7 @@ describe('Payment Reconciliation & Partial Payment Logic', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId,
         gatewayOrderId: 'order_gw_full_1',
@@ -129,7 +140,7 @@ describe('Payment Reconciliation & Partial Payment Logic', () => {
   });
 
   it('reconciles payment on signature failure without prematurely marking order PAID', async () => {
-    const { ctx, studio, order } = await setupFixture();
+    const { ctx, studio, order, sessionToken } = await setupFixture();
     const paymentId = 'pay_fail_1234567890';
     const now = new Date().toISOString();
 
@@ -150,6 +161,7 @@ describe('Payment Reconciliation & Partial Payment Logic', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId,
         gatewayOrderId: 'order_gw_fail_1',
