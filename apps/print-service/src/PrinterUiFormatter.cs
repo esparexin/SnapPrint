@@ -16,12 +16,13 @@ namespace SnapPrint.Service
                 : "A4";
             string connLabel = string.IsNullOrEmpty(p.ConnectionType) ? "UNKNOWN" : p.ConnectionType.ToUpperInvariant();
             string mfgModel = BuildMfgModel(p.Manufacturer, p.Model);
-            string sub = string.Format("{0}{1} · {2}{3} · {4}",
+            string sub = string.Format("{0}{1} · {2}{3} · {4}{5}",
                 string.IsNullOrEmpty(mfgModel) ? (p.DriverName ?? "Printer") : mfgModel,
                 string.IsNullOrEmpty(p.PortName) ? "" : " · " + p.PortName,
                 p.IsColorSupported ? "Color" : "B&W",
                 p.CanDuplex ? " · Duplex" : "",
-                sizes);
+                sizes,
+                FormatQueueTag(p.PendingQueueCount));
 
             return new PrinterCardItemModel
             {
@@ -40,19 +41,28 @@ namespace SnapPrint.Service
             };
         }
 
-        public static PrinterCardItemModel ToRegisteredCardModel(RegisteredPrinterInfo p, bool isBusyRemoving)
+        public static PrinterCardItemModel ToRegisteredCardModel(RegisteredPrinterInfo p, PrinterTelemetryInfo localOs, bool isBusyRemoving)
         {
+            string liveStatus = localOs != null && p.isOwnedByCurrentDevice ? localOs.Status : p.status;
+            bool liveOsInstalled = p.isOwnedByCurrentDevice && localOs != null ? true : p.isOsInstalled;
+            int queueCount = localOs != null && p.isOwnedByCurrentDevice ? localOs.PendingQueueCount : p.pendingQueueCount;
+
             Color sBg, sFg;
-            string sLabel = ResolveStatusVisual(p.status, p.isOsInstalled, true, out sBg, out sFg);
+            string sLabel = ResolveStatusVisual(liveStatus, liveOsInstalled, true, out sBg, out sFg);
             string roleText = string.IsNullOrEmpty(p.role) ? "standby" : p.role.Replace("_", " ").ToUpperInvariant();
             string caps = string.Format("{0}{1}",
                 p.isColorSupported ? "Color" : "B&W",
                 string.Equals(p.duplexSupport, "supported", StringComparison.OrdinalIgnoreCase) ? " · Duplex" : "");
             string scope = !p.isOwnedByCurrentDevice ? " · Another PC" : (p.isAdminLocked ? " · Admin Locked" : "");
-            string sub = string.Format("{0} · {1}{2}{3}",
+            string alertNote = localOs != null && !string.IsNullOrEmpty(localOs.HardwareAlert) && localOs.HardwareAlert != "none"
+                ? " · " + localOs.HardwareAlert.Replace("_", " ")
+                : (!string.IsNullOrEmpty(p.hardwareAlert) && p.hardwareAlert != "none" ? " · " + p.hardwareAlert.Replace("_", " ") : "");
+            string sub = string.Format("{0} · {1}{2}{3}{4}{5}",
                 roleText,
                 caps,
                 string.IsNullOrEmpty(p.portName) ? "" : " · " + p.portName,
+                FormatQueueTag(queueCount),
+                alertNote,
                 scope);
 
             string actionLabel = isBusyRemoving ? "Removing..." : (p.isAdminLocked ? "Locked" : (p.isOwnedByCurrentDevice ? "Disconnect" : "Other PC"));
@@ -68,9 +78,15 @@ namespace SnapPrint.Service
                 ActionText = actionLabel,
                 ActionEnabled = p.isOwnedByCurrentDevice && !p.isAdminLocked && !isBusyRemoving,
                 IsPrimaryAction = false,
-                DetailsText = FormatRegisteredDetails(p),
+                DetailsText = FormatRegisteredDetails(p, queueCount),
                 TagData = p
             };
+        }
+
+        private static string FormatQueueTag(int count)
+        {
+            if (count <= 0) return string.Empty;
+            return string.Format(" · Queue: {0} {1}", count, count == 1 ? "job" : "jobs");
         }
 
         private static string ResolveStatusVisual(string status, bool isOsInstalled, bool isRegistered, out Color bg, out Color fg)
@@ -116,7 +132,7 @@ namespace SnapPrint.Service
                 sizes);
         }
 
-        public static string FormatRegisteredDetails(RegisteredPrinterInfo p)
+        public static string FormatRegisteredDetails(RegisteredPrinterInfo p, int queueCount = 0)
         {
             if (p == null) return string.Empty;
             string stateNote = !p.isOsInstalled
@@ -125,9 +141,10 @@ namespace SnapPrint.Service
             string sizes = p.supportedPaperSizes != null && p.supportedPaperSizes.Length > 0
                 ? string.Join(", ", p.supportedPaperSizes)
                 : "A4";
-            return string.Format("{0} — {1}  |  Driver: {2}  |  Sizes: {3}",
+            return string.Format("{0} — {1}{2}  |  Driver: {3}  |  Sizes: {4}",
                 p.name,
                 stateNote,
+                FormatQueueTag(queueCount),
                 Truncate(p.driverName ?? "Unknown", 30),
                 sizes);
         }

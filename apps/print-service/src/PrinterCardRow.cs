@@ -47,10 +47,6 @@ namespace SnapPrint.Service
         public PrinterCardRow()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = 62;
-            Margin = new Padding(0, 0, 0, 6);
-            Cursor = Cursors.Hand;
-
             btnAction = new ModernButton { Width = 92, Height = 28, Font = new Font("Segoe UI", 8.25F, FontStyle.Bold) };
             btnAction.Click += (s, e) =>
             {
@@ -60,11 +56,15 @@ namespace SnapPrint.Service
                 }
             };
             Controls.Add(btnAction);
+            Height = 62;
+            Margin = new Padding(0, 0, 0, 6);
+            Cursor = Cursors.Hand;
         }
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            if (btnAction == null) return;
             btnAction.Left = Width - btnAction.Width - 12;
             btnAction.Top = (Height - btnAction.Height) / 2;
         }
@@ -122,7 +122,7 @@ namespace SnapPrint.Service
             {
                 Size titleSize = TextRenderer.MeasureText(g, model.Title ?? "", titleFont, new Size(260, 22), TextFormatFlags.NoPadding);
                 int titleW = Math.Min(titleSize.Width, Math.Max(90, rightLimit - x - 145));
-                TextRenderer.DrawText(g, model.Title ?? "", titleFont, new Rectangle(x, y1, titleW, 20), BrandTheme.TextPrimary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, model.Title ?? "", titleFont, new Rectangle(x, y1, titleW, 20), BrandTheme.TextPrimary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
 
                 int px = x + titleW + 8;
                 if (!string.IsNullOrEmpty(model.StatusText) && px + 70 < rightLimit)
@@ -134,7 +134,7 @@ namespace SnapPrint.Service
                     BrandTheme.DrawPill(g, model.ConnText, px, y1 + 1, pillFont, BrandTheme.NeutralBg, BrandTheme.NeutralFg);
                 }
 
-                TextRenderer.DrawText(g, model.Subtitle ?? "", subFont, new Rectangle(x, 34, Math.Max(60, rightLimit - x), 18), BrandTheme.TextSecondary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, model.Subtitle ?? "", subFont, new Rectangle(x, 34, Math.Max(60, rightLimit - x), 18), BrandTheme.TextSecondary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
         }
     }

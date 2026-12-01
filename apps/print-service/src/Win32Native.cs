@@ -45,6 +45,7 @@ namespace SnapPrint.Service
         public bool isAdminLocked { get; set; }
         public string hardwareAlert { get; set; }
         public string displayMessage { get; set; }
+        public int pendingQueueCount { get; set; }
     }
 
     public static class Win32Native

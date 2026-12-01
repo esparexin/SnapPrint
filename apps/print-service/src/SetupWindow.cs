@@ -87,8 +87,12 @@ namespace SnapPrint.Service
                     Top = 16,
                     Width = 42,
                     Height = 42,
-                    BackColor = Color.Transparent
+                    BackColor = Color.White
                 };
+                using (var path = BrandTheme.CreateRoundRect(new Rectangle(5, 5, 32, 32), 7))
+                {
+                    picLogo.Region = new Region(path);
+                }
                 header.Controls.Add(picLogo);
             }
 
@@ -156,6 +160,7 @@ namespace SnapPrint.Service
             {
                 Dock = DockStyle.Fill,
                 Padding = new Padding(12, 4, 12, 4),
+                UseMnemonic = false,
                 TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = BrandTheme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -284,12 +289,21 @@ namespace SnapPrint.Service
             bool isPaired = !string.IsNullOrEmpty(engine.Client.GetDeviceToken());
             bool showVirtual = chkShowVirtual != null && chkShowVirtual.Checked;
 
+            var osById = new Dictionary<string, PrinterTelemetryInfo>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in latestOsPrinters)
+            {
+                string pid = !string.IsNullOrEmpty(p.PrinterId) ? p.PrinterId : Win32Spooler.BuildPrinterId(p.Name);
+                if (!osById.ContainsKey(pid)) osById[pid] = p;
+            }
+
             var registeredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var regModels = new List<PrinterCardItemModel>();
             foreach (var reg in latestRegPrinters)
             {
                 if (!string.IsNullOrEmpty(reg.id)) registeredIds.Add(reg.id);
-                regModels.Add(PrinterUiFormatter.ToRegisteredCardModel(reg, string.Equals(busyPrinterId, reg.id, StringComparison.OrdinalIgnoreCase)));
+                PrinterTelemetryInfo localOs = null;
+                if (!string.IsNullOrEmpty(reg.id)) osById.TryGetValue(reg.id, out localOs);
+                regModels.Add(PrinterUiFormatter.ToRegisteredCardModel(reg, localOs, string.Equals(busyPrinterId, reg.id, StringComparison.OrdinalIgnoreCase)));
             }
 
             var availModels = new List<PrinterCardItemModel>();

@@ -226,6 +226,7 @@ namespace SnapPrint.Service
                                 var tel = (Dictionary<string, object>)row["telemetry"];
                                 info.hardwareAlert = GetString(tel, "hardwareAlert");
                                 info.displayMessage = GetString(tel, "displayMessage");
+                                info.pendingQueueCount = GetInt(tel, "pendingQueueCount");
                             }
                             if (row.ContainsKey("supportedPaperSizes") && row["supportedPaperSizes"] is System.Collections.ArrayList)
                             {
@@ -352,6 +353,14 @@ namespace SnapPrint.Service
             if (val is bool) return (bool)val;
             bool parsed;
             return bool.TryParse(val.ToString(), out parsed) && parsed;
+        }
+
+        private static int GetInt(Dictionary<string, object> dict, string key)
+        {
+            object val;
+            if (!dict.TryGetValue(key, out val) || val == null) return 0;
+            int parsed;
+            return int.TryParse(val.ToString(), out parsed) ? Math.Max(0, parsed) : 0;
         }
 
         public List<PrintJobItem> FetchPendingJobs()

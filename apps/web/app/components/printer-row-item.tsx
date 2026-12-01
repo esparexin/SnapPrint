@@ -57,6 +57,11 @@ export function PrinterRowItem({
           {printer.isOsInstalled === false && (
             <span style={printerPill('#fee2e2', '#991b1b')}>Removed from PC</span>
           )}
+          {(printer.telemetry?.pendingQueueCount ?? 0) > 0 && (
+            <span style={printerPill('#e0f2fe', '#0369a1')}>
+              Spooler: {printer.telemetry?.pendingQueueCount} queued
+            </span>
+          )}
           {printer.telemetry?.hardwareAlert && printer.telemetry.hardwareAlert !== 'none' && (
             <span
               style={printerPill(
