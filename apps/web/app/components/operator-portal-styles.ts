@@ -8,7 +8,8 @@ export type OperatorView =
   | 'payment'
   | 'staff'
   | 'setup'
-  | 'subscription';
+  | 'subscription'
+  | 'user_profile';
 
 export const getNoticeBoxStyle = (kind: 'error' | 'saved'): CSSProperties => ({
   padding: '8px 12px',

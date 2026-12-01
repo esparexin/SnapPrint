@@ -12,6 +12,7 @@ import { AdminShopTable } from './admin-shop-table';
 import { AdminPlansView } from './admin-plans-view';
 import { AdminSubscriptionsView } from './admin-subscriptions-view';
 import { AdminUserTable } from './admin-user-table';
+import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { useAdminPortalData } from './use-admin-portal-data';
 
 export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogout: () => void }) {
@@ -79,6 +80,7 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
             onToggleStatus={d.handleToggleStatus}
           />
         )}
+        {d.activeTab === 'deleted_users' && <AdminDeletedUsersView />}
         {(d.activeTab === 'overview' || d.activeTab === 'audit') && (
           <AdminAuditTable logs={d.auditLogs} loading={d.loading} />
         )}

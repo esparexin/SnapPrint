@@ -3,6 +3,7 @@ import {
   EmailSchema,
   PhoneNumberSchema,
   User,
+  UserAddress,
   UserIdSchema,
   UserSchema,
   UserStatus,
@@ -20,11 +21,15 @@ export interface UserDocument {
   name: string;
   passwordHash?: string | null;
   phone?: string | null;
+  address?: UserAddress | null;
   status: UserStatus;
   termsAcceptedVersion?: string | null;
   termsAcceptedAt?: Date | null;
   privacyPolicyAcceptedVersion?: string | null;
   privacyPolicyAcceptedAt?: Date | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  deletionReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
   failedLoginAttempts?: number;
@@ -57,11 +62,15 @@ function mapUserFields(doc: UserDocument) {
     email: doc.email,
     name: doc.name,
     phone: doc.phone ?? undefined,
+    address: doc.address ?? undefined,
     status: doc.status,
     termsAcceptedVersion: doc.termsAcceptedVersion ?? undefined,
     termsAcceptedAt: toIso(doc.termsAcceptedAt),
     privacyPolicyAcceptedVersion: doc.privacyPolicyAcceptedVersion ?? undefined,
     privacyPolicyAcceptedAt: toIso(doc.privacyPolicyAcceptedAt),
+    deletedAt: toIso(doc.deletedAt),
+    deletedBy: doc.deletedBy ?? undefined,
+    deletionReason: doc.deletionReason ?? undefined,
     createdAt: toIso(doc.createdAt)!,
     updatedAt: toIso(doc.updatedAt)!,
   };

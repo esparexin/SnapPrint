@@ -2,6 +2,8 @@ import {
   AdminOverrideSubscriptionRequest,
   AdminOverrideSubscriptionResponse,
   CreatePlatformAdminUserRequest,
+  ListDeletedUsersQuery,
+  ListDeletedUsersResponse,
   ListPlatformAuditLogsResponse,
   ListPlatformStudiosQuery,
   ListPlatformStudiosResponse,
@@ -183,4 +185,19 @@ export async function overridePlatformStudioSubscription(
     },
     customFetch
   );
+}
+
+export async function listDeletedUsers(
+  query?: ListDeletedUsersQuery,
+  customFetch: typeof fetch = fetch
+): Promise<ListDeletedUsersResponse> {
+  const params = new URLSearchParams();
+  if (query?.search) params.set('search', query.search);
+  if (query?.limit) params.set('limit', String(query.limit));
+  if (query?.skip) params.set('skip', String(query.skip));
+
+  const qs = params.toString();
+  const endpoint = qs ? `/admin/deleted-users?${qs}` : '/admin/deleted-users';
+
+  return adminRequestJson<ListDeletedUsersResponse>(endpoint, { method: 'GET' }, customFetch);
 }

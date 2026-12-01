@@ -27,7 +27,8 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       })
     );
     expect(portalHeaderHtml).toContain('Vikram Mobiles');
-    expect(portalHeaderHtml).toContain('Signed in as');
+    expect(portalHeaderHtml).not.toContain('Signed in as');
+    expect(portalHeaderHtml).not.toContain('My Profile');
     expect(portalHeaderHtml).not.toContain('← Dashboard');
     expect(portalHeaderHtml).not.toContain('Sign Out');
 
@@ -70,21 +71,31 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
 
     expect(SHOP_MENU_TABS.map((t) => t.label)).toEqual([
       'Orders',
-      'Printer & Page Setup',
+      'Printers',
       'QR Stand',
       'Payments',
       'Settings',
       'Subscription',
       'Staff',
+      'Profile',
       'Setup Guide',
     ]);
     expect(html).toContain('id="portal-tab-orders"');
+    expect(html).toContain('id="portal-tab-user_profile"');
     expect(html).toContain('aria-selected="true"');
     expect(html).not.toContain('portal-menu-action');
     expect(html).not.toContain('>Pair<');
   });
 
   it('PortalModals renders every section inline inside tabpanel when inShell is true', () => {
+    const sampleUser = {
+      id: 'usr_1',
+      email: 'pappuga@gmail.com',
+      name: 'Kalyan V M',
+      status: 'active' as const,
+      createdAt: '',
+      updatedAt: '',
+    };
     const views = [
       'orders',
       'printer_setup',
@@ -93,6 +104,7 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       'profile',
       'subscription',
       'staff',
+      'user_profile',
       'setup',
     ] as const;
     for (const view of views) {
@@ -100,6 +112,7 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
         React.createElement(PortalModals, {
           studioId: 'std_vikram',
           studioName: 'Vikram Mobiles',
+          user: sampleUser,
           activeView: view,
           inShell: true,
           onSetupComplete: vi.fn(),
@@ -109,6 +122,10 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       expect(html).toContain(`aria-labelledby="portal-tab-${view}"`);
       expect(html).toContain('portal-section-card');
       expect(html).not.toContain('dialog-overlay');
+      if (view === 'printer_setup') {
+        expect(html).not.toContain('Hardware &amp; Printers Fleet');
+        expect(html).not.toContain('Download Print Service (.exe)');
+      }
     }
   });
 
@@ -133,7 +150,7 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       'utf8'
     );
     expect(portalSource).toContain("useState<OperatorView>('orders')");
-    expect(portalSource).toContain('onAuthChange?.(user)');
+    expect(portalSource).toContain('useOperatorSession(onAuthChange)');
     expect(portalSource).toContain('<OperatorStudioHub');
     expect(portalSource).toContain('<PortalModals');
     expect(portalSource).not.toContain("activeView === 'hub'");

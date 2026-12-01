@@ -10,6 +10,7 @@ export type AdminTabType =
   | 'subscriptions'
   | 'plans'
   | 'users'
+  | 'deleted_users'
   | 'audit';
 
 interface AdminPortalHeaderProps {
@@ -27,6 +28,7 @@ const TABS: { id: AdminTabType; label: string }[] = [
   { id: 'subscriptions', label: 'Subscriptions' },
   { id: 'plans', label: 'Plans Catalog' },
   { id: 'users', label: 'Users & RBAC' },
+  { id: 'deleted_users', label: 'Deleted Users' },
   { id: 'audit', label: 'Audit Trail' },
 ];
 

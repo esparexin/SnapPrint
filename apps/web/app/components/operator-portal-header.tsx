@@ -8,8 +8,8 @@ import { PrinterStatusBadge } from './printer-status-badge';
 export type { OperatorView };
 
 interface OperatorPortalHeaderProps {
-  userName: string;
-  userEmail: string;
+  userName?: string;
+  userEmail?: string;
   isPlatformAdmin: boolean;
   logoutLoading: boolean;
   onLogout: () => void;
@@ -22,8 +22,6 @@ interface OperatorPortalHeaderProps {
 }
 
 export function OperatorPortalHeader({
-  userName,
-  userEmail,
   isPlatformAdmin,
   logoutLoading,
   onLogout,
@@ -45,8 +43,8 @@ export function OperatorPortalHeader({
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '0.75rem',
-        marginBottom: '1rem',
-        paddingBottom: '0.75rem',
+        marginBottom: '0.85rem',
+        paddingBottom: '0.65rem',
         borderBottom: '1px solid #e2e8f0',
       }}
     >
@@ -65,16 +63,6 @@ export function OperatorPortalHeader({
           </h1>
           {studioId && <PrinterStatusBadge studioId={studioId} />}
         </div>
-        <p
-          style={{
-            margin: '0.2rem 0 0',
-            color: '#64748b',
-            fontSize: '0.8125rem',
-            overflowWrap: 'anywhere',
-          }}
-        >
-          Signed in as <strong>{userName}</strong> ({userEmail})
-        </p>
       </div>
 
       {showActions && (

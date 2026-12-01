@@ -21,3 +21,5 @@ export * from './mobile-validator.js';
 export * from './subscription-policy.js';
 export * from './format-size-label.js';
 export * from './printer-telemetry.js';
+export * from './user-lifecycle.js';
+export * from './address-validator.js';

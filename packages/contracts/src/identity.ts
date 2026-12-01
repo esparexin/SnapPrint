@@ -20,9 +20,23 @@ export const PermissionSchema = z.enum([
 
 export type Permission = z.infer<typeof PermissionSchema>;
 
-export const UserStatusSchema = z.enum(['active', 'suspended', 'invited']);
+export const UserStatusSchema = z.enum(['active', 'suspended', 'invited', 'deleted', 'closed']);
 
 export type UserStatus = z.infer<typeof UserStatusSchema>;
+
+export const UserAddressSchema = z.object({
+  addressLine1: z.string().trim().min(3).max(250),
+  addressLine2: z.string().trim().max(250).optional(),
+  city: z.string().trim().min(2).max(100),
+  state: z.string().trim().min(2).max(100),
+  pincode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, { message: 'Pincode must be exactly 6 digits' }),
+  country: z.string().trim().min(2).max(100).default('India'),
+});
+
+export type UserAddress = z.infer<typeof UserAddressSchema>;
 
 export const EmailSchema = z
   .string()
@@ -47,11 +61,15 @@ export const UserSchema = z.object({
   email: EmailSchema,
   name: z.string().trim().min(1).max(120),
   phone: z.string().optional(),
+  address: UserAddressSchema.optional(),
   status: UserStatusSchema,
   termsAcceptedVersion: z.string().optional(),
   termsAcceptedAt: z.string().datetime().optional(),
   privacyPolicyAcceptedVersion: z.string().optional(),
   privacyPolicyAcceptedAt: z.string().datetime().optional(),
+  deletedAt: z.string().datetime().optional(),
+  deletedBy: z.string().optional(),
+  deletionReason: z.string().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -102,3 +120,19 @@ export const AuthResponseSchema = z.object({
 });
 
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export const UpdateUserProfileRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  email: EmailSchema.optional(),
+  phone: z.string().trim().optional().nullable(),
+  address: UserAddressSchema.nullable().optional(),
+});
+
+export type UpdateUserProfileRequest = z.infer<typeof UpdateUserProfileRequestSchema>;
+
+export const CloseUserAccountRequestSchema = z.object({
+  reason: z.string().trim().min(3).max(500).optional(),
+  confirmPhrase: z.literal('CLOSE MY ACCOUNT'),
+});
+
+export type CloseUserAccountRequest = z.infer<typeof CloseUserAccountRequestSchema>;

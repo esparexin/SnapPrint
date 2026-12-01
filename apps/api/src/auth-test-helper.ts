@@ -25,6 +25,8 @@ import { platformAdminPlansRoutes } from './platform-admin-plans-routes.js';
 import { platformAdminPrinterRoutes } from './platform-admin-printer-routes.js';
 import { platformAdminPaperRoutes } from './platform-admin-paper-routes.js';
 import { platformAdminReportsRoutes } from './platform-admin-reports-routes.js';
+import { platformAdminDeletedUsersRoutes } from './platform-admin-deleted-users-routes.js';
+import { userProfileRoutes } from './user-profile-routes.js';
 import { subscriptionRoutes } from './subscription-routes.js';
 import { webhookRoutes } from './webhook-routes.js';
 import { agentDownloadRoutes } from './agent-download-routes.js';
@@ -90,6 +92,8 @@ export async function createTestApp(
   await app.register(platformAdminPrinterRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminPaperRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminReportsRoutes, { getCustomDb: () => mock.db });
+  await app.register(platformAdminDeletedUsersRoutes, { getCustomDb: () => mock.db });
+  await app.register(userProfileRoutes, { db: mock.db, config: testConfig });
   await app.register(subscriptionRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(webhookRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(agentDownloadRoutes);

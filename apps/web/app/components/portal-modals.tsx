@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Studio } from '@snapprint/contracts';
+import { Studio, User } from '@snapprint/contracts';
 import { StudioOnboardingProfile } from '../../src/studio-client';
 import { createFallbackStudio, fetchStudio } from '../../src/workspace-client';
 import { AgentPairingModal } from './agent-pairing-modal';
@@ -14,17 +14,20 @@ import { ShopProfileModal } from './shop-profile-modal';
 import { StaffManagementModal } from './staff-management-modal';
 import { StudioQrModal } from './studio-qr-modal';
 import { StudioSubscriptionModal } from './studio-subscription-modal';
+import { UserProfileModal } from './user-profile-modal';
 
 export interface PortalModalsProps {
   studioId?: string;
   studioName?: string;
   studioSlug?: string;
+  user?: User;
   activeView?: OperatorView;
   inShell?: boolean;
   showPairingModal?: boolean;
   initialPrinterTab?: 'printers' | 'workstations' | 'sizes';
   onClosePairing?: () => void;
   onBackToHub?: () => void;
+  onUserUpdated?: (updated: User) => void;
   onSetupComplete: (saved: StudioOnboardingProfile | null) => void;
 }
 
@@ -32,12 +35,14 @@ export function PortalModals({
   studioId,
   studioName,
   studioSlug,
+  user,
   activeView,
   inShell = false,
   showPairingModal = false,
   initialPrinterTab,
   onClosePairing,
   onBackToHub,
+  onUserUpdated,
   onSetupComplete,
 }: PortalModalsProps) {
   const isSetup = activeView === 'setup';
@@ -102,6 +107,15 @@ export function PortalModals({
       profile: <ShopProfileModal key={studioKey} {...formProps} />,
       payment: <ShopPaymentModal key={studioKey} {...formProps} />,
       subscription: <StudioSubscriptionModal {...base} />,
+      user_profile: user ? (
+        <UserProfileModal
+          isOpen
+          user={user}
+          inShell={inShell}
+          onClose={handleClose}
+          onUserUpdated={(u) => onUserUpdated?.(u)}
+        />
+      ) : null,
     };
     return activeView ? views[activeView] || null : null;
   };
