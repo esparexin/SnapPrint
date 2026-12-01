@@ -1,85 +1,72 @@
-import React from 'react';
-import { previewStyles as s } from './home-hero-preview-styles';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import styles from './home-landing.module.css';
+
+const steps = [
+  { icon: 'qr', name: 'Counter QR', description: 'Scan with a phone' },
+  { icon: 'phone', name: 'Customer order', description: 'Upload and choose' },
+  { icon: 'printer', name: 'Shop queue', description: 'Review the order' },
+] as const;
 
 export function HomeHeroPreview() {
+  const [stage, setStage] = useState<'ready' | 'playing' | 'played'>('ready');
+
+  useEffect(() => {
+    if (stage !== 'playing') return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const finishIfReduced = () => {
+      if (motion.matches) setStage('played');
+    };
+    finishIfReduced();
+    motion.addEventListener('change', finishIfReduced);
+    return () => motion.removeEventListener('change', finishIfReduced);
+  }, [stage]);
+
+  function playDemo() {
+    if (stage === 'playing') return;
+    setStage(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'played' : 'playing');
+  }
+
   return (
-    <div style={s.container}>
-      <div style={s.grid}>
-        {/* Mobile Customer Counter Session Mockup */}
-        <div style={s.mobileCard}>
-          <div>
-            <div style={s.headerRow}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    backgroundColor: '#10b981',
-                  }}
-                />
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                  Counter QR Session
-                </span>
-              </div>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>No Account Required</span>
-            </div>
-
-            <div style={s.fileItem}>
-              <div style={s.fileRow}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: '#0f172a' }}>
-                  Project_Thesis_Final.pdf
-                </span>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#0284c7' }}>₹24.00</span>
-              </div>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>
-                16 Pages • A4 • Black &amp; White • Back-to-Back
-              </div>
-            </div>
-          </div>
-
-          <div style={s.confirmedBanner}>Quotation Confirmed • Direct Cloud Spool</div>
-        </div>
-
-        {/* Windows Desktop Agent Hardware Spooler Mockup */}
-        <div style={s.desktopCard}>
-          <div>
-            <div style={s.desktopHeaderRow}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    backgroundColor: '#0284c7',
-                  }}
-                />
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#f8fafc' }}>
-                  SnapPrint Desktop Agent
-                </span>
-              </div>
-              <span style={s.versionTag}>v0.1.0 CONNECTED</span>
-            </div>
-
-            <div style={s.metaList}>
-              <div style={s.metaRow}>
-                <span style={{ color: '#94a3b8' }}>Target Hardware:</span>
-                <span style={{ fontWeight: 600 }}>Canon iR2525 (USB Direct)</span>
-              </div>
-              <div style={s.metaRow}>
-                <span style={{ color: '#94a3b8' }}>Active Job:</span>
-                <span style={{ color: '#4ade80', fontWeight: 600 }}>Spooling 8 Duplex Sheets</span>
-              </div>
-              <div style={s.metaRow}>
-                <span style={{ color: '#94a3b8' }}>Ephemeral Purge:</span>
-                <span style={{ color: '#e2e8f0' }}>Auto-purge in 120 mins</span>
-              </div>
-            </div>
-          </div>
-
-          <div style={s.statusFooter}>Zero WhatsApp Sharing • Direct Windows Print Queue</div>
-        </div>
+    <section className={styles['home-demo']} data-stage={stage} aria-labelledby="home-demo-title">
+      <div className={styles['home-demo-header']}>
+        <h2 id="home-demo-title">From QR to shop queue</h2>
+        <button
+          className={styles['home-demo-play']}
+          type="button"
+          aria-label="Play printer animation"
+          aria-disabled={stage === 'playing'}
+          onClick={playDemo}
+        />
       </div>
-    </div>
+      <ol className={styles['home-demo-steps']}>
+        {steps.map(({ icon, name, description }) => (
+          <li key={icon}>
+            <span className={styles['home-demo-icon']} aria-hidden="true">
+              <span className={styles[`home-icon-${icon}`]} />
+              {icon === 'printer' && <span className={styles['home-printer-paper']} />}
+            </span>
+            <strong>{name}</strong>
+            <span className={styles['home-demo-description']}>{description}</span>
+          </li>
+        ))}
+      </ol>
+      <div
+        className={styles['home-demo-order']}
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) setStage('played');
+        }}
+      >
+        <span className={styles['home-icon-document']} aria-hidden="true" />
+        <div className={styles['home-demo-file']}>
+          <strong>Class notes.pdf</strong>
+          <span>A4 · Black &amp; white</span>
+        </div>
+        <span className={styles['home-demo-status']} role="status">
+          {stage === 'played' ? 'In shop queue' : 'Sample order'}
+        </span>
+      </div>
+    </section>
   );
 }

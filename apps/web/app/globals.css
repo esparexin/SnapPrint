@@ -1318,26 +1318,6 @@ html:has(.sf-sticky-bar) {
 }
 
 /* Responsive 2-Column Mobile Layout & Compact Typography */
-.home-carousel-track {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 20px;
-}
-
-.home-carousel-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.home-carousel-progress {
-  display: none !important;
-}
-
-.home-carousel-progress-bar {
-  display: none !important;
-}
-
 .mobile-2col-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -1351,7 +1331,6 @@ html:has(.sf-sticky-bar) {
 
 @media (max-width: 768px) {
   /* 2-Column Grid on Mobile for optimal vertical scrolling */
-  .home-carousel-track,
   .mobile-2col-grid {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
@@ -1362,7 +1341,6 @@ html:has(.sf-sticky-bar) {
     overflow-x: visible !important;
   }
 
-  .home-carousel-card,
   .mobile-2col-card {
     padding: 14px 12px !important;
     border-radius: 10px !important;
@@ -1371,20 +1349,17 @@ html:has(.sf-sticky-bar) {
     min-width: 0 !important;
   }
 
-  .home-carousel-card h3,
   .mobile-2col-card h3 {
     font-size: 13.5px !important;
     line-height: 1.3 !important;
     margin-bottom: 4px !important;
   }
 
-  .home-carousel-card p,
   .mobile-2col-card p {
     font-size: 11.5px !important;
     line-height: 1.45 !important;
   }
 
-  .home-carousel-card span,
   .mobile-2col-card span {
     font-size: 18px !important;
     margin-bottom: 6px !important;
