@@ -59,7 +59,13 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/pay/initiate',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, opts?.gateway);
+      const ctx = await getPaymentStudioAndGateway(
+        db,
+        request.params.slug,
+        gateway,
+        config,
+        opts?.gateway
+      );
       if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
       const { studio, gw } = ctx;
 
@@ -146,7 +152,13 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/pay/verify',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, opts?.gateway);
+      const ctx = await getPaymentStudioAndGateway(
+        db,
+        request.params.slug,
+        gateway,
+        config,
+        opts?.gateway
+      );
       if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
       const { studio, gw } = ctx;
 
@@ -160,12 +172,7 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
         return sendErr(reply, 401, 'INVALID_SESSION_TOKEN', 'Valid customer session required.');
       }
       const payment = await findPaymentById(db, studio.id, paymentId);
-      const guard = validatePaymentVerification(
-        payment,
-        request.params.orderId,
-        sessionId,
-        gatewayOrderId
-      );
+      const guard = validatePaymentVerification(payment, request.params.orderId, sessionId, gatewayOrderId);
       if (guard) return sendErr(reply, guard.status, guard.code, guard.message);
       if (!payment) return sendErr(reply, 404, 'PAYMENT_NOT_FOUND', 'Payment not found.');
       const order = await findOrderById(db, studio.id, payment.orderId);
@@ -206,7 +213,13 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/payments',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, opts?.gateway);
+      const ctx = await getPaymentStudioAndGateway(
+        db,
+        request.params.slug,
+        gateway,
+        config,
+        opts?.gateway
+      );
       if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
       const { doc } = ctx;
 
