@@ -101,9 +101,12 @@ namespace SnapPrint.Service
                         var info = (Win32Native.PRINTER_INFO_2)Marshal.PtrToStructure(current, typeof(Win32Native.PRINTER_INFO_2));
                         current = (IntPtr)((long)current + structSize);
 
-                        string alert = DetectHardwareAlert(info.Status);
                         bool isUsb = !string.IsNullOrEmpty(info.pPortName) && Regex.IsMatch(info.pPortName, "^USB[0-9]*", RegexOptions.IgnoreCase);
+                        string alert = DetectHardwareAlert(info.Status, isUsb);
                         bool isOffline = (info.Status & Win32Native.PRINTER_STATUS_OFFLINE) != 0 || (info.Attributes & 0x00000400) != 0;
+                        bool isBusy = (info.Status & (Win32Native.PRINTER_STATUS_BUSY | Win32Native.PRINTER_STATUS_PRINTING | Win32Native.PRINTER_STATUS_PROCESSING)) != 0;
+                        bool hasError = alert == "paper_jam" || alert == "paper_out" || alert == "door_open" || alert == "no_toner" || alert == "user_intervention";
+                        string mappedStatus = isOffline ? "offline" : (hasError ? "error" : (isBusy ? "busy" : "online"));
 
                         bool canDuplex = false;
                         bool supportsColor = true;
@@ -141,10 +144,10 @@ namespace SnapPrint.Service
                         {
                             Name = info.pPrinterName,
                             PortName = info.pPortName,
-                            DriverName = info.pDriverName,
-                            Status = isOffline ? "offline" : (alert != null ? "warning" : "online"),
+                            DriverName = !string.IsNullOrEmpty(info.pDriverName) ? info.pDriverName : info.pPrinterName,
+                            Status = mappedStatus,
                             HardwareAlert = alert,
-                            DisplayMessage = alert != null ? "Printer status: " + alert : (isOffline ? "Printer is offline" : "Ready"),
+                            DisplayMessage = alert != "none" ? "Printer status: " + alert.Replace("_", " ") : (isOffline ? "Printer is offline" : "Ready"),
                             PendingQueueCount = (int)info.cJobs,
                             IsUsbConnected = isUsb,
                             IsColorSupported = supportsColor,
@@ -163,16 +166,19 @@ namespace SnapPrint.Service
             return results;
         }
 
-        public static string DetectHardwareAlert(uint status)
+        public static string DetectHardwareAlert(uint status, bool isUsb)
         {
             if ((status & Win32Native.PRINTER_STATUS_PAPER_JAM) != 0) return "paper_jam";
             if ((status & Win32Native.PRINTER_STATUS_PAPER_OUT) != 0) return "paper_out";
             if ((status & Win32Native.PRINTER_STATUS_DOOR_OPEN) != 0) return "door_open";
+            if ((status & Win32Native.PRINTER_STATUS_NO_TONER) != 0) return "no_toner";
             if ((status & Win32Native.PRINTER_STATUS_TONER_LOW) != 0) return "toner_low";
-            if ((status & Win32Native.PRINTER_STATUS_OUT_OF_MEMORY) != 0) return "out_of_memory";
-            if ((status & Win32Native.PRINTER_STATUS_OFFLINE) != 0) return "offline";
-            if ((status & Win32Native.PRINTER_STATUS_ERROR) != 0) return "hardware_error";
-            return null;
+            if ((status & Win32Native.PRINTER_STATUS_OFFLINE) != 0) return isUsb ? "usb_unplugged" : "network_unreachable";
+            if ((status & (Win32Native.PRINTER_STATUS_ERROR | Win32Native.PRINTER_STATUS_USER_INTERVENTION | Win32Native.PRINTER_STATUS_OUT_OF_MEMORY | Win32Native.PRINTER_STATUS_PAPER_PROBLEM)) != 0)
+            {
+                return "user_intervention";
+            }
+            return "none";
         }
 
         public static void GetActiveJobProgress(string printerName, out int pagesPrinted, out int totalPages)

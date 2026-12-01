@@ -171,7 +171,7 @@ namespace SnapPrint.Service
             lstPrinters.Items.Clear();
             foreach (var p in printers)
             {
-                string alert = string.IsNullOrEmpty(p.HardwareAlert) ? "" : string.Format(" [{0}]", p.HardwareAlert.ToUpperInvariant());
+                string alert = string.IsNullOrEmpty(p.HardwareAlert) || p.HardwareAlert == "none" ? "" : string.Format(" [{0}]", p.HardwareAlert.ToUpperInvariant());
                 string line = string.Format("{0,-24} | {1,-7} | {2}{3}", p.Name.Length > 24 ? p.Name.Substring(0, 24) : p.Name, p.Status, p.ConnectionType.ToUpperInvariant(), alert);
                 lstPrinters.Items.Add(line);
             }
