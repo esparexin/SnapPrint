@@ -175,6 +175,10 @@ export async function updatePaymentStatus(
       : { studioId, paymentId };
   const result = await db
     .collection<PaymentDocument>(PAYMENTS_COLLECTION)
-    .findOneAndUpdate(filter, { $set: updateFields }, { returnDocument: 'after', projection: { _id: 0 } });
+    .findOneAndUpdate(
+      filter,
+      { $set: updateFields },
+      { returnDocument: 'after', projection: { _id: 0 } }
+    );
   return result ? toPaymentContract(result) : null;
 }
