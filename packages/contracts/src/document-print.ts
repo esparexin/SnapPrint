@@ -134,6 +134,9 @@ export const QuoteItemBreakdownSchema = z.object({
   sheetsCount: z.number().int().positive(),
   unitPriceMinor: z.number().int().nonnegative(),
   subtotalMinor: z.number().int().nonnegative(),
+  printerId: z.string().optional(),
+  printerName: z.string().optional(),
+  paperSizeLabel: z.string().optional(),
   isDeleted: z.boolean().optional(),
   deletedAt: z.string().datetime().optional(),
 });

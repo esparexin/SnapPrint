@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
 import { PaperSizeSchema } from './document-print.js';
+import { PrinterAssignmentTypeSchema, PrinterConfigLockSchema } from './printer-lock.js';
 
 export const PrinterIdSchema = z
   .string()
@@ -75,6 +76,9 @@ export const DiscoveredPrinterSchema = z.object({
   capabilityProvenance: CapabilityProvenanceSchema.default('unverified'),
   status: PrinterStatusSchema.default('online'),
   isDefaultOsPrinter: z.boolean().default(false),
+  isEnabled: z.boolean().default(true).optional(),
+  assignmentType: PrinterAssignmentTypeSchema.optional(),
+  configLock: PrinterConfigLockSchema.optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
@@ -209,6 +213,7 @@ export type StudioDeviceRecord = z.infer<typeof StudioDeviceRecordSchema>;
 export const ConfirmPrinterCapabilityRequestSchema = z.object({
   duplexSupport: z.enum(['supported', 'unsupported']),
   supportedDuplexSizes: z.array(PaperSizeSchema).optional(),
+  isColorSupported: z.boolean().optional(),
 });
 export type ConfirmPrinterCapabilityRequest = z.infer<typeof ConfirmPrinterCapabilityRequestSchema>;
 
@@ -229,6 +234,11 @@ export const UpdatePrinterConfigurationRequestSchema = z.object({
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).optional(),
   supportedDuplexSizes: z.array(PaperSizeSchema).optional(),
   printRates: StudioPrintRatesSchema.optional(),
+  isEnabled: z.boolean().optional(),
+  isColorSupported: z.boolean().optional(),
+  duplexSupport: DuplexSupportSchema.optional(),
+  role: PrinterRoleSchema.optional(),
+  name: z.string().trim().min(1).max(120).optional(),
 });
 export type UpdatePrinterConfigurationRequest = z.infer<
   typeof UpdatePrinterConfigurationRequestSchema

@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { StudioSettingsSchema } from '@snapprint/contracts';
+import { PaperSizeSchema, StudioSettingsSchema } from '@snapprint/contracts';
+import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireOperatorAuth, requireStudioPermission } from './plugins/authorization.js';
 import { findStudiosByIds, updateStudioSettings } from './repositories/studio.repository.js';
@@ -11,7 +12,6 @@ export interface StudioRouteOptions {
 
 const UpdateSettingsSchema = StudioSettingsSchema.partial();
 
-const ALLOWED_PAPER_SIZES = new Set(['A4', 'A3', 'A5', 'legal', 'letter']);
 const ALLOWED_COLOR_MODES = new Set(['black_and_white', 'color']);
 
 export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, opts) => {
@@ -76,12 +76,13 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
       }
 
       if (parseResult.data.printRates) {
+        if (rejectIfAdminManagedConfig(request, reply)) return;
         for (const [size, modes] of Object.entries(parseResult.data.printRates)) {
-          if (!ALLOWED_PAPER_SIZES.has(size)) {
+          if (!PaperSizeSchema.safeParse(size).success) {
             return reply.status(400).send({
               statusCode: 400,
               code: 'INVALID_PAPER_SIZE',
-              message: `Unsupported paper size '${size}'. Must be one of: A4, A3, A5, legal, letter.`,
+              message: `Unsupported paper size '${size}'. Must be a standard size or custom size (cps_*).`,
             });
           }
           if (modes && typeof modes === 'object') {

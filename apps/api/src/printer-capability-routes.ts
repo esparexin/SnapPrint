@@ -7,6 +7,7 @@ import {
   STANDARD_PAPER_CATALOGUE,
   UnbindDeviceRequestSchema,
 } from '@snapprint/contracts';
+import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { unbindAgentDevice } from './repositories/agent-device.repository.js';
@@ -31,6 +32,8 @@ export async function registerPrinterCapabilityRoutes(
   opts?: PrinterCapabilityRoutesOptions
 ): Promise<void> {
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
+  const notFound = (reply: import('fastify').FastifyReply, code: string, message: string) =>
+    reply.status(404).send({ statusCode: 404, code, message });
 
   // 1. Operator: Confirm Physical Printer Capability (Duplex, etc.)
   app.patch<{ Params: { studioId: string; printerId: string } }>(
@@ -38,6 +41,7 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply)) return;
       const body = ConfirmPrinterCapabilityRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -55,13 +59,8 @@ export async function registerPrinterCapabilityRoutes(
         body.data.supportedDuplexSizes
       );
 
-      if (!updated) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'PRINTER_NOT_FOUND',
-          message: 'Printer not found in this studio.',
-        });
-      }
+      if (!updated)
+        return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
 
       return reply.send({
         success: true,
@@ -88,13 +87,12 @@ export async function registerPrinterCapabilityRoutes(
       }
 
       const unbound = await unbindAgentDevice(db, request.params.studioId, request.params.deviceId);
-      if (!unbound) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'DEVICE_NOT_FOUND',
-          message: 'Device not found in this studio or already unbound.',
-        });
-      }
+      if (!unbound)
+        return notFound(
+          reply,
+          'DEVICE_NOT_FOUND',
+          'Device not found in this studio or already unbound.'
+        );
 
       return reply.send({ success: true, deviceId: request.params.deviceId, status: 'unbound' });
     }
@@ -103,22 +101,32 @@ export async function registerPrinterCapabilityRoutes(
   // 3. Operator: List Standard & Studio Custom Paper Sizes
   app.get<{ Params: { studioId: string }; Querystring: { printerId?: string } }>(
     '/studios/:studioId/paper-sizes',
-    { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
+    { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
       const [customSizes, studioDoc] = await Promise.all([
         listCustomPaperSizes(db, request.params.studioId, request.query.printerId),
-        db
-          .collection('studios')
-          .findOne({ id: request.params.studioId }, { projection: { capabilities: 1 } }),
+        request.operator?.studio
+          ? Promise.resolve(request.operator.studio)
+          : db
+              .collection('studios')
+              .findOne(
+                { id: request.params.studioId },
+                { projection: { _id: 0, capabilities: 1, settings: 1 } }
+              ),
       ]);
       const enabledSizes = (
         studioDoc as { capabilities?: { supportedPaperSizes?: string[] } } | null
       )?.capabilities?.supportedPaperSizes ?? ['A4'];
+      const adminManagedConfig = Boolean(
+        (studioDoc as { settings?: { adminManagedConfig?: boolean } } | null)?.settings
+          ?.adminManagedConfig
+      );
       return reply.send({
         standard: STANDARD_PAPER_CATALOGUE,
         custom: customSizes,
         enabledSizes,
+        adminManagedConfig,
       });
     }
   );
@@ -129,6 +137,7 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
       const body = CreateCustomPaperSizeRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -149,14 +158,9 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
       const deleted = await deleteCustomPaperSize(db, request.params.studioId, request.params.id);
-      if (!deleted) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'PAPER_SIZE_NOT_FOUND',
-          message: 'Custom paper size not found.',
-        });
-      }
+      if (!deleted) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       return reply.send({ success: true, id: request.params.id });
     }
   );
@@ -167,6 +171,7 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
       const body = ToggleCustomPaperSizeSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -182,13 +187,7 @@ export async function registerPrinterCapabilityRoutes(
         request.params.id,
         body.data.isEnabled
       );
-      if (!toggled) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'PAPER_SIZE_NOT_FOUND',
-          message: 'Custom paper size not found.',
-        });
-      }
+      if (!toggled) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       return reply.send({ success: true, id: request.params.id, isEnabled: body.data.isEnabled });
     }
   );

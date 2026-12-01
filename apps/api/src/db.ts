@@ -94,6 +94,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
   await db.collection('orders').createIndexes([
     { key: { studioId: 1, createdAt: -1 }, name: 'idx_order_studio_created' },
     { key: { studioId: 1, status: 1, createdAt: -1 }, name: 'idx_order_studio_status_created' },
+    { key: { studioId: 1, paymentStatus: 1, status: 1 }, name: 'idx_order_studio_payment_status' },
     { key: { studioId: 1, orderId: 1 }, unique: true, name: 'uid_order_studio_id' },
     { key: { studioId: 1, idempotencyKey: 1 }, unique: true, name: 'uid_order_studio_idempotency' },
   ]);
@@ -121,6 +122,8 @@ export async function ensureIndexes(db: Db): Promise<void> {
   // 11. Print jobs: studio queue polling, unique job ID, and order association
   await db.collection('print_jobs').createIndexes([
     { key: { studioId: 1, status: 1, createdAt: 1 }, name: 'idx_print_jobs_studio_status_created' },
+    { key: { studioId: 1, targetPrinterId: 1, status: 1 }, name: 'idx_print_jobs_printer_status' },
+    { key: { studioId: 1, paperSize: 1, status: 1 }, name: 'idx_print_jobs_paper_status' },
     { key: { jobId: 1 }, unique: true, name: 'uid_print_job_id' },
     { key: { studioId: 1, jobId: 1 }, unique: true, name: 'uid_print_job_studio_id' },
     { key: { orderId: 1 }, name: 'idx_print_jobs_order' },
@@ -166,6 +169,10 @@ export async function ensureIndexes(db: Db): Promise<void> {
   await db.collection('studio_paper_sizes').createIndexes([
     { key: { studioId: 1, id: 1 }, unique: true, name: 'uid_studio_paper_size_id' },
     { key: { studioId: 1, printerId: 1 }, name: 'idx_studio_paper_size_printer' },
+    {
+      key: { studioId: 1, printerId: 1, isEnabled: 1 },
+      name: 'idx_studio_paper_size_printer_enabled',
+    },
   ]);
 
   // 17. Platform audit logs: chronological query and target resource lookup

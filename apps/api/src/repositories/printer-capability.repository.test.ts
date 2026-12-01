@@ -12,7 +12,10 @@ import {
   listCustomPaperSizes,
   toggleCustomPaperSize,
 } from './custom-paper-size.repository.js';
-import { getStudioFleetAllowance } from './printer-allowance.repository.js';
+import {
+  computeStudioFleetAllowance,
+  getStudioFleetAllowance,
+} from './printer-allowance.repository.js';
 import {
   confirmPrinterCapability,
   listStudioPrinters,
@@ -97,6 +100,9 @@ describe('Printer Capability & Workstation Repositories', () => {
 
     const allowance = await getStudioFleetAllowance(ctx.db, studioId);
     expect(allowance.activeCount).toBe(2);
+
+    const computed = computeStudioFleetAllowance(printers);
+    expect(computed).toEqual(allowance);
   });
 
   it('manages custom paper sizes and synchronizes with physical printer capabilities', async () => {

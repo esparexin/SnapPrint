@@ -5,6 +5,7 @@ import {
   OrderRecordSchema,
   OrderStatus,
   PaperSize,
+  PaperSizeSchema,
   ColorMode,
   PrintSides,
   PrintOrientation,
@@ -51,18 +52,16 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
   const unitPrice = Math.max(0, Math.floor(Number(item.unitPriceMinor) || 0));
   const subtotal = Math.max(0, Math.floor(Number(item.subtotalMinor) || unitPrice * sheets));
 
-  const paperSizes: PaperSize[] = ['A4', 'A3', 'A5', 'legal', 'letter'];
   const colorModes: ColorMode[] = ['black_and_white', 'color'];
   const sides: PrintSides[] = ['single_sided', 'double_sided'];
   const orientations: PrintOrientation[] = ['portrait', 'landscape', 'auto'];
   const scalings: PrintScaling[] = ['fit_to_page', 'actual_size'];
+  const parsedSize = PaperSizeSchema.safeParse(item.paperSize);
 
   return {
     assetId: typeof item.assetId === 'string' ? item.assetId : 'unknown_asset_id',
     filename: typeof item.filename === 'string' && item.filename ? item.filename : 'document.pdf',
-    paperSize: paperSizes.includes(item.paperSize as PaperSize)
-      ? (item.paperSize as PaperSize)
-      : 'A4',
+    paperSize: parsedSize.success ? (parsedSize.data as PaperSize) : 'A4',
     colorMode: colorModes.includes(item.colorMode as ColorMode)
       ? (item.colorMode as ColorMode)
       : 'black_and_white',
@@ -80,6 +79,9 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
     sheetsCount: sheets,
     unitPriceMinor: unitPrice,
     subtotalMinor: subtotal,
+    printerId: typeof item.printerId === 'string' ? item.printerId : undefined,
+    printerName: typeof item.printerName === 'string' ? item.printerName : undefined,
+    paperSizeLabel: typeof item.paperSizeLabel === 'string' ? item.paperSizeLabel : undefined,
     isDeleted: typeof item.isDeleted === 'boolean' ? item.isDeleted : undefined,
     deletedAt: typeof item.deletedAt === 'string' ? item.deletedAt : undefined,
   };

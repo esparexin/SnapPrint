@@ -9,6 +9,7 @@ import { QrSessionDocument } from './repositories/session.repository.js';
 import { StudioDocument } from './repositories/studio.repository.js';
 import { UserDocument } from './repositories/user.repository.js';
 import { WebhookEventDocument } from './repositories/webhook.repository.js';
+import { runMockAggregation } from './mock-db-aggregate.js';
 
 export interface MockCollections {
   users: UserDocument[];
@@ -224,20 +225,7 @@ export function createMockDb(): { db: Db } & MockCollections {
         },
         aggregate(pipeline: Array<Record<string, unknown>>) {
           return {
-            toArray: async () => {
-              const match =
-                (pipeline.find((s) => s.$match)?.$match as Record<string, unknown>) ?? {};
-              const matched = list.filter((i) => matchDoc(i, match));
-              const group = pipeline.find((s) => s.$group)?.$group as
-                | Record<string, { $sum?: string }>
-                | undefined;
-              const sumField = group?.total?.$sum?.replace('$', '');
-              const total = matched.reduce(
-                (s, d) => s + (sumField ? Number(d[sumField] ?? 0) : 0),
-                0
-              );
-              return [{ _id: null, total }];
-            },
+            toArray: async () => runMockAggregation(list, pipeline, matchDoc),
           };
         },
       };

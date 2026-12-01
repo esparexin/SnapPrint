@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdateShopProfileRequestSchema, z } from '@snapprint/contracts';
 import { validateSlugSanity } from '@snapprint/domain';
+import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -62,6 +63,10 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
             message: `Studio slug '${parsed.data.slug}' is already in use by another shop.`,
           });
         }
+      }
+
+      if (parsed.data.capabilities && rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) {
+        return;
       }
 
       const updated = await updateStudioOnboardingProfile(db, studioId, parsed.data);

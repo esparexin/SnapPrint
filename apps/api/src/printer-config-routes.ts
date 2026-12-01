@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdatePrinterConfigurationRequestSchema } from '@snapprint/contracts';
+import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import {
@@ -24,6 +25,7 @@ export async function registerPrinterConfigRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply)) return;
       const body = UpdatePrinterConfigurationRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({

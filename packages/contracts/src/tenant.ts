@@ -46,6 +46,7 @@ export const StudioSettingsSchema = z.object({
   onlinePaymentEnabled: z.boolean().default(true).optional(),
   counterPaymentEnabled: z.boolean().default(true).optional(),
   isAcceptingOrders: z.boolean().default(true).optional(),
+  adminManagedConfig: z.boolean().optional(),
   printRates: StudioPrintRatesSchema.optional(),
 });
 

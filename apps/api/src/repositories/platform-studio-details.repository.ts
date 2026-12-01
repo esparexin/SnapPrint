@@ -2,6 +2,7 @@ import { Db } from 'mongodb';
 import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 import { toPlatformStudioItem } from './platform-admin.repository.js';
+import { getAdminStudioPrintReportSummary } from './platform-admin-reports.repository.js';
 
 function toIsoString(val: unknown): string {
   if (val instanceof Date) return val.toISOString();
@@ -21,24 +22,61 @@ export async function getPlatformStudioDetails(
     return null;
   }
 
-  const owner = doc.ownerUserId
-    ? await db
-        .collection('users')
-        .findOne({ id: doc.ownerUserId }, { projection: { _id: 0, name: 1, email: 1 } })
-    : null;
+  const [owner, rawPrinters, rawDevices, rawSub, report] = await Promise.all([
+    doc.ownerUserId
+      ? db
+          .collection('users')
+          .findOne(
+            { id: doc.ownerUserId },
+            { projection: { _id: 0, id: 1, name: 1, email: 1, phone: 1, status: 1, createdAt: 1 } }
+          )
+      : Promise.resolve(null),
+    db
+      .collection('studio_printers')
+      .find(
+        { studioId },
+        {
+          projection: {
+            _id: 0,
+            id: 1,
+            name: 1,
+            driverName: 1,
+            role: 1,
+            isColorSupported: 1,
+            supportedPaperSizes: 1,
+            duplexSupport: 1,
+            supportedDuplexSizes: 1,
+            capabilityProvenance: 1,
+            isEnabled: 1,
+            status: 1,
+            isDefaultOsPrinter: 1,
+            lastSeenAt: 1,
+          },
+        }
+      )
+      .toArray(),
+    db
+      .collection('agent_devices')
+      .find(
+        { studioId },
+        {
+          projection: {
+            _id: 0,
+            deviceId: 1,
+            hostname: 1,
+            osPlatform: 1,
+            agentVersion: 1,
+            status: 1,
+            lastHeartbeatAt: 1,
+            createdAt: 1,
+          },
+        }
+      )
+      .toArray(),
+    db.collection('subscriptions').findOne({ studioId }, { projection: { _id: 0 } }),
+    getAdminStudioPrintReportSummary(db, studioId),
+  ]);
 
-  const rawPrinters = await db
-    .collection('studio_printers')
-    .find({ studioId }, { projection: { _id: 0, id: 1 } })
-    .toArray();
-  const rawDevices = await db
-    .collection('agent_devices')
-    .find({ studioId }, { projection: { _id: 0, deviceId: 1, hostname: 1, status: 1 } })
-    .toArray();
-
-  const rawSub = await db
-    .collection('subscriptions')
-    .findOne({ studioId }, { projection: { _id: 0 } });
   const isSubActive = rawSub?.expiresAt
     ? new Date(rawSub.expiresAt).getTime() > Date.now()
     : rawSub?.status === 'active';
@@ -51,49 +89,18 @@ export async function getPlatformStudioDetails(
       }
     : null;
 
-  const completedJobs = await db
-    .collection('print_jobs')
-    .find({ studioId, status: 'completed' }, { projection: { colorMode: 1, copies: 1 } })
-    .toArray();
-
-  let colorPrints = 0;
-  let bwPrints = 0;
-
-  if (completedJobs.length > 0) {
-    for (const job of completedJobs) {
-      const copies = typeof job.copies === 'number' ? job.copies : 1;
-      if (job.colorMode === 'color') {
-        colorPrints += copies;
-      } else {
-        bwPrints += copies;
-      }
-    }
-  } else {
-    const completedOrders = await db
-      .collection('orders')
-      .find({ studioId, status: { $in: ['completed', 'ready'] } }, { projection: { items: 1 } })
-      .toArray();
-
-    for (const order of completedOrders) {
-      if (Array.isArray(order.items)) {
-        for (const item of order.items) {
-          const copies = typeof item.copies === 'number' ? item.copies : 1;
-          const pages = typeof item.pageCount === 'number' ? item.pageCount : 1;
-          const count = copies * pages;
-          if (item.colorMode === 'color') {
-            colorPrints += count;
-          } else {
-            bwPrints += count;
-          }
-        }
-      }
-    }
-  }
-
+  const colorPrints = report?.pages.colorJobs ?? 0;
+  const bwPrints = report?.pages.bwJobs ?? 0;
   const printStats = {
-    totalCompletedPrints: colorPrints + bwPrints,
+    totalCompletedPrints: report?.jobs.completed ?? 0,
     colorPrints,
     bwPrints,
+    totalPagesPrinted: report?.pages.totalPagesPrinted ?? 0,
+    singleSidedPrints: report?.pages.singleSidedJobs ?? 0,
+    duplexPrints: report?.pages.duplexJobs ?? 0,
+    totalChargesMinor: report?.financials.totalChargesMinor ?? 0,
+    totalPaidMinor: report?.financials.totalPaidMinor ?? 0,
+    pendingPaymentMinor: report?.financials.pendingPaymentsMinor ?? 0,
   };
 
   const studioItem = toPlatformStudioItem(
@@ -114,7 +121,7 @@ export async function getPlatformStudioDetails(
     },
     owner: owner
       ? {
-          id: owner.id,
+          id: owner.id || doc.ownerUserId || 'unknown',
           name: owner.name,
           email: owner.email,
           phone: owner.phone,
@@ -126,11 +133,15 @@ export async function getPlatformStudioDetails(
     printStats,
     printers: rawPrinters.map((p) => ({
       id: p.id,
-      name: p.name,
-      driverName: p.driverName || p.name,
+      name: p.name || p.id,
+      driverName: p.driverName || p.name || 'Generic Driver',
       role: p.role || 'standby',
       isColorSupported: Boolean(p.isColorSupported),
       supportedPaperSizes: Array.isArray(p.supportedPaperSizes) ? p.supportedPaperSizes : ['A4'],
+      duplexSupport: p.duplexSupport,
+      supportedDuplexSizes: Array.isArray(p.supportedDuplexSizes) ? p.supportedDuplexSizes : [],
+      capabilityProvenance: p.capabilityProvenance,
+      isEnabled: p.isEnabled !== false,
       status: p.status || 'online',
       isDefaultOsPrinter: Boolean(p.isDefaultOsPrinter),
       lastSeenAt: toIsoString(p.lastSeenAt),

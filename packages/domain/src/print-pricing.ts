@@ -109,6 +109,10 @@ export interface CalculateOrderQuoteParams {
     config: DocumentPrintConfig;
     filename: string;
     documentPageCount: number;
+    rates?: PricingMatrix;
+    printerId?: string;
+    printerName?: string;
+    paperSizeLabel?: string;
   }>;
   rates?: PricingMatrix;
 }
@@ -130,8 +134,11 @@ export function calculateOrderQuote({
       config: item.config,
       filename: item.filename,
       documentPageCount: item.documentPageCount,
-      rates,
+      rates: item.rates ?? rates,
     });
+    if (item.printerId) breakdown.printerId = item.printerId;
+    if (item.printerName) breakdown.printerName = item.printerName;
+    if (item.paperSizeLabel) breakdown.paperSizeLabel = item.paperSizeLabel;
     itemBreakdowns.push(breakdown);
     totalSheets += breakdown.sheetsCount * breakdown.copies;
     totalAmountMinor += breakdown.subtotalMinor;

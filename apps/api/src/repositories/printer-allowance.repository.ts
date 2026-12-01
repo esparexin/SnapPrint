@@ -1,10 +1,5 @@
 import { Db } from 'mongodb';
-import {
-  PaperSize,
-  StudioPrintRatesContract,
-  StudioPublicCapabilities,
-} from '@snapprint/contracts';
-import { resolveItemsWithMeta } from './photo-asset.repository.js';
+import { PaperSize, StudioPublicCapabilities } from '@snapprint/contracts';
 import {
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
@@ -12,6 +7,10 @@ import {
 } from './printer.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
+export {
+  prepareOrderAdmission,
+  resolveEffectiveStorefrontRates,
+} from './printer-pricing-admission.repository.js';
 
 export interface StudioFleetAllowance {
   registeredCount: number;
@@ -24,26 +23,16 @@ export interface StudioFleetAllowance {
 }
 
 /**
- * Calculates current studio printer fleet allowance and capacity.
- * Supports unlimited active production printers without arbitrary hardcoded limits.
+ * Pure calculation of studio printer fleet allowance from already-loaded printers.
  */
-export async function getStudioFleetAllowance(
-  db: Db,
-  studioId: string
-): Promise<StudioFleetAllowance> {
-  const studio = await db.collection<StudioDocument>(STUDIOS_COLLECTION).findOne({ id: studioId });
-  const maxActivePrinters = studio?.settings?.maxActivePrinters;
-
-  const printers = await db
-    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .find({ studioId })
-    .toArray();
-
+export function computeStudioFleetAllowance(
+  printers: readonly StudioPrinterDocument[],
+  maxActivePrinters?: number
+): StudioFleetAllowance {
   const registeredCount = printers.length;
-  const activePrinters = printers.filter(
-    (p) => p.role === 'active_bw' || p.role === 'active_color'
-  );
-  const activeCount = activePrinters.length;
+  const activeCount = printers.filter(
+    (p) => p.isEnabled !== false && (p.role === 'active_bw' || p.role === 'active_color')
+  ).length;
   const remainingActiveCapacity =
     typeof maxActivePrinters === 'number'
       ? Math.max(0, maxActivePrinters - activeCount)
@@ -58,6 +47,37 @@ export async function getStudioFleetAllowance(
     activeColorPrinterId: printers.find((p) => p.role === 'active_color')?.id,
     isLimitReached: typeof maxActivePrinters === 'number' ? remainingActiveCapacity === 0 : false,
   };
+}
+
+/**
+ * Calculates current studio printer fleet allowance and capacity.
+ * Supports unlimited active production printers without arbitrary hardcoded limits.
+ */
+export async function getStudioFleetAllowance(
+  db: Db,
+  studioId: string
+): Promise<StudioFleetAllowance> {
+  const [studio, printers] = await Promise.all([
+    db
+      .collection<StudioDocument>(STUDIOS_COLLECTION)
+      .findOne({ id: studioId }, { projection: { _id: 0, 'settings.maxActivePrinters': 1 } }),
+    db
+      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+      .find({ studioId }, { projection: { _id: 0, id: 1, role: 1, isEnabled: 1 } })
+      .toArray(),
+  ]);
+
+  return computeStudioFleetAllowance(printers, studio?.settings?.maxActivePrinters);
+}
+
+export async function hasActivePrinterAssigned(db: Db, studioId: string): Promise<boolean> {
+  const printers = await listStudioPrintersWithLiveness(db, studioId);
+  return printers.some(
+    (p) =>
+      p.isEnabled !== false &&
+      (p.role === 'active_bw' || p.role === 'active_color') &&
+      p.status === 'online'
+  );
 }
 
 export function deriveCapabilitiesFromPrinters(
@@ -111,15 +131,16 @@ export async function getStudioActivePrintersAndCapabilities(
     listCustomPaperSizes(db, studioId),
   ]);
   const activePrinters = allPrinters.filter(
-    (p) => (p.role === 'active_bw' || p.role === 'active_color') && p.status === 'online'
+    (p) =>
+      p.isEnabled !== false &&
+      (p.role === 'active_bw' || p.role === 'active_color') &&
+      p.status === 'online'
   );
 
   const baseCaps = deriveCapabilitiesFromPrinters(activePrinters);
-  const customPaperSizes = allCustomSizes
-    .filter(
-      (c) =>
-        c.isEnabled && (baseCaps.supportedPaperSizes.includes(c.id) || activePrinters.length === 0)
-    )
+  const enabledCustom = allCustomSizes.filter((c) => c.isEnabled);
+  const customPaperSizes = enabledCustom
+    .filter((c) => baseCaps.supportedPaperSizes.includes(c.id) || activePrinters.length === 0)
     .map((c) => ({
       id: c.id,
       name: c.name,
@@ -128,10 +149,16 @@ export async function getStudioActivePrintersAndCapabilities(
       unit: c.unit,
     }));
 
+  const enabledCustomIds = new Set(enabledCustom.map((c) => c.id));
+  const filteredSizes = baseCaps.supportedPaperSizes.filter(
+    (s) => !s.startsWith('cps_') || enabledCustomIds.has(s)
+  );
+
   return {
     activePrinters,
     capabilities: {
       ...baseCaps,
+      supportedPaperSizes: filteredSizes.length > 0 ? filteredSizes : ['A4'],
       customPaperSizes,
     },
   };
@@ -151,7 +178,10 @@ export async function validateOrderDuplexFeasibility(
 
   const allPrinters = await listStudioPrintersWithLiveness(db, studioId);
   const printers = allPrinters.filter(
-    (p) => (p.role === 'active_bw' || p.role === 'active_color') && p.status === 'online'
+    (p) =>
+      p.isEnabled !== false &&
+      (p.role === 'active_bw' || p.role === 'active_color') &&
+      p.status === 'online'
   );
 
   for (const item of items) {
@@ -173,61 +203,4 @@ export async function validateOrderDuplexFeasibility(
     }
   }
   return { allowed: true };
-}
-
-export async function prepareOrderAdmission<
-  T extends { assetId: string; paperSize: string; colorMode: string; sides?: string },
->(
-  db: Db,
-  studioId: string,
-  sessionId: string,
-  items: readonly T[],
-  studioRates?: StudioPrintRatesContract
-): Promise<{
-  error?: { status: number; code: string; message: string };
-  items?: Array<{ config: T; filename: string; documentPageCount: number }>;
-  rates?: StudioPrintRatesContract;
-}> {
-  const duplexCheck = await validateOrderDuplexFeasibility(db, studioId, items);
-  if (!duplexCheck.allowed) {
-    return {
-      error: {
-        status: 422,
-        code: 'NO_DUPLEX_SUPPORT',
-        message: duplexCheck.reason || 'No duplex support.',
-      },
-    };
-  }
-  const [itemsWithMeta, printerData] = await Promise.all([
-    resolveItemsWithMeta(db, studioId, sessionId, items),
-    getStudioActivePrintersAndCapabilities(db, studioId),
-  ]);
-  if (!itemsWithMeta) {
-    return { error: { status: 404, code: 'ASSET_NOT_FOUND', message: 'Asset not found.' } };
-  }
-  return {
-    items: itemsWithMeta,
-    rates: resolveEffectiveStorefrontRates(studioRates, printerData.activePrinters),
-  };
-}
-
-export function resolveEffectiveStorefrontRates(
-  studioRates?: StudioPrintRatesContract,
-  activePrinters?: StudioPrinterDocument[]
-): StudioPrintRatesContract {
-  const effective: StudioPrintRatesContract = { ...(studioRates || {}) };
-  if (!activePrinters || activePrinters.length === 0) return effective;
-
-  for (const printer of activePrinters) {
-    if (!printer.printRates) continue;
-    for (const [size, modes] of Object.entries(printer.printRates)) {
-      if (!modes) continue;
-      effective[size] = {
-        ...(effective[size] || {}),
-        black_and_white: modes.black_and_white ?? effective[size]?.black_and_white,
-        ...(printer.isColorSupported && modes.color ? { color: modes.color } : {}),
-      };
-    }
-  }
-  return effective;
 }

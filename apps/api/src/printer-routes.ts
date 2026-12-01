@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdatePrinterRoleRequestSchema } from '@snapprint/contracts';
 import { generatePairingCode } from '@snapprint/domain';
+import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { registerPrinterAgentRoutes } from './printer-agent-routes.js';
@@ -10,10 +11,10 @@ import { registerPrinterConfigRoutes } from './printer-config-routes.js';
 import { registerPrinterDeviceRoutes } from './printer-device-routes.js';
 import { registerPrinterJobRoutes } from './printer-job-routes.js';
 import { requeuePrintJob } from './repositories/print-job-claim.repository.js';
+import { computeStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
   createPairingKey,
   deleteStudioPrinter,
-  getStudioFleetAllowance,
   listStudioPrintersWithLiveness,
   updateStudioPrinterRole,
 } from './repositories/printer.repository.js';
@@ -69,15 +70,17 @@ export async function printerRoutes(
   // 2. Operator: List Studio Printers & Fleet Allowance
   app.get<{ Params: { studioId: string } }>(
     '/studios/:studioId/printers',
-    { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
+    { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      const [printers, allowance] = await Promise.all([
-        listStudioPrintersWithLiveness(db, request.params.studioId),
-        getStudioFleetAllowance(db, request.params.studioId),
-      ]);
+      const printers = await listStudioPrintersWithLiveness(db, request.params.studioId);
+      const allowance = computeStudioFleetAllowance(
+        printers,
+        request.operator?.studio?.settings?.maxActivePrinters
+      );
       return reply.send({
         allowance,
+        adminManagedConfig: request.operator?.studio?.settings.adminManagedConfig ?? false,
         printers: printers.map((p) => ({
           id: p.id,
           studioId: p.studioId,
@@ -91,6 +94,9 @@ export async function printerRoutes(
           capabilityProvenance: p.capabilityProvenance || 'unverified',
           status: p.status,
           isDefaultOsPrinter: p.isDefaultOsPrinter,
+          isEnabled: p.isEnabled !== false,
+          assignmentType: p.assignmentType || 'agent_discovered',
+          configLock: p.configLock,
           deviceId: p.deviceId,
           lastSeenAt: p.lastSeenAt.toISOString(),
           printRates: p.printRates,
@@ -105,6 +111,7 @@ export async function printerRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply)) return;
       const body = UpdatePrinterRoleRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -143,6 +150,7 @@ export async function printerRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply)) return;
       const deleted = await deleteStudioPrinter(
         db,
         request.params.studioId,

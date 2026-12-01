@@ -40,6 +40,7 @@ export async function syncDiscoveredPrinters(
     await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).deleteMany({
       studioId,
       deviceId,
+      assignmentType: { $ne: 'admin_assigned' },
       id: { $nin: eligiblePrinterIds },
     });
   }
@@ -49,28 +50,33 @@ export async function syncDiscoveredPrinters(
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
       .findOne({ studioId, id: p.printerId });
 
-    const isManualVerified = existing?.capabilityProvenance === 'manual_verified';
+    const isManualVerified =
+      existing?.capabilityProvenance === 'manual_verified' ||
+      Boolean(existing?.configLock?.capabilitiesLocked);
+    const isPaperSizesLocked = Boolean(existing?.configLock?.paperSizesLocked);
     const existingCustomSizes =
       existing?.supportedPaperSizes?.filter((s) => typeof s === 'string' && s.startsWith('cps_')) ??
       [];
-    const mergedSupportedPaperSizes = Array.from(
-      new Set([...p.supportedPaperSizes, ...existingCustomSizes])
-    );
+    const mergedSupportedPaperSizes =
+      isPaperSizesLocked && existing?.supportedPaperSizes?.length
+        ? existing.supportedPaperSizes
+        : Array.from(new Set([...p.supportedPaperSizes, ...existingCustomSizes]));
 
     const pFields: Partial<StudioPrinterDocument> = {
       name: p.name,
       driverName: p.driverName,
-      isColorSupported: p.isColorSupported,
+      isColorSupported: isManualVerified ? existing!.isColorSupported : p.isColorSupported,
       supportedPaperSizes: mergedSupportedPaperSizes,
-      duplexSupport: isManualVerified ? existing.duplexSupport : (p.duplexSupport ?? 'unknown'),
+      duplexSupport: isManualVerified ? existing!.duplexSupport : (p.duplexSupport ?? 'unknown'),
       supportedDuplexSizes: isManualVerified
-        ? existing.supportedDuplexSizes
+        ? existing!.supportedDuplexSizes
         : (p.supportedDuplexSizes ?? []),
       capabilityProvenance: isManualVerified
         ? 'manual_verified'
         : (p.capabilityProvenance ?? 'unverified'),
       status: p.status,
       isDefaultOsPrinter: p.isDefaultOsPrinter,
+      isEnabled: existing?.isEnabled ?? true,
       telemetry: p.telemetry,
       deviceId: p.deviceId || deviceId || existing?.deviceId,
       lastSeenAt: now,
