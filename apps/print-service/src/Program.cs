@@ -31,6 +31,20 @@ namespace SnapPrint.Service
     {
         private static Mutex singleInstanceMutex;
 
+        public static void ReleaseSingleInstanceMutex()
+        {
+            try
+            {
+                if (singleInstanceMutex != null)
+                {
+                    singleInstanceMutex.ReleaseMutex();
+                    singleInstanceMutex.Dispose();
+                    singleInstanceMutex = null;
+                }
+            }
+            catch { }
+        }
+
         [STAThread]
         public static void Main(string[] args)
         {

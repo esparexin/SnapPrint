@@ -52,7 +52,7 @@ namespace SnapPrint.Service
                 { "pairingCode", pairingCode.Trim().ToUpperInvariant() },
                 { "hostname", Environment.MachineName },
                 { "osPlatform", "win32" },
-                { "agentVersion", "0.1.7" }
+                { "agentVersion", SelfUpdater.GetCurrentVersion() }
             };
 
             string json = serializer.Serialize(payload);
@@ -220,23 +220,88 @@ namespace SnapPrint.Service
             }
         }
 
-        public bool CheckUpdate(out string latestVersion, out string downloadUrl)
+        public bool CheckUpdate(out string latestVersion, out string downloadUrl, out string expectedSha256)
         {
-            latestVersion = "0.1.7";
+            string current = SelfUpdater.GetCurrentVersion();
+            latestVersion = current;
             downloadUrl = string.Empty;
-            string url = config.ApiUrl.TrimEnd('/') + "/downloads/windows-service/metadata";
-            using (var wc = new WebClient())
+            expectedSha256 = string.Empty;
+
+            if (TryFetchServiceMetadata(config.ApiUrl.TrimEnd('/') + "/downloads/windows-service/metadata", out latestVersion, out downloadUrl, out expectedSha256))
             {
-                try
+                if (SelfUpdater.IsNewerVersion(latestVersion, current)) return true;
+            }
+
+            string ghVer, ghUrl, ghSha;
+            if (TryFetchGitHubLatestRelease(out ghVer, out ghUrl, out ghSha))
+            {
+                latestVersion = ghVer;
+                downloadUrl = ghUrl;
+                expectedSha256 = ghSha;
+                return SelfUpdater.IsNewerVersion(ghVer, current);
+            }
+
+            latestVersion = current;
+            return false;
+        }
+
+        private bool TryFetchServiceMetadata(string url, out string ver, out string dlUrl, out string sha)
+        {
+            ver = string.Empty;
+            dlUrl = string.Empty;
+            sha = string.Empty;
+            try
+            {
+                using (var wc = new WebClient())
                 {
+                    wc.Encoding = Encoding.UTF8;
                     string json = wc.DownloadString(url);
                     var dict = serializer.Deserialize<Dictionary<string, object>>(json);
-                    if (dict.ContainsKey("version")) latestVersion = dict["version"].ToString();
-                    if (dict.ContainsKey("downloadUrl")) downloadUrl = dict["downloadUrl"].ToString();
-                    return !string.Equals(latestVersion, "0.1.7", StringComparison.OrdinalIgnoreCase);
+                    if (dict == null) return false;
+                    if (dict.ContainsKey("version") && dict["version"] != null) ver = dict["version"].ToString();
+                    if (dict.ContainsKey("downloadUrl") && dict["downloadUrl"] != null) dlUrl = dict["downloadUrl"].ToString();
+                    if (dict.ContainsKey("sha256") && dict["sha256"] != null) sha = dict["sha256"].ToString();
+                    return !string.IsNullOrEmpty(ver) && !string.IsNullOrEmpty(dlUrl);
                 }
-                catch { return false; }
             }
+            catch { return false; }
+        }
+
+        private bool TryFetchGitHubLatestRelease(out string ver, out string dlUrl, out string sha)
+        {
+            ver = string.Empty;
+            dlUrl = string.Empty;
+            sha = string.Empty;
+            try
+            {
+                using (var wc = new WebClient())
+                {
+                    wc.Encoding = Encoding.UTF8;
+                    wc.Headers["Accept"] = "application/vnd.github.v3+json";
+                    wc.Headers["User-Agent"] = "SnapPrint-WindowsService-Updater";
+                    string json = wc.DownloadString("https://api.github.com/repos/esparexin/SnapPrint/releases/latest");
+                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    if (dict == null || !dict.ContainsKey("tag_name")) return false;
+                    ver = dict["tag_name"].ToString().Trim().TrimStart('v');
+                    var assets = dict.ContainsKey("assets") ? dict["assets"] as System.Collections.ArrayList : null;
+                    if (assets == null) return false;
+                    foreach (var obj in assets)
+                    {
+                        var asset = obj as Dictionary<string, object>;
+                        if (asset == null || !asset.ContainsKey("name")) continue;
+                        string name = asset["name"].ToString();
+                        if (name.Equals("SnapPrintService.exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dlUrl = asset.ContainsKey("browser_download_url") ? asset["browser_download_url"].ToString() : string.Empty;
+                            string digest = asset.ContainsKey("digest") && asset["digest"] != null ? asset["digest"].ToString() : string.Empty;
+                            if (digest.StartsWith("sha256:")) sha = digest.Substring(7);
+                            return !string.IsNullOrEmpty(ver) && !string.IsNullOrEmpty(dlUrl);
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
         }
 
         private void CheckIfUnbound(WebException ex)

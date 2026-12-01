@@ -99,4 +99,41 @@ describe('Native Windows Print Service Download Routes', () => {
       expect(res.rawPayload.length).toBe(2048);
     }
   });
+
+  it('prefers newer remote GitHub release for metadata and 302 download redirect', async () => {
+    const buf = Buffer.alloc(2048, 0xaa);
+    buf[0] = 0x4d;
+    buf[1] = 0x5a;
+    writeFileSync(tempExePath, buf);
+
+    const remoteUrl =
+      'https://github.com/esparexin/SnapPrint/releases/download/v9.9.9/SnapPrintService.exe';
+    await app.register(nativeServiceDownloadRoutes, {
+      servicePath: tempExePath,
+      allowRemoteRelease: true,
+      fetchLatestRelease: async () => ({
+        version: '9.9.9',
+        binaryName: 'SnapPrintService.exe',
+        downloadUrl: remoteUrl,
+        sha256: 'deadbeef',
+        sizeBytes: 65000,
+        releaseDate: '2026-12-01T10:00:00.000Z',
+      }),
+    });
+
+    const metaRes = await app.inject({
+      method: 'GET',
+      url: '/downloads/windows-service/metadata',
+    });
+    expect(metaRes.statusCode).toBe(200);
+    expect(metaRes.json().version).toBe('9.9.9');
+    expect(metaRes.json().downloadUrl).toBe(remoteUrl);
+
+    const dlRes = await app.inject({
+      method: 'GET',
+      url: '/downloads/windows-service/SnapPrintService.exe',
+    });
+    expect(dlRes.statusCode).toBe(302);
+    expect(dlRes.headers.location).toBe(remoteUrl);
+  });
 });

@@ -179,18 +179,42 @@ namespace SnapPrint.Service
 
         private void CheckForUpdates()
         {
-            string latestVer, dlUrl;
-            bool hasUpdate = engine.Client.CheckUpdate(out latestVer, out dlUrl);
+            string currentVer = SelfUpdater.GetCurrentVersion();
+            string latestVer, dlUrl, sha256;
+            bool hasUpdate = engine.Client.CheckUpdate(out latestVer, out dlUrl, out sha256);
             if (hasUpdate && !string.IsNullOrEmpty(dlUrl))
             {
-                if (MessageBox.Show(string.Format("A new version ({0}) is available. Download update now?", latestVer), "Update Available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                string prompt = string.Format(
+                    "A new version (v{0}) is available (current: v{1}).\n\nDownload and install automatically now?",
+                    latestVer,
+                    currentVer
+                );
+                if (MessageBox.Show(prompt, "Update Available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 {
-                    try { Process.Start(dlUrl); } catch { }
+                    string errorMessage;
+                    if (SelfUpdater.ApplyUpdate(dlUrl, sha256, out errorMessage))
+                    {
+                        ExitApplication();
+                        return;
+                    }
+                    string fallbackMsg = string.Format(
+                        "Automatic update failed: {0}\n\nOpen download page in browser instead?",
+                        errorMessage
+                    );
+                    if (MessageBox.Show(fallbackMsg, "Update Error", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    {
+                        try { Process.Start(dlUrl); } catch { }
+                    }
                 }
             }
             else
             {
-                MessageBox.Show("You are running the latest version (v0.1.7).", "SnapPrint Up to Date", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(
+                    string.Format("You are running the latest version (v{0}).", currentVer),
+                    "SnapPrint Up to Date",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
             }
         }
 
@@ -228,6 +252,7 @@ namespace SnapPrint.Service
             engine.Stop();
             notifyIcon.Visible = false;
             notifyIcon.Dispose();
+            Program.ReleaseSingleInstanceMutex();
             Environment.Exit(0);
         }
 
