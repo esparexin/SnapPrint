@@ -96,13 +96,16 @@ namespace SnapPrint.Service
 
         private void ExecuteJob(PrintJobItem job)
         {
-            string ext = Path.GetExtension(job.filename);
-            if (string.IsNullOrEmpty(ext)) ext = ".pdf";
-            string tempFile = Path.Combine(Path.GetTempPath(), string.Format("snapprint_{0}_{1}", job.jobId, Path.GetFileName(job.filename)));
+            if (!client.UpdateJobStatus(job.jobId, "processing")) return;
 
+            string tempFile = null;
+            // Leave an uncertain submission in processing for server-side stall detection.
+            bool submissionAttempted = false;
             try
             {
-                client.UpdateJobStatus(job.jobId, "processing", 1, 1);
+                string ext = Path.GetExtension(job.filename);
+                if (string.IsNullOrEmpty(ext)) ext = ".pdf";
+                tempFile = Path.Combine(Path.GetTempPath(), string.Format("snapprint_{0}_{1}", job.jobId, Path.GetFileName(job.filename)));
                 if (client.DownloadDocument(job.jobId, tempFile))
                 {
                     bool isDuplex = string.Equals(job.sides, "double", StringComparison.OrdinalIgnoreCase);
@@ -112,24 +115,27 @@ namespace SnapPrint.Service
                         ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
                         ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
                     {
+                        submissionAttempted = true;
                         Win32Spooler.PrintImageDocument(job.printerName, tempFile, copies, isDuplex);
                     }
                     else
                     {
                         byte[] bytes = File.ReadAllBytes(tempFile);
+                        submissionAttempted = true;
                         Win32Spooler.SendRawBytesToPrinter(job.printerName, job.filename, bytes);
                     }
 
-                    client.UpdateJobStatus(job.jobId, "completed", 1, 1);
+                    client.UpdateJobStatus(job.jobId, "completed");
                 }
                 else
                 {
-                    client.UpdateJobStatus(job.jobId, "failed", 0, 1, "Failed to download document from server.");
+                    client.UpdateJobStatus(job.jobId, "failed", "Failed to download document from server.");
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                client.UpdateJobStatus(job.jobId, "failed", 0, 1, ex.Message);
+                if (!submissionAttempted)
+                    client.UpdateJobStatus(job.jobId, "failed", "Could not prepare the document for printing.");
             }
             finally
             {

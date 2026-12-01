@@ -151,6 +151,16 @@ describe('Atomic Print-Job Claiming & Lease Concurrency (apps/api)', () => {
     expect(poll2.statusCode).toBe(200);
     expect(poll2.json().jobs.length).toBe(0);
 
+    // The native agent requires this acknowledgment before downloading or spooling.
+    const processing = await ctx.app.inject({
+      method: 'POST',
+      url: `/agent/jobs/${jobId}/status`,
+      headers: { 'x-device-token': dev1.deviceToken },
+      payload: { status: 'processing' },
+    });
+    expect(processing.statusCode).toBe(200);
+    expect(processing.json()).toEqual({ success: true, jobId, status: 'processing' });
+
     // Device 2 attempts to report status on Device 1's claimed job -> 409 Conflict
     const dev2Update = await ctx.app.inject({
       method: 'POST',

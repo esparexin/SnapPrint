@@ -20,6 +20,7 @@ namespace SnapPrint.Service
         private RoundedCardPanel pnlPaired;
         private TextBox txtPairCode;
         private Label lblStudioInfo;
+        private Label lblLastPrinterSync;
         private Label lblRegHeader;
         private Label lblAvailHeader;
         private Panel pnlRegList;
@@ -35,8 +36,11 @@ namespace SnapPrint.Service
         private string regFingerprint = string.Empty;
         private string availFingerprint = string.Empty;
         private string lastRegError = string.Empty;
+        private DateTime? lastPrinterSyncUtc;
+        private string displayedDeviceId;
+        private bool pairingExpired;
         private volatile bool isUpdating;
-        private volatile bool isRefreshing;
+        private bool isRefreshing;
         private System.Windows.Forms.Timer refreshTimer;
 
         public SetupWindow(PrintEngine engine)
@@ -68,7 +72,8 @@ namespace SnapPrint.Service
 
             engine.OnStateSynced += HandleEngineSynced;
             refreshTimer = new System.Windows.Forms.Timer { Interval = 10000 };
-            refreshTimer.Tick += (s, e) => TriggerAsyncDiscovery(false);
+            refreshTimer.Tick += (s, e) => RefreshState(false);
+            Shown += (s, e) => RefreshState(false);
             refreshTimer.Start();
             engine.Start();
         }
@@ -100,7 +105,7 @@ namespace SnapPrint.Service
             var lblTitle = new Label { Text = "SnapPrint", ForeColor = Color.White, Font = new Font("Segoe UI", 15F, FontStyle.Bold), Left = titleLeft, Top = 14, AutoSize = true };
             var lblSub = new Label { Text = "By Palnadu.dev", ForeColor = BrandTheme.BrandCyan, Font = new Font("Segoe UI", 9F, FontStyle.Bold), Left = titleLeft + 1, Top = 42, AutoSize = true };
 
-            pillStatus = new StatusPillLabel { Left = 374, Top = 25, Width = 110, Height = 24 };
+            pillStatus = new StatusPillLabel { Left = 318, Top = 25, Width = 166, Height = 24 };
             var pillVer = new StatusPillLabel
             {
                 Text = string.Format("v{0}", SelfUpdater.GetCurrentVersion()),
@@ -115,17 +120,22 @@ namespace SnapPrint.Service
 
             pnlPairing = new RoundedCardPanel { Left = 16, Top = 86, Width = 552, Height = 68 };
             var lblPairHint = new Label { Text = "Pair Workstation With Studio Key", Left = 14, Top = 10, AutoSize = true, ForeColor = BrandTheme.TextSecondary, Font = new Font("Segoe UI", 8.25F, FontStyle.Bold), BackColor = BrandTheme.CardBg };
-            txtPairCode = new TextBox { Left = 14, Top = 31, Width = 398, Font = new Font("Consolas", 11F, FontStyle.Bold), CharacterCasing = CharacterCasing.Upper, BorderStyle = BorderStyle.FixedSingle };
+            txtPairCode = new TextBox { Left = 14, Top = 31, Width = 398, Font = new Font("Consolas", 11F, FontStyle.Bold), CharacterCasing = CharacterCasing.Upper, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Studio pairing key" };
             var btnPair = new ModernButton { Text = "Pair PC", Left = 424, Top = 27, Width = 114, Height = 30, NormalBg = BrandTheme.AccentViolet, HoverBg = BrandTheme.AccentVioletHover };
             btnPair.Click += (s, e) => ExecutePairing();
             pnlPairing.Controls.AddRange(new Control[] { lblPairHint, txtPairCode, btnPair });
 
             pnlPaired = new RoundedCardPanel { Left = 16, Top = 86, Width = 552, Height = 68, Visible = false };
-            var lblStudioCaption = new Label { Text = "CONNECTED STUDIO", Left = 16, Top = 12, AutoSize = true, ForeColor = BrandTheme.TextSecondary, Font = new Font("Segoe UI", 7.5F, FontStyle.Bold), BackColor = BrandTheme.CardBg };
-            lblStudioInfo = new Label { Left = 15, Top = 30, Width = 395, Height = 26, TextAlign = ContentAlignment.MiddleLeft, ForeColor = BrandTheme.TextPrimary, Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), BackColor = BrandTheme.CardBg };
+            var lblStudioCaption = new Label { Text = "STUDIO", Left = 16, Top = 8, AutoSize = true, ForeColor = BrandTheme.TextSecondary, Font = new Font("Segoe UI", 7.5F, FontStyle.Bold), BackColor = BrandTheme.CardBg };
+            lblStudioInfo = new Label { Left = 15, Top = 23, Width = 395, Height = 22, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = BrandTheme.TextPrimary, Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), BackColor = BrandTheme.CardBg };
             var btnUnbind = new ModernButton { Text = "Unbind PC", Left = 424, Top = 19, Width = 114, Height = 30, NormalBg = BrandTheme.DangerBg, HoverBg = BrandTheme.DangerSolid, NormalFg = BrandTheme.DangerFg, BorderCol = Color.FromArgb(252, 165, 165) };
             btnUnbind.Click += (s, e) => ExecuteUnbind();
-            pnlPaired.Controls.AddRange(new Control[] { lblStudioCaption, lblStudioInfo, btnUnbind });
+            lblLastPrinterSync = new Label
+            {
+                Left = 16, Top = 47, Width = 394, Height = 18, AutoEllipsis = true,
+                ForeColor = BrandTheme.TextSecondary, BackColor = BrandTheme.CardBg
+            };
+            pnlPaired.Controls.AddRange(new Control[] { lblStudioCaption, lblStudioInfo, lblLastPrinterSync, btnUnbind });
 
             lblRegHeader = new Label { Text = "Registered Printers (SnapPrint)", Left = 16, Top = 166, AutoSize = true, ForeColor = BrandTheme.TextPrimary, Font = new Font("Segoe UI", 9.25F, FontStyle.Bold) };
             var regContainer = new RoundedCardPanel { Left = 16, Top = 190, Width = 552, Height = 148, Padding = new Padding(8) };
@@ -222,31 +232,76 @@ namespace SnapPrint.Service
 
         private void RefreshState(bool userTriggered)
         {
-            bool isPaired = !string.IsNullOrEmpty(engine.Client.GetDeviceToken());
-            if (isPaired)
+            UpdateConnectionStatus();
+            TriggerAsyncDiscovery(userTriggered);
+        }
+
+        private string GetPairedDeviceId()
+        {
+            return string.IsNullOrEmpty(engine.Client.GetDeviceToken()) ? null : (engine.Client.Config.DeviceId ?? string.Empty);
+        }
+
+        private void UpdateConnectionStatus()
+        {
+            string deviceId = GetPairedDeviceId();
+            if (displayedDeviceId != deviceId)
             {
-                pillStatus.Text = "● Online";
-                pillStatus.PillBg = BrandTheme.SuccessBg;
-                pillStatus.PillFg = BrandTheme.SuccessFg;
-                lblStudioInfo.Text = engine.Client.Config.StudioName ?? engine.Client.Config.StudioId;
-                pnlPairing.Visible = false;
-                pnlPaired.Visible = true;
+                pairingExpired = deviceId == null && displayedDeviceId != null;
+                displayedDeviceId = deviceId;
+                lastPrinterSyncUtc = null;
+                lastRegError = string.Empty;
+                latestRegPrinters.Clear();
+            }
+
+            bool paired = deviceId != null;
+            pnlPairing.Visible = !paired;
+            pnlPaired.Visible = paired;
+            lblStudioInfo.Text = engine.Client.Config.StudioName ?? engine.Client.Config.StudioId;
+            lblLastPrinterSync.Text = lastPrinterSyncUtc.HasValue
+                ? "Printer list checked: " + lastPrinterSyncUtc.Value.ToLocalTime().ToString("g")
+                : "Waiting for printer list";
+
+            string status;
+            Color bg;
+            Color fg;
+            if (!paired)
+            {
+                status = pairingExpired ? "Pairing expired" : "Not paired";
+                bg = BrandTheme.DangerBg;
+                fg = BrandTheme.DangerFg;
+            }
+            else if (!string.IsNullOrEmpty(lastRegError))
+            {
+                status = "Printer sync failed";
+                bg = BrandTheme.WarningBg;
+                fg = BrandTheme.WarningFg;
+            }
+            else if (!lastPrinterSyncUtc.HasValue || DateTime.UtcNow - lastPrinterSyncUtc.Value > TimeSpan.FromSeconds(30))
+            {
+                status = lastPrinterSyncUtc.HasValue ? "Reconnecting" : "Connecting";
+                bg = BrandTheme.InfoBg;
+                fg = BrandTheme.InfoFg;
             }
             else
             {
-                pillStatus.Text = "● Not Paired";
-                pillStatus.PillBg = BrandTheme.DangerBg;
-                pillStatus.PillFg = BrandTheme.DangerFg;
-                pnlPairing.Visible = true;
-                pnlPaired.Visible = false;
+                status = "Online";
+                bg = BrandTheme.SuccessBg;
+                fg = BrandTheme.SuccessFg;
             }
-            TriggerAsyncDiscovery(userTriggered);
+
+            pillStatus.Text = status;
+            pillStatus.AccessibleName = "Workstation status: " + status;
+            pillStatus.PillBg = bg;
+            pillStatus.PillFg = fg;
+            pillStatus.Invalidate();
+            notifyIcon.Text = "SnapPrint - " + status;
         }
 
         private void TriggerAsyncDiscovery(bool userTriggered)
         {
-            if (isRefreshing) return;
+            if (isRefreshing || !IsHandleCreated) return;
             isRefreshing = true;
+            string deviceId = GetPairedDeviceId();
             if (userTriggered)
             {
                 btnRefresh.Enabled = false;
@@ -255,32 +310,60 @@ namespace SnapPrint.Service
 
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                var osPrinters = Win32Spooler.GetDiscoveredPrinters();
-                var regPrinters = new List<RegisteredPrinterInfo>();
+                List<PrinterTelemetryInfo> osPrinters = null;
+                List<RegisteredPrinterInfo> regPrinters = null;
                 string regErr = string.Empty;
-                if (!string.IsNullOrEmpty(engine.Client.GetDeviceToken()))
+                try { osPrinters = Win32Spooler.GetDiscoveredPrinters(); }
+                catch (Exception) { }
+                if (deviceId != null)
                 {
-                    regPrinters = engine.Client.GetRegisteredPrinters(out regErr);
+                    try { regPrinters = engine.Client.GetRegisteredPrinters(out regErr); }
+                    catch (Exception) { regErr = "Check the connection and refresh again."; }
                 }
 
-                if (IsDisposed || !IsHandleCreated)
+                if (IsDisposed || !IsHandleCreated) return;
+                try
                 {
-                    isRefreshing = false;
-                    return;
-                }
+                    BeginInvoke(new Action(() =>
+                    {
+                        isRefreshing = false;
+                        btnRefresh.Enabled = true;
+                        btnRefresh.Text = "Refresh";
+                        UpdateConnectionStatus();
+                        if (deviceId != displayedDeviceId)
+                        {
+                            TriggerAsyncDiscovery(userTriggered);
+                            return;
+                        }
 
-                BeginInvoke(new Action(() =>
+                        if (osPrinters != null)
+                        {
+                            latestOsPrinters.Clear();
+                            latestOsPrinters.AddRange(osPrinters);
+                        }
+                        latestRegPrinters.Clear();
+                        if (regPrinters != null && string.IsNullOrEmpty(regErr))
+                        {
+                            latestRegPrinters.AddRange(regPrinters);
+                            lastPrinterSyncUtc = DateTime.UtcNow;
+                        }
+                        lastRegError = regErr;
+                        UpdateConnectionStatus();
+                        RenderAllCards(userTriggered && osPrinters != null && string.IsNullOrEmpty(regErr));
+                        if (osPrinters == null)
+                        {
+                            SetFeedback("Windows printer scan failed. Check the Print Spooler and refresh.", BrandTheme.DangerFg, BrandTheme.DangerBg);
+                        }
+                        else if (userTriggered && !string.IsNullOrEmpty(regErr))
+                        {
+                            SetFeedback("SnapPrint printer sync failed. Check the connection and refresh.", BrandTheme.WarningFg, BrandTheme.WarningBg);
+                        }
+                    }));
+                }
+                catch (InvalidOperationException)
                 {
-                    isRefreshing = false;
-                    btnRefresh.Enabled = true;
-                    btnRefresh.Text = "Refresh";
-                    latestOsPrinters.Clear();
-                    latestOsPrinters.AddRange(osPrinters);
-                    latestRegPrinters.Clear();
-                    latestRegPrinters.AddRange(regPrinters);
-                    lastRegError = regErr;
-                    RenderAllCards(userTriggered);
-                }));
+                    if (!IsDisposed && IsHandleCreated) throw;
+                }
             });
         }
 
@@ -386,9 +469,8 @@ namespace SnapPrint.Service
                 {
                     selectedCardId = m.Id;
                     SetFeedback(m.DetailsText, BrandTheme.TextPrimary, BrandTheme.CardBg);
-                    regFingerprint = string.Empty;
-                    availFingerprint = string.Empty;
-                    RenderAllCards(false);
+                    UpdateCardSelection(pnlRegList);
+                    UpdateCardSelection(pnlAvailList);
                 };
                 row.ActionClicked += onAction;
                 container.Controls.Add(row);
@@ -397,13 +479,23 @@ namespace SnapPrint.Service
             container.ResumeLayout();
         }
 
+        private void UpdateCardSelection(Panel list)
+        {
+            foreach (Control control in list.Controls)
+            {
+                var row = control as PrinterCardRow;
+                if (row != null)
+                    row.IsSelected = string.Equals(selectedCardId, row.Model.Id, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
         private string BuildFingerprint(List<PrinterCardItemModel> models, string emptyMessage)
         {
             var sb = new StringBuilder();
-            sb.Append(selectedCardId ?? "").Append('|').Append(busyPrinterId ?? "").Append('|').Append(emptyMessage);
+            sb.Append(busyPrinterId ?? "").Append('|').Append(emptyMessage);
             foreach (var m in models)
             {
-                sb.Append(';').Append(m.Id).Append('|').Append(m.StatusText).Append('|').Append(m.ActionText).Append('|').Append(m.ActionEnabled).Append('|').Append(m.Subtitle);
+                sb.Append(';').Append(m.Id).Append('|').Append(m.Title).Append('|').Append(m.ConnText).Append('|').Append(m.DetailsText).Append('|').Append(m.StatusText).Append('|').Append(m.ActionText).Append('|').Append(m.ActionEnabled).Append('|').Append(m.Subtitle);
             }
             return sb.ToString();
         }
@@ -508,6 +600,11 @@ namespace SnapPrint.Service
             if (MessageBox.Show("Unbind this workstation?", "Unbind", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 engine.Client.ClearCredentials();
+                displayedDeviceId = null;
+                pairingExpired = false;
+                lastPrinterSyncUtc = null;
+                lastRegError = string.Empty;
+                latestRegPrinters.Clear();
                 RefreshState(false);
             }
         }
