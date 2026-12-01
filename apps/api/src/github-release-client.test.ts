@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   fetchLatestGitHubAgentRelease,
+  fetchLatestGitHubServiceRelease,
   resetGitHubReleaseCacheForTesting,
 } from './github-release-client.js';
 
@@ -51,5 +52,34 @@ describe('GitHub Release Client', () => {
 
     const meta = await fetchLatestGitHubAgentRelease(mockFetch as unknown as typeof fetch);
     expect(meta).toBeNull();
+  });
+
+  it('parses SnapPrintService.exe asset from latest GitHub release', async () => {
+    const mockData = {
+      tag_name: 'v0.1.8',
+      published_at: '2026-12-01T10:00:00Z',
+      assets: [
+        {
+          name: 'SnapPrintService.exe',
+          size: 64512,
+          browser_download_url:
+            'https://github.com/esparexin/SnapPrint/releases/download/v0.1.8/SnapPrintService.exe',
+          digest: 'sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+        },
+      ],
+    };
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockData,
+    });
+
+    const svc = await fetchLatestGitHubServiceRelease(mockFetch as unknown as typeof fetch);
+    expect(svc).not.toBeNull();
+    expect(svc?.version).toBe('0.1.8');
+    expect(svc?.binaryName).toBe('SnapPrintService.exe');
+    expect(svc?.downloadUrl).toContain('v0.1.8/SnapPrintService.exe');
+    expect(svc?.sha256).toBe('abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
   });
 });

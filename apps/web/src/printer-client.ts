@@ -13,7 +13,7 @@ export { getApiBaseUrl };
 export const DEFAULT_SERVICE_BINARY_NAME = 'SnapPrintService.exe';
 export const DEFAULT_AGENT_INSTALLER_NAME = DEFAULT_SERVICE_BINARY_NAME;
 export const DEFAULT_AGENT_RELEASE_URL =
-  'https://github.com/esparexin/SnapPrint/releases/download/v0.1.7/SnapPrintService.exe';
+  'https://github.com/esparexin/SnapPrint/releases/latest/download/SnapPrintService.exe';
 
 export function getAgentDownloadUrl(): string {
   const b = getApiBaseUrl();

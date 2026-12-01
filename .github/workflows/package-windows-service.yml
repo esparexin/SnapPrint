@@ -1,0 +1,91 @@
+name: Windows Native Print Service Packaging & Release
+
+on:
+  push:
+    branches: [main, 'feat/*', 'fix/*', 'feat-*', 'fix-*']
+    tags: ['v*']
+    paths:
+      - 'apps/print-service/**'
+      - '.github/workflows/package-windows-service.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/print-service/**'
+      - '.github/workflows/package-windows-service.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-service-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release-service:
+    name: Build, Verify & Publish SnapPrintService.exe
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Compile Native Windows Print Service (.NET)
+        run: pnpm --filter @snapprint/print-service build
+
+      - name: Verify Service Executable Structure & Metadata
+        shell: pwsh
+        run: |
+          $exePath = "apps/print-service/dist/SnapPrintService.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Executable not found at $exePath"
+          }
+          $pkgVer = (Get-Content "apps/print-service/package.json" | ConvertFrom-Json).version.Trim()
+          $info = (Get-Item $exePath).VersionInfo
+          Write-Host "Built SnapPrintService.exe ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
+          if ($info.ProductVersion.Trim() -ne $pkgVer) {
+            throw "Version mismatch: ProductVersion=$($info.ProductVersion) vs package.json=$pkgVer"
+          }
+
+      - name: Run Print Service Build Verification Tests
+        run: pnpm vitest run apps/print-service/src/service-build.test.ts
+
+      - name: Generate SHA-256 Checksum
+        shell: pwsh
+        run: |
+          cd apps/print-service/dist
+          Get-FileHash -Algorithm SHA256 SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
+          Get-Content SnapPrintService-checksums.txt
+
+      - name: Upload Windows Print Service Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapprint-windows-print-service
+          path: |
+            apps/print-service/dist/SnapPrintService.exe
+            apps/print-service/dist/SnapPrintService-checksums.txt
+          if-no-files-found: error
+
+      - name: Publish SnapPrintService.exe to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apps/print-service/dist/SnapPrintService.exe
+            apps/print-service/dist/SnapPrintService-checksums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
