@@ -17,7 +17,7 @@ namespace SnapPrint.Service
 
         public FastifyClient()
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            SelfUpdater.ConfigureTls();
             config = ConfigStore.Load();
         }
 
@@ -114,30 +114,39 @@ namespace SnapPrint.Service
 
             string url = config.ApiUrl.TrimEnd('/') + "/agent/sync-printers";
             var dtoList = new List<Dictionary<string, object>>();
-            string now = DateTime.UtcNow.ToString("o");
+            string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
 
             foreach (var p in printers)
             {
-                string rawId = Regex.Replace(p.Name, "[^a-zA-Z0-9_-]", "_").ToLowerInvariant();
+                string safeName = string.IsNullOrEmpty(p.Name) ? "Printer" : p.Name.Trim();
+                if (safeName.Length > 120) safeName = safeName.Substring(0, 120);
+                string safeDriver = string.IsNullOrEmpty(p.DriverName) ? safeName : p.DriverName.Trim();
+                if (safeDriver.Length > 160) safeDriver = safeDriver.Substring(0, 160);
+
+                string rawId = Regex.Replace(safeName, "[^a-zA-Z0-9_-]", "_").ToLowerInvariant();
                 string pid = rawId.Length >= 3 ? rawId : "printer_" + rawId;
                 if (pid.Length > 60) pid = pid.Substring(0, 60);
+
+                string safeAlert = string.IsNullOrEmpty(p.HardwareAlert) ? "none" : p.HardwareAlert;
+                string safeMsg = string.IsNullOrEmpty(p.DisplayMessage) ? "Ready" : p.DisplayMessage;
+                if (safeMsg.Length > 200) safeMsg = safeMsg.Substring(0, 200);
 
                 dtoList.Add(new Dictionary<string, object>
                 {
                     { "printerId", pid },
-                    { "name", p.Name },
-                    { "driverName", p.DriverName },
-                    { "connectionType", p.ConnectionType },
+                    { "name", safeName },
+                    { "driverName", safeDriver },
+                    { "connectionType", string.IsNullOrEmpty(p.ConnectionType) ? "unknown" : p.ConnectionType.ToLowerInvariant() },
                     { "isColorSupported", p.IsColorSupported },
                     { "supportedPaperSizes", p.SupportedPaperSizes != null && p.SupportedPaperSizes.Count > 0 ? p.SupportedPaperSizes.ToArray() : new string[] { "A4" } },
                     { "duplexSupport", p.CanDuplex ? "supported" : "unsupported" },
-                    { "status", p.Status },
+                    { "status", string.IsNullOrEmpty(p.Status) ? "online" : p.Status },
                     { "isDefaultOsPrinter", p.IsDefault },
                     { "lastSeenAt", now },
                     { "telemetry", new Dictionary<string, object> {
-                        { "hardwareAlert", p.HardwareAlert },
-                        { "displayMessage", p.DisplayMessage },
-                        { "pendingQueueCount", p.PendingQueueCount },
+                        { "hardwareAlert", safeAlert },
+                        { "displayMessage", safeMsg },
+                        { "pendingQueueCount", Math.Max(0, p.PendingQueueCount) },
                         { "isUsbConnected", p.IsUsbConnected }
                     }}
                 });
@@ -285,18 +294,29 @@ namespace SnapPrint.Service
                     ver = dict["tag_name"].ToString().Trim().TrimStart('v');
                     var assets = dict.ContainsKey("assets") ? dict["assets"] as System.Collections.ArrayList : null;
                     if (assets == null) return false;
+                    string versionedName = string.Format("SnapPrintService-v{0}.exe", ver);
+                    Dictionary<string, object> chosen = null;
                     foreach (var obj in assets)
                     {
                         var asset = obj as Dictionary<string, object>;
                         if (asset == null || !asset.ContainsKey("name")) continue;
                         string name = asset["name"].ToString();
-                        if (name.Equals("SnapPrintService.exe", StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals(versionedName, StringComparison.OrdinalIgnoreCase))
                         {
-                            dlUrl = asset.ContainsKey("browser_download_url") ? asset["browser_download_url"].ToString() : string.Empty;
-                            string digest = asset.ContainsKey("digest") && asset["digest"] != null ? asset["digest"].ToString() : string.Empty;
-                            if (digest.StartsWith("sha256:")) sha = digest.Substring(7);
-                            return !string.IsNullOrEmpty(ver) && !string.IsNullOrEmpty(dlUrl);
+                            chosen = asset;
+                            break;
                         }
+                        if (chosen == null && name.Equals("SnapPrintService.exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            chosen = asset;
+                        }
+                    }
+                    if (chosen != null)
+                    {
+                        dlUrl = chosen.ContainsKey("browser_download_url") ? chosen["browser_download_url"].ToString() : string.Empty;
+                        string digest = chosen.ContainsKey("digest") && chosen["digest"] != null ? chosen["digest"].ToString() : string.Empty;
+                        if (digest.StartsWith("sha256:")) sha = digest.Substring(7);
+                        return !string.IsNullOrEmpty(ver) && !string.IsNullOrEmpty(dlUrl);
                     }
                 }
             }

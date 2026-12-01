@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import fastify, { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { nativeServiceDownloadRoutes } from './native-service-download-routes.js';
+import {
+  DEFAULT_SERVICE_BINARY_NAME,
+  nativeServiceDownloadRoutes,
+} from './native-service-download-routes.js';
 
 describe('Native Windows Print Service Download Routes', () => {
   let app: FastifyInstance;
@@ -68,10 +71,10 @@ describe('Native Windows Print Service Download Routes', () => {
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.binaryName).toBe('SnapPrintService.exe');
+    expect(body.binaryName).toBe(DEFAULT_SERVICE_BINARY_NAME);
     expect(body.sizeBytes).toBe(2048);
     expect(body.sha256).toBeDefined();
-    expect(body.downloadUrl).toContain('/downloads/windows-service/SnapPrintService.exe');
+    expect(body.downloadUrl).toContain(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`);
   });
 
   it('GET /downloads/windows-service streams binary with correct content-type and disposition', async () => {
@@ -85,6 +88,7 @@ describe('Native Windows Print Service Download Routes', () => {
     for (const url of [
       '/downloads/windows-service',
       '/downloads/windows-service/SnapPrintService.exe',
+      `/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`,
     ]) {
       const res = await app.inject({
         method: 'GET',
@@ -94,7 +98,7 @@ describe('Native Windows Print Service Download Routes', () => {
       expect(res.statusCode).toBe(200);
       expect(res.headers['content-type']).toBe('application/vnd.microsoft.portable-executable');
       expect(res.headers['content-disposition']).toContain(
-        'attachment; filename="SnapPrintService.exe"'
+        `attachment; filename="${DEFAULT_SERVICE_BINARY_NAME}"`
       );
       expect(res.rawPayload.length).toBe(2048);
     }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   computePrinterStatus,
+  DEFAULT_SERVICE_BINARY_NAME,
   fetchStudioDevices,
   fetchStudioFleetStatus,
   fetchStudioPrinters,
@@ -97,7 +98,8 @@ describe('Printer Client (apps/web)', () => {
 
   it('getAgentDownloadUrl returns valid service download endpoint', () => {
     const url = getAgentDownloadUrl();
-    expect(url).toContain('/downloads/windows-service/SnapPrintService.exe');
+    expect(url).toContain(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`);
+    expect(DEFAULT_SERVICE_BINARY_NAME).toMatch(/^SnapPrintService-v\d+\.\d+\.\d+\.exe$/);
   });
 
   it('fetchStudioDevices issues GET /studios/:id/devices', async () => {
@@ -227,14 +229,8 @@ describe('Printer Client (apps/web)', () => {
     it('deduplicates concurrent calls using cached promise', async () => {
       const mockFetch = vi
         .fn()
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ printers: [] }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ devices: [] }),
-        });
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ printers: [] }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ devices: [] }) });
 
       const [res1, res2] = await Promise.all([
         fetchStudioFleetStatus('std_1', mockFetch as unknown as typeof fetch),
@@ -242,7 +238,6 @@ describe('Printer Client (apps/web)', () => {
       ]);
       expect(res1.status).toBe('not_added');
       expect(res2.status).toBe('not_added');
-      // mockFetch should only have been called twice (once for printers, once for devices)
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
   });

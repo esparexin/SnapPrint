@@ -2,7 +2,7 @@ import { AgentDownloadMetadata, AgentDownloadMetadataSchema } from '@snapprint/c
 
 export interface ServiceReleaseMetadata {
   version: string;
-  binaryName: 'SnapPrintService.exe';
+  binaryName: string;
   downloadUrl: string;
   sha256: string;
   sizeBytes: number;
@@ -114,14 +114,17 @@ export async function fetchLatestGitHubServiceRelease(
   if (!version) return null;
 
   const assets = Array.isArray(data.assets) ? data.assets : [];
-  const exeAsset = assets.find((a) => a.name.toLowerCase() === 'snapprintservice.exe');
+  const versionedName = `snapprintservice-v${version}.exe`.toLowerCase();
+  const exeAsset =
+    assets.find((a) => a.name.toLowerCase() === versionedName) ||
+    assets.find((a) => a.name.toLowerCase() === 'snapprintservice.exe');
   if (!exeAsset || !exeAsset.browser_download_url) return null;
 
   const sha256 = exeAsset.digest?.startsWith('sha256:') ? exeAsset.digest.slice(7) : '';
 
   return {
     version,
-    binaryName: 'SnapPrintService.exe',
+    binaryName: exeAsset.name,
     downloadUrl: exeAsset.browser_download_url,
     sha256,
     sizeBytes: exeAsset.size,

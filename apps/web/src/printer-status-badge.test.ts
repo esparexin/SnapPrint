@@ -76,7 +76,7 @@ describe('Printer Status Badge & Troubleshooting Help', () => {
     // Download Print Service .exe
     expect(html).toContain('Download Print Service (.exe)');
     expect(html).toContain(`download="${DEFAULT_AGENT_INSTALLER_NAME}"`);
-    expect(html).toContain('/downloads/windows-service/SnapPrintService.exe');
+    expect(html).toContain(`/downloads/windows-service/${DEFAULT_AGENT_INSTALLER_NAME}`);
 
     // Support phone
     expect(html).toContain('9030787819');

@@ -82,4 +82,38 @@ describe('GitHub Release Client', () => {
     expect(svc?.downloadUrl).toContain('v0.1.8/SnapPrintService.exe');
     expect(svc?.sha256).toBe('abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789');
   });
+
+  it('prefers versioned SnapPrintService-vX.Y.Z.exe asset over unversioned fallback', async () => {
+    const mockData = {
+      tag_name: 'v0.1.9',
+      published_at: '2026-12-01T11:30:00Z',
+      assets: [
+        {
+          name: 'SnapPrintService.exe',
+          size: 64512,
+          browser_download_url:
+            'https://github.com/esparexin/SnapPrint/releases/download/v0.1.9/SnapPrintService.exe',
+          digest: 'sha256:1111',
+        },
+        {
+          name: 'SnapPrintService-v0.1.9.exe',
+          size: 64512,
+          browser_download_url:
+            'https://github.com/esparexin/SnapPrint/releases/download/v0.1.9/SnapPrintService-v0.1.9.exe',
+          digest: 'sha256:2222',
+        },
+      ],
+    };
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockData,
+    });
+
+    const svc = await fetchLatestGitHubServiceRelease(mockFetch as unknown as typeof fetch);
+    expect(svc?.binaryName).toBe('SnapPrintService-v0.1.9.exe');
+    expect(svc?.downloadUrl).toContain('SnapPrintService-v0.1.9.exe');
+    expect(svc?.sha256).toBe('2222');
+  });
 });
