@@ -10,11 +10,7 @@ import {
 import { deriveOrderPaymentStatus, validatePaymentAttempt } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
-import {
-  createPaymentGatewayService,
-  PaymentGatewayService,
-  resolveEffectiveGateway,
-} from './payment/gateway-service.js';
+import { createPaymentGatewayService, PaymentGatewayService } from './payment/gateway-service.js';
 import { resolveSessionIdFromHeader } from './session-token.js';
 import {
   createPaymentRecord,
@@ -22,13 +18,10 @@ import {
   listPaymentsByOrder,
   updatePaymentStatus,
 } from './repositories/payment.repository.js';
-import {
-  findOrderById,
-  findOrderBySessionAndId,
-  updateOrderPaymentSummary,
-} from './repositories/order.repository.js';
+import { findOrderById, findOrderBySessionAndId } from './repositories/order.repository.js';
 import { validatePaymentVerification } from './payment-verification-guards.js';
 import { getPaymentStudioAndGateway } from './payment-studio-gateway.js';
+import { syncPayment } from './payment-sync.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 
@@ -41,18 +34,10 @@ export interface PaymentRouteOptions {
 const sendErr = (reply: FastifyReply, code: number, errCode: string, msg: string) =>
   reply.status(code).send({ statusCode: code, code: errCode, message: msg });
 
-async function syncPayment(db: Db, studioId: string, orderId: string, totalAmountMinor: number) {
-  const allPayments = await listPaymentsByOrder(db, studioId, orderId);
-  const s = deriveOrderPaymentStatus(totalAmountMinor, allPayments);
-  await updateOrderPaymentSummary(db, studioId, orderId, s.paidAmountMinor, s.paymentStatus);
-  return s;
-}
-
 export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app, opts) => {
   const config = opts?.config ?? loadConfig();
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const gateway = opts?.gateway ?? createPaymentGatewayService(config);
-
 
   // Customer: Initiate Online Payment
   app.post<{ Params: { slug: string; orderId: string } }>(
