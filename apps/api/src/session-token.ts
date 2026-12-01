@@ -84,7 +84,7 @@ export function verifySessionToken(
 
 /**
  * Resolves a customer session ID from a request token header or Bearer token.
- * Validates cryptographic signature and expiration if a signed token is provided,
+ * Requires a cryptographic signature and unexpired token,
  * and checks studio match if expectedStudioId is supplied.
  */
 export function resolveSessionIdFromHeader(
@@ -110,7 +110,7 @@ export function resolveSessionIdFromHeader(
     }
   }
 
-  return token;
+  return null;
 }
 
 export { SessionExpiredError, SessionNotActiveError };

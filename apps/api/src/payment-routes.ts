@@ -10,25 +10,11 @@ import {
 import { deriveOrderPaymentStatus, validatePaymentAttempt } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
-import {
-  createPaymentGatewayService,
-  PaymentGatewayService,
-  resolveEffectiveGateway,
-} from './payment/gateway-service.js';
-import { resolveSessionIdFromHeader } from './session-token.js';
-import {
-  createPaymentRecord,
-  findPaymentById,
-  listPaymentsByOrder,
-  updatePaymentStatus,
-} from './repositories/payment.repository.js';
-import {
-  findOrderById,
-  findOrderBySessionAndId,
-  updateOrderPaymentSummary,
-} from './repositories/order.repository.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
-import { findStudioDocumentBySlug } from './repositories/studio.repository.js';
+import { createPaymentGatewayService, PaymentGatewayService } from './payment/gateway-service.js';
+import { createPaymentRecord, listPaymentsByOrder } from './repositories/payment.repository.js';
+import { findOrderBySessionAndId } from './repositories/order.repository.js';
+import { verifyAndReconcilePayment } from './payment-verification-guards.js';
+import { resolvePaymentCustomerContext } from './payment-studio-gateway.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 
 export interface PaymentRouteOptions {
@@ -40,45 +26,26 @@ export interface PaymentRouteOptions {
 const sendErr = (reply: FastifyReply, code: number, errCode: string, msg: string) =>
   reply.status(code).send({ statusCode: code, code: errCode, message: msg });
 
-async function syncPayment(db: Db, studioId: string, orderId: string, totalAmountMinor: number) {
-  const allPayments = await listPaymentsByOrder(db, studioId, orderId);
-  const s = deriveOrderPaymentStatus(totalAmountMinor, allPayments);
-  await updateOrderPaymentSummary(db, studioId, orderId, s.paidAmountMinor, s.paymentStatus);
-  return s;
-}
-
 export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app, opts) => {
   const config = opts?.config ?? loadConfig();
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const gateway = opts?.gateway ?? createPaymentGatewayService(config);
-
-  const getStudioAndGw = async (db: Db, slug: string) => {
-    const doc = await findStudioDocumentBySlug(db, slug);
-    if (!doc) return null;
-    const studio = {
-      id: doc.id,
-      slug: doc.slug,
-      name: doc.name,
-      status: doc.status,
-      settings: doc.settings,
-    };
-    const gw = resolveEffectiveGateway(
-      opts?.gateway ?? gateway,
-      doc.payment?.razorpayKeyId,
-      doc.razorpayKeySecret,
-      config.razorpayWebhookSecret
-    );
-    return { doc, studio, gw };
-  };
 
   // Customer: Initiate Online Payment
   app.post<{ Params: { slug: string; orderId: string } }>(
     '/public/studios/:slug/orders/:orderId/pay/initiate',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getStudioAndGw(db, request.params.slug);
-      if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
-      const { studio, gw } = ctx;
+      const ctx = await resolvePaymentCustomerContext(
+        db,
+        request,
+        reply,
+        gateway,
+        config,
+        opts?.gateway
+      );
+      if (!ctx) return;
+      const { studio, gw, sessionId } = ctx;
 
       const avail = await checkStudioCheckoutAvailability(db, studio);
       if (!avail.allowed) {
@@ -91,11 +58,10 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
       }
 
       const bodyResult = PaymentInitiateRequestSchema.safeParse(request.body);
-      if (!bodyResult.success) return sendErr(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
+      if (!bodyResult.success || bodyResult.data.orderId !== request.params.orderId) {
+        return sendErr(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
+      }
 
-      const tokenHeader = request.headers['x-session-token'] as string | undefined;
-      const sessionId =
-        resolveSessionIdFromHeader(tokenHeader, config.sessionSecret, studio.id) || '';
       const order = await findOrderBySessionAndId(db, studio.id, sessionId, request.params.orderId);
       if (!order) return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order not found.');
 
@@ -109,7 +75,6 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
         },
         order.totalAmountMinor - paidMinor
       );
-
       if (!validation.valid) {
         return sendErr(
           reply,
@@ -163,45 +128,31 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/pay/verify',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getStudioAndGw(db, request.params.slug);
-      if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
-      const { studio, gw } = ctx;
+      const ctx = await resolvePaymentCustomerContext(
+        db,
+        request,
+        reply,
+        gateway,
+        config,
+        opts?.gateway
+      );
+      if (!ctx) return;
 
       const bodyResult = PaymentVerifyRequestSchema.safeParse(request.body);
       if (!bodyResult.success) return sendErr(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
 
-      const { paymentId, gatewayOrderId, gatewayPaymentId, gatewaySignature } = bodyResult.data;
-      const payment = await findPaymentById(db, studio.id, paymentId);
-      if (!payment || payment.orderId !== request.params.orderId) {
-        return sendErr(reply, 404, 'PAYMENT_NOT_FOUND', 'Payment not found.');
+      const result = await verifyAndReconcilePayment(
+        db,
+        ctx.studio.id,
+        request.params.orderId,
+        ctx.sessionId,
+        bodyResult.data,
+        ctx.gw
+      );
+      if (!result.ok) {
+        return sendErr(reply, result.error.status, result.error.code, result.error.message);
       }
-
-      const order = await findOrderById(db, studio.id, payment.orderId);
-      if (!order) return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order not found.');
-
-      const isValid = gw.verifyPaymentSignature(gatewayOrderId, gatewayPaymentId, gatewaySignature);
-      if (!isValid) {
-        await updatePaymentStatus(db, studio.id, paymentId, 'FAILED', {
-          gatewayPaymentId,
-          gatewaySignature,
-        });
-        await syncPayment(db, studio.id, payment.orderId, order.totalAmountMinor);
-        return sendErr(reply, 400, 'INVALID_PAYMENT_SIGNATURE', 'Signature failed.');
-      }
-
-      const capturedAt = new Date().toISOString();
-      const updatedPayment = await updatePaymentStatus(db, studio.id, paymentId, 'SUCCEEDED', {
-        gatewayPaymentId,
-        gatewaySignature,
-        gatewayCapturedAt: capturedAt,
-      });
-
-      const summary = await syncPayment(db, studio.id, payment.orderId, order.totalAmountMinor);
-      if (summary.paymentStatus === 'PAID') {
-        await autoDispatchOrderPrintJobs(db, studio.id, payment.orderId);
-      }
-
-      return reply.status(200).send(PaymentRecordSchema.parse(updatedPayment));
+      return reply.status(200).send(PaymentRecordSchema.parse(result.payment));
     }
   );
 
@@ -210,12 +161,17 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/payments',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getStudioAndGw(db, request.params.slug);
-      if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
-      const { doc } = ctx;
+      const ctx = await resolvePaymentCustomerContext(
+        db,
+        request,
+        reply,
+        gateway,
+        config,
+        opts?.gateway
+      );
+      if (!ctx) return;
+      const { doc, sessionId } = ctx;
 
-      const tokenHeader = request.headers['x-session-token'] as string | undefined;
-      const sessionId = resolveSessionIdFromHeader(tokenHeader, config.sessionSecret, doc.id) || '';
       const order = await findOrderBySessionAndId(db, doc.id, sessionId, request.params.orderId);
       if (!order) return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order was not found.');
 

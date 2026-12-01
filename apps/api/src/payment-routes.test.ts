@@ -119,11 +119,6 @@ describe('Payment Routes & Authorization Policy', () => {
       notes?: string
     ) => injectOp('POST', 'payments/counter', { method, amountMinor, ...(notes ? { notes } : {}) });
 
-    return { ctx, studio, order, opCookie, patchStatus, payCounter };
-  };
-
-  it('customer initiates and verifies online payment successfully with signed session token', async () => {
-    const { ctx, studio, order } = await setupBaseFixture();
     const sessionToken = signSessionToken(
       {
         sessionId: order.sessionId,
@@ -132,6 +127,11 @@ describe('Payment Routes & Authorization Policy', () => {
       },
       'test-session-secret-at-least-32-chars-long!'
     );
+    return { ctx, studio, order, opCookie, patchStatus, payCounter, sessionToken };
+  };
+
+  it('customer initiates and verifies online payment successfully with signed session token', async () => {
+    const { ctx, studio, order, sessionToken } = await setupBaseFixture();
 
     const initRes = await ctx.app.inject({
       method: 'POST',
@@ -149,7 +149,7 @@ describe('Payment Routes & Authorization Policy', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
-      headers: { 'x-session-token': order.sessionId },
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId: initData.paymentId,
         gatewayOrderId: initData.gatewayOrderId,
@@ -172,12 +172,12 @@ describe('Payment Routes & Authorization Policy', () => {
   });
 
   it('rejects online payment verification with invalid signature', async () => {
-    const { ctx, studio, order } = await setupBaseFixture();
+    const { ctx, studio, order, sessionToken } = await setupBaseFixture();
 
     const initRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/initiate`,
-      headers: { 'x-session-token': order.sessionId },
+      headers: { 'x-session-token': sessionToken },
       payload: { orderId: order.orderId, method: 'razorpay' },
     });
     const initData = JSON.parse(initRes.body);
@@ -185,6 +185,7 @@ describe('Payment Routes & Authorization Policy', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId: initData.paymentId,
         gatewayOrderId: initData.gatewayOrderId,
@@ -199,7 +200,6 @@ describe('Payment Routes & Authorization Policy', () => {
 
   it('operator records counter cash and UPI payments', async () => {
     const { payCounter } = await setupBaseFixture();
-
     const partRes = await payCounter(200, 'counter_cash', 'Part payment');
     expect(partRes.statusCode).toBe(200);
     const partData = JSON.parse(partRes.body);
@@ -241,7 +241,6 @@ describe('Payment Routes & Authorization Policy', () => {
     const { patchStatus, payCounter } = await setupBaseFixture();
     const cancelRes = await patchStatus('cancelled');
     expect(cancelRes.statusCode).toBe(200);
-
     const payRes = await payCounter(500, 'counter_cash');
     expect(payRes.statusCode).toBe(400);
     expect(JSON.parse(payRes.body).code).toBe('ORDER_CANCELLED');

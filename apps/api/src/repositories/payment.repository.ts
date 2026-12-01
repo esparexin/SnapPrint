@@ -1,4 +1,4 @@
-import { Db } from 'mongodb';
+import { Db, Filter } from 'mongodb';
 import {
   PaymentMethod,
   PaymentRecord,
@@ -169,10 +169,18 @@ export async function updatePaymentStatus(
     }
   }
 
+  const filter: Filter<PaymentDocument> =
+    status === 'SUCCEEDED' || status === 'FAILED'
+      ? {
+          studioId,
+          paymentId,
+          status: { $in: ['CREATED', 'PENDING', 'FAILED'] as PaymentStatus[] },
+        }
+      : { studioId, paymentId };
   const result = await db
     .collection<PaymentDocument>(PAYMENTS_COLLECTION)
     .findOneAndUpdate(
-      { studioId, paymentId },
+      filter,
       { $set: updateFields },
       { returnDocument: 'after', projection: { _id: 0 } }
     );
