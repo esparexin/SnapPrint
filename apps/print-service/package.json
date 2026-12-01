@@ -2,7 +2,7 @@
   "name": "@snapprint/print-service",
   "private": true,
   "description": "SnapPrint Native C# (.NET) Windows Print Service & Spooler Daemon",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "build": "tsx build.ts",
