@@ -6,15 +6,18 @@ import { AuthApiError, signOutToHome } from '../../src/auth-client';
 import { OperatorPortal } from '../components/operator-portal';
 import { portalStyles } from '../components/operator-portal-styles';
 import { PortalTopbarActions } from '../components/portal-topbar-actions';
+import { useStudioOrderAcceptance } from '../hooks/use-studio-order-acceptance';
 
 export default function PortalPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [canPair, setCanPair] = useState(false);
   const [isBound, setIsBound] = useState(false);
+  const [studioId, setStudioId] = useState<string | undefined>();
   const [pairSignal, setPairSignal] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [initialMode, setInitialMode] = useState<'email_otp' | 'register'>('email_otp');
+  const orderToggle = useStudioOrderAcceptance(canPair ? studioId : undefined);
 
   useEffect(() => {
     const params =
@@ -58,30 +61,35 @@ export default function PortalPage() {
                 onPairClick={() => setPairSignal((n) => n + 1)}
                 onSignOut={handleSignOut}
                 signingOut={signingOut}
+                isAcceptingOrders={orderToggle.isAcceptingOrders}
+                ordersToggleLoading={orderToggle.toggling}
+                onToggleOrders={orderToggle.toggleAcceptingOrders}
               />
             </div>
           )}
         </div>
       </header>
       <main className="portal-container" style={{ paddingBlock: '1.25rem 2.5rem' }}>
-        {signOutError && (
+        {(signOutError || orderToggle.toggleError) && (
           <div role="alert" style={portalStyles.alert}>
-            {signOutError}
+            {signOutError || orderToggle.toggleError}
           </div>
         )}
         <OperatorPortal
           initialMode={initialMode}
           hideHeaderSignOut
           openPairingSignal={pairSignal}
-          onStudioReadyChange={(ready, bound) => {
+          onStudioReadyChange={(ready, bound, id) => {
             setCanPair(ready);
             setIsBound(Boolean(bound));
+            setStudioId(ready ? id : undefined);
           }}
           onAuthChange={(u) => {
             setIsAuthenticated(Boolean(u));
             if (!u) {
               setCanPair(false);
               setIsBound(false);
+              setStudioId(undefined);
             }
           }}
         />

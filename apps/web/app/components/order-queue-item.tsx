@@ -62,7 +62,7 @@ export function OrderQueueItem({
         </div>
       </td>
 
-      <td style={{ ...orderTableStyles.td, minWidth: '220px' }}>
+      <td style={{ ...orderTableStyles.td, minWidth: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
           {order.items.map((item, idx) => (
             <OrderQueueDocumentRow
@@ -71,7 +71,6 @@ export function OrderQueueItem({
               item={item}
               isUnavailable={unavailableAssetIds?.has(item.assetId)}
               onPreview={onPreviewItem}
-              onDeleteDocument={onDeleteDocument}
             />
           ))}
         </div>
@@ -113,15 +112,18 @@ export function OrderQueueItem({
         </div>
       </td>
 
-      <td style={{ ...orderTableStyles.td, textAlign: 'right' }}>
+      <td style={{ ...orderTableStyles.td, textAlign: 'right', whiteSpace: 'nowrap' }}>
         <OrderQueueActions
           order={order}
           updating={updating}
+          unavailableAssetIds={unavailableAssetIds}
           onStatusChange={onStatusChange}
           onCollectPayment={onCollectPayment}
           onRecordPayment={onRecordPayment}
           onRequestHandover={onRequestHandover}
           onRetryPrint={onRetryPrint}
+          onPreviewItem={onPreviewItem}
+          onDeleteDocument={onDeleteDocument}
         />
       </td>
     </tr>

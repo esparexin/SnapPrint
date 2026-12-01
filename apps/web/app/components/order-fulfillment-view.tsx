@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
-import { useOperatorQueue } from '../hooks/use-operator-queue';
+import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
 import { OrderFulfillmentOverlays } from './order-fulfillment-overlays';
 import { OrderQueueFilterBar } from './order-queue-filter-bar';
+import { OrderQueuePagination } from './order-queue-pagination';
 
 export interface OrderFulfillmentViewProps {
   studioId: string;
@@ -15,7 +16,8 @@ export interface OrderFulfillmentViewProps {
 }
 
 export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFulfillmentViewProps) {
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('submitted');
+  const [page, setPage] = useState(1);
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
   const [handoverOrder, setHandoverOrder] = useState<OrderRecord | null>(null);
   const [previewTarget, setPreviewTarget] = useState<{
@@ -26,6 +28,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
 
   const {
     orders,
+    totalCount,
     loading,
     error,
     successMessage,
@@ -36,7 +39,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     handlePaymentSuccess,
     handleRetryPrint,
     clearFeedback,
-  } = useOperatorQueue(studioId, statusFilter);
+  } = useOperatorQueue(studioId, statusFilter, page);
 
   async function handleConfirmHandover() {
     if (!handoverOrder) return;
@@ -56,15 +59,24 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
   }
 
   return (
-    <div className="portal-section-card" style={{ display: 'flex', flexDirection: 'column' }}>
+    <div
+      className="portal-section-card portal-orders-card"
+      style={{ display: 'flex', flexDirection: 'column' }}
+    >
       <OrderFulfillmentHeader
         studioName={studioName}
-        orderCount={orders.length}
+        orderCount={totalCount}
         loading={loading}
         onRefresh={loadOrders}
         onClose={onClose}
       />
-      <OrderQueueFilterBar statusFilter={statusFilter} onSelectStatus={setStatusFilter} />
+      <OrderQueueFilterBar
+        statusFilter={statusFilter}
+        onSelectStatus={(st) => {
+          setStatusFilter(st);
+          setPage(1);
+        }}
+      />
       <OrderFulfillmentList
         orders={orders}
         loading={loading}
@@ -81,6 +93,13 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         onRetryPrint={handleRetryPrint}
         onDismissError={clearFeedback}
         onDismissSuccess={clearFeedback}
+      />
+      <OrderQueuePagination
+        page={page}
+        pageSize={ORDERS_PAGE_SIZE}
+        totalCount={totalCount}
+        loading={loading}
+        onPageChange={setPage}
       />
       <OrderFulfillmentOverlays
         studioId={studioId}

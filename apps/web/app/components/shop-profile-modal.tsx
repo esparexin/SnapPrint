@@ -28,9 +28,6 @@ export function ShopProfileModal({
   const [tagline, setTagline] = useState('');
   const [contactPhone, setContactPhone] = useState(studio.settings?.contactPhone || '');
   const [address, setAddress] = useState('');
-  const [isAcceptingOrders, setIsAcceptingOrders] = useState(
-    studio.settings?.isAcceptingOrders ?? true
-  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -53,7 +50,6 @@ export function ShopProfileModal({
         tagline: tagline.trim() || undefined,
         contactPhone: contactPhone.trim() || undefined,
         address: address.trim() || undefined,
-        isAcceptingOrders,
       });
       onUpdated(res.studio);
       if (inShell) setSavedNotice(true);
@@ -115,8 +111,6 @@ export function ShopProfileModal({
 
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <ShopProfileFields
-          isAcceptingOrders={isAcceptingOrders}
-          setIsAcceptingOrders={setIsAcceptingOrders}
           tagline={tagline}
           setTagline={setTagline}
           contactPhone={contactPhone}

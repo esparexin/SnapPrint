@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { OrderRecord, OrderStatus } from '@snapprint/contracts';
+import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
 import { isOrderEligibleForPayment } from '@snapprint/domain';
 import { OrderCancelModal } from './order-cancel-modal';
+import { OrderDocumentPurgeModal } from './order-document-purge-modal';
 import { CheckIcon } from './order-queue-icons';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
 import { getOrderQueueBtnStyle, orderQueueActionBtn } from './order-queue-styles';
@@ -11,25 +12,44 @@ import { getOrderQueueBtnStyle, orderQueueActionBtn } from './order-queue-styles
 interface OrderQueueActionsProps {
   order: OrderRecord;
   updating: boolean;
+  unavailableAssetIds?: Set<string>;
   onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
   onRequestHandover?: (order: OrderRecord) => void;
   onRetryPrint?: (order: OrderRecord) => void;
+  onPreviewItem?: (order: OrderRecord, item: QuoteItemBreakdown) => void;
+  onDeleteDocument?: (orderId: string, assetId: string) => Promise<void>;
 }
 
 export function OrderQueueActions({
   order,
   updating,
+  unavailableAssetIds,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
   onRequestHandover,
   onRetryPrint,
+  onPreviewItem,
+  onDeleteDocument,
 }: OrderQueueActionsProps) {
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [purgeTarget, setPurgeTarget] = useState<QuoteItemBreakdown | null>(null);
+  const [purging, setPurging] = useState(false);
   const handlePayment = onCollectPayment || onRecordPayment;
   const canCollect = isOrderEligibleForPayment(order) && Boolean(handlePayment);
+
+  const handleConfirmPurge = async () => {
+    if (!purgeTarget || !onDeleteDocument) return;
+    setPurging(true);
+    try {
+      await onDeleteDocument(order.orderId, purgeTarget.assetId);
+      setPurgeTarget(null);
+    } finally {
+      setPurging(false);
+    }
+  };
 
   return (
     <div
@@ -84,8 +104,12 @@ export function OrderQueueActions({
       <OrderQueueMoreMenu
         order={order}
         updating={updating}
+        unavailableAssetIds={unavailableAssetIds}
         onStatusChange={onStatusChange}
         onRetryPrint={onRetryPrint}
+        onPreviewItem={onPreviewItem}
+        canPurgeDocument={Boolean(onDeleteDocument)}
+        onRequestPurge={setPurgeTarget}
         onOpenCancelModal={() => setShowCancelModal(true)}
       />
 
@@ -97,6 +121,15 @@ export function OrderQueueActions({
             onStatusChange(order.orderId, 'cancelled');
           }}
           onClose={() => setShowCancelModal(false)}
+        />
+      )}
+
+      {purgeTarget && (
+        <OrderDocumentPurgeModal
+          filename={purgeTarget.filename}
+          purging={purging}
+          onConfirm={handleConfirmPurge}
+          onClose={() => !purging && setPurgeTarget(null)}
         />
       )}
     </div>

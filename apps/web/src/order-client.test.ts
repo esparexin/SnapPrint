@@ -163,9 +163,9 @@ describe('Order & Quotation Client', () => {
       json: async () => ({ orders: [], totalCount: 0 }),
     });
 
-    await fetchOperatorOrderQueue('std_1', 'processing');
+    await fetchOperatorOrderQueue('std_1', 'processing', { limit: 20, skip: 20 });
     expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/studios/std_1/orders?status=processing'),
+      expect.stringContaining('/studios/std_1/orders?status=processing&limit=20&skip=20'),
       expect.anything()
     );
   });

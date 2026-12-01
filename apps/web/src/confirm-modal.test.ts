@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ConfirmModal } from '../app/components/confirm-modal';
 import { OrderQueueActions } from '../app/components/order-queue-actions';
-import { OrderQueueDocumentRow } from '../app/components/order-queue-document-row';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -147,22 +146,7 @@ describe('ConfirmModal Component', () => {
     expect(html).toContain('More options');
   });
 
-  it('renders purge action button in OrderQueueDocumentRow for completed order', () => {
-    const completedOrder: OrderRecord = {
-      orderId: 'ord_1',
-      orderNumber: 'DSP-101',
-      studioId: 'std_1',
-      sessionId: 'sess_1',
-      idempotencyKey: 'idem_1',
-      totalSheets: 1,
-      totalAmountMinor: 100,
-      currency: 'INR',
-      status: 'completed',
-      events: [],
-      items: [],
-      createdAt: '2026-11-27T00:00:00.000Z',
-      updatedAt: '2026-11-27T00:00:00.000Z',
-    };
+  it('renders purge action item in OrderQueueActions for completed order', () => {
     const item: QuoteItemBreakdown = {
       assetId: 'asset_1',
       filename: 'sample.pdf',
@@ -180,11 +164,27 @@ describe('ConfirmModal Component', () => {
       subtotalMinor: 50,
       isDeleted: false,
     };
+    const completedOrder: OrderRecord = {
+      orderId: 'ord_1',
+      orderNumber: 'DSP-101',
+      studioId: 'std_1',
+      sessionId: 'sess_1',
+      idempotencyKey: 'idem_1',
+      totalSheets: 1,
+      totalAmountMinor: 100,
+      currency: 'INR',
+      status: 'completed',
+      events: [],
+      items: [item],
+      createdAt: '2026-11-27T00:00:00.000Z',
+      updatedAt: '2026-11-27T00:00:00.000Z',
+    };
     const html = renderToStaticMarkup(
-      React.createElement(OrderQueueDocumentRow, {
+      React.createElement(OrderQueueActions, {
         order: completedOrder,
-        item,
-        onPreview: vi.fn(),
+        updating: false,
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
         onDeleteDocument: vi.fn(),
       })
     );

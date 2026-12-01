@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { ShopProfileFields } from '../app/components/shop-profile-fields';
+import { ShopRazorpayForm } from '../app/components/shop-razorpay-form';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -10,8 +11,6 @@ describe('ShopProfileFields Accessibility & Labels', () => {
   it('binds labels to inputs via matching htmlFor and id attributes', () => {
     const html = renderToStaticMarkup(
       React.createElement(ShopProfileFields, {
-        isAcceptingOrders: true,
-        setIsAcceptingOrders: vi.fn(),
         tagline: 'Fast Prints',
         setTagline: vi.fn(),
         contactPhone: '9876543210',
@@ -31,11 +30,9 @@ describe('ShopProfileFields Accessibility & Labels', () => {
     expect(html).toContain('id="shop-address-input"');
   });
 
-  it('renders clean operational status without casual emojis', () => {
+  it('omits Accepting Customer Orders status card and Pause Orders button', () => {
     const html = renderToStaticMarkup(
       React.createElement(ShopProfileFields, {
-        isAcceptingOrders: false,
-        setIsAcceptingOrders: vi.fn(),
         tagline: '',
         setTagline: vi.fn(),
         contactPhone: '',
@@ -45,8 +42,24 @@ describe('ShopProfileFields Accessibility & Labels', () => {
       })
     );
 
-    expect(html).toContain('Paused: Orders Closed');
-    expect(html).toContain('Resume Orders');
-    expect(html).not.toContain('⏸');
+    expect(html).not.toContain('Accepting Customer Orders');
+    expect(html).not.toContain('Shop is active for uploads');
+    expect(html).not.toContain('Pause Orders');
+    expect(html).not.toContain('Resume Orders');
+  });
+
+  it('renders "Cash Only Accepted" badge when Razorpay is not confirmed', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ShopRazorpayForm, {
+        studioId: 'std_1',
+        isConfirmed: false,
+        keyId: '',
+        onKeyIdChange: vi.fn(),
+        onVerificationSuccess: vi.fn(),
+        onError: vi.fn(),
+      })
+    );
+    expect(html).toContain('Cash Only Accepted');
+    expect(html).not.toContain('Unconfirmed (Cash-Only Mode)');
   });
 });

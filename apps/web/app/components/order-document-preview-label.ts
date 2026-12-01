@@ -27,11 +27,7 @@ export function resolveDocumentPreviewStatus(
       iconType: 'lock' as const,
     };
   }
-  return {
-    title: `Preview ${filename}`,
-    label: 'Preview',
-    iconType: 'eye' as const,
-  };
+  return { title: `Preview ${filename}`, label: 'Preview', iconType: 'eye' as const };
 }
 
 export const rowStyle: React.CSSProperties = {
@@ -45,43 +41,12 @@ export const rowStyle: React.CSSProperties = {
 };
 
 export const nameWrapStyle: React.CSSProperties = {
-  maxWidth: 'min(240px, 40vw)',
+  maxWidth: 'min(360px, 100%)',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   display: 'inline-block',
   verticalAlign: 'bottom',
-};
-
-export const getPreviewStyle = (avail: boolean): React.CSSProperties => ({
-  minHeight: '26px',
-  padding: '2px 8px',
-  backgroundColor: !avail ? '#f1f5f9' : '#f0f9ff',
-  border: `1px solid ${!avail ? '#cbd5e1' : '#bae6fd'}`,
-  borderRadius: '4px',
-  fontSize: '11px',
-  color: !avail ? '#94a3b8' : '#0284c7',
-  fontWeight: 600,
-  cursor: !avail ? 'not-allowed' : 'pointer',
-  opacity: !avail ? 0.65 : 1,
-  display: 'inline-flex',
-  alignItems: 'center',
-  whiteSpace: 'nowrap',
-});
-
-export const purgeBtnStyle: React.CSSProperties = {
-  minHeight: '26px',
-  padding: '2px 8px',
-  backgroundColor: '#fee2e2',
-  border: '1px solid #fecaca',
-  borderRadius: '4px',
-  fontSize: '11px',
-  color: '#991b1b',
-  fontWeight: 600,
-  cursor: 'pointer',
-  display: 'inline-flex',
-  alignItems: 'center',
-  whiteSpace: 'nowrap',
 };
 
 export const deletedBadgeStyle: React.CSSProperties = {
@@ -91,4 +56,40 @@ export const deletedBadgeStyle: React.CSSProperties = {
   borderRadius: '4px',
   fontSize: '10px',
   fontWeight: 700,
+};
+
+export const getPreviewMenuItemStyle = (avail: boolean): React.CSSProperties => ({
+  width: '100%',
+  minHeight: '34px',
+  padding: '0 10px',
+  backgroundColor: 'transparent',
+  border: 'none',
+  borderRadius: '4px',
+  fontSize: '12px',
+  color: !avail ? '#94a3b8' : '#0369a1',
+  fontWeight: 500,
+  cursor: !avail ? 'not-allowed' : 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  textAlign: 'left',
+  whiteSpace: 'nowrap',
+});
+
+export const purgeMenuItemStyle: React.CSSProperties = {
+  width: '100%',
+  minHeight: '34px',
+  padding: '0 10px',
+  backgroundColor: 'transparent',
+  border: 'none',
+  borderRadius: '4px',
+  fontSize: '12px',
+  color: '#991b1b',
+  fontWeight: 500,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  gap: '8px',
+  textAlign: 'left',
+  whiteSpace: 'nowrap',
 };

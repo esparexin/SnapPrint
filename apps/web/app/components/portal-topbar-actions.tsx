@@ -10,6 +10,9 @@ interface PortalTopbarActionsProps {
   onSignOut: () => void;
   signingOut: boolean;
   hideSignOut?: boolean;
+  isAcceptingOrders?: boolean;
+  ordersToggleLoading?: boolean;
+  onToggleOrders?: () => void;
 }
 
 export function PortalTopbarActions({
@@ -19,6 +22,9 @@ export function PortalTopbarActions({
   onSignOut,
   signingOut,
   hideSignOut = false,
+  isAcceptingOrders = true,
+  ordersToggleLoading = false,
+  onToggleOrders,
 }: PortalTopbarActionsProps) {
   return (
     <>
@@ -32,6 +38,22 @@ export function PortalTopbarActions({
         <span aria-hidden="true">📥</span>
         <span>Download</span>
       </a>
+      {canPair && onToggleOrders && (
+        <button
+          type="button"
+          onClick={onToggleOrders}
+          disabled={ordersToggleLoading}
+          className={isAcceptingOrders ? 'portal-pause-btn' : 'portal-resume-btn'}
+        >
+          {ordersToggleLoading
+            ? isAcceptingOrders
+              ? 'Pausing...'
+              : 'Resuming...'
+            : isAcceptingOrders
+              ? 'Pause Orders'
+              : 'Resume Orders'}
+        </button>
+      )}
       {canPair && onPairClick && (
         <button type="button" onClick={onPairClick} className="portal-pair-btn">
           {isBound ? 'PC Agent Status' : '+ Pair PC Agent'}

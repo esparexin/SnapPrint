@@ -4,6 +4,7 @@ import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/s
 import { describe, expect, it, vi } from 'vitest';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { OrderFulfillmentList } from '../app/components/order-fulfillment-list.js';
+import { OrderQueueActions } from '../app/components/order-queue-actions.js';
 import { OrderQueueDocumentRow } from '../app/components/order-queue-document-row.js';
 import { mapPreviewError } from '../app/hooks/use-order-document-preview.js';
 import { OrderApiError } from './order-client.js';
@@ -46,8 +47,25 @@ const dummyOrder: OrderRecord = {
 const sampleItem: QuoteItemBreakdown = dummyOrder.items[0];
 
 describe('Order Document Preview 404 & Unavailable Handling', () => {
-  it('renders disabled preview button with "No Preview" when document is unavailable (e.g. 404)', () => {
-    const html = renderToStaticMarkup(
+  it('renders disabled preview item with "No Preview" in Actions menu and disables row click when unavailable', () => {
+    const actionsHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: dummyOrder,
+        updating: false,
+        unavailableAssetIds: new Set(['asset_missing_1']),
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
+      })
+    );
+
+    expect(actionsHtml).toContain('disabled=""');
+    expect(actionsHtml).toContain('not-allowed');
+    expect(actionsHtml).toContain('No Preview');
+    expect(actionsHtml).toContain(
+      'title="Document preview is unavailable (file not found in storage)"'
+    );
+
+    const rowHtml = renderToStaticMarkup(
       React.createElement(OrderQueueDocumentRow, {
         order: dummyOrder,
         item: sampleItem,
@@ -55,15 +73,25 @@ describe('Order Document Preview 404 & Unavailable Handling', () => {
         onPreview: vi.fn(),
       })
     );
-
-    expect(html).toContain('disabled=""');
-    expect(html).toContain('not-allowed');
-    expect(html).toContain('No Preview');
-    expect(html).toContain('title="Document preview is unavailable (file not found in storage)"');
+    expect(rowHtml).toContain('cursor:default');
+    expect(rowHtml).not.toContain('title="Preview document_expired.pdf"');
   });
 
-  it('renders normal active preview button when document is available', () => {
-    const html = renderToStaticMarkup(
+  it('renders active preview item in Actions menu and clickable filename when document is available', () => {
+    const actionsHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: dummyOrder,
+        updating: false,
+        unavailableAssetIds: new Set<string>(),
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
+      })
+    );
+    expect(actionsHtml).not.toContain('disabled=""');
+    expect(actionsHtml).toContain('Preview');
+    expect(actionsHtml).toContain('title="Preview document_expired.pdf"');
+
+    const rowHtml = renderToStaticMarkup(
       React.createElement(OrderQueueDocumentRow, {
         order: dummyOrder,
         item: sampleItem,
@@ -71,10 +99,8 @@ describe('Order Document Preview 404 & Unavailable Handling', () => {
         onPreview: vi.fn(),
       })
     );
-
-    expect(html).not.toContain('disabled=""');
-    expect(html).toContain('Preview');
-    expect(html).toContain('title="Preview document_expired.pdf"');
+    expect(rowHtml).toContain('cursor:pointer');
+    expect(rowHtml).toContain('title="Preview document_expired.pdf"');
   });
 
   it('propagates unavailableAssetIds from OrderFulfillmentList down to document rows', () => {

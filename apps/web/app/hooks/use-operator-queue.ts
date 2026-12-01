@@ -9,8 +9,11 @@ import {
 } from '../../src/order-client';
 import { useAutoDismiss } from './use-auto-dismiss';
 
-export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | 'all') {
+export const ORDERS_PAGE_SIZE = 20;
+
+export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | 'all', page = 1) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -23,11 +26,14 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
     setError(null);
     setSuccessMessage(null);
     try {
-      const res = await fetchOperatorOrderQueue(
-        studioId,
-        statusFilter === 'all' ? undefined : statusFilter
-      );
+      const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
+      const filter = statusFilter === 'all' ? undefined : statusFilter;
+      const res = await fetchOperatorOrderQueue(studioId, filter, {
+        limit: ORDERS_PAGE_SIZE,
+        skip,
+      });
       setOrders(res.orders);
+      setTotalCount(res.totalCount);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load order queue');
     } finally {
@@ -37,7 +43,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
 
   useEffect(() => {
     loadOrders();
-  }, [studioId, statusFilter]);
+  }, [studioId, statusFilter, page]);
 
   async function handleStatusChange(
     orderId: string,
@@ -56,28 +62,25 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
         confirmedHandover
       );
       setOrders((prev) => prev.map((o) => (o.orderId === orderId ? updated : o)));
-      if (newStatus === 'processing') {
-        setSuccessMessage(
-          `Order #${updated.orderNumber} printing started & dispatched to printer spooler.`
-        );
-      } else if (newStatus === 'ready') {
-        setSuccessMessage(`Order #${updated.orderNumber} marked ready for pickup.`);
-      } else if (newStatus === 'completed') {
-        setSuccessMessage(`Order #${updated.orderNumber} handover completed.`);
-      } else if (newStatus === 'cancelled') {
-        setSuccessMessage(`Order #${updated.orderNumber} cancelled.`);
-      }
+      const msgs: Partial<Record<OrderStatus, string>> = {
+        processing: `Order #${updated.orderNumber} printing started & dispatched to printer spooler.`,
+        ready: `Order #${updated.orderNumber} marked ready for pickup.`,
+        completed: `Order #${updated.orderNumber} handover completed.`,
+        cancelled: `Order #${updated.orderNumber} cancelled.`,
+      };
+      if (msgs[newStatus]) setSuccessMessage(msgs[newStatus]);
       return true;
     } catch (err) {
-      const isPaymentRequired =
+      const isPayReq =
         (err instanceof OrderApiError && err.code === 'PAYMENT_REQUIRED_BEFORE_PRINT') ||
         (err instanceof Error && err.message.includes('PAYMENT_REQUIRED_BEFORE_PRINT'));
-      const msg = isPaymentRequired
-        ? '⚠️ Payment Required: Collect payment before printing this order.'
-        : err instanceof Error
-          ? err.message
-          : 'Failed to update status';
-      setError(msg);
+      setError(
+        isPayReq
+          ? 'Payment Required: Collect payment before printing this order.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to update status'
+      );
       return false;
     } finally {
       setUpdatingId(null);
@@ -131,6 +134,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
 
   return {
     orders,
+    totalCount,
     loading,
     error,
     successMessage,
@@ -140,9 +144,6 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
     handleDeleteDocument,
     handlePaymentSuccess,
     handleRetryPrint,
-    clearFeedback: () => {
-      setError(null);
-      setSuccessMessage(null);
-    },
+    clearFeedback: () => (setError(null), setSuccessMessage(null)),
   };
 }

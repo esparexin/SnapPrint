@@ -112,10 +112,15 @@ export async function fetchOrderDetails(
 
 export async function fetchOperatorOrderQueue(
   studioId: string,
-  status?: OrderStatus
+  status?: OrderStatus,
+  options?: { limit?: number; skip?: number }
 ): Promise<OrderListResponse> {
-  const query = status ? `?status=${encodeURIComponent(status)}` : '';
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders${query}`;
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (options?.limit !== undefined) params.set('limit', String(options.limit));
+  if (options?.skip !== undefined) params.set('skip', String(options.skip));
+  const query = params.toString();
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders${query ? `?${query}` : ''}`;
   const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',

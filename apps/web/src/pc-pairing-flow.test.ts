@@ -40,6 +40,36 @@ describe('PC Agent Pairing Flow & Single Binding Governance', () => {
       expect(html).toContain('PC Agent Status');
       expect(html).not.toContain('+ Pair PC Agent');
     });
+
+    it('renders Pause Orders and Resume Orders beside Download when onToggleOrders is provided', () => {
+      const pauseHtml = renderToStaticMarkup(
+        PortalTopbarActions({
+          canPair: true,
+          isBound: true,
+          onPairClick: vi.fn(),
+          onSignOut: vi.fn(),
+          signingOut: false,
+          isAcceptingOrders: true,
+          onToggleOrders: vi.fn(),
+        })
+      );
+      expect(pauseHtml).toContain('Download');
+      expect(pauseHtml).toContain('Pause Orders');
+      expect(pauseHtml.indexOf('Download')).toBeLessThan(pauseHtml.indexOf('Pause Orders'));
+
+      const resumeHtml = renderToStaticMarkup(
+        PortalTopbarActions({
+          canPair: true,
+          isBound: true,
+          onPairClick: vi.fn(),
+          onSignOut: vi.fn(),
+          signingOut: false,
+          isAcceptingOrders: false,
+          onToggleOrders: vi.fn(),
+        })
+      );
+      expect(resumeHtml).toContain('Resume Orders');
+    });
   });
 
   describe('WorkstationFleetSection', () => {
