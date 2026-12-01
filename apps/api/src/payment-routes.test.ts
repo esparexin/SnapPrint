@@ -149,7 +149,7 @@ describe('Payment Routes & Authorization Policy', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
-      headers: { 'x-session-token': order.sessionId },
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId: initData.paymentId,
         gatewayOrderId: initData.gatewayOrderId,
@@ -174,10 +174,18 @@ describe('Payment Routes & Authorization Policy', () => {
   it('rejects online payment verification with invalid signature', async () => {
     const { ctx, studio, order } = await setupBaseFixture();
 
+    const sessionToken = signSessionToken(
+      {
+        sessionId: order.sessionId,
+        studioId: studio.id,
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      },
+      'test-session-secret-at-least-32-chars-long!'
+    );
     const initRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/initiate`,
-      headers: { 'x-session-token': order.sessionId },
+      headers: { 'x-session-token': sessionToken },
       payload: { orderId: order.orderId, method: 'razorpay' },
     });
     const initData = JSON.parse(initRes.body);
@@ -185,6 +193,7 @@ describe('Payment Routes & Authorization Policy', () => {
     const verifyRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/verify`,
+      headers: { 'x-session-token': sessionToken },
       payload: {
         paymentId: initData.paymentId,
         gatewayOrderId: initData.gatewayOrderId,
