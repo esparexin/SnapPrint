@@ -28,8 +28,8 @@ import {
   updateOrderPaymentSummary,
 } from './repositories/order.repository.js';
 import { validatePaymentVerification } from './payment-verification-guards.js';
+import { getPaymentStudioAndGateway } from './payment-studio-gateway.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
-import { findStudioDocumentBySlug } from './repositories/studio.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 
 export interface PaymentRouteOptions {
@@ -53,31 +53,13 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const gateway = opts?.gateway ?? createPaymentGatewayService(config);
 
-  const getStudioAndGw = async (db: Db, slug: string) => {
-    const doc = await findStudioDocumentBySlug(db, slug);
-    if (!doc) return null;
-    const studio = {
-      id: doc.id,
-      slug: doc.slug,
-      name: doc.name,
-      status: doc.status,
-      settings: doc.settings,
-    };
-    const gw = resolveEffectiveGateway(
-      opts?.gateway ?? gateway,
-      doc.payment?.razorpayKeyId,
-      doc.razorpayKeySecret,
-      config.razorpayWebhookSecret
-    );
-    return { doc, studio, gw };
-  };
 
   // Customer: Initiate Online Payment
   app.post<{ Params: { slug: string; orderId: string } }>(
     '/public/studios/:slug/orders/:orderId/pay/initiate',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getStudioAndGw(db, request.params.slug);
+      const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, opts?.gateway);
       if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
       const { studio, gw } = ctx;
 
@@ -164,7 +146,7 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/pay/verify',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getStudioAndGw(db, request.params.slug);
+      const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, opts?.gateway);
       if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
       const { studio, gw } = ctx;
 
@@ -224,7 +206,7 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
     '/public/studios/:slug/orders/:orderId/payments',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const ctx = await getStudioAndGw(db, request.params.slug);
+      const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, opts?.gateway);
       if (!ctx) return sendErr(reply, 404, 'STUDIO_NOT_FOUND', 'Studio not found.');
       const { doc } = ctx;
 
