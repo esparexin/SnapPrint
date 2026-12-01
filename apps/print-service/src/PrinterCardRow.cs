@@ -46,7 +46,9 @@ namespace SnapPrint.Service
 
         public PrinterCardRow()
         {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            TabStop = true;
+            AccessibleRole = AccessibleRole.Grouping;
             btnAction = new ModernButton { Width = 92, Height = 28, Font = new Font("Segoe UI", 8.25F, FontStyle.Bold) };
             btnAction.Click += (s, e) =>
             {
@@ -56,7 +58,7 @@ namespace SnapPrint.Service
                 }
             };
             Controls.Add(btnAction);
-            Height = 62;
+            Height = 72;
             Margin = new Padding(0, 0, 0, 6);
             Cursor = Cursors.Hand;
         }
@@ -72,7 +74,10 @@ namespace SnapPrint.Service
         private void SyncButton()
         {
             if (model == null) return;
+            AccessibleName = model.Title;
+            AccessibleDescription = string.Join(". ", model.StatusText, model.ConnText, model.Subtitle);
             btnAction.Text = model.ActionText ?? string.Empty;
+            btnAction.AccessibleName = btnAction.Text + " " + model.Title;
             btnAction.Enabled = model.ActionEnabled;
             if (model.IsPrimaryAction)
             {
@@ -100,6 +105,26 @@ namespace SnapPrint.Service
             base.OnClick(e);
         }
 
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            Invalidate();
+        }
+
+        protected override void OnLostFocus(EventArgs e)
+        {
+            base.OnLostFocus(e);
+            Invalidate();
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode != Keys.Enter && e.KeyCode != Keys.Space) return;
+            e.SuppressKeyPress = true;
+            OnClick(EventArgs.Empty);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             if (model == null) return;
@@ -114,28 +139,31 @@ namespace SnapPrint.Service
 
             int rightLimit = btnAction.Left - 10;
             int x = 12;
-            int y1 = 10;
+            int textWidth = Math.Max(1, rightLimit - x);
+            const TextFormatFlags flags = TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
             using (var titleFont = new Font("Segoe UI", 9.25F, FontStyle.Bold))
             using (var pillFont = new Font("Segoe UI", 7.5F, FontStyle.Bold))
             using (var subFont = new Font("Segoe UI", 8F, FontStyle.Regular))
             {
-                Size titleSize = TextRenderer.MeasureText(g, model.Title ?? "", titleFont, new Size(260, 22), TextFormatFlags.NoPadding);
-                int titleW = Math.Min(titleSize.Width, Math.Max(90, rightLimit - x - 145));
-                TextRenderer.DrawText(g, model.Title ?? "", titleFont, new Rectangle(x, y1, titleW, 20), BrandTheme.TextPrimary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-
-                int px = x + titleW + 8;
-                if (!string.IsNullOrEmpty(model.StatusText) && px + 70 < rightLimit)
+                TextRenderer.DrawText(g, model.Title ?? "", titleFont, new Rectangle(x, 7, textWidth, 19), BrandTheme.TextPrimary, flags);
+                int pillX = x;
+                if (!string.IsNullOrEmpty(model.StatusText))
                 {
-                    px += BrandTheme.DrawPill(g, model.StatusText, px, y1 + 1, pillFont, model.StatusBg, model.StatusFg) + 6;
+                    pillX += BrandTheme.DrawPill(g, model.StatusText, pillX, 28, pillFont, model.StatusBg, model.StatusFg) + 6;
                 }
-                if (!string.IsNullOrEmpty(model.ConnText) && px + 60 < rightLimit)
+                if (!string.IsNullOrEmpty(model.ConnText))
                 {
-                    BrandTheme.DrawPill(g, model.ConnText, px, y1 + 1, pillFont, BrandTheme.NeutralBg, BrandTheme.NeutralFg);
+                    int connectionWidth = TextRenderer.MeasureText(g, model.ConnText, pillFont).Width + 14;
+                    if (pillX + connectionWidth <= rightLimit)
+                        BrandTheme.DrawPill(g, model.ConnText, pillX, 28, pillFont, BrandTheme.NeutralBg, BrandTheme.NeutralFg);
                 }
 
-                TextRenderer.DrawText(g, model.Subtitle ?? "", subFont, new Rectangle(x, 34, Math.Max(60, rightLimit - x), 18), BrandTheme.TextSecondary, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, model.Subtitle ?? "", subFont, new Rectangle(x, 47, textWidth, 18), BrandTheme.TextSecondary, flags);
             }
+            if (Focused && ShowFocusCues)
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(rect, -4, -4));
         }
     }
 }
