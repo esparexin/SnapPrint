@@ -27,6 +27,7 @@ import {
   findOrderBySessionAndId,
   updateOrderPaymentSummary,
 } from './repositories/order.repository.js';
+import { validatePaymentVerification } from './payment-verification-guards.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import { findStudioDocumentBySlug } from './repositories/studio.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
@@ -173,25 +174,26 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
       const { paymentId, gatewayOrderId, gatewayPaymentId, gatewaySignature } = bodyResult.data;
       const tokenHeader = request.headers['x-session-token'] as string | undefined;
       const sessionId = resolveSessionIdFromHeader(tokenHeader, config.sessionSecret, studio.id);
-      if (!sessionId) return sendErr(reply, 401, 'INVALID_SESSION_TOKEN', 'Valid customer session required.');
-      const payment = await findPaymentById(db, studio.id, paymentId);
-      if (!payment || payment.orderId !== request.params.orderId || payment.sessionId !== sessionId) {
-        return sendErr(reply, 404, 'PAYMENT_NOT_FOUND', 'Payment not found.');
+      if (!sessionId) {
+        return sendErr(reply, 401, 'INVALID_SESSION_TOKEN', 'Valid customer session required.');
       }
-
+      const payment = await findPaymentById(db, studio.id, paymentId);
+      const guard = validatePaymentVerification(
+        payment,
+        request.params.orderId,
+        sessionId,
+        gatewayOrderId
+      );
+      if (guard) return sendErr(reply, guard.status, guard.code, guard.message);
+      if (!payment) return sendErr(reply, 404, 'PAYMENT_NOT_FOUND', 'Payment not found.');
       const order = await findOrderById(db, studio.id, payment.orderId);
       if (!order) return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order not found.');
-
-      if (!payment.gatewayOrderId || gatewayOrderId !== payment.gatewayOrderId) {
-        return sendErr(reply, 400, 'GATEWAY_ORDER_MISMATCH', 'Payment does not match gateway order.');
-      }
-      if (payment.status === 'SUCCEEDED') {
-        return reply.status(200).send(PaymentRecordSchema.parse(payment));
-      }
-      if (payment.status !== 'CREATED' && payment.status !== 'PENDING' && payment.status !== 'FAILED') {
-        return sendErr(reply, 409, 'PAYMENT_STATE_CONFLICT', 'Payment cannot be verified in its current state.');
-      }
-      const isValid = gw.verifyPaymentSignature(payment.gatewayOrderId, gatewayPaymentId, gatewaySignature);
+      if (payment.status === 'SUCCEEDED') return reply.status(200).send(payment);
+      const isValid = gw.verifyPaymentSignature(
+        payment.gatewayOrderId!,
+        gatewayPaymentId,
+        gatewaySignature
+      );
       if (!isValid) {
         await updatePaymentStatus(db, studio.id, paymentId, 'FAILED', {
           gatewayPaymentId,
