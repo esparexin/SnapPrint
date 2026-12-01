@@ -14,12 +14,13 @@ interface OperatorStudioHubProps {
 
 export const SHOP_MENU_TABS: { id: OperatorView; label: string }[] = [
   { id: 'orders', label: 'Orders' },
-  { id: 'printer_setup', label: 'Printer & Page Setup' },
+  { id: 'printer_setup', label: 'Printers' },
   { id: 'qr', label: 'QR Stand' },
   { id: 'payment', label: 'Payments' },
   { id: 'profile', label: 'Settings' },
   { id: 'subscription', label: 'Subscription' },
   { id: 'staff', label: 'Staff' },
+  { id: 'user_profile', label: 'Profile' },
   { id: 'setup', label: 'Setup Guide' },
 ];
 

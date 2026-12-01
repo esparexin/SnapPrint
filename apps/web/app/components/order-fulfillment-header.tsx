@@ -34,7 +34,7 @@ export function OrderFulfillmentHeader({
           id="order-fulfillment-title"
           style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}
         >
-          Xerox & Print Fulfillment Queue
+          Orders
         </h2>
         <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '2px' }}>
           {studioName} · {orderCount} Active Orders

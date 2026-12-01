@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
-import { AuthApiError, fetchCurrentUser, signOutToHome } from '../../src/auth-client';
+import { fetchCurrentUser } from '../../src/auth-client';
 import { isActivePlatformAdmin, resolveStudioAuthorization } from '../../src/studio-authorization';
+import { useOperatorSession } from '../hooks/use-operator-session';
 import { usePcAgentStatus } from '../hooks/use-pc-agent-status';
 import { OperatorPortalHeader, OperatorView } from './operator-portal-header';
 import { portalStyles } from './operator-portal-styles';
@@ -16,7 +17,7 @@ import { useStudioNames } from './use-studio-names';
 export interface OperatorPortalProps {
   initialMode?: 'email_otp' | 'register';
   onAuthChange?: (auth: AuthResponse | null) => void;
-  onStudioReadyChange?: (ready: boolean, isBound?: boolean) => void;
+  onStudioReadyChange?: (ready: boolean, isBound?: boolean, studioId?: string) => void;
   openPairingSignal?: number;
   onClosePortal?: () => void;
   hideHeaderSignOut?: boolean;
@@ -30,11 +31,9 @@ export function OperatorPortal({
   onClosePortal,
   hideHeaderSignOut = false,
 }: OperatorPortalProps = {}) {
-  const [auth, setAuth] = useState<AuthResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [logoutLoading, setLogoutLoading] = useState(false);
+  const { auth, setAuth, loading, logoutLoading, errorBanner, handleAuthSuccess, handleLogout } =
+    useOperatorSession(onAuthChange);
   const [selectedStudioId, setSelectedStudioId] = useState<string | null>(null);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<OperatorView>('orders');
   const [showPairingModal, setShowPairingModal] = useState(false);
   const [printerSetupTab, setPrinterSetupTab] = useState<'printers' | 'workstations' | 'sizes'>(
@@ -51,37 +50,6 @@ export function OperatorPortal({
   );
   const isPcBound = usePcAgentStatus(activeStudioId);
 
-  const handleAuthSuccess = (user: AuthResponse) => {
-    if (isActivePlatformAdmin(user) && typeof window !== 'undefined') {
-      setLoading(true);
-      window.location.replace('/admin');
-      return;
-    }
-    setAuth(user);
-    setErrorBanner(null);
-    onAuthChange?.(user);
-  };
-
-  useEffect(() => {
-    let mounted = true;
-    fetchCurrentUser()
-      .then((user) => {
-        if (mounted && user) {
-          handleAuthSuccess(user);
-          onAuthChange?.(user);
-        }
-      })
-      .catch(
-        (err) =>
-          mounted &&
-          setErrorBanner(err instanceof AuthApiError ? err.message : 'Session verification failed.')
-      )
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
   const handleOpenPairingOrDetails = () => {
     if (isPcBound) {
       setActiveView('printer_setup');
@@ -96,19 +64,12 @@ export function OperatorPortal({
   }, [openPairingSignal]);
 
   useEffect(() => {
-    onStudioReadyChange?.(showStudioWorkspace, isPcBound);
-  }, [showStudioWorkspace, isPcBound, onStudioReadyChange]);
-
-  const handleLogout = async () => {
-    if (logoutLoading) return;
-    setLogoutLoading(true);
-    setErrorBanner(null);
-    signOutToHome()
-      .catch((err) =>
-        setErrorBanner(err instanceof AuthApiError ? err.message : 'Logout encountered an error.')
-      )
-      .finally(() => setLogoutLoading(false));
-  };
+    onStudioReadyChange?.(
+      showStudioWorkspace,
+      isPcBound,
+      showStudioWorkspace ? activeStudioId : undefined
+    );
+  }, [showStudioWorkspace, isPcBound, activeStudioId, onStudioReadyChange]);
 
   if (loading) {
     return (
@@ -133,8 +94,6 @@ export function OperatorPortal({
   return (
     <div style={portalStyles.wrapper}>
       <OperatorPortalHeader
-        userName={auth.user.name}
-        userEmail={auth.user.email}
         isPlatformAdmin={isActivePlatformAdmin(auth)}
         logoutLoading={logoutLoading}
         onLogout={handleLogout}
@@ -169,12 +128,14 @@ export function OperatorPortal({
         <PortalModals
           studioId={activeStudioId}
           studioName={activeStudioName || (activeStudioId ? `Studio ${activeStudioId}` : undefined)}
+          user={auth.user}
           activeView={activeView}
           inShell={showStudioWorkspace}
           showPairingModal={showPairingModal}
           initialPrinterTab={printerSetupTab}
           onClosePairing={() => setShowPairingModal(false)}
           onBackToHub={() => setActiveView('orders')}
+          onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
           onSetupComplete={async (saved) => {
             setActiveView('orders');
             const fresh = await fetchCurrentUser().catch(() => null);

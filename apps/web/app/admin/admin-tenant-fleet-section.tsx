@@ -2,27 +2,58 @@
 
 import React from 'react';
 import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
+import { resolveFormatLabel } from '@snapprint/domain';
 import { AdminTenantDeviceList } from './admin-tenant-device-list';
 
 interface AdminTenantFleetSectionProps {
   printers: PlatformStudioDetailsResponse['printers'];
   devices: PlatformStudioDetailsResponse['devices'];
   studioId?: string;
+  onConfigurePrinters?: (studioId: string) => void;
 }
 
 export function AdminTenantFleetSection({
   printers,
   devices,
   studioId,
+  onConfigurePrinters,
 }: AdminTenantFleetSectionProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
-        <h4
-          style={{ fontSize: '0.875rem', fontWeight: 600, color: '#334155', margin: '0 0 0.5rem' }}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '0.5rem',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
         >
-          Configured Fleet Printers ({printers.length})
-        </h4>
+          <h4 style={{ fontSize: '0.875rem', fontWeight: 600, color: '#334155', margin: 0 }}>
+            Configured Fleet Printers ({printers.length})
+          </h4>
+          {studioId && onConfigurePrinters && (
+            <button
+              type="button"
+              onClick={() => onConfigurePrinters(studioId)}
+              style={{
+                minHeight: '36px',
+                padding: '0 10px',
+                borderRadius: '6px',
+                border: '1px solid #0284c7',
+                backgroundColor: '#f0f9ff',
+                color: '#0369a1',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Manage Printers &amp; Pricing
+            </button>
+          )}
+        </div>
         {printers.length === 0 ? (
           <p style={{ fontSize: '0.8125rem', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>
             No physical printers discovered or enrolled.
@@ -60,7 +91,8 @@ export function AdminTenantFleetSection({
                 </div>
                 <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.25rem' }}>
                   Driver: {p.driverName} | Color: {p.isColorSupported ? 'Yes' : 'Monochrome'} |
-                  Sizes: {p.supportedPaperSizes.join(', ') || 'Standard'}
+                  Duplex: {p.duplexSupport === 'supported' ? 'Yes' : 'Single-sided'} | Sizes:{' '}
+                  {p.supportedPaperSizes.map((s) => resolveFormatLabel(s)).join(', ') || 'Standard'}
                 </div>
               </div>
             ))}

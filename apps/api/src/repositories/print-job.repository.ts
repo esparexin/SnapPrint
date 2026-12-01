@@ -177,7 +177,8 @@ export async function autoDispatchOrderPrintJobs(
     return [];
   }
 
-  const printers = await listStudioPrintersWithLiveness(db, studioId);
+  const allPrinters = await listStudioPrintersWithLiveness(db, studioId);
+  const printers = allPrinters.filter((p) => p.isEnabled !== false);
   if (printers.length === 0) {
     return [];
   }

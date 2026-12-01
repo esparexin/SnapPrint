@@ -55,7 +55,7 @@ export function ShopRazorpayForm({
       <div className="rzp-header">
         <h3 className="rzp-title">Online Payment via Razorpay</h3>
         <span className={`rzp-badge ${isConfirmed ? 'rzp-badge--confirmed' : ''}`}>
-          {isConfirmed ? '✓ Confirmed Active' : 'Unconfirmed (Cash-Only Mode)'}
+          {isConfirmed ? '✓ Confirmed Active' : 'Cash Only Accepted'}
         </span>
       </div>
       <p className="rzp-description">

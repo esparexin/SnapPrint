@@ -9,11 +9,13 @@ export function AdminShopTableActionsCell({
   onInspect,
   onManageSubscription,
   onManageStatus,
+  onConfigurePrinters,
 }: {
   studio: PlatformStudioItem;
   onInspect: (studio: PlatformStudioItem) => void;
   onManageSubscription?: (studio: PlatformStudioItem) => void;
   onManageStatus: (studio: PlatformStudioItem) => void;
+  onConfigurePrinters?: (studio: PlatformStudioItem) => void;
 }) {
   return (
     <div
@@ -40,6 +42,26 @@ export function AdminShopTableActionsCell({
       >
         Details
       </button>
+      {onConfigurePrinters && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onConfigurePrinters(studio);
+          }}
+          style={{
+            ...adminTableStyles.input,
+            cursor: 'pointer',
+            backgroundColor: '#f0f9ff',
+            color: '#0369a1',
+            borderColor: '#bae6fd',
+            fontWeight: 600,
+            padding: '0.35rem 0.55rem',
+          }}
+        >
+          Printers
+        </button>
+      )}
       <button
         type="button"
         onClick={(e) => {

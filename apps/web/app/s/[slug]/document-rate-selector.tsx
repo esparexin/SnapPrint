@@ -34,7 +34,9 @@ export function DocumentRateSelector({
   const bw = paperRates?.black_and_white || DEFAULT_RATES.A4.black_and_white;
   const color = paperRates?.color || DEFAULT_RATES.A4.color;
 
-  const hasColorRate = Boolean(printRates?.[paperSize]?.color || printRates?.A4?.color);
+  const hasColorRate = Boolean(
+    printRates?.[paperSize] ? printRates[paperSize].color : printRates?.A4?.color
+  );
   const isColorSupported = Boolean(
     capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
   );

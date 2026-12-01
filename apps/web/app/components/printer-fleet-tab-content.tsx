@@ -9,6 +9,7 @@ import {
 } from '@snapprint/contracts';
 import { AgentDevice, StudioPrinter } from '../../src/printer-client';
 import { CustomPaperSizeSection } from './custom-paper-size-section';
+import { fleetTabBarStyle, fleetTabBtnStyle } from './printer-config-styles';
 import { PrinterFleetList } from './printer-fleet-list';
 import { PrinterPageSetupSection } from './printer-page-setup-section';
 import { WorkstationFleetSection } from './workstation-fleet-section';
@@ -21,6 +22,7 @@ interface PrinterFleetTabContentProps {
   standardSizes: StandardPaperSizeDefinition[];
   customSizes: CustomPaperSize[];
   enabledSizes?: string[];
+  adminManagedConfig?: boolean;
   loading: boolean;
   updatingId: string | null;
   initialTab?: 'printers' | 'workstations' | 'sizes';
@@ -33,18 +35,6 @@ interface PrinterFleetTabContentProps {
   onDeleteDevice?: (deviceId: string) => void;
 }
 
-const tabBtn = (active: boolean): React.CSSProperties => ({
-  minHeight: '36px',
-  padding: '0 14px',
-  borderRadius: '6px',
-  border: 'none',
-  backgroundColor: active ? '#0284c7' : '#f1f5f9',
-  color: active ? '#ffffff' : '#475569',
-  fontSize: '0.8125rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-});
-
 export function PrinterFleetTabContent({
   studioId,
   studio,
@@ -53,6 +43,7 @@ export function PrinterFleetTabContent({
   standardSizes,
   customSizes,
   enabledSizes,
+  adminManagedConfig = false,
   loading,
   updatingId,
   initialTab = 'printers',
@@ -72,26 +63,26 @@ export function PrinterFleetTabContent({
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          gap: '8px',
-          borderBottom: '1px solid #e2e8f0',
-          paddingBottom: '10px',
-          marginBottom: '16px',
-        }}
-      >
-        <button type="button" onClick={() => setTab('printers')} style={tabBtn(tab === 'printers')}>
+      <div style={fleetTabBarStyle}>
+        <button
+          type="button"
+          onClick={() => setTab('printers')}
+          style={fleetTabBtnStyle(tab === 'printers')}
+        >
           Printers ({printers.length})
         </button>
         <button
           type="button"
           onClick={() => setTab('workstations')}
-          style={tabBtn(tab === 'workstations')}
+          style={fleetTabBtnStyle(tab === 'workstations')}
         >
           Computers ({devices.length})
         </button>
-        <button type="button" onClick={() => setTab('sizes')} style={tabBtn(tab === 'sizes')}>
+        <button
+          type="button"
+          onClick={() => setTab('sizes')}
+          style={fleetTabBtnStyle(tab === 'sizes')}
+        >
           Paper Sizes ({standardSizes.length + customSizes.length})
         </button>
       </div>
@@ -101,6 +92,7 @@ export function PrinterFleetTabContent({
           <PrinterFleetList
             printers={printers}
             customSizes={customSizes}
+            adminManagedConfig={adminManagedConfig}
             loading={loading}
             updatingId={updatingId}
             onRoleChange={onRoleChange}
@@ -116,6 +108,7 @@ export function PrinterFleetTabContent({
               studio={studio}
               customSizes={customSizes}
               enabledSizes={enabledSizes}
+              adminManagedConfig={adminManagedConfig}
               onRefresh={onRefreshSizes}
             />
           )}
@@ -139,6 +132,7 @@ export function PrinterFleetTabContent({
           standardSizes={standardSizes}
           customSizes={customSizes}
           enabledSizes={enabledSizes}
+          adminManagedConfig={adminManagedConfig}
           onRefreshSizes={onRefreshSizes}
         />
       )}

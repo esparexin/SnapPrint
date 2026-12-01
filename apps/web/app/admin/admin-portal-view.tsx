@@ -7,10 +7,12 @@ import { AdminKpiGrid } from './admin-kpi-grid';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminPortalHeader } from './admin-portal-header';
 import { AdminPortalModals } from './admin-portal-modals';
+import { AdminPrinterPricingView } from './admin-printer-pricing-view';
 import { AdminShopTable } from './admin-shop-table';
 import { AdminPlansView } from './admin-plans-view';
 import { AdminSubscriptionsView } from './admin-subscriptions-view';
 import { AdminUserTable } from './admin-user-table';
+import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { useAdminPortalData } from './use-admin-portal-data';
 
 export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogout: () => void }) {
@@ -43,6 +45,7 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
               onInspect={d.setInspectStudio}
               onManageStatus={d.setSelectedStudio}
               onManageSubscription={d.setOverrideSubStudio}
+              onConfigurePrinters={(s) => d.openPrinterConfig(s.id)}
               onFilterChange={(st, sc) => {
                 d.setStatusFilter(st || 'all');
                 d.setSearchTerm(sc || '');
@@ -50,6 +53,13 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
               }}
             />
           </>
+        )}
+        {d.activeTab === 'printers_pricing' && (
+          <AdminPrinterPricingView
+            studios={d.studios}
+            selectedStudioId={d.printerConfigStudioId}
+            onSelectStudioId={d.setPrinterConfigStudioId}
+          />
         )}
         {d.activeTab === 'subscriptions' && (
           <AdminSubscriptionsView
@@ -70,6 +80,7 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
             onToggleStatus={d.handleToggleStatus}
           />
         )}
+        {d.activeTab === 'deleted_users' && <AdminDeletedUsersView />}
         {(d.activeTab === 'overview' || d.activeTab === 'audit') && (
           <AdminAuditTable logs={d.auditLogs} loading={d.loading} />
         )}
@@ -82,6 +93,10 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
           onCloseInspect={() => d.setInspectStudio(null)}
           onCloseOverrideSub={() => d.setOverrideSubStudio(null)}
           onCloseCreate={() => d.setShowCreateAdmin(false)}
+          onConfigurePrinters={(studioId) => {
+            d.setInspectStudio(null);
+            d.openPrinterConfig(studioId);
+          }}
           onReload={() => d.loadData()}
         />
       </main>

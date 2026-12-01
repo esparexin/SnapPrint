@@ -43,7 +43,9 @@ export function DocumentOptionsGrid({
     ? config.paperSize
     : availableSizes[0];
 
-  const hasColorRate = Boolean(printRates?.[effectivePaperSize]?.color || printRates?.A4?.color);
+  const hasColorRate = Boolean(
+    printRates?.[effectivePaperSize] ? printRates[effectivePaperSize].color : printRates?.A4?.color
+  );
   const isColorSupported = Boolean(
     capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
   );

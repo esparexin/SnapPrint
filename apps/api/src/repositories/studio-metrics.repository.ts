@@ -51,7 +51,14 @@ export async function getTodayStudioMetrics(
 
     if (Array.isArray(doc.items)) {
       for (const item of doc.items as Array<Record<string, unknown>>) {
-        const pages = typeof item.pageCount === 'number' ? item.pageCount : 1;
+        const pages =
+          typeof item.selectedPagesCount === 'number'
+            ? item.selectedPagesCount
+            : typeof item.documentPageCount === 'number'
+              ? item.documentPageCount
+              : typeof item.pageCount === 'number'
+                ? item.pageCount
+                : 1;
         const copies = typeof item.copies === 'number' ? item.copies : 1;
         const itemPages = pages * copies;
 

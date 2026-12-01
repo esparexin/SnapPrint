@@ -127,4 +127,24 @@ describe('Identity, User & Operator Contracts', () => {
     expect(parsed.memberships[0].role).toBe('studio_owner');
     expect((parsed.user as Record<string, unknown>).passwordHash).toBeUndefined();
   });
+
+  it('validates UserAddressSchema with 6 digit pincode', () => {
+    const validAddress = {
+      addressLine1: 'Shop #4, Commercial Street',
+      addressLine2: 'Near Metro Station',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      pincode: '560001',
+    };
+    const parsed = UserSchema.shape.address.unwrap().parse(validAddress);
+    expect(parsed.country).toBe('India');
+    expect(parsed.pincode).toBe('560001');
+
+    expect(
+      UserSchema.shape.address.unwrap().safeParse({ ...validAddress, pincode: '56000' }).success
+    ).toBe(false);
+    expect(
+      UserSchema.shape.address.unwrap().safeParse({ ...validAddress, pincode: '5600011' }).success
+    ).toBe(false);
+  });
 });

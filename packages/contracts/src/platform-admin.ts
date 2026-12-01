@@ -175,6 +175,10 @@ export const PlatformStudioDetailsResponseSchema = z.object({
       role: z.string(),
       isColorSupported: z.boolean(),
       supportedPaperSizes: z.array(z.string()),
+      duplexSupport: z.string().optional(),
+      supportedDuplexSizes: z.array(z.string()).optional(),
+      capabilityProvenance: z.string().optional(),
+      isEnabled: z.boolean().optional(),
       status: z.string(),
       isDefaultOsPrinter: z.boolean(),
       lastSeenAt: z.string(),
@@ -205,6 +209,12 @@ export const PlatformStudioDetailsResponseSchema = z.object({
       totalCompletedPrints: z.number().int().nonnegative(),
       colorPrints: z.number().int().nonnegative(),
       bwPrints: z.number().int().nonnegative(),
+      totalPagesPrinted: z.number().int().nonnegative().optional(),
+      singleSidedPrints: z.number().int().nonnegative().optional(),
+      duplexPrints: z.number().int().nonnegative().optional(),
+      totalChargesMinor: z.number().int().nonnegative().optional(),
+      totalPaidMinor: z.number().int().nonnegative().optional(),
+      pendingPaymentMinor: z.number().int().nonnegative().optional(),
     })
     .optional(),
 });

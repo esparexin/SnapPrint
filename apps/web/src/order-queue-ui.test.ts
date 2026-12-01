@@ -6,7 +6,6 @@ import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { OrderDocumentPreviewModal } from '../app/components/order-document-preview-modal.js';
 import { OrderFulfillmentList } from '../app/components/order-fulfillment-list.js';
 import { OrderQueueActions } from '../app/components/order-queue-actions.js';
-import { OrderQueueDocumentRow } from '../app/components/order-queue-document-row.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -165,47 +164,50 @@ describe('Order Queue UI States & Feedback', () => {
     subtotalMinor: 200,
   };
 
-  it('renders disabled (inactive) preview button when order is cancelled', () => {
-    const cancelledOrder: OrderRecord = { ...dummyOrder, status: 'cancelled' };
+  it('renders disabled (inactive) preview item in Actions menu when order is cancelled', () => {
+    const cancelledOrder: OrderRecord = { ...dummyOrder, status: 'cancelled', items: [sampleItem] };
     const html = renderToStaticMarkup(
-      React.createElement(OrderQueueDocumentRow, {
+      React.createElement(OrderQueueActions, {
         order: cancelledOrder,
-        item: sampleItem,
-        onPreview: vi.fn(),
+        updating: false,
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
       })
     );
-
     expect(html).toContain('disabled=""');
     expect(html).toContain('not-allowed');
     expect(html).toContain('Preview');
     expect(html).toContain('<svg');
   });
 
-  it('renders disabled (inactive) preview button when document is deleted', () => {
+  it('renders disabled (inactive) deleted preview item in Actions menu when document is deleted', () => {
     const html = renderToStaticMarkup(
-      React.createElement(OrderQueueDocumentRow, {
-        order: dummyOrder,
-        item: { ...sampleItem, isDeleted: true },
-        onPreview: vi.fn(),
+      React.createElement(OrderQueueActions, {
+        order: { ...dummyOrder, items: [{ ...sampleItem, isDeleted: true }] },
+        updating: false,
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
       })
     );
-
     expect(html).toContain('disabled=""');
     expect(html).toContain('not-allowed');
     expect(html).toContain('Deleted');
     expect(html).toContain('<svg');
   });
 
-  it('renders active enabled preview button when order is active and document exists', () => {
+  it('renders active enabled preview item and purge option in Actions menu when completed', () => {
     const html = renderToStaticMarkup(
-      React.createElement(OrderQueueDocumentRow, {
-        order: dummyOrder,
-        item: sampleItem,
-        onPreview: vi.fn(),
+      React.createElement(OrderQueueActions, {
+        order: { ...dummyOrder, status: 'completed', items: [sampleItem] },
+        updating: false,
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
+        onDeleteDocument: vi.fn(),
       })
     );
     expect(html).not.toContain('disabled=""');
     expect(html).toContain('Preview');
+    expect(html).toContain('Purge');
     expect(html).toContain('<svg');
   });
 

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { OrderRecord, OrderStatus } from '@snapprint/contracts';
+import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
+import { OrderDocumentMenuItems } from './order-document-menu-items';
 import { CancelIcon, CheckIcon, MoreVerticalIcon, RetryIcon } from './order-queue-icons';
 import {
   moreMenuContainerStyle,
@@ -13,16 +14,24 @@ import {
 interface OrderQueueMoreMenuProps {
   order: OrderRecord;
   updating: boolean;
+  unavailableAssetIds?: Set<string>;
   onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
   onRetryPrint?: (order: OrderRecord) => void;
+  onPreviewItem?: (order: OrderRecord, item: QuoteItemBreakdown) => void;
+  canPurgeDocument?: boolean;
+  onRequestPurge?: (item: QuoteItemBreakdown) => void;
   onOpenCancelModal: () => void;
 }
 
 export function OrderQueueMoreMenu({
   order,
   updating,
+  unavailableAssetIds,
   onStatusChange,
   onRetryPrint,
+  onPreviewItem,
+  canPurgeDocument = false,
+  onRequestPurge,
   onOpenCancelModal,
 }: OrderQueueMoreMenuProps) {
   const [open, setOpen] = useState(false);
@@ -31,6 +40,8 @@ export function OrderQueueMoreMenu({
   const canMarkReady = order.status === 'processing';
   const canRetry = order.status === 'processing' && Boolean(onRetryPrint);
   const canCancel = order.status !== 'completed' && order.status !== 'cancelled';
+  const hasDocItems = order.items.length > 0 && Boolean(onPreviewItem);
+  const hasOrderActions = canMarkReady || canRetry || canCancel;
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +63,7 @@ export function OrderQueueMoreMenu({
     };
   }, [open]);
 
-  if (!canMarkReady && !canRetry && !canCancel) {
+  if (!hasOrderActions && !hasDocItems) {
     return null;
   }
 
@@ -71,54 +82,65 @@ export function OrderQueueMoreMenu({
         <MoreVerticalIcon size={14} />
       </button>
 
-      {open && (
-        <div role="menu" style={moreMenuDropdownStyle}>
-          {canMarkReady && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onStatusChange(order.orderId, 'ready');
-              }}
-              style={moreMenuItemStyle('#b45309')}
-            >
-              <CheckIcon size={12} />
-              Mark as Ready
-            </button>
-          )}
+      <div role="menu" style={{ ...moreMenuDropdownStyle, display: open ? 'flex' : 'none' }}>
+        <OrderDocumentMenuItems
+          order={order}
+          unavailableAssetIds={unavailableAssetIds}
+          onPreviewItem={onPreviewItem}
+          canPurgeDocument={canPurgeDocument}
+          onRequestPurge={(item) => onRequestPurge?.(item)}
+          onCloseMenu={() => setOpen(false)}
+        />
 
-          {canRetry && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onRetryPrint?.(order);
-              }}
-              style={moreMenuItemStyle('#0369a1')}
-            >
-              <RetryIcon size={12} />
-              Retry Print
-            </button>
-          )}
+        {hasDocItems && hasOrderActions && (
+          <div style={{ height: '1px', backgroundColor: '#f1f5f9', margin: '2px 4px' }} />
+        )}
 
-          {canCancel && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onOpenCancelModal();
-              }}
-              style={moreMenuItemStyle('#b91c1c')}
-            >
-              <CancelIcon size={11} />
-              Cancel Order
-            </button>
-          )}
-        </div>
-      )}
+        {canMarkReady && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onStatusChange(order.orderId, 'ready');
+            }}
+            style={moreMenuItemStyle('#b45309')}
+          >
+            <CheckIcon size={12} />
+            Mark as Ready
+          </button>
+        )}
+
+        {canRetry && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onRetryPrint?.(order);
+            }}
+            style={moreMenuItemStyle('#0369a1')}
+          >
+            <RetryIcon size={12} />
+            Retry Print
+          </button>
+        )}
+
+        {canCancel && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onOpenCancelModal();
+            }}
+            style={moreMenuItemStyle('#b91c1c')}
+          >
+            <CancelIcon size={11} />
+            Cancel Order
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -42,12 +42,13 @@ export function OrderFulfillmentList({
   onDismissSuccess,
 }: OrderFulfillmentListProps) {
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px' }}>
+    <div style={{ flex: 1 }}>
       {error && (
         <div
           role="alert"
           style={{
             ...orderTableStyles.bannerBase,
+            margin: '12px 16px 0',
             backgroundColor: '#fef2f2',
             border: '1px solid #fecaca',
             color: '#b91c1c',
@@ -72,6 +73,7 @@ export function OrderFulfillmentList({
           role="status"
           style={{
             ...orderTableStyles.bannerBase,
+            margin: '12px 16px 0',
             backgroundColor: '#f0fdf4',
             border: '1px solid #bbf7d0',
             color: '#15803d',
@@ -92,14 +94,18 @@ export function OrderFulfillmentList({
       )}
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '40px', color: '#64748b', fontSize: '14px' }}>
+        <div
+          style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b', fontSize: '14px' }}
+        >
           Loading incoming jobs...
         </div>
       ) : orders.length === 0 ? (
-        <OrderQueueEmptyState />
+        <div style={{ padding: '14px 16px' }}>
+          <OrderQueueEmptyState />
+        </div>
       ) : (
-        <div style={orderTableStyles.tableResponsive}>
-          <table style={orderTableStyles.table}>
+        <div className="order-queue-scroll" style={orderTableStyles.tableResponsive}>
+          <table className="order-queue-table" style={orderTableStyles.table}>
             <thead>
               <tr style={orderTableStyles.headerRow}>
                 <th style={orderTableStyles.th}>Order & Date</th>

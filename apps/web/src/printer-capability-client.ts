@@ -16,6 +16,7 @@ export interface StudioPaperSizesResponse {
   standard: StandardPaperSizeDefinition[];
   custom: CustomPaperSize[];
   enabledSizes?: string[];
+  adminManagedConfig?: boolean;
 }
 
 export async function confirmPrinterCapability(
@@ -96,6 +97,16 @@ export async function deleteAgentDevice(
   return data;
 }
 
+const paperSizesCache = new Map<
+  string,
+  { timestamp: number; promise: Promise<StudioPaperSizesResponse> }
+>();
+
+export function clearPaperSizesCache(studioId?: string): void {
+  if (studioId) paperSizesCache.delete(studioId);
+  else paperSizesCache.clear();
+}
+
 export async function fetchStudioPaperSizes(
   studioId: string,
   printerId?: string,
@@ -103,20 +114,30 @@ export async function fetchStudioPaperSizes(
 ): Promise<StudioPaperSizesResponse> {
   const query = printerId ? `?printerId=${encodeURIComponent(printerId)}` : '';
   const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/paper-sizes${query}`;
-  const res = await fetchImpl(url, {
-    method: 'GET',
-    credentials: 'include',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to fetch paper sizes',
-      res.status,
-      data?.code
-    );
+  const run = async (): Promise<StudioPaperSizesResponse> => {
+    const res = await fetchImpl(url, { method: 'GET', credentials: 'include' });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new PrinterApiError(
+        data?.message || 'Failed to fetch paper sizes',
+        res.status,
+        data?.code
+      );
+    }
+    return data;
+  };
+  if (!printerId && fetchImpl === fetch) {
+    const now = Date.now();
+    const cached = paperSizesCache.get(studioId);
+    if (cached && now - cached.timestamp < 30_000) return cached.promise;
+    const promise = run().catch((err) => {
+      if (paperSizesCache.get(studioId)?.promise === promise) paperSizesCache.delete(studioId);
+      throw err;
+    });
+    paperSizesCache.set(studioId, { timestamp: now, promise });
+    return promise;
   }
-  return data;
+  return run();
 }
 
 export async function createCustomPaperSize(
@@ -140,6 +161,7 @@ export async function createCustomPaperSize(
       data?.code
     );
   }
+  clearPaperSizesCache(studioId);
   return data;
 }
 
@@ -165,6 +187,7 @@ export async function toggleCustomPaperSize(
       data?.code
     );
   }
+  clearPaperSizesCache(studioId);
   return data;
 }
 
@@ -187,6 +210,7 @@ export async function deleteCustomPaperSize(
       data?.code
     );
   }
+  clearPaperSizesCache(studioId);
   return data;
 }
 

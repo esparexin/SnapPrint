@@ -3,8 +3,11 @@ import React from 'react';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { OrderRecord } from '@snapprint/contracts';
+import { OrderFulfillmentHeader } from '../app/components/order-fulfillment-header.js';
 import { OrderFulfillmentList } from '../app/components/order-fulfillment-list.js';
 import { OrderQueueActions } from '../app/components/order-queue-actions.js';
+import { OrderQueueDocumentRow } from '../app/components/order-queue-document-row.js';
+import { OrderQueuePagination } from '../app/components/order-queue-pagination.js';
 import { formatOrderDateTime } from '../app/components/order-queue-styles.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
@@ -115,5 +118,115 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     expect(html).toContain('min-height:32px');
     expect(html).toContain('Start Printing');
     expect(html).toContain('Collect Payment');
+  });
+
+  it('consolidates preview into Actions 3-dots menu without duplicate document 3-dots or horizontal scroll box', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OrderFulfillmentList, {
+        orders: [sampleOrder],
+        loading: false,
+        error: null,
+        updatingId: null,
+        onStatusChange: vi.fn(),
+        onRequestHandover: vi.fn(),
+        onPreviewItem: vi.fn(),
+        onDeleteDocument: vi.fn(),
+      })
+    );
+
+    expect(html).not.toContain('aria-label="Options for IMG_3836.jpeg"');
+    expect(html).not.toContain('overflow-x:auto');
+    expect(html).toContain('class="order-queue-scroll"');
+    expect(html).toContain('overflow-y:auto');
+    expect(html).toContain('class="order-queue-table"');
+    expect(html).toContain('aria-label="More options"');
+    expect(html).toContain('role="menu"');
+    expect(html).toContain('role="menuitem"');
+    expect(html).toContain('Preview');
+    expect(html).toContain('Cancel Order');
+  });
+
+  it('renders document row cleanly without duplicate 3-dots or redundant single-item price and labels multi-file options', () => {
+    const rowHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueDocumentRow, {
+        order: sampleOrder,
+        item: sampleOrder.items[0],
+        onPreview: vi.fn(),
+      })
+    );
+    expect(rowHtml).toContain('IMG_3836.jpeg');
+    expect(rowHtml).not.toContain('₹3.00');
+    expect(rowHtml).not.toContain('role="menu"');
+
+    const multiOrder: OrderRecord = {
+      ...sampleOrder,
+      status: 'completed',
+      items: [
+        sampleOrder.items[0],
+        { ...sampleOrder.items[0], assetId: 'asset_2', filename: 'notes.pdf', subtotalMinor: 100 },
+      ],
+    };
+    const multiRowHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueDocumentRow, {
+        order: multiOrder,
+        item: multiOrder.items[1],
+        onPreview: vi.fn(),
+      })
+    );
+    expect(multiRowHtml).toContain('₹1.00');
+
+    const multiHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: multiOrder,
+        updating: false,
+        onStatusChange: vi.fn(),
+        onPreviewItem: vi.fn(),
+        onDeleteDocument: vi.fn(),
+      })
+    );
+    expect(multiHtml).toContain('Preview: IMG_3836.jpeg');
+    expect(multiHtml).toContain('Preview: notes.pdf');
+    expect(multiHtml).toContain('Purge: IMG_3836.jpeg');
+    expect(multiHtml).toContain('Purge: notes.pdf');
+  });
+
+  it('renders Orders as fulfillment queue heading instead of Xerox & Print Fulfillment Queue', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OrderFulfillmentHeader, {
+        studioName: 'Vikram Mobiles',
+        orderCount: 9,
+        loading: false,
+        onRefresh: vi.fn(),
+      })
+    );
+    expect(html).toContain('Orders');
+    expect(html).not.toContain('Xerox &amp; Print Fulfillment Queue');
+  });
+
+  it('renders Previous / Next pagination controls and page boundaries accurately', () => {
+    const p1Html = renderToStaticMarkup(
+      React.createElement(OrderQueuePagination, {
+        page: 1,
+        pageSize: 20,
+        totalCount: 45,
+        onPageChange: vi.fn(),
+      })
+    );
+    expect(p1Html).toContain('Showing 1–20 of 45 orders');
+    expect(p1Html).toContain('Page 1 of 3');
+    expect(p1Html).toContain('Previous');
+    expect(p1Html).toContain('Next');
+
+    const p2Html = renderToStaticMarkup(
+      React.createElement(OrderQueuePagination, {
+        page: 2,
+        pageSize: 20,
+        totalCount: 45,
+        onPageChange: vi.fn(),
+      })
+    );
+    expect(p2Html).toContain('Showing 21–40 of 45 orders');
+    expect(p2Html).toContain('Page 2 of 3');
+    expect(p2Html).not.toContain('disabled=""');
   });
 });

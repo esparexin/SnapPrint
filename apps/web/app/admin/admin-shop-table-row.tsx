@@ -14,6 +14,7 @@ export interface AdminShopTableRowProps {
   onInspect: (studio: PlatformStudioItem) => void;
   onManageStatus: (studio: PlatformStudioItem) => void;
   onManageSubscription?: (studio: PlatformStudioItem) => void;
+  onConfigurePrinters?: (studio: PlatformStudioItem) => void;
 }
 
 export function AdminShopTableRow({
@@ -21,6 +22,7 @@ export function AdminShopTableRow({
   onInspect,
   onManageStatus,
   onManageSubscription,
+  onConfigurePrinters,
 }: AdminShopTableRowProps) {
   const b = statusBadges[studio.status] || statusBadges.closed;
 
@@ -88,6 +90,7 @@ export function AdminShopTableRow({
           onInspect={onInspect}
           onManageSubscription={onManageSubscription}
           onManageStatus={onManageStatus}
+          onConfigurePrinters={onConfigurePrinters}
         />
       </td>
     </tr>

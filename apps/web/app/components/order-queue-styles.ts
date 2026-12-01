@@ -21,12 +21,10 @@ export const paymentColors: Record<OrderPaymentStatus, { bg: string; text: strin
 
 export const orderTableStyles: Record<string, CSSProperties> = {
   tableResponsive: {
-    overflowX: 'auto',
-    WebkitOverflowScrolling: 'touch',
     width: '100%',
-    backgroundColor: '#fff',
-    border: '1px solid #e2e8f0',
-    borderRadius: '8px',
+    maxHeight: 'clamp(320px, 56dvh, 520px)',
+    overflowY: 'auto',
+    overflowX: 'hidden',
   },
   table: {
     width: '100%',
@@ -39,7 +37,7 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     borderBottom: '1px solid #e2e8f0',
   },
   th: {
-    padding: '8px 12px',
+    padding: '8px 10px',
     color: '#475569',
     fontWeight: 600,
     fontSize: '11px',
@@ -51,7 +49,7 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     borderBottom: '1px solid #f1f5f9',
   },
   td: {
-    padding: '6px 12px',
+    padding: '8px 10px',
     verticalAlign: 'middle',
   },
   dismissBtn: {
@@ -88,10 +86,9 @@ export const orderItemStyles: Record<string, CSSProperties> = {
   paid: { fontSize: '10px', color: '#16a34a', fontWeight: 500 },
   statusStack: {
     display: 'flex',
-    flexDirection: 'row',
-    gap: '4px',
-    alignItems: 'center',
-    flexWrap: 'wrap',
+    flexDirection: 'column',
+    gap: '3px',
+    alignItems: 'flex-start',
   },
   badge: {
     padding: '1px 6px',

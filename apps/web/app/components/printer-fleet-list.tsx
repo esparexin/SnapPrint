@@ -9,6 +9,7 @@ import { PrinterRowItem } from './printer-row-item';
 interface PrinterFleetListProps {
   printers: StudioPrinter[];
   customSizes?: CustomPaperSize[];
+  adminManagedConfig?: boolean;
   loading: boolean;
   updatingId: string | null;
   onRoleChange: (printerId: string, role: PrinterRole) => void;
@@ -21,6 +22,7 @@ interface PrinterFleetListProps {
 export function PrinterFleetList({
   printers,
   customSizes,
+  adminManagedConfig = false,
   loading,
   updatingId,
   onRoleChange,
@@ -44,6 +46,7 @@ export function PrinterFleetList({
               key={printer.id}
               printer={printer}
               customSizes={customSizes}
+              adminManagedConfig={adminManagedConfig}
               isUpdating={updatingId === printer.id}
               onRoleChange={onRoleChange}
               onConfirmDuplex={onConfirmDuplex}

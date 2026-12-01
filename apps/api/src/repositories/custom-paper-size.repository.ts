@@ -111,14 +111,24 @@ export async function deleteCustomPaperSize(
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: existing.printerId });
-  if (printer && printer.supportedPaperSizes) {
-    const nextSizes = printer.supportedPaperSizes.filter((s) => s !== id);
-    await db
-      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .updateOne(
-        { studioId, id: existing.printerId },
-        { $set: { supportedPaperSizes: nextSizes } }
-      );
+  if (printer) {
+    const nextSizes = (printer.supportedPaperSizes || []).filter((s) => s !== id);
+    const nextDuplexSizes = (printer.supportedDuplexSizes || []).filter((s) => s !== id);
+    const nextRates = printer.printRates ? { ...printer.printRates } : undefined;
+    if (nextRates && id in nextRates) {
+      delete nextRates[id];
+    }
+    await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
+      { studioId, id: existing.printerId },
+      {
+        $set: {
+          supportedPaperSizes: nextSizes,
+          supportedDuplexSizes: nextDuplexSizes,
+          ...(nextRates ? { printRates: nextRates } : {}),
+          updatedAt: new Date(),
+        },
+      }
+    );
   }
 
   const res = await db
@@ -133,8 +143,92 @@ export async function toggleCustomPaperSize(
   id: string,
   isEnabled: boolean
 ): Promise<boolean> {
-  const res = await db
+  const existing = await db
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
-    .updateOne({ studioId, id }, { $set: { isEnabled, updatedAt: new Date() } });
-  return res.matchedCount > 0;
+    .findOne({ studioId, id });
+  if (!existing) return false;
+
+  const now = new Date();
+  await db
+    .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
+    .updateOne({ studioId, id }, { $set: { isEnabled, updatedAt: now } });
+
+  const printer = await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .findOne({ studioId, id: existing.printerId });
+  if (printer) {
+    const current = printer.supportedPaperSizes || [];
+    const nextSizes = isEnabled
+      ? current.includes(id)
+        ? current
+        : [...current, id]
+      : current.filter((s) => s !== id);
+    const nextDuplex = isEnabled
+      ? printer.supportedDuplexSizes || []
+      : (printer.supportedDuplexSizes || []).filter((s) => s !== id);
+    await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
+      { studioId, id: existing.printerId },
+      {
+        $set: {
+          supportedPaperSizes: nextSizes,
+          supportedDuplexSizes: nextDuplex,
+          updatedAt: now,
+        },
+      }
+    );
+  }
+
+  return true;
+}
+
+export async function updateCustomPaperSize(
+  db: Db,
+  studioId: string,
+  id: string,
+  updates: {
+    name?: string;
+    width?: number;
+    height?: number;
+    unit?: 'mm' | 'in';
+    isEnabled?: boolean;
+  }
+): Promise<CustomPaperSize | null> {
+  const existing = await db
+    .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
+    .findOne({ studioId, id });
+  if (!existing) return null;
+
+  const now = new Date();
+  const patch: Partial<CustomPaperSizeDocument> = { updatedAt: now };
+  if (updates.name !== undefined) patch.name = updates.name;
+  if (updates.width !== undefined) patch.width = updates.width;
+  if (updates.height !== undefined) patch.height = updates.height;
+  if (updates.unit !== undefined) patch.unit = updates.unit;
+  if (updates.isEnabled !== undefined) patch.isEnabled = updates.isEnabled;
+
+  await db
+    .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
+    .updateOne({ studioId, id }, { $set: patch });
+
+  if (updates.isEnabled !== undefined) {
+    await toggleCustomPaperSize(db, studioId, id, updates.isEnabled);
+  }
+
+  const updated = await db
+    .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
+    .findOne({ studioId, id }, { projection: { _id: 0 } });
+  if (!updated) return null;
+
+  return {
+    id: updated.id,
+    studioId: updated.studioId,
+    printerId: updated.printerId,
+    name: updated.name,
+    width: updated.width,
+    height: updated.height,
+    unit: updated.unit,
+    isEnabled: updated.isEnabled,
+    createdAt: updated.createdAt.toISOString(),
+    updatedAt: updated.updatedAt.toISOString(),
+  };
 }
