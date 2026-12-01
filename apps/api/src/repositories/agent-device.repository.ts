@@ -191,10 +191,9 @@ export async function deleteAgentDevice(
     .deleteOne({ studioId, deviceId });
 
   if (res.deletedCount > 0) {
-    const now = new Date();
     await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .updateMany({ studioId, deviceId }, { $set: { status: 'offline', updatedAt: now } });
+      .deleteMany({ studioId, deviceId });
     return true;
   }
   return false;

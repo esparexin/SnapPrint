@@ -15,8 +15,6 @@ import {
 } from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
 
-const API_BASE = getApiBaseUrl();
-
 export class PaymentApiError extends Error {
   constructor(
     message: string,
@@ -36,7 +34,7 @@ export async function initiateOnlinePayment(
   const payload = { orderId, method: 'razorpay' as const };
   PaymentInitiateRequestSchema.parse(payload);
 
-  const url = `${API_BASE}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/initiate`;
+  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/initiate`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['x-session-token'] = token;
 
@@ -66,7 +64,7 @@ export async function verifyOnlinePayment(
 ): Promise<PaymentRecord> {
   PaymentVerifyRequestSchema.parse(payload);
 
-  const url = `${API_BASE}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/verify`;
+  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/verify`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['x-session-token'] = token;
 
@@ -93,7 +91,7 @@ export async function fetchCustomerPaymentHistory(
   orderId: string,
   token?: string
 ): Promise<PaymentHistoryResponse> {
-  const url = `${API_BASE}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/payments`;
+  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/payments`;
   const headers: Record<string, string> = {};
   if (token) headers['x-session-token'] = token;
 
@@ -117,7 +115,7 @@ export async function recordOperatorCounterPayment(
 ): Promise<{ payment: PaymentRecord; order: OrderRecord }> {
   CounterPaymentRequestSchema.parse(payload);
 
-  const url = `${API_BASE}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/payments/counter`;
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/payments/counter`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-studio-id': studioId },

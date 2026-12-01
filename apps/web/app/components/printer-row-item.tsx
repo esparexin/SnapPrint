@@ -106,17 +106,22 @@ export function PrinterRowItem({
           <button
             type="button"
             aria-label={`Remove ${printer.name}`}
-            disabled={isUpdating}
+            disabled={isUpdating || isOnline}
+            title={
+              isOnline
+                ? 'Active online printers cannot be removed. Unbind workstation first.'
+                : `Remove ${printer.name}`
+            }
             onClick={handleDelete}
             style={{
               fontSize: '11px',
               padding: '3px 8px',
               marginTop: '4px',
               borderRadius: '4px',
-              border: '1px solid #fecaca',
-              backgroundColor: '#fff5f5',
-              color: '#dc2626',
-              cursor: isUpdating ? 'not-allowed' : 'pointer',
+              border: `1px solid ${isOnline ? '#e2e8f0' : '#fecaca'}`,
+              backgroundColor: isOnline ? '#f8fafc' : '#fff5f5',
+              color: isOnline ? '#94a3b8' : '#dc2626',
+              cursor: isUpdating || isOnline ? 'not-allowed' : 'pointer',
               fontWeight: 500,
             }}
           >

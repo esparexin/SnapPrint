@@ -21,12 +21,12 @@ export function WorkstationFleetSection({
 }: WorkstationFleetSectionProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const hasActiveDevice = devices.some((d) => d.status === 'active');
-  const activeCount = devices.filter((d) => d.status === 'active').length;
-  const inactiveCount = devices.filter((d) => d.status !== 'active').length;
+  const activeCount = devices.filter((d) => d.status === 'active' && d.isOnline).length;
+  const inactiveCount = devices.filter((d) => d.status !== 'active' || !d.isOnline).length;
 
   const filteredDevices = devices.filter((d) => {
-    if (filter === 'active') return d.status === 'active';
-    if (filter === 'inactive') return d.status !== 'active';
+    if (filter === 'active') return d.status === 'active' && d.isOnline;
+    if (filter === 'inactive') return d.status !== 'active' || !d.isOnline;
     return true;
   });
 
@@ -117,7 +117,7 @@ export function WorkstationFleetSection({
                       Unbind Workstation
                     </button>
                   )}
-                  {onDeleteDevice && (
+                  {isUnbound && onDeleteDevice && (
                     <button
                       type="button"
                       aria-label={`Delete workstation ${device.hostname}`}

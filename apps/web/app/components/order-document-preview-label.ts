@@ -45,11 +45,12 @@ export const rowStyle: React.CSSProperties = {
 };
 
 export const nameWrapStyle: React.CSSProperties = {
-  maxWidth: 'min(300px, 45vw)',
+  maxWidth: 'min(240px, 40vw)',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   display: 'inline-block',
+  verticalAlign: 'bottom',
 };
 
 export const getPreviewStyle = (avail: boolean): React.CSSProperties => ({

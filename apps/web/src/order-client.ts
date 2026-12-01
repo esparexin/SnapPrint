@@ -14,8 +14,6 @@ import {
 } from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
 
-const API_BASE = getApiBaseUrl();
-
 export class OrderApiError extends Error {
   constructor(
     message: string,
@@ -36,7 +34,7 @@ export async function requestPrintQuote(
 ): Promise<QuoteResponse> {
   QuoteRequestSchema.parse({ items });
 
-  const url = `${API_BASE}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/quote`;
+  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/quote`;
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -65,7 +63,7 @@ export async function submitPrintOrder(
   token: string,
   payload: OrderSubmissionRequest
 ): Promise<OrderRecord> {
-  const url = `${API_BASE}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders`;
+  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders`;
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -93,7 +91,7 @@ export async function fetchOrderDetails(
   token: string,
   orderId: string
 ): Promise<OrderRecord> {
-  const url = `${API_BASE}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(orderId)}`;
+  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(orderId)}`;
   const res = await fetch(url, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
@@ -117,7 +115,7 @@ export async function fetchOperatorOrderQueue(
   status?: OrderStatus
 ): Promise<OrderListResponse> {
   const query = status ? `?status=${encodeURIComponent(status)}` : '';
-  const url = `${API_BASE}/studios/${encodeURIComponent(studioId)}/orders${query}`;
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders${query}`;
   const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',
@@ -141,7 +139,7 @@ export function getOperatorDocumentDownloadUrl(
   orderId: string,
   assetId: string
 ): string {
-  return `${API_BASE}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/download`;
+  return `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/download`;
 }
 
 export async function fetchOperatorDocumentBlob(
@@ -177,7 +175,7 @@ export async function updateOperatorOrderStatus(
   notes?: string,
   confirmedHandover?: boolean
 ): Promise<OrderRecord> {
-  const url = `${API_BASE}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/status`;
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/status`;
   const res = await fetch(url, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -202,7 +200,7 @@ export async function deleteOperatorOrderDocument(
   orderId: string,
   assetId: string
 ): Promise<{ success: boolean; orderId: string; assetId: string; deletedAt: string }> {
-  const url = `${API_BASE}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}`;
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}`;
   const res = await fetch(url, {
     method: 'DELETE',
     credentials: 'include',
@@ -224,7 +222,7 @@ export async function retryOperatorOrderPrint(
   studioId: string,
   orderId: string
 ): Promise<OrderPrintRetryResponse> {
-  const url = `${API_BASE}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/retry-print`;
+  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/retry-print`;
   const res = await fetch(url, {
     method: 'POST',
     credentials: 'include',

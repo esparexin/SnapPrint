@@ -25,8 +25,8 @@ describe('Order Queue UI States & Feedback', () => {
     status: 'submitted',
     paymentStatus: 'PAID',
     events: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
   };
 
   it('renders visible error alert banner with role="alert" and dismiss button', () => {
@@ -102,15 +102,9 @@ describe('Order Queue UI States & Feedback', () => {
   });
 
   it('renders "Collect Payment" button for active unpaid order', () => {
-    const unpaidOrder: OrderRecord = {
-      ...dummyOrder,
-      status: 'submitted',
-      paymentStatus: 'UNPAID',
-      paidAmountMinor: 0,
-    };
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
-        order: unpaidOrder,
+        order: { ...dummyOrder, status: 'submitted', paymentStatus: 'UNPAID', paidAmountMinor: 0 },
         updating: false,
         onStatusChange: vi.fn(),
         onCollectPayment: vi.fn(),
@@ -121,15 +115,9 @@ describe('Order Queue UI States & Feedback', () => {
   });
 
   it('does NOT render "Collect Payment" button for cancelled order even if unpaid', () => {
-    const cancelledOrder: OrderRecord = {
-      ...dummyOrder,
-      status: 'cancelled',
-      paymentStatus: 'UNPAID',
-      paidAmountMinor: 0,
-    };
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
-        order: cancelledOrder,
+        order: { ...dummyOrder, status: 'cancelled', paymentStatus: 'UNPAID', paidAmountMinor: 0 },
         updating: false,
         onStatusChange: vi.fn(),
         onCollectPayment: vi.fn(),
@@ -216,26 +204,35 @@ describe('Order Queue UI States & Feedback', () => {
         onPreview: vi.fn(),
       })
     );
-
     expect(html).not.toContain('disabled=""');
     expect(html).toContain('Preview');
     expect(html).toContain('<svg');
   });
 
   it('renders "Preview Unavailable" feedback and hides full page link in modal when order is cancelled', () => {
-    const cancelledOrder: OrderRecord = { ...dummyOrder, status: 'cancelled' };
     const html = renderToStaticMarkup(
       React.createElement(OrderDocumentPreviewModal, {
         studioId: 'std_test_1',
-        order: cancelledOrder,
+        order: { ...dummyOrder, status: 'cancelled' },
         item: sampleItem,
         onClose: vi.fn(),
         onDeleteDocument: vi.fn(),
       })
     );
-
     expect(html).toContain('Preview Unavailable');
     expect(html).toContain('Document preview is unavailable because order');
     expect(html).not.toContain('Open Full Page');
+  });
+
+  it('renders 3-dots more options menu button in OrderQueueActions', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: { ...dummyOrder, status: 'processing' },
+        updating: false,
+        onStatusChange: vi.fn(),
+      })
+    );
+    expect(html).toContain('aria-label="More options"');
+    expect(html).toContain('title="More options"');
   });
 });
