@@ -33,11 +33,13 @@ if (Test-Path $srcAssets) {
 }
 
 $icoPath = Join-Path $srcAssets "SnapPrint.ico"
+$logoPngPath = Join-Path $srcAssets "tray-icon-48.png"
 $iconParam = if (Test-Path $icoPath) { "/win32icon:`"$icoPath`"" } else { "" }
+$resParam = if (Test-Path $logoPngPath) { "/resource:`"$logoPngPath`",SnapPrint.Logo.png" } else { "" }
 $outExe = Join-Path $distDir "SnapPrintService.exe"
 
 Write-Host "Compiling SnapPrint Native C# Windows Print Service v$pkgVersion..."
-& $cscPath /nologo /optimize+ /target:winexe $iconParam /out:"$outExe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.ServiceProcess.dll,System.Security.dll,System.Web.Extensions.dll /recurse:"$scriptDir\src\*.cs" "$assemblyInfoPath"
+& $cscPath /nologo /optimize+ /target:winexe $iconParam $resParam /out:"$outExe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.ServiceProcess.dll,System.Security.dll,System.Web.Extensions.dll /recurse:"$scriptDir\src\*.cs" "$assemblyInfoPath"
 
 if ($LASTEXITCODE -ne 0) {
     throw "C# compilation failed with exit code $LASTEXITCODE"

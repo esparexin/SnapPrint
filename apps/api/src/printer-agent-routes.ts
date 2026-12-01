@@ -145,12 +145,18 @@ export async function registerPrinterAgentRoutes(
       });
     }
 
-    await syncDiscoveredPrinters(db, device.studioId, body.data.printers, device.deviceId);
+    const syncedCount = await syncDiscoveredPrinters(
+      db,
+      device.studioId,
+      body.data.printers,
+      device.deviceId,
+      body.data.syncMode ?? 'full'
+    );
     await updateDeviceHeartbeat(db, device.deviceId);
 
     return reply.send({
       success: true,
-      syncedCount: body.data.printers.length,
+      syncedCount,
     });
   });
 

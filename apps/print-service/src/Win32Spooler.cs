@@ -101,7 +101,9 @@ namespace SnapPrint.Service
                         var info = (Win32Native.PRINTER_INFO_2)Marshal.PtrToStructure(current, typeof(Win32Native.PRINTER_INFO_2));
                         current = (IntPtr)((long)current + structSize);
 
+                        string driverName = !string.IsNullOrEmpty(info.pDriverName) ? info.pDriverName : info.pPrinterName;
                         bool isUsb = !string.IsNullOrEmpty(info.pPortName) && Regex.IsMatch(info.pPortName, "^USB[0-9]*", RegexOptions.IgnoreCase);
+                        bool isVirtual = IsVirtualPrinter(info.pPrinterName, driverName, info.pPortName);
                         string alert = DetectHardwareAlert(info.Status, isUsb);
                         bool isOffline = (info.Status & Win32Native.PRINTER_STATUS_OFFLINE) != 0 || (info.Attributes & 0x00000400) != 0;
                         bool isBusy = (info.Status & (Win32Native.PRINTER_STATUS_BUSY | Win32Native.PRINTER_STATUS_PRINTING | Win32Native.PRINTER_STATUS_PROCESSING)) != 0;
@@ -109,7 +111,7 @@ namespace SnapPrint.Service
                         string mappedStatus = isOffline ? "offline" : (hasError ? "error" : (isBusy ? "busy" : "online"));
 
                         bool canDuplex = false;
-                        bool supportsColor = true;
+                        bool supportsColor = false;
                         var paperSizes = new List<string>();
 
                         try
@@ -140,11 +142,19 @@ namespace SnapPrint.Service
                             paperSizes.Add("A4");
                         }
 
+                        string manufacturer, model;
+                        ExtractManufacturerAndModel(info.pPrinterName, driverName, out manufacturer, out model);
+                        string connType = isVirtual ? "virtual" : (isUsb ? "usb" : (!string.IsNullOrEmpty(info.pPortName) ? "network" : "unknown"));
+
                         results.Add(new PrinterTelemetryInfo
                         {
+                            PrinterId = BuildPrinterId(info.pPrinterName),
                             Name = info.pPrinterName,
                             PortName = info.pPortName,
-                            DriverName = !string.IsNullOrEmpty(info.pDriverName) ? info.pDriverName : info.pPrinterName,
+                            DriverName = driverName,
+                            Manufacturer = manufacturer,
+                            Model = model,
+                            IsVirtual = isVirtual,
                             Status = mappedStatus,
                             HardwareAlert = alert,
                             DisplayMessage = alert != "none" ? "Printer status: " + alert.Replace("_", " ") : (isOffline ? "Printer is offline" : "Ready"),
@@ -154,7 +164,7 @@ namespace SnapPrint.Service
                             CanDuplex = canDuplex,
                             SupportedPaperSizes = paperSizes,
                             IsDefault = (info.Attributes & 0x00000004) != 0,
-                            ConnectionType = isUsb ? "usb" : "network"
+                            ConnectionType = connType
                         });
                     }
                 }
@@ -164,6 +174,58 @@ namespace SnapPrint.Service
                 Marshal.FreeHGlobal(pPrinters);
             }
             return results;
+        }
+
+        public static string BuildPrinterId(string name)
+        {
+            string safeName = string.IsNullOrEmpty(name) ? "Printer" : name.Trim();
+            if (safeName.Length > 120) safeName = safeName.Substring(0, 120);
+            string rawId = Regex.Replace(safeName, "[^a-zA-Z0-9_-]", "_").ToLowerInvariant();
+            string pid = rawId.Length >= 3 ? rawId : "printer_" + rawId;
+            return pid.Length > 60 ? pid.Substring(0, 60) : pid;
+        }
+
+        public static bool IsVirtualPrinter(string printerName, string driverName, string portName)
+        {
+            string combined = string.Format("{0} {1}", printerName ?? "", driverName ?? "");
+            if (Regex.IsMatch(combined, "anydesk|onenote|xps document|microsoft print to pdf|fax|cutepdf|adobe pdf|foxit.*pdf|nitro.*pdf|virtual print|send to onenote", RegexOptions.IgnoreCase))
+            {
+                return true;
+            }
+            string port = (portName ?? "").Trim();
+            return port.Equals("PORTPROMPT:", StringComparison.OrdinalIgnoreCase) ||
+                   port.Equals("FILE:", StringComparison.OrdinalIgnoreCase) ||
+                   port.Equals("SHRFAX:", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static void ExtractManufacturerAndModel(string printerName, string driverName, out string manufacturer, out string model)
+        {
+            manufacturer = string.Empty;
+            model = string.Empty;
+            string[] vendors = new string[]
+            {
+                "Konica Minolta", "Hewlett-Packard", "EPSON", "Canon", "HP", "Brother",
+                "Kyocera", "Ricoh", "Xerox", "Samsung", "Pantum", "Lexmark", "Zebra",
+                "TSC", "Microsoft", "Adobe", "AnyDesk"
+            };
+            string[] candidates = new string[] { driverName ?? "", printerName ?? "" };
+            foreach (string candidate in candidates)
+            {
+                string trimmed = candidate.Trim();
+                if (string.IsNullOrEmpty(trimmed)) continue;
+                foreach (string vendor in vendors)
+                {
+                    if (trimmed.StartsWith(vendor + " ", StringComparison.OrdinalIgnoreCase) ||
+                        trimmed.Equals(vendor, StringComparison.OrdinalIgnoreCase))
+                    {
+                        manufacturer = vendor == "Hewlett-Packard" ? "HP" : vendor;
+                        string rest = trimmed.Length > vendor.Length ? trimmed.Substring(vendor.Length).Trim() : string.Empty;
+                        if (rest.Length > 120) rest = rest.Substring(0, 120);
+                        model = rest;
+                        return;
+                    }
+                }
+            }
         }
 
         public static string DetectHardwareAlert(uint status, bool isUsb)
