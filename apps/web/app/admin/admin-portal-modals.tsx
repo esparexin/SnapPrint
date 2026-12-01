@@ -16,6 +16,7 @@ export interface AdminPortalModalsProps {
   onCloseInspect: () => void;
   onCloseOverrideSub?: () => void;
   onCloseCreate: () => void;
+  onConfigurePrinters?: (studioId: string) => void;
   onReload: () => void;
 }
 
@@ -28,6 +29,7 @@ export function AdminPortalModals({
   onCloseInspect,
   onCloseOverrideSub,
   onCloseCreate,
+  onConfigurePrinters,
   onReload,
 }: AdminPortalModalsProps) {
   return (
@@ -41,7 +43,12 @@ export function AdminPortalModals({
         />
       )}
       {inspectStudio && (
-        <AdminTenantDetailsModal studio={inspectStudio} isOpen onClose={onCloseInspect} />
+        <AdminTenantDetailsModal
+          studio={inspectStudio}
+          isOpen
+          onClose={onCloseInspect}
+          onConfigurePrinters={onConfigurePrinters}
+        />
       )}
       {overrideSubStudio && (
         <AdminSubscriptionOverrideModal

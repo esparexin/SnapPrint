@@ -48,14 +48,49 @@ export function AdminTenantPrintVolumeCard({ printStats }: AdminTenantPrintVolum
         <span style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a' }}>{total}</span>
         <span style={{ fontSize: '0.75rem', color: '#64748b' }}>total completed</span>
       </div>
-      <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.35rem', fontSize: '0.75rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.5rem',
+          flexWrap: 'wrap',
+          marginTop: '0.35rem',
+          fontSize: '0.75rem',
+        }}
+      >
         <span style={chip('#eff6ff', '#1e40af')}>
           Color: <strong>{color}</strong> {total > 0 && `(${colorPct}%)`}
         </span>
         <span style={chip('#f1f5f9', '#334155')}>
-          B&W: <strong>{bw}</strong> {total > 0 && `(${bwPct}%)`}
+          B&amp;W: <strong>{bw}</strong> {total > 0 && `(${bwPct}%)`}
         </span>
+        {typeof printStats?.totalPagesPrinted === 'number' && (
+          <span style={chip('#f0fdf4', '#166534')}>
+            Pages: <strong>{printStats.totalPagesPrinted}</strong>
+          </span>
+        )}
       </div>
+      {typeof printStats?.totalChargesMinor === 'number' && (
+        <div
+          style={{
+            display: 'flex',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+            marginTop: '0.45rem',
+            fontSize: '0.72rem',
+            color: '#475569',
+          }}
+        >
+          <span>
+            Charges: <strong>₹{(printStats.totalChargesMinor / 100).toFixed(2)}</strong>
+          </span>
+          <span>
+            Paid: <strong>₹{((printStats.totalPaidMinor ?? 0) / 100).toFixed(2)}</strong>
+          </span>
+          <span>
+            Pending: <strong>₹{((printStats.pendingPaymentMinor ?? 0) / 100).toFixed(2)}</strong>
+          </span>
+        </div>
+      )}
       {total > 0 && (
         <div style={progressBarStyle}>
           <div style={{ width: `${colorPct}%`, backgroundColor: '#3b82f6' }} />

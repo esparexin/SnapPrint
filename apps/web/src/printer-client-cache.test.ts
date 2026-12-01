@@ -6,6 +6,7 @@ import {
   revokeAgentDevice,
   updatePrinterRole,
 } from './printer-client';
+import { getCachedFleetSnapshot, loadFleetSnapshot } from './printer-fleet-bundle';
 
 describe('Printer Client Fleet Cache Eviction', () => {
   beforeEach(() => {
@@ -89,5 +90,45 @@ describe('Printer Client Fleet Cache Eviction', () => {
     await fetchStudioFleetStatus('std_1', mockFetch as unknown as typeof fetch);
 
     expect(mockFetch).toHaveBeenCalledTimes(5);
+  });
+
+  it('loadFleetSnapshot skips /studios/:id fetch when initialStudio is provided and populates snapshot cache', async () => {
+    const prevFetch = globalThis.fetch;
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          printers: [],
+          allowance: { registeredCount: 0, activeCount: 0, isLimitReached: false },
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ devices: [] }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ standard: [], custom: [], enabledSizes: ['A4'] }),
+      });
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+    try {
+      const studioObj = {
+        id: 'std_snap',
+        slug: 'snap',
+        name: 'Snap Studio',
+        status: 'active' as const,
+        settings: { currency: 'INR' as const, autoApproveOrders: false, isAcceptingOrders: true },
+        createdAt: '',
+        updatedAt: '',
+      };
+      const snap = await loadFleetSnapshot('std_snap', {
+        forceFresh: true,
+        initialStudio: studioObj,
+      });
+      expect(snap.studio?.name).toBe('Snap Studio');
+      expect(getCachedFleetSnapshot('std_snap')?.studio?.id).toBe('std_snap');
+      // Only printers, devices, and paper-sizes should be fetched (no duplicate /studios/:id)
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
   });
 });

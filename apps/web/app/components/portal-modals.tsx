@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Studio } from '@snapprint/contracts';
 import { StudioOnboardingProfile } from '../../src/studio-client';
-import { fetchStudio } from '../../src/workspace-client';
+import { createFallbackStudio, fetchStudio } from '../../src/workspace-client';
 import { AgentPairingModal } from './agent-pairing-modal';
 import { OperatorView } from './operator-portal-header';
 import { OrderFulfillmentView } from './order-fulfillment-view';
@@ -14,20 +14,6 @@ import { ShopProfileModal } from './shop-profile-modal';
 import { StaffManagementModal } from './staff-management-modal';
 import { StudioQrModal } from './studio-qr-modal';
 import { StudioSubscriptionModal } from './studio-subscription-modal';
-
-const fallbackStudio = (id: string, slug?: string, name?: string): Studio => ({
-  id,
-  slug: slug || '',
-  name: name || `Studio ${id}`,
-  status: 'active',
-  settings: {
-    currency: 'INR',
-    autoApproveOrders: false,
-    isAcceptingOrders: true,
-  },
-  createdAt: '',
-  updatedAt: '',
-});
 
 export interface PortalModalsProps {
   studioId?: string;
@@ -71,7 +57,7 @@ export function PortalModals({
 
   if (!studioId && !isSetup) return null;
   const currentStudio =
-    fetchedStudio || (studioId ? fallbackStudio(studioId, studioSlug, studioName) : null);
+    fetchedStudio || (studioId ? createFallbackStudio(studioId, studioSlug, studioName) : null);
   const handleClose = () => onBackToHub?.();
   const studioKey = `${studioId || 'none'}-${fetchedStudio?.updatedAt || 'init'}`;
 
@@ -93,13 +79,7 @@ export function PortalModals({
       slug: currentStudio.slug || studioSlug,
       name: currentStudio.name,
     };
-    const studioFormProps = {
-      studioId,
-      studio: currentStudio,
-      onClose: handleClose,
-      onUpdated: setFetchedStudio,
-      inShell,
-    };
+    const formProps = { ...base, studio: currentStudio, onUpdated: setFetchedStudio };
     const views: Partial<Record<OperatorView, React.ReactNode>> = {
       orders: (
         <OrderFulfillmentView
@@ -112,14 +92,15 @@ export function PortalModals({
         <PrinterPageSetupView
           studioId={studioId}
           studioName={currentStudio.name}
+          studio={fetchedStudio}
           initialTab={initialPrinterTab}
           onClose={inShell ? undefined : handleClose}
         />
       ),
       staff: <StaffManagementModal {...base} />,
       qr: <StudioQrModal studio={qrStudio} onClose={handleClose} inShell={inShell} />,
-      profile: <ShopProfileModal key={studioKey} {...studioFormProps} />,
-      payment: <ShopPaymentModal key={studioKey} {...studioFormProps} />,
+      profile: <ShopProfileModal key={studioKey} {...formProps} />,
+      payment: <ShopPaymentModal key={studioKey} {...formProps} />,
       subscription: <StudioSubscriptionModal {...base} />,
     };
     return activeView ? views[activeView] || null : null;
@@ -138,12 +119,11 @@ export function PortalModals({
     </>
   );
 
-  if (inShell && activeView) {
-    return (
-      <div role="tabpanel" aria-labelledby={`portal-tab-${activeView}`}>
-        {content}
-      </div>
-    );
-  }
-  return content;
+  return inShell && activeView ? (
+    <div role="tabpanel" aria-labelledby={`portal-tab-${activeView}`}>
+      {content}
+    </div>
+  ) : (
+    content
+  );
 }

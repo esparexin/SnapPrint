@@ -29,7 +29,7 @@ export class PlatformAdminApiError extends Error {
   }
 }
 
-async function requestJson<T>(
+export async function adminRequestJson<T>(
   endpoint: string,
   options: RequestInit = {},
   customFetch: typeof fetch = fetch
@@ -71,7 +71,11 @@ async function requestJson<T>(
 export async function getPlatformMetrics(
   customFetch: typeof fetch = fetch
 ): Promise<PlatformMetricsResponse> {
-  return requestJson<PlatformMetricsResponse>('/admin/metrics', { method: 'GET' }, customFetch);
+  return adminRequestJson<PlatformMetricsResponse>(
+    '/admin/metrics',
+    { method: 'GET' },
+    customFetch
+  );
 }
 
 export async function listPlatformStudios(
@@ -86,7 +90,7 @@ export async function listPlatformStudios(
 
   const qs = params.toString();
   const endpoint = qs ? `/admin/studios?${qs}` : '/admin/studios';
-  return requestJson<ListPlatformStudiosResponse>(endpoint, { method: 'GET' }, customFetch);
+  return adminRequestJson<ListPlatformStudiosResponse>(endpoint, { method: 'GET' }, customFetch);
 }
 
 export async function updatePlatformStudioStatus(
@@ -94,7 +98,7 @@ export async function updatePlatformStudioStatus(
   payload: UpdatePlatformStudioStatusRequest,
   customFetch: typeof fetch = fetch
 ): Promise<{ studio: PlatformStudioItem }> {
-  return requestJson<{ studio: PlatformStudioItem }>(
+  return adminRequestJson<{ studio: PlatformStudioItem }>(
     `/admin/studios/${encodeURIComponent(studioId)}/status`,
     {
       method: 'PATCH',
@@ -108,7 +112,7 @@ export async function listPlatformAuditLogs(
   limit = 50,
   customFetch: typeof fetch = fetch
 ): Promise<ListPlatformAuditLogsResponse> {
-  return requestJson<ListPlatformAuditLogsResponse>(
+  return adminRequestJson<ListPlatformAuditLogsResponse>(
     `/admin/audit-logs?limit=${encodeURIComponent(limit)}`,
     { method: 'GET' },
     customFetch
@@ -119,7 +123,7 @@ export async function listPlatformUsers(
   limit = 50,
   customFetch: typeof fetch = fetch
 ): Promise<ListPlatformUsersResponse> {
-  return requestJson<ListPlatformUsersResponse>(
+  return adminRequestJson<ListPlatformUsersResponse>(
     `/admin/users?limit=${encodeURIComponent(limit)}`,
     { method: 'GET' },
     customFetch
@@ -130,7 +134,7 @@ export async function createPlatformAdminUser(
   payload: CreatePlatformAdminUserRequest,
   customFetch: typeof fetch = fetch
 ): Promise<{ success: boolean; user: PlatformUserItem }> {
-  return requestJson<{ success: boolean; user: PlatformUserItem }>(
+  return adminRequestJson<{ success: boolean; user: PlatformUserItem }>(
     '/admin/users',
     {
       method: 'POST',
@@ -145,7 +149,7 @@ export async function updatePlatformUserStatus(
   status: 'active' | 'suspended',
   customFetch: typeof fetch = fetch
 ): Promise<{ success: boolean; userId: string; status: 'active' | 'suspended' }> {
-  return requestJson<{ success: boolean; userId: string; status: 'active' | 'suspended' }>(
+  return adminRequestJson<{ success: boolean; userId: string; status: 'active' | 'suspended' }>(
     `/admin/users/${encodeURIComponent(userId)}/status`,
     {
       method: 'PATCH',
@@ -159,7 +163,7 @@ export async function getPlatformStudioDetails(
   studioId: string,
   customFetch: typeof fetch = fetch
 ): Promise<PlatformStudioDetailsResponse> {
-  return requestJson<PlatformStudioDetailsResponse>(
+  return adminRequestJson<PlatformStudioDetailsResponse>(
     `/admin/studios/${encodeURIComponent(studioId)}/details`,
     { method: 'GET' },
     customFetch
@@ -171,7 +175,7 @@ export async function overridePlatformStudioSubscription(
   payload: AdminOverrideSubscriptionRequest,
   customFetch: typeof fetch = fetch
 ): Promise<AdminOverrideSubscriptionResponse> {
-  return requestJson<AdminOverrideSubscriptionResponse>(
+  return adminRequestJson<AdminOverrideSubscriptionResponse>(
     `/admin/studios/${encodeURIComponent(studioId)}/subscription`,
     {
       method: 'POST',

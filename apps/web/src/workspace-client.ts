@@ -84,15 +84,39 @@ export async function fetchStudioStaff(
   );
 }
 
+const studioCache = new Map<
+  string,
+  { timestamp: number; promise: Promise<{ studio: Studio; role: string; permissions: string[] }> }
+>();
+
+export function clearStudioCache(studioId?: string): void {
+  if (studioId) studioCache.delete(studioId);
+  else studioCache.clear();
+}
+
 export async function fetchStudio(
   studioId: string,
   customFetch?: typeof fetch
 ): Promise<{ studio: Studio; role: string; permissions: string[] }> {
-  return requestJson<{ studio: Studio; role: string; permissions: string[] }>(
+  if (customFetch) {
+    return requestJson<{ studio: Studio; role: string; permissions: string[] }>(
+      `/studios/${encodeURIComponent(studioId)}`,
+      { method: 'GET' },
+      customFetch
+    );
+  }
+  const now = Date.now();
+  const cached = studioCache.get(studioId);
+  if (cached && now - cached.timestamp < 10_000) return cached.promise;
+  const promise = requestJson<{ studio: Studio; role: string; permissions: string[] }>(
     `/studios/${encodeURIComponent(studioId)}`,
-    { method: 'GET' },
-    customFetch
-  );
+    { method: 'GET' }
+  ).catch((err) => {
+    if (studioCache.get(studioId)?.promise === promise) studioCache.delete(studioId);
+    throw err;
+  });
+  studioCache.set(studioId, { timestamp: now, promise });
+  return promise;
 }
 
 export async function inviteStudioStaff(
@@ -127,6 +151,7 @@ export async function updateStudioProfile(
   payload: UpdateStudioProfileRequest,
   customFetch?: typeof fetch
 ): Promise<{ studio: Studio }> {
+  clearStudioCache(studioId);
   return requestJson<{ studio: Studio }>(
     `/studios/${encodeURIComponent(studioId)}/profile`,
     {
@@ -142,6 +167,7 @@ export async function updateStudioSettings(
   settings: Partial<StudioSettings>,
   customFetch?: typeof fetch
 ): Promise<Studio> {
+  clearStudioCache(studioId);
   return requestJson<Studio>(
     `/studios/${encodeURIComponent(studioId)}/settings`,
     {
@@ -153,3 +179,15 @@ export async function updateStudioSettings(
 }
 
 export { verifyStudioRazorpay } from './studio-client.js';
+
+export function createFallbackStudio(id: string, slug = '', name = ''): Studio {
+  return {
+    id,
+    slug,
+    name: name || `Studio ${id}`,
+    status: 'active',
+    settings: { currency: 'INR', autoApproveOrders: false, isAcceptingOrders: true },
+    createdAt: '',
+    updatedAt: '',
+  };
+}

@@ -1,17 +1,18 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Studio } from '@snapprint/contracts';
 import { AgentDevice, StudioPrinter } from '../../src/printer-client';
 import { usePrinterFleetData } from '../hooks/use-printer-fleet-data';
 import { portalStyles } from './operator-portal-styles';
 import { PrinterFleetFooter } from './printer-fleet-footer';
-import { PrinterFleetHeader } from './printer-fleet-header';
 import { PrinterFleetTabContent } from './printer-fleet-tab-content';
 import { PrinterPageSubModals } from './printer-page-sub-modals';
 
 export interface PrinterPageSetupViewProps {
   studioId: string;
   studioName?: string;
+  studio?: Studio | null;
   onClose?: () => void;
   initialTab?: 'printers' | 'workstations' | 'sizes';
 }
@@ -19,6 +20,7 @@ export interface PrinterPageSetupViewProps {
 export function PrinterPageSetupView({
   studioId,
   studioName,
+  studio: initialStudio,
   onClose,
   initialTab,
 }: PrinterPageSetupViewProps) {
@@ -28,8 +30,8 @@ export function PrinterPageSetupView({
     standardSizes,
     customSizes,
     enabledSizes,
-    allowance,
     studio,
+    adminManagedConfig,
     loading,
     error,
     updatingId,
@@ -37,7 +39,7 @@ export function PrinterPageSetupView({
     handleRoleChange,
     handleDeletePrinter,
     handleDeleteDevice,
-  } = usePrinterFleetData(studioId);
+  } = usePrinterFleetData(studioId, initialStudio);
 
   const [showPairingModal, setShowPairingModal] = useState(false);
   const [selectedTab, setSelectedTab] = useState(initialTab);
@@ -52,13 +54,27 @@ export function PrinterPageSetupView({
 
   return (
     <div className="portal-section-card" style={{ display: 'flex', flexDirection: 'column' }}>
-      <PrinterFleetHeader
-        studioId={studioId}
-        studioName={studioName}
-        allowance={allowance}
-        onOpenPairing={() => setShowPairingModal(true)}
-        onClose={onClose}
-      />
+      {onClose && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 16px 0' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="dialog-close-btn"
+            style={{
+              padding: '6px 12px',
+              backgroundColor: 'transparent',
+              border: 'none',
+              fontSize: '1rem',
+              fontWeight: 600,
+              color: '#64748b',
+              cursor: 'pointer',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
         {error && (
           <div role="alert" style={portalStyles.alert}>
@@ -73,6 +89,7 @@ export function PrinterPageSetupView({
           standardSizes={standardSizes}
           customSizes={customSizes}
           enabledSizes={enabledSizes}
+          adminManagedConfig={adminManagedConfig}
           loading={loading}
           updatingId={updatingId}
           initialTab={selectedTab || initialTab}

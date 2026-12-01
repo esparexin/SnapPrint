@@ -12,6 +12,7 @@ export interface AdminShopTableProps {
   onInspect: (studio: PlatformStudioItem) => void;
   onManageStatus: (studio: PlatformStudioItem) => void;
   onManageSubscription?: (studio: PlatformStudioItem) => void;
+  onConfigurePrinters?: (studio: PlatformStudioItem) => void;
   onFilterChange: (status?: StudioStatus, search?: string) => void;
   statusFilter?: string;
   onStatusFilterChange?: (status: string) => void;
@@ -23,6 +24,7 @@ export function AdminShopTable({
   onInspect,
   onManageStatus,
   onManageSubscription,
+  onConfigurePrinters,
   onFilterChange,
   statusFilter = 'all',
   onStatusFilterChange,
@@ -114,6 +116,7 @@ export function AdminShopTable({
                   onInspect={onInspect}
                   onManageStatus={onManageStatus}
                   onManageSubscription={onManageSubscription}
+                  onConfigurePrinters={onConfigurePrinters}
                 />
               ))
             )}

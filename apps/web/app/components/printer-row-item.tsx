@@ -10,6 +10,7 @@ import { PrinterBadges } from './printer-badges';
 interface PrinterRowItemProps {
   printer: StudioPrinter;
   customSizes?: CustomPaperSize[];
+  adminManagedConfig?: boolean;
   isUpdating: boolean;
   onRoleChange: (printerId: string, role: PrinterRole) => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
@@ -19,12 +20,14 @@ interface PrinterRowItemProps {
 export function PrinterRowItem({
   printer,
   customSizes,
+  adminManagedConfig = false,
   isUpdating,
   onRoleChange,
   onConfirmDuplex,
   onDeletePrinter,
 }: PrinterRowItemProps) {
   const isOnline = printer.status === 'online';
+  const isLocked = adminManagedConfig || Boolean(printer.configLock?.managedByAdmin);
   const roleTheme = ROLE_COLORS[printer.role] || { bg: '#f8fafc', color: '#475569' };
 
   const handleDelete = () => {
@@ -72,7 +75,7 @@ export function PrinterRowItem({
         <PrinterBadges
           printer={printer}
           customSizes={customSizes}
-          onConfirmDuplex={onConfirmDuplex}
+          onConfirmDuplex={isLocked ? undefined : onConfirmDuplex}
         />
       </div>
 
@@ -81,7 +84,7 @@ export function PrinterRowItem({
         <select
           aria-label={`Role for ${printer.name}`}
           value={printer.role}
-          disabled={isUpdating}
+          disabled={isUpdating || isLocked}
           onChange={(e) => onRoleChange(printer.id, e.target.value as PrinterRole)}
           style={{
             minHeight: '44px',
@@ -106,11 +109,13 @@ export function PrinterRowItem({
           <button
             type="button"
             aria-label={`Remove ${printer.name}`}
-            disabled={isUpdating || isOnline}
+            disabled={isUpdating || isOnline || isLocked}
             title={
-              isOnline
-                ? 'Active online printers cannot be removed. Unbind workstation first.'
-                : `Remove ${printer.name}`
+              isLocked
+                ? 'Printer fleet is managed by Platform Admin.'
+                : isOnline
+                  ? 'Active online printers cannot be removed. Unbind workstation first.'
+                  : `Remove ${printer.name}`
             }
             onClick={handleDelete}
             style={{
@@ -118,10 +123,10 @@ export function PrinterRowItem({
               padding: '3px 8px',
               marginTop: '4px',
               borderRadius: '4px',
-              border: `1px solid ${isOnline ? '#e2e8f0' : '#fecaca'}`,
-              backgroundColor: isOnline ? '#f8fafc' : '#fff5f5',
-              color: isOnline ? '#94a3b8' : '#dc2626',
-              cursor: isUpdating || isOnline ? 'not-allowed' : 'pointer',
+              border: `1px solid ${isOnline || isLocked ? '#e2e8f0' : '#fecaca'}`,
+              backgroundColor: isOnline || isLocked ? '#f8fafc' : '#fff5f5',
+              color: isOnline || isLocked ? '#94a3b8' : '#dc2626',
+              cursor: isUpdating || isOnline || isLocked ? 'not-allowed' : 'pointer',
               fontWeight: 500,
             }}
           >

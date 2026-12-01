@@ -14,9 +14,15 @@ export interface AdminTenantDetailsModalProps {
   studio: PlatformStudioItem;
   isOpen: boolean;
   onClose: () => void;
+  onConfigurePrinters?: (studioId: string) => void;
 }
 
-export function AdminTenantDetailsModal({ studio, isOpen, onClose }: AdminTenantDetailsModalProps) {
+export function AdminTenantDetailsModal({
+  studio,
+  isOpen,
+  onClose,
+  onConfigurePrinters,
+}: AdminTenantDetailsModalProps) {
   const [details, setDetails] = useState<PlatformStudioDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +113,7 @@ export function AdminTenantDetailsModal({ studio, isOpen, onClose }: AdminTenant
               printers={details.printers}
               devices={details.devices}
               studioId={details.studio.id}
+              onConfigurePrinters={onConfigurePrinters}
             />
           </div>
         )}

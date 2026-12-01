@@ -4,31 +4,13 @@ import React, { useState } from 'react';
 import { StudioPrinter } from '../../src/printer-client';
 import { createCustomPaperSize } from '../../src/printer-capability-client';
 import { ControlledNumericInput } from './controlled-numeric-input';
+import { cpsFormStyle, cpsInputStyle as inputStyle, cpsLabelStyle } from './printer-config-styles';
 
 interface CustomPaperSizeFormProps {
   studioId: string;
   printers: StudioPrinter[];
   onSuccess: () => void;
 }
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  minHeight: '44px',
-  padding: '0 8px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  fontSize: '14px',
-  backgroundColor: '#fff',
-  boxSizing: 'border-box',
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '11px',
-  fontWeight: 600,
-  color: '#475569',
-  marginBottom: '2px',
-};
 
 export function CustomPaperSizeForm({ studioId, printers, onSuccess }: CustomPaperSizeFormProps) {
   const [name, setName] = useState('');
@@ -64,23 +46,14 @@ export function CustomPaperSizeForm({ studioId, printers, onSuccess }: CustomPap
   };
 
   return (
-    <form
-      onSubmit={handleAdd}
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '8px',
-        alignItems: 'flex-end',
-        backgroundColor: '#f8fafc',
-        padding: '12px',
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0',
-      }}
-    >
+    <form onSubmit={handleAdd} style={cpsFormStyle}>
       {error && <div style={{ width: '100%', color: '#b91c1c', fontSize: '12px' }}>{error}</div>}
       <div style={{ flex: '1 1 120px', minWidth: '120px' }}>
-        <label style={labelStyle}>Format Name</label>
+        <label htmlFor="op-cps-name" style={cpsLabelStyle}>
+          Format Name
+        </label>
         <input
+          id="op-cps-name"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -90,12 +63,15 @@ export function CustomPaperSizeForm({ studioId, printers, onSuccess }: CustomPap
         />
       </div>
       {[
-        { l: 'Width', v: width, s: setWidth, p: '12' },
-        { l: 'Height', v: height, s: setHeight, p: '18' },
+        { id: 'op-cps-w', l: 'Width', v: width, s: setWidth, p: '12' },
+        { id: 'op-cps-h', l: 'Height', v: height, s: setHeight, p: '18' },
       ].map((f) => (
         <div key={f.l} style={{ width: '64px' }}>
-          <label style={labelStyle}>{f.l}</label>
+          <label htmlFor={f.id} style={cpsLabelStyle}>
+            {f.l}
+          </label>
           <ControlledNumericInput
+            id={f.id}
             allowDecimals
             min={0.1}
             value={f.v}
@@ -107,8 +83,11 @@ export function CustomPaperSizeForm({ studioId, printers, onSuccess }: CustomPap
         </div>
       ))}
       <div style={{ width: '76px' }}>
-        <label style={labelStyle}>Unit</label>
+        <label htmlFor="op-cps-unit" style={cpsLabelStyle}>
+          Unit
+        </label>
         <select
+          id="op-cps-unit"
           value={unit}
           onChange={(e) => setUnit(e.target.value as 'in' | 'mm')}
           style={inputStyle}
@@ -118,8 +97,15 @@ export function CustomPaperSizeForm({ studioId, printers, onSuccess }: CustomPap
         </select>
       </div>
       <div style={{ flex: '1 1 120px', minWidth: '120px' }}>
-        <label style={labelStyle}>Physical Printer</label>
-        <select value={printerId} onChange={(e) => setPrinterId(e.target.value)} style={inputStyle}>
+        <label htmlFor="op-cps-printer" style={cpsLabelStyle}>
+          Physical Printer
+        </label>
+        <select
+          id="op-cps-printer"
+          value={printerId}
+          onChange={(e) => setPrinterId(e.target.value)}
+          style={inputStyle}
+        >
           {printers.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}

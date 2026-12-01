@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
+import { PrinterAdminManagedCard } from './printer-admin-managed-card';
 import { PrinterConfigEditor } from './printer-config-editor';
 import { getPrinterTabStyle } from './printer-config-styles';
 import { StudioDefaultRatesSection } from './studio-default-rates-section';
@@ -13,6 +14,7 @@ interface PrinterPageSetupSectionProps {
   studio: Studio;
   customSizes?: CustomPaperSize[];
   enabledSizes?: string[];
+  adminManagedConfig?: boolean;
   onRefresh?: () => void;
 }
 
@@ -22,6 +24,7 @@ export function PrinterPageSetupSection({
   studio,
   customSizes,
   enabledSizes,
+  adminManagedConfig = false,
   onRefresh,
 }: PrinterPageSetupSectionProps) {
   const [selectedPrinterId, setSelectedPrinterId] = useState<string>(printers[0]?.id || '');
@@ -39,6 +42,8 @@ export function PrinterPageSetupSection({
   }
 
   const activePrinter = printers.find((p) => p.id === selectedPrinterId) || printers[0];
+  const printerCustomSizes = customSizes?.filter((c) => c.printerId === activePrinter.id);
+  const isLocked = adminManagedConfig || Boolean(activePrinter.configLock?.managedByAdmin);
 
   return (
     <div style={{ borderTop: '2px solid #e2e8f0', paddingTop: '16px', marginTop: '12px' }}>
@@ -47,8 +52,9 @@ export function PrinterPageSetupSection({
           Printer Configuration &amp; Pricing
         </h4>
         <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-          Select a printer to independently configure its supported paper sizes, print modes, and
-          pricing.
+          {isLocked
+            ? 'Printer capabilities, enabled paper sizes, and rates are managed centrally by Platform Admin.'
+            : 'Select a printer to independently configure its supported paper sizes, print modes, and pricing.'}
         </span>
       </div>
 
@@ -97,14 +103,23 @@ export function PrinterPageSetupSection({
         })}
       </div>
 
-      <PrinterConfigEditor
-        key={activePrinter.id}
-        studioId={studioId}
-        printer={activePrinter}
-        customSizes={customSizes}
-        studioRates={studio.settings?.printRates}
-        onConfigSaved={onRefresh}
-      />
+      {isLocked ? (
+        <PrinterAdminManagedCard
+          key={activePrinter.id}
+          printer={activePrinter}
+          customSizes={printerCustomSizes}
+          studioRates={studio.settings?.printRates}
+        />
+      ) : (
+        <PrinterConfigEditor
+          key={activePrinter.id}
+          studioId={studioId}
+          printer={activePrinter}
+          customSizes={printerCustomSizes}
+          studioRates={studio.settings?.printRates}
+          onConfigSaved={onRefresh}
+        />
+      )}
     </div>
   );
 }

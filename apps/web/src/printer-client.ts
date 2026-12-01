@@ -1,60 +1,14 @@
-import {
-  CapabilityProvenance,
-  DuplexSupport,
-  PaperSize,
-  PrinterHardwareTelemetry,
-  PrinterRole,
-  PrinterStatus,
-  StudioPrintRatesContract,
-} from '@snapprint/contracts';
+import { PrinterRole } from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
+import type {
+  AgentDevice,
+  AgentPairingKeyResponse,
+  ShopPrinterStatus,
+  StudioFleetAllowance,
+  StudioPrinter,
+} from './printer-fleet-types.js';
+export * from './printer-fleet-types.js';
 export { getApiBaseUrl };
-
-export interface StudioFleetAllowance {
-  registeredCount: number;
-  activeCount: number;
-  maxActivePrinters?: number;
-  remainingActiveCapacity?: number;
-  isLimitReached: boolean;
-}
-
-export interface StudioPrinter {
-  id: string;
-  studioId: string;
-  name: string;
-  driverName: string;
-  role: PrinterRole;
-  isColorSupported: boolean;
-  supportedPaperSizes: PaperSize[];
-  duplexSupport?: DuplexSupport;
-  supportedDuplexSizes?: PaperSize[];
-  capabilityProvenance?: CapabilityProvenance;
-  status: PrinterStatus;
-  isDefaultOsPrinter?: boolean;
-  telemetry?: PrinterHardwareTelemetry;
-  deviceId?: string;
-  printRates?: StudioPrintRatesContract;
-  lastSeenAt: string;
-}
-
-export interface AgentPairingKeyResponse {
-  code: string;
-  studioId: string;
-  expiresAt: string;
-  status: 'active' | 'consumed' | 'expired' | 'revoked';
-}
-
-export interface AgentDevice {
-  deviceId: string;
-  studioId: string;
-  hostname: string;
-  osPlatform: string;
-  agentVersion: string;
-  status: 'active' | 'revoked' | 'unbound';
-  isOnline: boolean;
-  lastHeartbeatAt: string;
-  createdAt: string;
-}
 
 export const DEFAULT_SERVICE_BINARY_NAME = 'SnapPrintService.exe';
 export const DEFAULT_AGENT_INSTALLER_NAME = DEFAULT_SERVICE_BINARY_NAME;
@@ -94,29 +48,46 @@ async function handleResponse<T>(res: Response, fallbackMsg: string): Promise<T>
   return data;
 }
 
+async function mutateStudioJson<T>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  fallbackMsg: string,
+  fetchImpl: typeof fetch,
+  body?: unknown
+): Promise<T> {
+  const res = await fetchImpl(`${getApiBaseUrl()}${path}`, {
+    method,
+    ...(body !== undefined
+      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : {}),
+    credentials: 'include',
+  });
+  const data = await handleResponse<T>(res, fallbackMsg);
+  clearFleetStatusCache();
+  return data;
+}
+
 export async function generateAgentPairingKey(
   studioId: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<AgentPairingKeyResponse> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/agent/pairing-keys`;
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-    credentials: 'include',
-  });
-  const data = await handleResponse<AgentPairingKeyResponse>(
-    res,
-    'Failed to generate agent pairing key'
+  return mutateStudioJson(
+    'POST',
+    `/studios/${encodeURIComponent(studioId)}/agent/pairing-keys`,
+    'Failed to generate agent pairing key',
+    fetchImpl,
+    {}
   );
-  clearFleetStatusCache();
-  return data;
 }
 
 export async function fetchStudioPrinters(
   studioId: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ printers: StudioPrinter[]; allowance?: StudioFleetAllowance }> {
+): Promise<{
+  printers: StudioPrinter[];
+  allowance?: StudioFleetAllowance;
+  adminManagedConfig?: boolean;
+}> {
   const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers`;
   const res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
   return handleResponse(res, 'Failed to fetch studio printers');
@@ -128,19 +99,13 @@ export async function updatePrinterRole(
   role: PrinterRole,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; printerId: string; role: PrinterRole }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/role`;
-  const res = await fetchImpl(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ role }),
-  });
-  const data = await handleResponse<{ success: boolean; printerId: string; role: PrinterRole }>(
-    res,
-    'Failed to update printer role'
+  return mutateStudioJson(
+    'PATCH',
+    `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/role`,
+    'Failed to update printer role',
+    fetchImpl,
+    { role }
   );
-  clearFleetStatusCache();
-  return data;
 }
 
 export async function deleteStudioPrinter(
@@ -148,14 +113,12 @@ export async function deleteStudioPrinter(
   printerId: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; printerId: string }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`;
-  const res = await fetchImpl(url, { method: 'DELETE', credentials: 'include' });
-  const data = await handleResponse<{ success: boolean; printerId: string }>(
-    res,
-    'Failed to remove printer'
+  return mutateStudioJson(
+    'DELETE',
+    `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`,
+    'Failed to remove printer',
+    fetchImpl
   );
-  clearFleetStatusCache();
-  return data;
 }
 
 export async function fetchStudioDevices(
@@ -172,22 +135,14 @@ export async function revokeAgentDevice(
   deviceId: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; deviceId: string; status: string }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/revoke`;
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-    credentials: 'include',
-  });
-  const data = await handleResponse<{ success: boolean; deviceId: string; status: string }>(
-    res,
-    'Failed to revoke device'
+  return mutateStudioJson(
+    'POST',
+    `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/revoke`,
+    'Failed to revoke device',
+    fetchImpl,
+    {}
   );
-  clearFleetStatusCache();
-  return data;
 }
-
-export type ShopPrinterStatus = 'not_added' | 'connected' | 'offline';
 
 export function computePrinterStatus(
   printers: readonly { status: string; deviceId?: string }[],
@@ -208,7 +163,12 @@ export function computePrinterStatus(
 let cachedFleetPromise: {
   studioId: string;
   timestamp: number;
-  promise: Promise<{ printers: StudioPrinter[]; devices: AgentDevice[] }>;
+  promise: Promise<{
+    printers: StudioPrinter[];
+    devices: AgentDevice[];
+    allowance?: StudioFleetAllowance | null;
+    adminManagedConfig?: boolean;
+  }>;
 } | null = null;
 
 export function clearFleetStatusCache(): void {
@@ -219,7 +179,13 @@ export const resetFleetStatusCacheForTests = clearFleetStatusCache;
 export async function fetchStudioFleetStatus(
   studioId: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ printers: StudioPrinter[]; devices: AgentDevice[]; status: ShopPrinterStatus }> {
+): Promise<{
+  printers: StudioPrinter[];
+  devices: AgentDevice[];
+  allowance?: StudioFleetAllowance | null;
+  adminManagedConfig?: boolean;
+  status: ShopPrinterStatus;
+}> {
   const now = Date.now();
   if (
     !cachedFleetPromise ||
@@ -229,17 +195,25 @@ export async function fetchStudioFleetStatus(
     const promise = Promise.all([
       fetchStudioPrinters(studioId, fetchImpl),
       fetchStudioDevices(studioId, fetchImpl),
-    ]).then(([pRes, dRes]) => ({
-      printers: pRes.printers,
-      devices: dRes.devices,
-    }));
+    ])
+      .then(([pRes, dRes]) => ({
+        printers: pRes.printers,
+        devices: dRes.devices,
+        allowance: pRes.allowance ?? null,
+        adminManagedConfig: Boolean(pRes.adminManagedConfig),
+      }))
+      .catch((err) => {
+        if (cachedFleetPromise?.promise === promise) cachedFleetPromise = null;
+        throw err;
+      });
     cachedFleetPromise = { studioId, timestamp: now, promise };
   }
-
-  const { printers, devices } = await cachedFleetPromise.promise;
+  const { printers, devices, allowance, adminManagedConfig } = await cachedFleetPromise.promise;
   return {
     printers,
     devices,
+    allowance,
+    adminManagedConfig,
     status: computePrinterStatus(printers, devices),
   };
 }

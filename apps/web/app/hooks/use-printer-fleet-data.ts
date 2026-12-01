@@ -1,138 +1,104 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { PrinterRole, Studio } from '@snapprint/contracts';
+import { deleteStudioPrinter, updatePrinterRole } from '../../src/printer-client';
+import { deleteAgentDevice } from '../../src/printer-capability-client';
 import {
-  CustomPaperSize,
-  PrinterRole,
-  StandardPaperSizeDefinition,
-  Studio,
-} from '@snapprint/contracts';
-import {
-  AgentDevice,
-  deleteStudioPrinter,
-  fetchStudioDevices,
-  fetchStudioPrinters,
-  StudioFleetAllowance,
-  StudioPrinter,
-  updatePrinterRole,
-} from '../../src/printer-client';
-import { deleteAgentDevice, fetchStudioPaperSizes } from '../../src/printer-capability-client';
-import { fetchStudio } from '../../src/workspace-client';
+  FleetSnapshot,
+  getCachedFleetSnapshot,
+  loadFleetSnapshot,
+} from '../../src/printer-fleet-bundle';
 
-export function usePrinterFleetData(studioId: string) {
-  const [printers, setPrinters] = useState<StudioPrinter[]>([]);
-  const [devices, setDevices] = useState<AgentDevice[]>([]);
-  const [standardSizes, setStandardSizes] = useState<StandardPaperSizeDefinition[]>([]);
-  const [customSizes, setCustomSizes] = useState<CustomPaperSize[]>([]);
-  const [enabledSizes, setEnabledSizes] = useState<string[]>(['A4']);
-  const [allowance, setAllowance] = useState<StudioFleetAllowance | null>(null);
-  const [studio, setStudio] = useState<Studio | null>(null);
-  const [loading, setLoading] = useState(true);
+export function usePrinterFleetData(studioId: string, initialStudio?: Studio | null) {
+  const cached = getCachedFleetSnapshot(studioId);
+  const [snap, setSnap] = useState<FleetSnapshot>(
+    cached ?? {
+      printers: [],
+      devices: [],
+      standardSizes: [],
+      customSizes: [],
+      enabledSizes: ['A4'],
+      allowance: null,
+      studio: initialStudio ?? null,
+      adminManagedConfig: Boolean(initialStudio?.settings?.adminManagedConfig),
+    }
+  );
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
-  const loadAll = async (silent = false) => {
+  useEffect(() => {
+    if (initialStudio) setSnap((prev) => ({ ...prev, studio: initialStudio }));
+  }, [initialStudio]);
+
+  const loadAll = async (silent = false, forceFresh = !silent) => {
     if (!silent) setLoading(true);
     setError(null);
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const fetchWithSignal: typeof fetch = (input, init) =>
-      fetch(input, { ...init, signal: controller.signal });
+    const reqId = ++requestIdRef.current;
 
     try {
-      const [pData, dData, sData, studioData] = await Promise.all([
-        fetchStudioPrinters(studioId, fetchWithSignal),
-        fetchStudioDevices(studioId, fetchWithSignal),
-        fetchStudioPaperSizes(studioId, undefined, fetchWithSignal).catch(() => ({
-          standard: [],
-          custom: [],
-          enabledSizes: [],
-        })),
-        fetchStudio(studioId, fetchWithSignal).catch(() => null),
-      ]);
-      if (controller.signal.aborted) return;
-      setPrinters(pData.printers);
-      setAllowance(pData.allowance ?? null);
-      setDevices(dData.devices);
-      setStandardSizes(sData.standard || []);
-      setCustomSizes(sData.custom || []);
-      setEnabledSizes(sData.enabledSizes || ['A4']);
-      setStudio(studioData?.studio ?? null);
+      const next = await loadFleetSnapshot(studioId, {
+        forceFresh,
+        initialStudio,
+        fallbackStudio: snap.studio,
+      });
+      if (mountedRef.current && reqId === requestIdRef.current) setSnap(next);
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return;
-      if (!controller.signal.aborted) {
+      if (mountedRef.current && reqId === requestIdRef.current) {
         setError(err instanceof Error ? err.message : 'Failed to load printers');
       }
     } finally {
-      if (!controller.signal.aborted && !silent) {
-        setLoading(false);
-      }
+      if (mountedRef.current && reqId === requestIdRef.current && !silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadAll(false);
+    mountedRef.current = true;
+    loadAll(Boolean(getCachedFleetSnapshot(studioId)), false);
     return () => {
-      abortRef.current?.abort();
+      mountedRef.current = false;
     };
   }, [studioId]);
 
-  const handleRoleChange = async (printerId: string, role: PrinterRole) => {
-    setUpdatingId(printerId);
+  const runMutation = async (id: string, fn: () => Promise<unknown>, fallbackMsg: string) => {
+    setUpdatingId(id);
     setError(null);
     try {
-      await updatePrinterRole(studioId, printerId, role);
-      await loadAll(true);
+      await fn();
+      await loadAll(true, true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update printer role');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
-  const handleDeletePrinter = async (printerId: string) => {
-    setUpdatingId(printerId);
-    setError(null);
-    try {
-      await deleteStudioPrinter(studioId, printerId);
-      await loadAll(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove printer');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
-
-  const handleDeleteDevice = async (deviceId: string) => {
-    setUpdatingId(deviceId);
-    setError(null);
-    try {
-      await deleteAgentDevice(studioId, deviceId);
-      await loadAll(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete workstation');
+      setError(err instanceof Error ? err.message : fallbackMsg);
     } finally {
       setUpdatingId(null);
     }
   };
 
   return {
-    printers,
-    devices,
-    standardSizes,
-    customSizes,
-    enabledSizes,
-    allowance,
-    studio,
+    ...snap,
     loading,
     error,
     updatingId,
-    loadAll,
-    handleRoleChange,
-    handleDeletePrinter,
-    handleDeleteDevice,
+    loadAll: (silent = false) => loadAll(silent, true),
+    handleRoleChange: (printerId: string, role: PrinterRole) =>
+      runMutation(
+        printerId,
+        () => updatePrinterRole(studioId, printerId, role),
+        'Failed to update printer role'
+      ),
+    handleDeletePrinter: (printerId: string) =>
+      runMutation(
+        printerId,
+        () => deleteStudioPrinter(studioId, printerId),
+        'Failed to remove printer'
+      ),
+    handleDeleteDevice: (deviceId: string) =>
+      runMutation(
+        deviceId,
+        () => deleteAgentDevice(studioId, deviceId),
+        'Failed to delete workstation'
+      ),
   };
 }
