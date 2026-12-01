@@ -119,11 +119,6 @@ describe('Payment Routes & Authorization Policy', () => {
       notes?: string
     ) => injectOp('POST', 'payments/counter', { method, amountMinor, ...(notes ? { notes } : {}) });
 
-    return { ctx, studio, order, opCookie, patchStatus, payCounter };
-  };
-
-  it('customer initiates and verifies online payment successfully with signed session token', async () => {
-    const { ctx, studio, order } = await setupBaseFixture();
     const sessionToken = signSessionToken(
       {
         sessionId: order.sessionId,
@@ -132,6 +127,11 @@ describe('Payment Routes & Authorization Policy', () => {
       },
       'test-session-secret-at-least-32-chars-long!'
     );
+    return { ctx, studio, order, opCookie, patchStatus, payCounter, sessionToken };
+  };
+
+  it('customer initiates and verifies online payment successfully with signed session token', async () => {
+    const { ctx, studio, order, sessionToken } = await setupBaseFixture();
 
     const initRes = await ctx.app.inject({
       method: 'POST',
@@ -172,16 +172,8 @@ describe('Payment Routes & Authorization Policy', () => {
   });
 
   it('rejects online payment verification with invalid signature', async () => {
-    const { ctx, studio, order } = await setupBaseFixture();
+    const { ctx, studio, order, sessionToken } = await setupBaseFixture();
 
-    const sessionToken = signSessionToken(
-      {
-        sessionId: order.sessionId,
-        studioId: studio.id,
-        expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      },
-      'test-session-secret-at-least-32-chars-long!'
-    );
     const initRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${studio.slug}/orders/${order.orderId}/pay/initiate`,
