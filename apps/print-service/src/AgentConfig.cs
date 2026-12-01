@@ -56,10 +56,16 @@ namespace SnapPrint.Service
             }
             if (cfg == null) cfg = new AgentConfig();
 
-            if (string.IsNullOrEmpty(cfg.ApiUrl))
+            if (string.IsNullOrEmpty(cfg.ApiUrl) ||
+                cfg.ApiUrl.TrimEnd('/').Equals("https://snap.palnadu.dev/api", StringComparison.OrdinalIgnoreCase))
             {
                 string envApi = Environment.GetEnvironmentVariable("SNAPPRINT_API_URL");
-                cfg.ApiUrl = !string.IsNullOrEmpty(envApi) ? envApi : "https://snap.palnadu.dev/api";
+                bool wasLegacyBrokenUrl = !string.IsNullOrEmpty(cfg.ApiUrl);
+                cfg.ApiUrl = !string.IsNullOrEmpty(envApi) ? envApi : "https://snapprint.onrender.com";
+                if (wasLegacyBrokenUrl)
+                {
+                    try { Save(cfg); } catch { }
+                }
             }
             return cfg;
         }
