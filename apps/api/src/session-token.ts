@@ -110,7 +110,7 @@ export function resolveSessionIdFromHeader(
     }
   }
 
-  return token;
+  return null;
 }
 
 export { SessionExpiredError, SessionNotActiveError };
