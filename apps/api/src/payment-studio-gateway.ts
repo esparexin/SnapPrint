@@ -1,7 +1,9 @@
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from 'mongodb';
 import type { AppConfig } from './config.js';
 import type { PaymentGatewayService } from './payment/gateway-service.js';
 import { resolveEffectiveGateway } from './payment/gateway-service.js';
+import { extractCustomerSessionId } from './payment-verification-guards.js';
 import { findStudioDocumentBySlug } from './repositories/studio.repository.js';
 
 export async function getPaymentStudioAndGateway(
@@ -27,4 +29,31 @@ export async function getPaymentStudioAndGateway(
     config.razorpayWebhookSecret
   );
   return { doc, studio, gw };
+}
+
+export async function resolvePaymentCustomerContext(
+  db: Db,
+  request: FastifyRequest<{ Params: { slug: string } }>,
+  reply: FastifyReply,
+  gateway: PaymentGatewayService,
+  config: AppConfig,
+  override?: PaymentGatewayService
+) {
+  const ctx = await getPaymentStudioAndGateway(db, request.params.slug, gateway, config, override);
+  if (!ctx) {
+    reply
+      .status(404)
+      .send({ statusCode: 404, code: 'STUDIO_NOT_FOUND', message: 'Studio not found.' });
+    return null;
+  }
+  const sessionId = extractCustomerSessionId(request.headers, config.sessionSecret, ctx.studio.id);
+  if (!sessionId) {
+    reply.status(401).send({
+      statusCode: 401,
+      code: 'INVALID_SESSION_TOKEN',
+      message: 'Valid customer session required.',
+    });
+    return null;
+  }
+  return { ...ctx, sessionId };
 }

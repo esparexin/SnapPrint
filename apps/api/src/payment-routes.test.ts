@@ -200,7 +200,6 @@ describe('Payment Routes & Authorization Policy', () => {
 
   it('operator records counter cash and UPI payments', async () => {
     const { payCounter } = await setupBaseFixture();
-
     const partRes = await payCounter(200, 'counter_cash', 'Part payment');
     expect(partRes.statusCode).toBe(200);
     const partData = JSON.parse(partRes.body);
@@ -242,7 +241,6 @@ describe('Payment Routes & Authorization Policy', () => {
     const { patchStatus, payCounter } = await setupBaseFixture();
     const cancelRes = await patchStatus('cancelled');
     expect(cancelRes.statusCode).toBe(200);
-
     const payRes = await payCounter(500, 'counter_cash');
     expect(payRes.statusCode).toBe(400);
     expect(JSON.parse(payRes.body).code).toBe('ORDER_CANCELLED');
