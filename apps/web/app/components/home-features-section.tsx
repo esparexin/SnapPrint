@@ -1,71 +1,38 @@
-'use client';
+import React from 'react';
+import styles from './home-landing.module.css';
 
-import React, { useRef, useState } from 'react';
-import { featuresStyles as s } from './home-features-styles';
-
-const coreFeatures = [
+const features = [
   {
-    title: 'Direct PC Printing',
-    desc: 'A light app on your shop computer sends print orders directly to your printers. No manual file downloading.',
+    title: 'Set your own rates',
+    description:
+      'Choose prices for paper sizes, colour and two-sided printing. Customers see the quote before ordering.',
   },
   {
-    title: 'Your Own Shop Prices',
-    desc: 'Set your own rates for A4, single or double-sided, color, or black & white. Customers see the exact price before printing.',
+    title: 'See orders in one queue',
+    description: 'Review each file and its print settings in the Shop Portal.',
   },
   {
-    title: 'Automatic File Deletion',
-    desc: 'All uploaded customer documents are automatically deleted after 2 hours to keep customer files completely private.',
-  },
-  {
-    title: 'Smart Printer Routing',
-    desc: 'Send large black-and-white print jobs to fast laser printers and photo jobs to color printers with one click.',
+    title: 'Connect your Windows PC',
+    description: 'Pair the SnapPrint agent and set up a compatible printer to handle print jobs.',
   },
 ];
 
 export function HomeFeaturesSection() {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  const handleScroll = () => {
-    if (!scrollRef.current) return;
-    const el = scrollRef.current;
-    const card = el.firstElementChild as HTMLElement | null;
-    if (!card) return;
-    const cardWidth = card.offsetWidth + 16;
-    const index = Math.round(el.scrollLeft / cardWidth);
-    setActiveIndex(Math.max(0, Math.min(coreFeatures.length - 1, index)));
-  };
-
   return (
-    <section id="features" style={s.section}>
-      <div style={s.container}>
-        <div style={s.header}>
-          <h2 style={s.title} className="mobile-section-title">
-            Engineered for Counter Speed &amp; Security
-          </h2>
-          <p style={s.subtitle} className="mobile-section-subtitle">
-            Every component is built for high-throughput physical copy counters.
-          </p>
+    <section className={styles['home-features']} aria-labelledby="home-features-title">
+      <div className={[styles['home-container'], styles['home-features-layout']].join(' ')}>
+        <div>
+          <h2 id="home-features-title">Run orders from the shop counter</h2>
+          <p>Start with your own print rates and a QR code customers can scan at the counter.</p>
         </div>
-
-        <div ref={scrollRef} onScroll={handleScroll} className="home-carousel-track">
-          {coreFeatures.map((f, i) => (
-            <div key={i} className="home-carousel-card" style={s.card}>
-              <div>
-                <h3 style={s.cardTitle}>{f.title}</h3>
-                <p style={s.cardDesc}>{f.desc}</p>
-              </div>
-            </div>
+        <ul className={styles['home-feature-list']}>
+          {features.map(({ title, description }) => (
+            <li key={title}>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </li>
           ))}
-        </div>
-
-        {/* Clean scroll progress indicator without dots or pills */}
-        <div className="home-carousel-progress" aria-label="Feature progress">
-          <div
-            className="home-carousel-progress-bar"
-            style={{ width: `${((activeIndex + 1) / coreFeatures.length) * 100}%` }}
-          />
-        </div>
+        </ul>
       </div>
     </section>
   );

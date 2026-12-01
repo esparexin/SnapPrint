@@ -1,70 +1,60 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
-import { workflowStyles as s } from './home-workflow-styles';
+import React, { useRef } from 'react';
+import styles from './home-landing.module.css';
+import { useHomeWorkflowScroll } from './use-home-workflow-scroll';
 
-const workflowSteps = [
+const steps = [
   {
-    step: '01',
-    title: 'Scan Shop QR Code',
-    desc: 'Customers scan the QR code on your shop counter with their phone. It opens immediately in their browser—no app to install and no account to create.',
+    title: 'Put your QR on the counter',
+    description: 'Customers open your shop’s order page on their phone.',
   },
   {
-    step: '02',
-    title: 'Upload and Choose Options',
-    desc: 'Customers upload their PDF or images. SnapPrint counts the pages and shows the exact price for color, black & white, or two-sided prints.',
+    title: 'Let customers choose',
+    description: 'They upload a file and see the price using your shop rates.',
   },
   {
-    step: '03',
-    title: 'Pay and Print',
-    desc: 'Customers pay with UPI or cash. The print job goes directly to your shop printer—no WhatsApp messages, no shared phone numbers, and no pen drives.',
+    title: 'Manage orders at the shop',
+    description: 'Review incoming orders from your Shop Portal.',
   },
 ];
 
 export function HomeWorkflowSection() {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const section = useRef<HTMLElement>(null);
+  const scene = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLOListElement>(null);
 
-  const handleScroll = () => {
-    if (!scrollRef.current) return;
-    const el = scrollRef.current;
-    const card = el.firstElementChild as HTMLElement | null;
-    if (!card) return;
-    const cardWidth = card.offsetWidth + 16;
-    const index = Math.round(el.scrollLeft / cardWidth);
-    setActiveIndex(Math.max(0, Math.min(workflowSteps.length - 1, index)));
-  };
+  useHomeWorkflowScroll(section, scene, track);
 
   return (
-    <section id="workflow" style={s.section}>
-      <div style={s.container}>
-        <div style={s.header}>
-          <h2 style={s.title} className="mobile-section-title">
-            How SnapPrint Works at the Counter
-          </h2>
-          <p style={s.subtitle} className="mobile-section-subtitle">
-            Simple 3-step printing for Xerox shops, copy centers, and colleges.
-          </p>
+    <section
+      id="workflow"
+      ref={section}
+      className={styles['home-workflow']}
+      aria-labelledby="home-workflow-title"
+    >
+      <div
+        ref={scene}
+        className={[styles['home-workflow-scene'], styles['home-container']].join(' ')}
+      >
+        <h2 id="home-workflow-title">How it works at your counter</h2>
+        <div className={styles['home-workflow-rail']}>
+          <ol ref={track} className={styles['home-workflow-track']}>
+            {steps.map(({ title, description }, index) => (
+              <li key={title}>
+                <span className={styles['home-step-number']} aria-hidden="true">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
-
-        <div ref={scrollRef} onScroll={handleScroll} className="home-carousel-track">
-          {workflowSteps.map((step) => (
-            <div key={step.step} className="home-carousel-card" style={s.stepCard}>
-              <div>
-                <span style={s.stepNumber}>{step.step}</span>
-                <h3 style={s.stepTitle}>{step.title}</h3>
-                <p style={s.stepDesc}>{step.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Clean scroll progress indicator without dots or pills */}
-        <div className="home-carousel-progress" aria-label="Step progress">
-          <div
-            className="home-carousel-progress-bar"
-            style={{ width: `${((activeIndex + 1) / workflowSteps.length) * 100}%` }}
-          />
+        <div className={styles['home-scroll-cue']} aria-hidden="true">
+          Scroll to see all three steps <span className={styles['home-scroll-progress']} />
         </div>
       </div>
     </section>

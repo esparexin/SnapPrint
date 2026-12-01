@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import styles from './home-landing.module.css';
 import { AuthResponse } from '@snapprint/contracts';
 import { PublicShell } from './public-shell';
 import { HomeHeroSection } from './home-hero-section';
@@ -24,10 +25,12 @@ export interface HomeLandingContentProps {
 export function HomeLandingContent({ auth, onLogout }: HomeLandingContentProps) {
   return (
     <PublicShell auth={auth} onLogout={onLogout}>
-      <HomeHeroSection />
-      <HomeWorkflowSection />
-      <HomeFeaturesSection />
-      <HomeCtaSection />
+      <div className={styles['home-landing']}>
+        <HomeHeroSection />
+        <HomeWorkflowSection />
+        <HomeFeaturesSection />
+        <HomeCtaSection />
+      </div>
     </PublicShell>
   );
 }
