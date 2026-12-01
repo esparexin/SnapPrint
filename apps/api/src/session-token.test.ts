@@ -66,10 +66,8 @@ describe('Customer QR Session Tokens', () => {
       expect(resolveSessionIdFromHeader('   ', secret)).toBeNull();
     });
 
-    it('returns raw session string when un-dotted (test harness compatibility)', () => {
-      expect(resolveSessionIdFromHeader('raw-session-uuid-1234', secret)).toBe(
-        'raw-session-uuid-1234'
-      );
+    it('rejects unsigned raw session strings', () => {
+      expect(resolveSessionIdFromHeader('raw-session-uuid-1234', secret)).toBeNull();
     });
 
     it('resolves sessionId from signed token in x-session-token or Bearer format', () => {
