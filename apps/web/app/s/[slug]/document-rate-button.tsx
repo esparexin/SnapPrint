@@ -6,7 +6,7 @@ const baseBoxStyle: React.CSSProperties = {
   padding: '6px 9px',
   borderRadius: '7px',
   textAlign: 'left',
-  minHeight: '42px',
+  minHeight: '44px',
   width: '100%',
   lineHeight: 1.25,
 };

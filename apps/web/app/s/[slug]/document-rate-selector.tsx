@@ -102,20 +102,20 @@ export function DocumentRateSelector({
   };
 
   return (
-    <div style={{ marginBottom: '10px' }}>
-      <div className="sf-field-label">Print Mode &amp; Color</div>
+    <div style={{ marginBottom: '6px' }}>
+      <div className="sf-field-label">Print Type</div>
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: isColorSupported ? '1fr 1fr' : '1fr',
-          gap: '8px',
+          gap: '6px',
         }}
       >
         {renderModeColumn('black_and_white', 'Black & White', '#1e293b', bw)}
         {isColorSupported &&
           renderModeColumn(
             'color',
-            'Color',
+            'Colour',
             'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)',
             color
           )}

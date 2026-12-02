@@ -8,7 +8,7 @@ import {
 } from '@snapprint/contracts';
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
-import { EyeIcon, TrashIcon } from './storefront-icons';
+import { ChevronDownIcon, ChevronUpIcon, EyeIcon, TrashIcon } from './storefront-icons';
 
 interface DocumentConfigFormProps {
   config: DocumentPrintConfig;
@@ -17,10 +17,22 @@ interface DocumentConfigFormProps {
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   isRemoving?: boolean;
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
   onUpdate: (updated: DocumentPrintConfig) => void;
   onPreview: () => void;
   onRemove: () => void;
 }
+
+const filenameStyle: React.CSSProperties = {
+  fontWeight: 600,
+  fontSize: '13px',
+  color: '#0f172a',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+};
 
 export function DocumentConfigForm({
   config,
@@ -29,70 +41,42 @@ export function DocumentConfigForm({
   printRates,
   capabilities,
   isRemoving = false,
+  isExpanded = true,
+  onToggleExpand,
   onUpdate,
   onPreview,
   onRemove,
 }: DocumentConfigFormProps) {
   const isSinglePage = pageCount === 1;
+  const pageLabel = `${pageCount} ${isSinglePage ? 'Page' : 'Pages'}`;
 
   return (
     <div className="sf-doc-card">
-      <div className="sf-doc-header">
+      <div className={isExpanded ? 'sf-doc-header' : 'sf-doc-header sf-doc-header--collapsed'}>
         <div
+          onClick={onToggleExpand}
           style={{
             minWidth: 0,
             flex: 1,
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
+            cursor: onToggleExpand ? 'pointer' : 'default',
           }}
         >
-          <div
-            title={filename}
-            style={{
-              fontWeight: 600,
-              fontSize: '13px',
-              color: '#0f172a',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
-          >
+          <div title={filename} style={filenameStyle}>
             {filename}
           </div>
-          <span
-            style={{
-              flexShrink: 0,
-              padding: '1px 6px',
-              backgroundColor: '#f1f5f9',
-              color: '#475569',
-              borderRadius: '4px',
-              fontSize: '10.5px',
-              fontWeight: 500,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {pageCount} {isSinglePage ? 'Page' : 'Pages'}
-          </span>
+          <span className="sf-doc-pages-badge">({pageLabel})</span>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
           <button
             type="button"
             onClick={onPreview}
             aria-label={`Preview ${filename}`}
             title={`Preview ${filename}`}
             className="sf-doc-action-btn"
-            style={{
-              backgroundColor: '#f8fafc',
-              border: '1px solid #cbd5e1',
-              color: '#334155',
-              padding: '6px 8px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
           >
             <EyeIcon size={14} />
             <span className="sr-only">Preview</span>
@@ -103,34 +87,50 @@ export function DocumentConfigForm({
             disabled={isRemoving}
             aria-label={`Delete ${filename}`}
             title={isRemoving ? 'Deleting...' : `Delete ${filename}`}
-            className="sf-doc-action-btn"
+            className="sf-doc-action-btn sf-doc-action-btn--danger"
             style={{
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#b91c1c',
               opacity: isRemoving ? 0.6 : 1,
               cursor: isRemoving ? 'not-allowed' : 'pointer',
-              padding: '6px 8px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
             }}
           >
             <TrashIcon size={14} />
             <span className="sr-only">{isRemoving ? 'Deleting...' : 'Delete'}</span>
           </button>
+          {onToggleExpand && (
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              aria-expanded={isExpanded}
+              aria-label={
+                isExpanded
+                  ? `Collapse print settings for ${filename}`
+                  : `Expand print settings for ${filename}`
+              }
+              className="sf-doc-action-btn"
+            >
+              {isExpanded ? <ChevronUpIcon size={14} /> : <ChevronDownIcon size={14} />}
+            </button>
+          )}
         </div>
       </div>
 
-      <DocumentOptionsGrid
-        config={config}
-        pageCount={pageCount}
-        printRates={printRates}
-        capabilities={capabilities}
-        onUpdate={onUpdate}
-      />
-
-      <DocumentCopiesStepper config={config} isSinglePage={isSinglePage} onUpdate={onUpdate} />
+      {isExpanded && (
+        <>
+          <DocumentOptionsGrid
+            config={config}
+            pageCount={pageCount}
+            printRates={printRates}
+            capabilities={capabilities}
+            onUpdate={onUpdate}
+          />
+          <DocumentCopiesStepper
+            config={config}
+            isSinglePage={isSinglePage}
+            pageCount={pageCount}
+            onUpdate={onUpdate}
+          />
+        </>
+      )}
     </div>
   );
 }

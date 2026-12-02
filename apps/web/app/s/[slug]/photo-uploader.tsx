@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { UploadLimits } from '@snapprint/contracts';
+import React, { useRef } from 'react';
+import { AllowedMimeTypes, UploadLimits } from '@snapprint/contracts';
 import {
   getFeedbackBannerStyle,
   UploadedDocInfo,
@@ -9,6 +9,7 @@ import {
 } from './document-print-workflow-helpers';
 import { PhotoDropzone } from './photo-dropzone';
 import { PhotoItemCard, UploadItem } from './photo-item-card';
+import { PlusIcon } from './storefront-icons';
 
 export type { UploadedDocInfo };
 
@@ -31,10 +32,32 @@ export function PhotoUploader({
   onCancel,
   onDelete,
 }: PhotoUploaderProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingItems = items.filter((i) => i.status !== 'completed');
+  const isAtLimit = items.length >= UploadLimits.maxFilesPerSession;
+
+  const openPicker = () => {
+    if (!isAtLimit) fileInputRef.current?.click();
+  };
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (e.target.files && e.target.files.length > 0) {
+      onFilesSelected(Array.from(e.target.files));
+      e.target.value = '';
+    }
+  }
 
   return (
     <div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={AllowedMimeTypes.join(',')}
+        onChange={handleFileChange}
+        style={{ display: 'none' }}
+      />
+
       {feedback && (
         <div
           role={feedback.kind === 'error' ? 'alert' : 'status'}
@@ -55,8 +78,12 @@ export function PhotoUploader({
                 color: 'inherit',
                 cursor: 'pointer',
                 fontWeight: 700,
-                minWidth: '24px',
-                minHeight: '24px',
+                minWidth: '44px',
+                minHeight: '44px',
+                margin: '-8px -8px -8px 0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 flexShrink: 0,
               }}
             >
@@ -65,12 +92,36 @@ export function PhotoUploader({
           )}
         </div>
       )}
-      <PhotoDropzone
-        onFilesSelected={onFilesSelected}
-        disabled={items.length >= UploadLimits.maxFilesPerSession}
-      />
+
+      {items.length === 0 ? (
+        <PhotoDropzone
+          onBrowse={openPicker}
+          onFilesSelected={onFilesSelected}
+          disabled={isAtLimit}
+        />
+      ) : (
+        <div className="sf-fab-wrap">
+          <div className="sf-fab-inner">
+            <button
+              type="button"
+              onClick={openPicker}
+              disabled={isAtLimit}
+              aria-label="Upload additional documents or photos"
+              title={
+                isAtLimit
+                  ? `Maximum ${UploadLimits.maxFilesPerSession} files reached`
+                  : 'Add document or photo'
+              }
+              className="sf-fab"
+            >
+              <PlusIcon size={22} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {pendingItems.length > 0 && (
-        <div style={{ marginTop: '8px' }}>
+        <div style={{ marginTop: '6px' }}>
           {pendingItems.map((item) => (
             <PhotoItemCard
               key={item.id}

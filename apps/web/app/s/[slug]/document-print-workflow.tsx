@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
+import { useExpandedDocs } from '../../hooks/use-expanded-docs';
+import { CustomerOfflineBanner } from './customer-status-views';
 import { DocumentConfigForm } from './document-config-form';
 import { DocumentPreviewModal } from './document-preview-modal';
 import { createDefaultConfig, resolvePreviewTarget } from './document-print-workflow-helpers';
@@ -48,11 +50,13 @@ export function DocumentPrintWorkflow({
     onSessionCreated
   );
   const { items, docs, activeConfigs, removingKeys, feedback, setFeedback } = docState;
+  const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
   const previewTarget = resolvePreviewTarget(docs, activeConfigs, previewAssetId);
 
   const handleResetOrder = () => {
     customerStore.clearStoredCustomerActiveOrder(slug);
     customerStore.clearStoredCustomerSession(slug);
+    resetExpanded();
     setSubmittedOrder(null);
     setPreviewAssetId(null);
     docState.resetDocuments();
@@ -75,8 +79,8 @@ export function DocumentPrintWorkflow({
 
   return (
     <div className={activeConfigs.length > 0 ? 'sf-workflow--has-sticky' : undefined}>
+      {isAcceptingOrders === false && <CustomerOfflineBanner />}
       <section className="sf-section">
-        <h2 className="sf-section-heading">1. Upload Documents (PDF / Images)</h2>
         <PhotoUploader
           items={items}
           feedback={feedback}
@@ -87,12 +91,8 @@ export function DocumentPrintWorkflow({
           onDelete={docState.handleDeleteItem}
         />
       </section>
-
       {docs.length > 0 && (
         <section className="sf-section">
-          <h2 className="sf-section-heading">
-            2. Configure Print &amp; Xerox Options ({docs.length})
-          </h2>
           {docs.map((doc, idx) => (
             <DocumentConfigForm
               key={doc.assetId}
@@ -102,6 +102,8 @@ export function DocumentPrintWorkflow({
               printRates={printRates}
               capabilities={capabilities}
               isRemoving={removingKeys.includes(doc.assetId)}
+              isExpanded={expandedIds.includes(doc.assetId)}
+              onToggleExpand={() => toggleExpand(doc.assetId)}
               onUpdate={(updated) => docState.handleUpdateConfig(doc.assetId, updated)}
               onPreview={() => setPreviewAssetId(doc.assetId)}
               onRemove={() => docState.handleRemoveAsset(doc.assetId)}
@@ -109,7 +111,6 @@ export function DocumentPrintWorkflow({
           ))}
         </section>
       )}
-
       {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
@@ -128,7 +129,6 @@ export function DocumentPrintWorkflow({
           />
         </section>
       )}
-
       {previewTarget && (
         <DocumentPreviewModal
           slug={slug}

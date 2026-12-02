@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import {
   ColorMode,
   DocumentPrintConfig,
@@ -27,6 +27,7 @@ export function DocumentOptionsGrid({
   capabilities,
   onUpdate,
 }: DocumentOptionsGridProps) {
+  const orientationId = useId();
   const isSinglePage = pageCount === 1;
 
   const availableSizes = useMemo(() => {
@@ -108,12 +109,13 @@ export function DocumentOptionsGrid({
           </div>
         </div>
         <div>
-          <label htmlFor="orientation-select" className="sf-field-label">
+          <label htmlFor={orientationId} className="sf-field-label">
             Orientation
           </label>
           <select
-            id="orientation-select"
+            id={orientationId}
             aria-label="Orientation"
+            className="sf-select-control"
             value={config.orientation}
             onChange={(e) =>
               onUpdate({

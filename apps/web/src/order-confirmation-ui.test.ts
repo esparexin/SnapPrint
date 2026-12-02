@@ -1,0 +1,119 @@
+import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { OrderRecord } from '@snapprint/contracts';
+import { OrderConfirmationView } from '../app/s/[slug]/order-confirmation-view.js';
+
+const render = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
+
+const baseOrder: OrderRecord = {
+  orderId: 'ord_1234567890123456',
+  orderNumber: 'ORD-56E89A',
+  studioId: 'std_1234567890123456',
+  sessionId: 'ses_1234567890123456',
+  idempotencyKey: 'idem_12345678',
+  currency: 'INR',
+  status: 'submitted',
+  paymentStatus: 'UNPAID',
+  paidAmountMinor: 0,
+  totalAmountMinor: 200,
+  totalSheets: 1,
+  items: [
+    {
+      assetId: 'ast_1234567890123456',
+      filename: '546A7712.JPG',
+      paperSize: 'A4',
+      colorMode: 'color',
+      sides: 'single_sided',
+      orientation: 'portrait',
+      scaling: 'fit_to_page',
+      pageSelection: 'all',
+      documentPageCount: 1,
+      selectedPagesCount: 1,
+      sheetsCount: 1,
+      copies: 1,
+      unitPriceMinor: 200,
+      subtotalMinor: 200,
+    },
+  ],
+  events: [],
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+};
+
+describe('OrderConfirmationView Mobile-First Compact Layout', () => {
+  it('renders Print Details label-value layout and mobile sticky CTA', () => {
+    const html = render(
+      React.createElement(OrderConfirmationView, {
+        order: baseOrder,
+        studioName: 'Vikram Mobiles',
+        slug: 'vikram-mobiles',
+        onNewOrder: vi.fn(),
+      })
+    );
+
+    expect(html).toContain('Print Details');
+    expect(html).not.toContain('Print Settings Manifest');
+    expect(html).toContain('Document');
+    expect(html).toContain('546A7712.JPG');
+    expect(html).toContain('Settings');
+    expect(html).toContain('A4 · Color · Single-sided');
+    expect(html).toContain('Quantity');
+    expect(html).toContain('1 sheet × 1 copy');
+    expect(html).toContain('Total Amount');
+    expect(html).toContain('₹2.00');
+    expect(html).not.toContain('>Amount<');
+
+    expect(html).toContain('sf-confirm-cta-desktop');
+    expect(html).toContain('sf-sticky-bar sf-sticky-bar--mobile-only');
+    expect(html).toContain('sf-confirm-cta-mobile');
+    expect(html).toContain('Print Another Document');
+  });
+
+  it('renders per-item Amount rows when order contains multiple items', () => {
+    const multiOrder: OrderRecord = {
+      ...baseOrder,
+      totalAmountMinor: 800,
+      totalSheets: 4,
+      items: [
+        baseOrder.items[0],
+        {
+          ...baseOrder.items[0],
+          assetId: 'ast_second_document',
+          filename: 'notes.pdf',
+          colorMode: 'black_and_white',
+          sides: 'double_sided',
+          sheetsCount: 3,
+          copies: 2,
+          subtotalMinor: 600,
+        },
+      ],
+    };
+
+    const html = render(
+      React.createElement(OrderConfirmationView, {
+        order: multiOrder,
+        studioName: 'Vikram Mobiles',
+        slug: 'vikram-mobiles',
+        onNewOrder: vi.fn(),
+      })
+    );
+
+    expect(html).toContain('Amount');
+    expect(html).toContain('3 sheets × 2 copies');
+    expect(html).toContain('₹6.00');
+    expect(html).toContain('₹8.00');
+  });
+
+  it('keeps mobile sticky footer hidden on desktop and reserves safe-area bottom spacing on mobile', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf-8');
+
+    expect(css).toContain('.sf-sticky-bar--mobile-only');
+    expect(css).toContain('.sf-shell:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only))');
+    expect(css).toContain('padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));');
+    expect(css).toContain('.sf-confirm-cta-desktop');
+  });
+});

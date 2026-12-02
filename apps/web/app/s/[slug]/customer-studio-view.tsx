@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import { CustomerSessionResponse, PublicStudio } from '@snapprint/contracts';
 import {
@@ -15,6 +16,7 @@ import {
   CustomerStudioLoading,
 } from './customer-status-views';
 import { DocumentPrintWorkflow } from './document-print-workflow';
+import { LockIcon } from './storefront-icons';
 
 interface CustomerStudioViewProps {
   slug: string;
@@ -98,8 +100,13 @@ export function CustomerStudioView({
 
       {session && (
         <div className="sf-session-banner">
-          <span style={{ fontWeight: 600 }}>🔒 Private Session Active</span>
-          <span style={{ fontWeight: 500 }}>Expires in 2 hours</span>
+          <span
+            style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+          >
+            <LockIcon size={13} />
+            Private Session Active
+          </span>
+          <span style={{ fontWeight: 500 }}>Auto-expires after 2h</span>
         </div>
       )}
 
@@ -120,13 +127,18 @@ export function CustomerStudioView({
       />
 
       <footer className="sf-footer">
+        <div className="sf-footer-links">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/refunds">Refunds</Link>
+        </div>
         <div>
           Developed by{' '}
           <a
             href="https://www.palnadu.dev/"
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: '#0284c7', textDecoration: 'none', fontWeight: 600 }}
+            style={{ color: '#0284c7', fontWeight: 600 }}
           >
             Palnadu.dev
           </a>

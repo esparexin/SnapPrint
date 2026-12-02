@@ -29,7 +29,8 @@ export function DocumentPreviewFooter({ config, onClose }: DocumentPreviewFooter
         type="button"
         onClick={onClose}
         style={{
-          padding: '6px 14px',
+          minHeight: '44px',
+          padding: '8px 16px',
           backgroundColor: '#0284c7',
           color: '#ffffff',
           border: 'none',

@@ -1,14 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { CustomPaperSizeSummary, OrderRecord, PublicPaymentSettings } from '@snapprint/contracts';
+import { fetchOrderDetails } from '../../../src/order-client';
 import { CustomerPaymentCard } from './customer-payment-card';
-import {
-  confirmationStyles as styles,
-  formatItemSummary,
-  getOrderStatusLabel,
-} from './order-confirmation-styles';
-import { CheckCircleIcon } from './storefront-icons';
+import { getOrderStatusLabel } from './order-confirmation-styles';
+import { OrderPrintDetailsSection } from './order-print-details-section';
+import { CheckCircleIcon, RefreshIcon } from './storefront-icons';
 
 interface OrderConfirmationViewProps {
   order: OrderRecord;
@@ -32,95 +30,118 @@ export function OrderConfirmationView({
   onNewOrder,
 }: OrderConfirmationViewProps) {
   const [order, setOrder] = useState<OrderRecord>(initialOrder);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshOrder = useCallback(async () => {
+    if (!slug || !sessionToken || !order.sessionId) return;
+    setRefreshing(true);
+    try {
+      setOrder(await fetchOrderDetails(slug, order.sessionId, sessionToken, order.orderId));
+    } catch {
+      /* ignore transient poll failures */
+    } finally {
+      setRefreshing(false);
+    }
+  }, [slug, sessionToken, order.sessionId, order.orderId]);
+
+  useEffect(() => {
+    const isTerminal = order.status === 'completed' || order.status === 'cancelled';
+    if (!slug || !sessionToken || isTerminal) return;
+    const timer = setInterval(() => void refreshOrder(), 10000);
+    return () => clearInterval(timer);
+  }, [slug, sessionToken, order.status, refreshOrder]);
+
+  const handlePaymentSuccess = useCallback(
+    () =>
+      setOrder((prev) => ({
+        ...prev,
+        paymentStatus: 'PAID',
+        paidAmountMinor: prev.totalAmountMinor,
+      })),
+    []
+  );
+
+  const canRefresh = Boolean(
+    slug && sessionToken && order.status !== 'completed' && order.status !== 'cancelled'
+  );
 
   return (
-    <div style={styles.card}>
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
-        <div style={styles.iconWrapper}>
-          <CheckCircleIcon size={22} />
+    <>
+      <div className="sf-confirm-card">
+        <div className="sf-confirm-header">
+          <div className="sf-confirm-icon">
+            <CheckCircleIcon size={20} />
+          </div>
+          <h2 className="sf-confirm-title">Print Job Submitted Successfully!</h2>
+          <p className="sf-confirm-subtitle">
+            Your documents have been received by <strong>{studioName}</strong>.
+          </p>
         </div>
-      </div>
-      <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: '0 0 8px' }}>
-        Print Job Submitted Successfully!
-      </h2>
-      <p style={{ fontSize: '14px', color: '#64748b', margin: '0 0 20px' }}>
-        Your documents have been received by <strong>{studioName}</strong>.
-      </p>
 
-      {/* Primary Order Badge */}
-      <div style={styles.orderBox}>
-        <div style={{ fontSize: '11px', fontWeight: 700, color: '#166534', letterSpacing: '1px' }}>
-          YOUR ORDER NUMBER
+        <div className="sf-confirm-order-strip">
+          <div className="sf-confirm-order-label">Your Order Number</div>
+          <div className="sf-confirm-order-number">{order.orderNumber}</div>
+          <div className="sf-confirm-order-status">
+            Status: <strong>{getOrderStatusLabel(order.status)}</strong>
+          </div>
+          {order.status === 'processing' && (
+            <div className="sf-confirm-spooler-note">Active at physical print spooler...</div>
+          )}
+          {canRefresh && (
+            <button
+              type="button"
+              onClick={refreshOrder}
+              disabled={refreshing}
+              className="sf-confirm-refresh-btn"
+              style={{ cursor: refreshing ? 'wait' : 'pointer' }}
+            >
+              <RefreshIcon size={12} />
+              {refreshing ? 'Refreshing...' : 'Refresh Status'}
+            </button>
+          )}
         </div>
-        <div style={{ fontSize: '26px', fontWeight: 900, color: '#15803d', marginTop: '4px' }}>
-          {order.orderNumber}
-        </div>
-        <div style={{ fontSize: '13px', color: '#166534', marginTop: '4px' }}>
-          Status: <strong>{getOrderStatusLabel(order.status)}</strong>
-        </div>
-        {order.status === 'processing' && (
-          <div style={{ marginTop: '6px', fontSize: '12px', color: '#0369a1', fontWeight: 600 }}>
-            Active at physical print spooler...
+
+        {slug && (
+          <div className="sf-confirm-payment-wrap">
+            <CustomerPaymentCard
+              order={order}
+              slug={slug}
+              sessionToken={sessionToken}
+              payment={payment}
+              studioName={studioName}
+              initialPaymentMethod={initialPaymentMethod}
+              onPaymentSuccess={handlePaymentSuccess}
+            />
           </div>
         )}
-      </div>
 
-      {/* Payment Action Card */}
-      {slug && (
-        <CustomerPaymentCard
-          order={order}
-          slug={slug}
-          sessionToken={sessionToken}
-          payment={payment}
-          studioName={studioName}
-          initialPaymentMethod={initialPaymentMethod}
-          onPaymentSuccess={() => {
-            setOrder((prev) => ({
-              ...prev,
-              paymentStatus: 'PAID',
-              paidAmountMinor: prev.totalAmountMinor,
-            }));
-          }}
+        <OrderPrintDetailsSection
+          items={order.items}
+          totalAmountMinor={order.totalAmountMinor}
+          customPaperSizes={customPaperSizes}
         />
-      )}
 
-      {/* Manifest Summary */}
-      <div style={styles.manifest}>
-        <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '10px' }}>
-          Print Settings Manifest:
-        </div>
-        <div style={{ display: 'grid', gap: '8px' }}>
-          {order.items.map((item, idx) => (
-            <div key={idx} style={styles.itemRow}>
-              <div
-                style={{ minWidth: 0, flex: 1, wordBreak: 'break-word', overflowWrap: 'anywhere' }}
-              >
-                <span style={{ fontWeight: 600, color: '#0f172a' }}>{item.filename}</span>
-                <span style={{ color: '#64748b', marginLeft: '6px' }}>
-                  {formatItemSummary(item, customPaperSizes)}
-                </span>
-              </div>
-              <div style={{ fontWeight: 700, color: '#0f172a', flexShrink: 0 }}>
-                ₹{(item.subtotalMinor / 100).toFixed(2)}
-              </div>
-            </div>
-          ))}
+        <div className="sf-confirm-pickup-note">
+          <strong>Counter Pickup:</strong> Show this receipt at the shop counter. The operator will
+          print and package your documents.
         </div>
 
-        <div style={styles.totalRow}>
-          <span>Total Amount:</span>
-          <span style={{ color: '#0284c7' }}>₹{(order.totalAmountMinor / 100).toFixed(2)}</span>
-        </div>
+        <button type="button" onClick={onNewOrder} className="sf-confirm-cta-desktop">
+          Print Another Document
+        </button>
       </div>
 
-      <div style={styles.counterPickup}>
-        <strong>Counter Pickup:</strong> Show this receipt at the shop counter. The operator will
-        print and package your documents.
+      <div className="sf-sticky-bar sf-sticky-bar--mobile-only">
+        <div className="sf-sticky-inner">
+          <button
+            type="button"
+            onClick={onNewOrder}
+            className="sf-sticky-btn sf-confirm-cta-mobile"
+          >
+            Print Another Document
+          </button>
+        </div>
       </div>
-
-      <button type="button" onClick={onNewOrder} style={styles.btn}>
-        Print Another Document
-      </button>
-    </div>
+    </>
   );
 }

@@ -7,8 +7,8 @@ export const parseSizes = (s: string[]) =>
 export const GRID_STYLE: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-  gap: '8px',
-  marginBottom: '10px',
+  gap: '6px',
+  marginBottom: '6px',
 };
 
 export const SELECT_STYLE: React.CSSProperties = {

@@ -1,124 +1,102 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { resetTrackHandle, SlideToPayProps, slideToPayStyles as s } from './slide-to-pay-styles';
+import React, { memo, useCallback, useRef } from 'react';
+import { SlideToPayProps } from './slide-to-pay-styles';
+import { useReducedMotion } from './use-reduced-motion';
+import { useSlideGesture } from './use-slide-gesture';
 
 export type { SlideToPayProps };
 
-export function SlideToPay({
+export const SlideToPay = memo(function SlideToPay({
   amountFormatted,
   enableOnline = true,
   onSelectCash,
   onSelectOnline,
   loading = false,
   disabled = false,
+  resetKey = 0,
 }: SlideToPayProps) {
+  const reducedMotion = useReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef(false);
-  const startXRef = useRef(0);
-  const [trackWidth, setTrackWidth] = useState(360);
+  const singleRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const update = () => {
-      if (trackRef.current) setTrackWidth(trackRef.current.clientWidth);
-    };
-    update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, []);
+  const getEls = useCallback(
+    () => ({
+      handle: handleRef.current,
+      left: leftRef.current,
+      right: rightRef.current,
+      single: singleRef.current,
+    }),
+    []
+  );
 
-  const maxDist = enableOnline
-    ? Math.max(35, (trackWidth - 44) / 2)
-    : Math.max(35, trackWidth - 54);
-  const resetPos = useCallback(() => {
-    resetTrackHandle(handleRef.current, leftRef.current, rightRef.current);
-  }, []);
+  const gesture = useSlideGesture({
+    enableOnline,
+    loading,
+    disabled,
+    resetKey,
+    reducedMotion,
+    onSelectCash,
+    onSelectOnline,
+    getEls,
+    trackRef,
+  });
 
-  useEffect(() => {
-    if (!loading) resetPos();
-  }, [loading, resetPos]);
-
-  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled || loading) return;
-    dragRef.current = true;
-    startXRef.current = e.clientX;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (handleRef.current) handleRef.current.style.transition = 'none';
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!dragRef.current || !handleRef.current) return;
-    const rawDx = e.clientX - startXRef.current;
-    const dx = enableOnline
-      ? Math.max(-maxDist, Math.min(maxDist, rawDx))
-      : Math.max(0, Math.min(maxDist, rawDx));
-    handleRef.current.style.transform = `translate3d(${dx}px, 0, 0)`;
-    if (enableOnline && leftRef.current && rightRef.current) {
-      const ratio = Math.min(1, Math.abs(dx) / (maxDist * 0.75));
-      rightRef.current.style.opacity = dx < 0 ? `${1 - ratio}` : '1';
-      leftRef.current.style.opacity = dx > 0 ? `${1 - ratio}` : '1';
-    }
-  };
-
-  const onPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!dragRef.current) return;
-    dragRef.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    const rawDx = e.clientX - startXRef.current;
-    const thresh = maxDist * 0.75;
-    if (enableOnline && rawDx <= -thresh) {
-      if (handleRef.current) handleRef.current.style.transform = `translate3d(-${maxDist}px, 0, 0)`;
-      onSelectCash();
-    } else if (rawDx >= thresh) {
-      if (handleRef.current) handleRef.current.style.transform = `translate3d(${maxDist}px, 0, 0)`;
-      if (enableOnline) onSelectOnline?.();
-      else onSelectCash();
-    } else {
-      resetPos();
-    }
-  };
+  const ariaLabel = enableOnline
+    ? `Slide left for Cash or right for Online to pay ${amountFormatted}`
+    : `Slide right to Pay ${amountFormatted}`;
 
   return (
-    <div ref={trackRef} style={s.track} role="region" aria-label="Payment Method Selector">
+    <div
+      ref={trackRef}
+      className={enableOnline ? 'sf-slide-track sf-slide-track--dual' : 'sf-slide-track'}
+      role="region"
+      aria-label="Payment Method Selector"
+    >
       {enableOnline ? (
         <>
-          <div style={s.leftFill} />
-          <div style={s.rightFill} />
-          <div ref={leftRef} style={s.leftLane}>
-            <div style={s.laneTitleGreen}>◄ 💵 CASH</div>
-            <div style={s.amountTextGreen}>{amountFormatted}</div>
+          <div className="sf-slide-fill-left" />
+          <div className="sf-slide-fill-right" />
+          <div ref={leftRef} className="sf-slide-lane-left">
+            <div className="sf-slide-title-green">◄ CASH</div>
+            <div className="sf-slide-amt-green">{amountFormatted}</div>
           </div>
-          <div ref={rightRef} style={s.rightLane}>
-            <div style={s.laneTitleBlue}>ONLINE 💳 ►</div>
-            <div style={s.amountTextBlue}>{amountFormatted}</div>
+          <div ref={rightRef} className="sf-slide-lane-right">
+            <div className="sf-slide-title-blue">ONLINE ►</div>
+            <div className="sf-slide-amt-blue">{amountFormatted}</div>
           </div>
         </>
       ) : (
-        <div style={s.singleLabel}>💵 SLIDE TO CONFIRM CASH AT COUNTER · {amountFormatted} ►►►</div>
+        <div ref={singleRef} className="sf-slide-single-label">
+          <span>Slide to Pay {amountFormatted}</span>
+          <span aria-hidden="true">››</span>
+        </div>
       )}
       <button
         ref={handleRef}
         type="button"
         role="slider"
-        aria-label={enableOnline ? 'Slide left for Cash, right for Online' : 'Slide right for Cash'}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={resetPos}
+        className="sf-slider-handle"
+        tabIndex={disabled || loading ? -1 : 0}
+        disabled={disabled || loading}
+        aria-label={ariaLabel}
+        aria-valuemin={enableOnline ? -100 : 0}
+        aria-valuemax={100}
+        aria-valuenow={0}
+        aria-valuetext={amountFormatted}
+        aria-busy={loading}
+        {...gesture}
         style={{
-          ...s.handle,
-          left: enableOnline ? 'calc(50% - 22px)' : '6px',
+          left: enableOnline ? 'calc(50% - 22px)' : '4px',
           cursor: disabled || loading ? 'not-allowed' : 'grab',
-          opacity: disabled ? 0.6 : 1,
+          opacity: disabled ? 0.55 : 1,
         }}
       >
-        {loading ? '⟳' : '↔'}
+        {loading ? '⟳' : enableOnline ? '↔' : '→'}
       </button>
     </div>
   );
-}
+});
