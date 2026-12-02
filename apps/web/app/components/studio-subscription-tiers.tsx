@@ -2,39 +2,24 @@
 
 import React from 'react';
 import { SubscriptionPlanDefinition, SubscriptionPlanId } from '@snapprint/contracts';
+import { mapCatalogPlansToTierOptions } from '../../src/subscription-client';
 
-export interface PlanTierOption {
-  id: SubscriptionPlanId;
-  name: string;
-  duration: string;
-  price: string;
-  perMonth: string;
-  description?: string;
-  popular?: boolean;
-}
+const emptyBoxStyle: React.CSSProperties = {
+  marginTop: '0.75rem',
+  padding: '1rem',
+  borderRadius: '0.5rem',
+  border: '1px solid #e2e8f0',
+  color: '#64748b',
+  fontSize: '0.8125rem',
+  textAlign: 'center',
+};
 
-export function mapCatalogPlansToTierOptions(
-  plans: SubscriptionPlanDefinition[]
-): PlanTierOption[] {
-  const paidPlans = plans
-    .filter((p) => p.isActive && p.category === 'paid')
-    .sort((a, b) => a.durationDays - b.durationDays);
-  const longestId = paidPlans.length > 1 ? paidPlans[paidPlans.length - 1]?.id : undefined;
-
-  return paidPlans.map((plan) => {
-    const approxMonths = Math.max(1, plan.durationDays / 30);
-    const perMonth = Math.round(plan.priceRupees / approxMonths);
-    return {
-      id: plan.id,
-      name: plan.name,
-      duration: `${plan.durationDays} Days`,
-      price: `₹${plan.priceRupees.toLocaleString('en-IN')}`,
-      perMonth: `₹${perMonth.toLocaleString('en-IN')}/mo`,
-      description: plan.description,
-      popular: plan.id === longestId || plan.id === 'yearly',
-    };
-  });
-}
+const gridStyle: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+  gap: '0.75rem',
+  marginTop: '0.75rem',
+};
 
 export function StudioSubscriptionTiers({
   plans,
@@ -48,31 +33,14 @@ export function StudioSubscriptionTiers({
   const tiers = mapCatalogPlansToTierOptions(plans);
   if (tiers.length === 0) {
     return (
-      <div
-        style={{
-          marginTop: '0.75rem',
-          padding: '1rem',
-          borderRadius: '0.5rem',
-          border: '1px solid #e2e8f0',
-          color: '#64748b',
-          fontSize: '0.8125rem',
-          textAlign: 'center',
-        }}
-      >
+      <div style={emptyBoxStyle}>
         No paid subscription plans are currently active. Contact platform support.
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '0.75rem',
-        marginTop: '0.75rem',
-      }}
-    >
+    <div style={gridStyle}>
       {tiers.map((tier) => (
         <div
           key={tier.id}

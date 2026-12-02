@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapCatalogPlansToTierOptions } from '../app/components/studio-subscription-tiers';
+import { mapCatalogPlansToTierOptions } from './subscription-client';
 import {
   formatDaysRemaining,
   formatPlanLabel,
