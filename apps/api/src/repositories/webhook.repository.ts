@@ -24,7 +24,9 @@ export async function findWebhookEvent(
   db: Db,
   eventId: string
 ): Promise<WebhookEventDocument | null> {
-  return db.collection<WebhookEventDocument>(WEBHOOK_EVENTS_COLLECTION).findOne({ eventId });
+  return db
+    .collection<WebhookEventDocument>(WEBHOOK_EVENTS_COLLECTION)
+    .findOne({ eventId }, { projection: { _id: 0 } });
 }
 
 export async function hasWebhookEvent(db: Db, eventId: string): Promise<boolean> {
@@ -47,7 +49,7 @@ export async function recordWebhookEvent(
         .findOneAndUpdate(
           { eventId: parsed.eventId, status: 'FAILED' },
           { $set: { status: 'PENDING', receivedAt: new Date() }, $unset: { error: '' } },
-          { returnDocument: 'after' }
+          { returnDocument: 'after', projection: { _id: 0 } }
         );
       return { isNew: false, alreadyProcessed: !reclaimed };
     }
@@ -73,7 +75,7 @@ export async function recordWebhookEvent(
         .findOneAndUpdate(
           { eventId: parsed.eventId, status: 'FAILED' },
           { $set: { status: 'PENDING', receivedAt: new Date() }, $unset: { error: '' } },
-          { returnDocument: 'after' }
+          { returnDocument: 'after', projection: { _id: 0 } }
         );
       return { isNew: false, alreadyProcessed: !reclaimed };
     }

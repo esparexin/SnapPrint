@@ -1,5 +1,5 @@
 import { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
-import { ZodError } from '@snapprint/contracts';
+import { StandardApiErrorResponse, ZodError } from '@snapprint/contracts';
 import { TenantIsolationViolationError } from '@snapprint/domain';
 import {
   InvalidSessionTokenError,
@@ -7,12 +7,7 @@ import {
   SessionNotActiveError,
 } from './session-token.js';
 
-export interface StandardApiErrorResponse {
-  statusCode: number;
-  code: string;
-  message: string;
-  issues?: unknown[];
-}
+export type { StandardApiErrorResponse };
 
 /**
  * Redacts sensitive tokens, passwords, and MongoDB connection strings from error text.

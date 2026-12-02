@@ -23,7 +23,7 @@ export async function updateStudioPrinterRole(
 ): Promise<boolean> {
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: printerId });
+    .findOne({ studioId, id: printerId }, { projection: { _id: 0 } });
   if (!printer) return false;
   if (role === 'active_color' && !printer.isColorSupported) return false;
 
@@ -71,7 +71,7 @@ export async function deleteStudioPrinter(
     if (activeCount === 0) {
       const next = await db
         .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-        .findOne({ studioId, isEnabled: { $ne: false } });
+        .findOne({ studioId, isEnabled: { $ne: false } }, { projection: { _id: 0, id: 1 } });
       if (next) {
         await db
           .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
@@ -90,7 +90,7 @@ export async function findStudioPrinterById(
 ): Promise<StudioPrinterDocument | null> {
   const doc = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: printerId });
+    .findOne({ studioId, id: printerId }, { projection: { _id: 0 } });
   return doc ? normalizePrinterDocument(doc) : null;
 }
 

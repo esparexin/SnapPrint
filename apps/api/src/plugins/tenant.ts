@@ -7,43 +7,61 @@ declare module 'fastify' {
   }
 }
 
-export async function requireTenant(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+export interface TenantExtractionOptions {
+  missingCode?: string;
+  missingMessage?: string;
+  invalidCode?: string;
+  invalidMessage?: string;
+}
+
+export function extractValidatedTenantId(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  options: TenantExtractionOptions = {}
+): string | null {
   const params = request.params as Record<string, string> | undefined;
   const headerId = request.headers['x-studio-id'] as string | undefined;
   const paramId = params?.studioId;
 
-  // Protect against header and route parameter hijacking/conflict
   if (headerId && paramId && headerId !== paramId) {
     reply.status(400).send({
       statusCode: 400,
       code: 'TENANT_ID_CONFLICT',
-      message: `Conflicting tenant identifiers provided: header x-studio-id '${headerId}' does not match route parameter studioId '${paramId}'.`,
+      message: `Conflicting tenant identifiers: header x-studio-id '${headerId}' does not match route parameter studioId '${paramId}'.`,
     });
-    return;
+    return null;
   }
 
-  const rawId = headerId || paramId;
-
+  const rawId = paramId || headerId;
   if (!rawId) {
     reply.status(400).send({
       statusCode: 400,
-      code: 'MISSING_TENANT_ID',
-      message: 'Tenant context required. Provide x-studio-id header or studioId route parameter.',
+      code: options.missingCode ?? 'MISSING_TENANT_ID',
+      message:
+        options.missingMessage ??
+        'Tenant context required. Provide x-studio-id header or studioId route parameter.',
     });
-    return;
+    return null;
   }
 
   const parseResult = StudioIdSchema.safeParse(rawId);
   if (!parseResult.success) {
     reply.status(400).send({
       statusCode: 400,
-      code: 'INVALID_TENANT_ID',
-      message: 'Invalid studioId format. Must be lowercase alphanumeric, dashes, or underscores.',
+      code: options.invalidCode ?? 'INVALID_TENANT_ID',
+      message:
+        options.invalidMessage ??
+        'Invalid studioId format. Must be lowercase alphanumeric, dashes, or underscores.',
     });
-    return;
+    return null;
   }
 
-  request.studioId = parseResult.data;
+  return parseResult.data;
+}
+
+export async function requireTenant(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const validStudioId = extractValidatedTenantId(request, reply);
+  if (validStudioId) request.studioId = validStudioId;
 }
 
 export const tenantPlugin: FastifyPluginAsync = async (app) => {

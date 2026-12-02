@@ -118,7 +118,7 @@ export async function findPendingPrintJobsByStudio(
 ): Promise<PrintJobDocument[]> {
   return db
     .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
-    .find({ studioId, status: 'pending' })
+    .find({ studioId, status: 'pending' }, { projection: { _id: 0 } })
     .sort({ createdAt: 1 })
     .limit(limit)
     .toArray();

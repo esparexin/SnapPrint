@@ -4,9 +4,9 @@ import { Db } from 'mongodb';
 import { AgentEnrollmentRequestSchema, AgentSyncPrintersRequestSchema } from '@snapprint/contracts';
 import { canRedeemPairingKey } from '@snapprint/domain';
 import { getDb } from './db.js';
+import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import {
   consumePairingKey,
-  findActiveOrUnboundDevice,
   findPairingKey,
   registerAgentDevice,
   syncDiscoveredPrinters,
@@ -111,30 +111,8 @@ export async function registerPrinterAgentRoutes(
   // 2. Device Agent: Sync Discovered Printers
   app.post('/agent/sync-printers', async (request, reply) => {
     const db = getEffectiveDb();
-    const token = request.headers['x-device-token'] as string | undefined;
-    if (!token) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'DEVICE_UNAUTHORIZED',
-        message: 'Missing x-device-token header.',
-      });
-    }
-
-    const { device, isUnbound } = await findActiveOrUnboundDevice(db, token);
-    if (isUnbound) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'DEVICE_UNBOUND',
-        message: 'This workstation was unbound by the operator.',
-      });
-    }
-    if (!device) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'DEVICE_UNAUTHORIZED',
-        message: 'Invalid or revoked device token.',
-      });
-    }
+    const device = await authenticateAgentDevice(request, reply, db);
+    if (!device) return;
 
     const body = AgentSyncPrintersRequestSchema.safeParse(request.body);
     if (!body.success) {
@@ -163,30 +141,8 @@ export async function registerPrinterAgentRoutes(
   // 3. Device Agent: Heartbeat
   app.post('/agent/heartbeat', async (request, reply) => {
     const db = getEffectiveDb();
-    const token = request.headers['x-device-token'] as string | undefined;
-    if (!token) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'DEVICE_UNAUTHORIZED',
-        message: 'Missing x-device-token header.',
-      });
-    }
-
-    const { device, isUnbound } = await findActiveOrUnboundDevice(db, token);
-    if (isUnbound) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'DEVICE_UNBOUND',
-        message: 'This workstation was unbound by the operator.',
-      });
-    }
-    if (!device) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'DEVICE_UNAUTHORIZED',
-        message: 'Invalid or revoked device token.',
-      });
-    }
+    const device = await authenticateAgentDevice(request, reply, db);
+    if (!device) return;
 
     await updateDeviceHeartbeat(db, device.deviceId);
     return reply.send({ success: true, timestamp: new Date().toISOString() });

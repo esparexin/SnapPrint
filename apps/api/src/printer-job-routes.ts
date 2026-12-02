@@ -1,7 +1,8 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { AgentJobStatusUpdateRequestSchema } from '@snapprint/contracts';
 import { getDb } from './db.js';
+import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import { findPhotoAssetByStudioAndAssetId } from './repositories/photo-asset.repository.js';
 import {
@@ -9,7 +10,6 @@ import {
   releaseClaimedPrintJobToPending,
 } from './repositories/print-job-claim.repository.js';
 import {
-  findActiveOrUnboundDevice,
   findPrintJobById,
   findPrintJobsByOrderId,
   toPrintJobRecord,
@@ -26,36 +26,6 @@ export interface PrinterJobRoutesOptions {
   storage?: StorageService;
 }
 
-async function authDevice(request: FastifyRequest, reply: FastifyReply, db: Db) {
-  const token = request.headers['x-device-token'] as string | undefined;
-  if (!token) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'DEVICE_UNAUTHORIZED',
-      message: 'Missing x-device-token header.',
-    });
-    return null;
-  }
-  const { device, isUnbound } = await findActiveOrUnboundDevice(db, token);
-  if (isUnbound) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'DEVICE_UNBOUND',
-      message: 'This workstation was unbound by the operator.',
-    });
-    return null;
-  }
-  if (!device) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'DEVICE_UNAUTHORIZED',
-      message: 'Invalid or revoked device token.',
-    });
-    return null;
-  }
-  return device;
-}
-
 export async function registerPrinterJobRoutes(
   app: FastifyInstance,
   opts?: PrinterJobRoutesOptions
@@ -66,7 +36,7 @@ export async function registerPrinterJobRoutes(
   // 1. Device Agent: Fetch & Claim Pending Jobs
   app.get('/agent/jobs/pending', async (request, reply) => {
     const db = getEffectiveDb();
-    const device = await authDevice(request, reply, db);
+    const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
     const sub = await getStudioSubscription(db, device.studioId);
@@ -85,7 +55,7 @@ export async function registerPrinterJobRoutes(
   // 2. Device Agent: Stream Document File
   app.get<{ Params: { jobId: string } }>('/agent/jobs/:jobId/document', async (request, reply) => {
     const db = getEffectiveDb();
-    const device = await authDevice(request, reply, db);
+    const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
     const job = await findPrintJobById(db, device.studioId, request.params.jobId);
@@ -140,7 +110,7 @@ export async function registerPrinterJobRoutes(
   // 3. Device Agent: Update Job Status (processing, completed, failed)
   app.post<{ Params: { jobId: string } }>('/agent/jobs/:jobId/status', async (request, reply) => {
     const db = getEffectiveDb();
-    const device = await authDevice(request, reply, db);
+    const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
     const job = await findPrintJobById(db, device.studioId, request.params.jobId);

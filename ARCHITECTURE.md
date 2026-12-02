@@ -80,10 +80,10 @@ Dependency graph:
 
 - **Entry (`index.ts`):** Loads `config.ts`, initializes `createEmailService` and `initializeStorageService`, registers security headers (`security-headers.ts`), CORS (`cors.ts`), rate limiting, signed cookies, multipart, `tenantPlugin`, `sessionPlugin`, all route modules, and connects MongoDB (`db.ts`) with graceful `SIGINT`/`SIGTERM` shutdown.
 - **Auth & Tenant Plugins:**
-  - `plugins/tenant.ts`: `requireTenant` extracts & validates `x-studio-id` header or `:studioId` param (rejects conflicts).
+  - `plugins/tenant.ts`: `extractValidatedTenantId` & `requireTenant` extract and validate `x-studio-id` header or `:studioId` param (rejects conflicts).
   - `plugins/session.ts`: `createRequireCustomerSession` verifies HMAC-signed customer QR bearer/`x-session-token` (`session-token.ts`) and enforces `assertTenantOwnership`.
-  - `plugins/authorization.ts`: `authenticateOperator` validates `HttpOnly` operator session cookie (`auth-utils.ts`) via SHA-256 hashed token in `operator_sessions`; `requireOperatorAuth`, `requirePlatformAdminAuth`, `requireStudioPermission(permission)` resolve studio membership and `studio.status` (blocks `suspended`/`closed`).
-  - Agent device auth (`authDevice` in `printer-job-routes.ts`, `printer-agent-routes.ts`, `printer-agent-registration-routes.ts`): authenticates via `x-device-token` header against `agent_devices` (`DEVICE_UNAUTHORIZED` / `DEVICE_UNBOUND`).
+  - `plugins/authorization.ts`: `authenticateOperator` validates `HttpOnly` operator session cookie (`auth-utils.ts`) via SHA-256 hashed token in `operator_sessions` (reused by `/auth/me`); `requireOperatorAuth`, `requirePlatformAdminAuth`, `requireStudioPermission(permission)` resolve studio membership and `studio.status` (blocks `suspended`/`closed`).
+  - `plugins/agent-auth.ts`: `authenticateAgentDevice` authenticates `/agent/*` requests via `x-device-token` header against `agent_devices` (`DEVICE_UNAUTHORIZED` / `DEVICE_UNBOUND`).
 - **Error Handling & Health:** `error-handler.ts` (`handleApiError` redacts MongoDB URIs/tokens/secrets via `sanitizeLogText` & `sanitizePath`); `health.ts` (`GET /health`, `GET /ready` with DB ping).
 
 ### Route Handlers (`*-routes*.ts`, `auth.ts`)

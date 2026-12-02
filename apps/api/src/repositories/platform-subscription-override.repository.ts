@@ -26,7 +26,7 @@ export async function overridePlatformStudioSubscription(
 ): Promise<StudioSubscriptionRecord> {
   const existing = await db
     .collection<StudioSubscriptionDocument>(SUBSCRIPTIONS_COLLECTION)
-    .findOne({ studioId });
+    .findOne({ studioId }, { projection: { _id: 0 } });
 
   const catalogPlan =
     request.durationDays && request.durationDays > 0

@@ -16,7 +16,7 @@ function toIsoString(val: unknown): string {
 export async function listPlatformUsers(db: Db, limit = 50): Promise<ListPlatformUsersResponse> {
   const users = await db
     .collection('users')
-    .find({})
+    .find({}, { projection: { _id: 0 } })
     .sort({ createdAt: -1 })
     .limit(limit)
     .toArray();
@@ -24,7 +24,7 @@ export async function listPlatformUsers(db: Db, limit = 50): Promise<ListPlatfor
   const userIds = users.map((u) => u.id as string);
   const memberships = await db
     .collection('user_memberships')
-    .find({ userId: { $in: userIds }, status: 'active' })
+    .find({ userId: { $in: userIds }, status: 'active' }, { projection: { _id: 0 } })
     .toArray();
 
   const membershipMap = new Map<string, { role: string; studioId?: string }>();
@@ -62,7 +62,9 @@ export async function createPlatformAdminUser(
   const normalizedEmail = input.email.trim().toLowerCase();
   const now = new Date();
 
-  const existingUser = await db.collection('users').findOne({ email: normalizedEmail });
+  const existingUser = await db
+    .collection('users')
+    .findOne({ email: normalizedEmail }, { projection: { _id: 0 } });
   let userId: string;
 
   if (!existingUser) {
@@ -94,7 +96,9 @@ export async function createPlatformAdminUser(
   }
 
   const membershipFilter = { userId, role: 'platform_admin' };
-  const existingMembership = await db.collection('user_memberships').findOne(membershipFilter);
+  const existingMembership = await db
+    .collection('user_memberships')
+    .findOne(membershipFilter, { projection: { _id: 0 } });
 
   if (!existingMembership) {
     await db.collection('user_memberships').insertOne({
@@ -146,7 +150,9 @@ export async function updatePlatformUserStatus(
   }
 
   const now = new Date();
-  const user = await db.collection('users').findOne({ id: userId });
+  const user = await db
+    .collection('users')
+    .findOne({ id: userId }, { projection: { _id: 0, id: 1 } });
   if (!user) {
     throw new Error('USER_NOT_FOUND: User does not exist.');
   }

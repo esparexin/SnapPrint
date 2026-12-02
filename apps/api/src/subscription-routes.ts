@@ -1,7 +1,9 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { z } from 'zod';
-import { CreateSubscriptionOrderRequestSchema } from '@snapprint/contracts';
+import {
+  CreateSubscriptionOrderRequestSchema,
+  VerifySubscriptionPaymentRequestSchema,
+} from '@snapprint/contracts';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createPaymentGatewayService, PaymentGatewayService } from './payment/gateway-service.js';
@@ -19,12 +21,6 @@ export interface SubscriptionRouteOptions {
   config?: AppConfig;
   gateway?: PaymentGatewayService;
 }
-
-const VerifySubscriptionPaymentRequestSchema = z.object({
-  gatewayOrderId: z.string().min(1),
-  gatewayPaymentId: z.string().min(1),
-  gatewaySignature: z.string().min(1),
-});
 
 export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = async (
   app,

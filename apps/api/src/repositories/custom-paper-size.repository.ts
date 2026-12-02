@@ -105,12 +105,12 @@ export async function deleteCustomPaperSize(
 ): Promise<boolean> {
   const existing = await db
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
-    .findOne({ studioId, id });
+    .findOne({ studioId, id }, { projection: { _id: 0 } });
   if (!existing) return false;
 
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: existing.printerId });
+    .findOne({ studioId, id: existing.printerId }, { projection: { _id: 0 } });
   if (printer) {
     const nextSizes = (printer.supportedPaperSizes || []).filter((s) => s !== id);
     const nextDuplexSizes = (printer.supportedDuplexSizes || []).filter((s) => s !== id);
@@ -145,7 +145,7 @@ export async function toggleCustomPaperSize(
 ): Promise<boolean> {
   const existing = await db
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
-    .findOne({ studioId, id });
+    .findOne({ studioId, id }, { projection: { _id: 0 } });
   if (!existing) return false;
 
   const now = new Date();
@@ -155,7 +155,7 @@ export async function toggleCustomPaperSize(
 
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: existing.printerId });
+    .findOne({ studioId, id: existing.printerId }, { projection: { _id: 0 } });
   if (printer) {
     const current = printer.supportedPaperSizes || [];
     const nextSizes = isEnabled
@@ -195,7 +195,7 @@ export async function updateCustomPaperSize(
 ): Promise<CustomPaperSize | null> {
   const existing = await db
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
-    .findOne({ studioId, id });
+    .findOne({ studioId, id }, { projection: { _id: 0 } });
   if (!existing) return null;
 
   const now = new Date();

@@ -73,10 +73,13 @@ export async function findSessionRecord(
   studioId: string,
   sessionId: string
 ): Promise<CustomerQrSession | null> {
-  const doc = await db.collection<QrSessionDocument>(QR_SESSIONS_COLLECTION).findOne({
-    studioId,
-    sessionId,
-  });
+  const doc = await db.collection<QrSessionDocument>(QR_SESSIONS_COLLECTION).findOne(
+    {
+      studioId,
+      sessionId,
+    },
+    { projection: { _id: 0 } }
+  );
 
   if (!doc) {
     return null;

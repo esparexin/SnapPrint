@@ -4,12 +4,12 @@ import {
   OperatorSession,
   Permission,
   Studio,
-  StudioIdSchema,
   User,
   UserMembership,
   UserRole,
 } from '@snapprint/contracts';
 import { canPerformAction, ROLE_PERMISSIONS } from '@snapprint/domain';
+import { extractValidatedTenantId } from './tenant.js';
 import { getOperatorTokenFromCookies, hashSessionToken } from '../auth-utils.js';
 import { getDb } from '../db.js';
 import {
@@ -128,40 +128,15 @@ export function requireStudioPermission(
       return;
     }
 
-    const params = request.params as Record<string, string> | undefined;
-    const headerId = request.headers['x-studio-id'] as string | undefined;
-    const paramId = params?.studioId;
-
-    if (headerId && paramId && headerId !== paramId) {
-      reply.status(400).send({
-        statusCode: 400,
-        code: 'TENANT_ID_CONFLICT',
-        message: `Conflicting tenant identifiers: header x-studio-id '${headerId}' does not match route parameter studioId '${paramId}'`,
-      });
-      return;
-    }
-
-    const targetStudioId = paramId || headerId;
-    if (!targetStudioId) {
-      reply.status(400).send({
-        statusCode: 400,
-        code: 'MISSING_STUDIO_CONTEXT',
-        message: 'Studio context required. Provide studioId route parameter or x-studio-id header.',
-      });
-      return;
-    }
-
-    const parseResult = StudioIdSchema.safeParse(targetStudioId);
-    if (!parseResult.success) {
-      reply.status(400).send({
-        statusCode: 400,
-        code: 'INVALID_STUDIO_ID',
-        message: 'Invalid studioId format. Must be lowercase alphanumeric, dashes, or underscores.',
-      });
-      return;
-    }
-
-    const validStudioId = parseResult.data;
+    const validStudioId = extractValidatedTenantId(request, reply, {
+      missingCode: 'MISSING_STUDIO_CONTEXT',
+      missingMessage:
+        'Studio context required. Provide studioId route parameter or x-studio-id header.',
+      invalidCode: 'INVALID_STUDIO_ID',
+      invalidMessage:
+        'Invalid studioId format. Must be lowercase alphanumeric, dashes, or underscores.',
+    });
+    if (!validStudioId) return;
     const { user, memberships } = request.operator;
 
     let effectiveMembership = memberships.find((m) => m.studioId === validStudioId);

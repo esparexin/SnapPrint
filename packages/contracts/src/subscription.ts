@@ -171,3 +171,12 @@ export const SubscriptionNotificationRequestSchema = z.object({
   message: z.string().trim().max(500).optional(),
 });
 export type SubscriptionNotificationRequest = z.infer<typeof SubscriptionNotificationRequestSchema>;
+
+export const VerifySubscriptionPaymentRequestSchema = z.object({
+  gatewayOrderId: z.string().min(1),
+  gatewayPaymentId: z.string().min(1),
+  gatewaySignature: z.string().min(1),
+});
+export type VerifySubscriptionPaymentRequest = z.infer<
+  typeof VerifySubscriptionPaymentRequestSchema
+>;

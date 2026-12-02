@@ -33,7 +33,10 @@ export async function atomicClaimNextPendingJobs(
   // Find printers that belong to other workstations in this studio to prevent rogue claiming
   const otherPrinters = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .find({ studioId, deviceId: { $exists: true, $ne: deviceId } })
+    .find(
+      { studioId, deviceId: { $exists: true, $ne: deviceId } },
+      { projection: { _id: 0, id: 1 } }
+    )
     .toArray();
   const otherPrinterIds = otherPrinters.map((p) => p.id);
 
@@ -59,7 +62,7 @@ export async function atomicClaimNextPendingJobs(
           updatedAt: now,
         },
       },
-      { sort: { createdAt: 1 }, returnDocument: 'after' }
+      { sort: { createdAt: 1 }, returnDocument: 'after', projection: { _id: 0 } }
     );
     if (!res) break;
     claimed.push(res);
@@ -84,7 +87,7 @@ export async function requeuePrintJob(
       },
       $unset: { claimedByDeviceId: '', claimedAt: '', leaseExpiresAt: '' },
     },
-    { returnDocument: 'after' }
+    { returnDocument: 'after', projection: { _id: 0 } }
   );
 }
 
