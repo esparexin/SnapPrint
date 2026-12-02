@@ -14,14 +14,13 @@ import {
 } from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
+import { authenticateOperator } from './plugins/authorization.js';
 import { findUserMemberships } from './repositories/membership.repository.js';
 import {
-  findActiveOperatorSession,
   findOperatorSessionByToken,
   revokeOperatorSession,
 } from './repositories/operator-session.repository.js';
 import {
-  findUserById,
   findUserDocumentByEmail,
   recordFailedLogin,
   resetFailedLogins,
@@ -145,36 +144,13 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (app, opts
 
   // GET /auth/me - Retrieve current authenticated operator profile
   app.get('/auth/me', async (request, reply) => {
-    const rawToken = getOperatorTokenFromCookies(request.cookies);
-    if (!rawToken) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'UNAUTHORIZED',
-        message: 'Authentication required. No session cookie provided.',
-      });
-    }
-
-    const db = getEffectiveDb();
-    const sessionId = hashSessionToken(rawToken);
-    const session = await findActiveOperatorSession(db, sessionId);
-    if (!session) {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'INVALID_SESSION',
-        message: 'Session is invalid, expired, or has been revoked.',
-      });
-    }
-
-    const user = await findUserById(db, session.userId);
-    if (!user || user.status !== 'active') {
-      return reply.status(401).send({
-        statusCode: 401,
-        code: 'USER_INACTIVE',
-        message: 'Operator account is suspended or no longer active.',
-      });
-    }
-
-    const memberships = await findUserMemberships(db, user.id);
-    return reply.status(200).send(AuthResponseSchema.parse({ user, memberships }));
+    const authenticated = await authenticateOperator(request, reply, getEffectiveDb());
+    if (!authenticated || !request.operator) return;
+    return reply.status(200).send(
+      AuthResponseSchema.parse({
+        user: request.operator.user,
+        memberships: request.operator.memberships,
+      })
+    );
   });
 };

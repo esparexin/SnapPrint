@@ -75,3 +75,11 @@ export const UpdateStudioProfileRequestSchema = z.object({
 });
 
 export type UpdateStudioProfileRequest = z.infer<typeof UpdateStudioProfileRequestSchema>;
+
+export const AddStaffDirectRequestSchema = z.object({
+  userId: UserIdSchema,
+  role: UserRoleSchema.refine((r) => r !== 'platform_admin', {
+    message: 'Cannot assign platform_admin role via studio staff management',
+  }),
+});
+export type AddStaffDirectRequest = z.infer<typeof AddStaffDirectRequestSchema>;

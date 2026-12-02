@@ -97,14 +97,17 @@ export async function findActiveOtp(
 ): Promise<EmailOtpDocument | null> {
   const normalizedEmail = email.trim().toLowerCase();
 
-  const doc = await db.collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION).findOne({
-    email: normalizedEmail,
-    intent,
-    status: 'pending',
-    consumedAt: null,
-    expiresAt: { $gt: now },
-    attempts: { $lt: MAX_OTP_VERIFY_ATTEMPTS },
-  });
+  const doc = await db.collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION).findOne(
+    {
+      email: normalizedEmail,
+      intent,
+      status: 'pending',
+      consumedAt: null,
+      expiresAt: { $gt: now },
+      attempts: { $lt: MAX_OTP_VERIFY_ATTEMPTS },
+    },
+    { projection: { _id: 0 } }
+  );
 
   if (!doc) {
     return null;
@@ -122,7 +125,9 @@ export async function findActiveOtp(
  * Finds an OTP record by its unique ID.
  */
 export async function findOtpById(db: Db, id: string): Promise<EmailOtpDocument | null> {
-  return db.collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION).findOne({ id });
+  return db
+    .collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION)
+    .findOne({ id }, { projection: { _id: 0 } });
 }
 
 /**
@@ -148,7 +153,7 @@ export async function consumeOtpAtomically(
         consumedAt: now,
       },
     },
-    { returnDocument: 'after' }
+    { returnDocument: 'after', projection: { _id: 0 } }
   );
 
   return result ?? null;
@@ -167,7 +172,7 @@ export async function recordFailedAttempt(
     .findOneAndUpdate(
       { id, status: 'pending' },
       { $inc: { attempts: 1 } },
-      { returnDocument: 'after' }
+      { returnDocument: 'after', projection: { _id: 0 } }
     );
 
   if (!result) {

@@ -1,6 +1,9 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { UpdateShopProfileRequestSchema, z } from '@snapprint/contracts';
+import {
+  UpdateShopProfileRequestSchema,
+  VerifyRazorpayConfigRequestSchema,
+} from '@snapprint/contracts';
 import { validateSlugSanity } from '@snapprint/domain';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { AppConfig, loadConfig } from './config.js';
@@ -16,11 +19,6 @@ export interface StudioSettingsRouteOptions {
   db?: Db;
   config?: AppConfig;
 }
-
-const VerifyRazorpayBodySchema = z.object({
-  keyId: z.string().trim().min(1),
-  keySecret: z.string().trim().min(1),
-});
 
 export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions> = async (
   app,
@@ -89,7 +87,7 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
     async (request, reply) => {
       const db = getEffectiveDb();
       const { studioId } = request.params as { studioId: string };
-      const parsed = VerifyRazorpayBodySchema.safeParse(request.body);
+      const parsed = VerifyRazorpayConfigRequestSchema.safeParse(request.body);
 
       if (!parsed.success) {
         return reply.status(400).send({

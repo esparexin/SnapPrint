@@ -163,3 +163,9 @@ export const ShopActivationResponseSchema = z.object({
   publicUrl: z.string().url(),
 });
 export type ShopActivationResponse = z.infer<typeof ShopActivationResponseSchema>;
+
+export const VerifyRazorpayConfigRequestSchema = z.object({
+  keyId: z.string().trim().min(1),
+  keySecret: z.string().trim().min(1),
+});
+export type VerifyRazorpayConfigRequest = z.infer<typeof VerifyRazorpayConfigRequestSchema>;

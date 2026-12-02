@@ -17,7 +17,7 @@ async function upsertStudioPrinter(
 ): Promise<StudioPrinterDocument> {
   const existing = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: p.printerId });
+    .findOne({ studioId, id: p.printerId }, { projection: { _id: 0 } });
 
   const isManualVerified =
     existing?.capabilityProvenance === 'manual_verified' ||
@@ -144,7 +144,7 @@ export async function unregisterAgentPrinter(
 ): Promise<{ ok: true } | { ok: false; reason: 'NOT_FOUND' | 'LOCKED' | 'DEVICE_MISMATCH' }> {
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: printerId });
+    .findOne({ studioId, id: printerId }, { projection: { _id: 0 } });
   if (!printer) return { ok: false, reason: 'NOT_FOUND' };
   if (printer.configLock?.managedByAdmin) return { ok: false, reason: 'LOCKED' };
   if (printer.deviceId && printer.deviceId !== deviceId) {

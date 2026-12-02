@@ -120,7 +120,7 @@ export async function listPlatformStudios(
 ): Promise<ListPlatformStudiosResponse> {
   const rawStudios = (await db
     .collection(STUDIOS_COLLECTION)
-    .find(query.status ? { status: query.status } : {})
+    .find(query.status ? { status: query.status } : {}, { projection: { _id: 0 } })
     .toArray()) as unknown as StudioDocument[];
 
   let filtered = rawStudios;
@@ -142,7 +142,7 @@ export async function listPlatformStudios(
     ownerUserIds.length > 0
       ? await db
           .collection('users')
-          .find({ id: { $in: ownerUserIds } }, { projection: { id: 1, name: 1, email: 1 } })
+          .find({ id: { $in: ownerUserIds } }, { projection: { _id: 0, id: 1, name: 1, email: 1 } })
           .toArray()
       : [];
   const ownerMap = new Map(
@@ -154,13 +154,13 @@ export async function listPlatformStudios(
     sIds.length > 0
       ? db
           .collection('studio_printers')
-          .find({ studioId: { $in: sIds } })
+          .find({ studioId: { $in: sIds } }, { projection: { _id: 0, studioId: 1 } })
           .toArray()
       : [],
     sIds.length > 0
       ? db
           .collection('subscriptions')
-          .find({ studioId: { $in: sIds } })
+          .find({ studioId: { $in: sIds } }, { projection: { _id: 0 } })
           .toArray()
       : [],
   ]);

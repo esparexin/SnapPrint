@@ -1,5 +1,5 @@
 import { Db } from 'mongodb';
-import { PaperSize, StudioPublicCapabilities } from '@snapprint/contracts';
+import { CustomPaperSize, PaperSize, StudioPublicCapabilities } from '@snapprint/contracts';
 import {
   deriveStudioCapabilitiesFromFleet,
   doesPrinterAcceptColorMode,
@@ -120,7 +120,11 @@ export async function getStudioPublicCapabilities(
 export async function getStudioActivePrintersAndCapabilities(
   db: Db,
   studioId: string
-): Promise<{ activePrinters: StudioPrinterDocument[]; capabilities: StudioPublicCapabilities }> {
+): Promise<{
+  activePrinters: StudioPrinterDocument[];
+  capabilities: StudioPublicCapabilities;
+  customSizes: CustomPaperSize[];
+}> {
   const [allPrinters, allCustomSizes] = await Promise.all([
     listStudioPrintersWithLiveness(db, studioId),
     listCustomPaperSizes(db, studioId),
@@ -133,6 +137,7 @@ export async function getStudioActivePrintersAndCapabilities(
   return {
     activePrinters: allPrinters.filter((p) => eligibleIds.has(p.id)),
     capabilities,
+    customSizes: allCustomSizes,
   };
 }
 

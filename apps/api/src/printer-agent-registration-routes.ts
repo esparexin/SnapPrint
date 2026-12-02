@@ -1,9 +1,9 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { AgentRegisterPrintersRequestSchema } from '@snapprint/contracts';
 import { getDb } from './db.js';
+import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import {
-  findActiveOrUnboundDevice,
   listStudioPrintersWithLiveness,
   registerSelectedPrinters,
   unregisterAgentPrinter,
@@ -15,36 +15,6 @@ export interface PrinterAgentRegistrationRoutesOptions {
   db?: Db;
 }
 
-async function authenticateDevice(request: FastifyRequest, reply: FastifyReply, db: Db) {
-  const token = request.headers['x-device-token'] as string | undefined;
-  if (!token) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'DEVICE_UNAUTHORIZED',
-      message: 'Missing x-device-token header.',
-    });
-    return null;
-  }
-  const { device, isUnbound } = await findActiveOrUnboundDevice(db, token);
-  if (isUnbound) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'DEVICE_UNBOUND',
-      message: 'This workstation was unbound by the operator.',
-    });
-    return null;
-  }
-  if (!device) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'DEVICE_UNAUTHORIZED',
-      message: 'Invalid or revoked device token.',
-    });
-    return null;
-  }
-  return device;
-}
-
 export async function registerPrinterAgentRegistrationRoutes(
   app: FastifyInstance,
   opts?: PrinterAgentRegistrationRoutesOptions
@@ -54,7 +24,7 @@ export async function registerPrinterAgentRegistrationRoutes(
   // 1. Device Agent: List Authoritative Registered Printers for Studio/Device
   app.get('/agent/printers', async (request, reply) => {
     const db = getEffectiveDb();
-    const device = await authenticateDevice(request, reply, db);
+    const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
     const printers = await listStudioPrintersWithLiveness(db, device.studioId);
@@ -90,7 +60,7 @@ export async function registerPrinterAgentRegistrationRoutes(
   // 2. Device Agent: Register Operator-Selected Printers Only (No Auto-Pruning)
   app.post('/agent/printers/register', async (request, reply) => {
     const db = getEffectiveDb();
-    const device = await authenticateDevice(request, reply, db);
+    const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
     const studio = await findStudioById(db, device.studioId);
@@ -136,7 +106,7 @@ export async function registerPrinterAgentRegistrationRoutes(
     '/agent/printers/:printerId',
     async (request, reply) => {
       const db = getEffectiveDb();
-      const device = await authenticateDevice(request, reply, db);
+      const device = await authenticateAgentDevice(request, reply, db);
       if (!device) return;
 
       const studio = await findStudioById(db, device.studioId);

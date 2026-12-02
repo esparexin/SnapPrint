@@ -6,7 +6,6 @@ import {
   resolveFormatLabel,
   resolvePrinterForJob,
 } from '@snapprint/domain';
-import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import { resolveItemsWithMeta } from './photo-asset.repository.js';
 import { StudioPrinterDocument } from './printer.repository.js';
 import { getStudioActivePrintersAndCapabilities } from './printer-allowance.repository.js';
@@ -55,17 +54,16 @@ export async function prepareOrderAdmission<
   }>;
   rates?: StudioPrintRatesContract;
 }> {
-  const [itemsWithMeta, printerData, customSizes] = await Promise.all([
+  const [itemsWithMeta, printerData] = await Promise.all([
     resolveItemsWithMeta(db, studioId, sessionId, items),
     getStudioActivePrintersAndCapabilities(db, studioId),
-    listCustomPaperSizes(db, studioId),
   ]);
   if (!itemsWithMeta) {
     return { error: { status: 404, code: 'ASSET_NOT_FOUND', message: 'Asset not found.' } };
   }
 
   const activePrinters = printerData.activePrinters;
-  const customSummaries = buildCustomSummaryList(customSizes);
+  const customSummaries = buildCustomSummaryList(printerData.customSizes);
 
   if (activePrinters.length > 0) {
     const routingCandidates = activePrinters.map((p) => ({

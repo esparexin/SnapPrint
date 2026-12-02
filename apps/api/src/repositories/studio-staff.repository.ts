@@ -72,7 +72,7 @@ export async function inviteStudioStaff(
 
   const existingUser = await db
     .collection<UserDocument>(USERS_COLLECTION)
-    .findOne({ email: normalizedEmail });
+    .findOne({ email: normalizedEmail }, { projection: { _id: 0 } });
 
   let targetUserId = existingUser?.id;
   let targetUserName = existingUser?.name;
@@ -93,7 +93,7 @@ export async function inviteStudioStaff(
 
   const existingMembership = await db
     .collection<UserMembershipDocument>(USER_MEMBERSHIPS_COLLECTION)
-    .findOne({ userId: targetUserId, studioId: input.studioId });
+    .findOne({ userId: targetUserId, studioId: input.studioId }, { projection: { _id: 0 } });
 
   if (existingMembership) {
     await db

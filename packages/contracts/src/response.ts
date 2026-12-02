@@ -1,4 +1,13 @@
+import { z } from 'zod';
 import type { ApiResponse, ErrorResponse } from './schemas.js';
+
+export const StandardApiErrorResponseSchema = z.object({
+  statusCode: z.number().int(),
+  code: z.string(),
+  message: z.string(),
+  issues: z.array(z.unknown()).optional(),
+});
+export type StandardApiErrorResponse = z.infer<typeof StandardApiErrorResponseSchema>;
 
 export function ok<T>(data: T): ApiResponse<T> {
   return { ok: true, data, error: null };

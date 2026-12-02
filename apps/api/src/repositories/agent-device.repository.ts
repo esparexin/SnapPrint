@@ -58,7 +58,9 @@ export async function findPairingKey(
   db: Db,
   code: string
 ): Promise<AgentPairingKeyDocument | null> {
-  return db.collection<AgentPairingKeyDocument>(PAIRING_KEYS_COLLECTION).findOne({ code });
+  return db
+    .collection<AgentPairingKeyDocument>(PAIRING_KEYS_COLLECTION)
+    .findOne({ code }, { projection: { _id: 0 } });
 }
 
 export async function consumePairingKey(
@@ -70,7 +72,8 @@ export async function consumePairingKey(
     .collection<AgentPairingKeyDocument>(PAIRING_KEYS_COLLECTION)
     .findOneAndUpdate(
       { code, status: 'active', expiresAt: { $gte: now } },
-      { $set: { status: 'consumed' } }
+      { $set: { status: 'consumed' } },
+      { projection: { _id: 0 } }
     );
 }
 
@@ -90,7 +93,7 @@ export async function findAgentDeviceByToken(
 ): Promise<AgentDeviceDocument | null> {
   return db
     .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-    .findOne({ deviceToken, status: 'active' });
+    .findOne({ deviceToken, status: 'active' }, { projection: { _id: 0 } });
 }
 
 export async function updateDeviceHeartbeat(db: Db, deviceId: string): Promise<void> {
@@ -112,7 +115,7 @@ export async function hasOnlineAgentDevice(db: Db, studioId: string): Promise<bo
 export async function listStudioDevices(db: Db, studioId: string): Promise<AgentDeviceDocument[]> {
   return db
     .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-    .find({ studioId })
+    .find({ studioId }, { projection: { _id: 0 } })
     .sort({ createdAt: -1 })
     .toArray();
 }
@@ -139,7 +142,7 @@ export async function unbindAgentDevice(
   const now = new Date();
   const existing = await db
     .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-    .findOne({ studioId, deviceId });
+    .findOne({ studioId, deviceId }, { projection: { _id: 0 } });
   if (!existing || existing.status === 'unbound') return false;
 
   const res = await db.collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION).updateOne(
@@ -173,7 +176,10 @@ export async function findActiveOrUnboundDevice(
 
   const unbound = await db
     .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-    .findOne({ deviceToken: `unbound_${deviceToken}`, status: 'unbound' });
+    .findOne(
+      { deviceToken: `unbound_${deviceToken}`, status: 'unbound' },
+      { projection: { _id: 0 } }
+    );
   if (unbound) return { isUnbound: true };
 
   return { isUnbound: false };
@@ -186,7 +192,7 @@ export async function deleteAgentDevice(
 ): Promise<boolean> {
   const existing = await db
     .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-    .findOne({ studioId, deviceId });
+    .findOne({ studioId, deviceId }, { projection: { _id: 0 } });
   if (!existing) return false;
 
   const res = await db

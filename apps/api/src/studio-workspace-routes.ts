@@ -1,14 +1,12 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  AddStaffDirectRequestSchema,
   InviteStaffRequestSchema,
   InviteStaffResponseSchema,
   RevokeStaffResponseSchema,
   StudioMetricsResponseSchema,
   UpdateStudioProfileRequestSchema,
-  UserIdSchema,
-  UserRoleSchema,
-  z,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -24,13 +22,6 @@ import { updateStudioProfile } from './repositories/studio.repository.js';
 export interface StudioWorkspaceRouteOptions {
   db?: Db;
 }
-
-const AddStaffDirectSchema = z.object({
-  userId: UserIdSchema,
-  role: UserRoleSchema.refine((r) => r !== 'platform_admin', {
-    message: 'Cannot assign platform_admin role via studio staff management',
-  }),
-});
 
 export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptions> = async (
   app,
@@ -69,7 +60,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
     async (request, reply) => {
       const db = getEffectiveDb();
       const { studioId } = request.params as { studioId: string };
-      const parseResult = AddStaffDirectSchema.safeParse(request.body);
+      const parseResult = AddStaffDirectRequestSchema.safeParse(request.body);
       if (!parseResult.success) {
         return reply.status(400).send({
           statusCode: 400,

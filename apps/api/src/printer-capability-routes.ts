@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { z } from 'zod';
 import {
   ConfirmPrinterCapabilityRequestSchema,
   CreateCustomPaperSizeRequestSchema,
   STANDARD_PAPER_CATALOGUE,
+  ToggleCustomPaperSizeRequestSchema,
   UnbindDeviceRequestSchema,
 } from '@snapprint/contracts';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
@@ -18,14 +18,11 @@ import {
   toggleCustomPaperSize,
 } from './repositories/custom-paper-size.repository.js';
 import { confirmPrinterCapability } from './repositories/printer.repository.js';
+import { findStudioById } from './repositories/studio.repository.js';
 
 export interface PrinterCapabilityRoutesOptions {
   db?: Db;
 }
-
-const ToggleCustomPaperSizeSchema = z.object({
-  isEnabled: z.boolean(),
-});
 
 export async function registerPrinterCapabilityRoutes(
   app: FastifyInstance,
@@ -108,12 +105,7 @@ export async function registerPrinterCapabilityRoutes(
         listCustomPaperSizes(db, request.params.studioId, request.query.printerId),
         request.operator?.studio
           ? Promise.resolve(request.operator.studio)
-          : db
-              .collection('studios')
-              .findOne(
-                { id: request.params.studioId },
-                { projection: { _id: 0, capabilities: 1, settings: 1 } }
-              ),
+          : findStudioById(db, request.params.studioId),
       ]);
       const enabledSizes = (
         studioDoc as { capabilities?: { supportedPaperSizes?: string[] } } | null
@@ -172,7 +164,7 @@ export async function registerPrinterCapabilityRoutes(
     async (request, reply) => {
       const db = getEffectiveDb();
       if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
-      const body = ToggleCustomPaperSizeSchema.safeParse(request.body);
+      const body = ToggleCustomPaperSizeRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
           statusCode: 400,

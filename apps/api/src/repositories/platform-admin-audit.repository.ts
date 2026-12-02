@@ -36,7 +36,7 @@ export async function updateStudioStatusWithAudit(
 ): Promise<PlatformStudioItem | null> {
   const existing = (await db
     .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId })) as unknown as StudioDocument | null;
+    .findOne({ id: studioId }, { projection: { _id: 0 } })) as unknown as StudioDocument | null;
 
   if (!existing) return null;
 
@@ -67,7 +67,7 @@ export async function listPlatformAuditLogs(
   const [logs, total] = await Promise.all([
     db
       .collection(AUDIT_LOGS_COLLECTION)
-      .find({})
+      .find({}, { projection: { _id: 0 } })
       .sort({ timestamp: -1 })
       .limit(limit)
       .toArray() as unknown as Promise<PlatformAuditLogDocument[]>,

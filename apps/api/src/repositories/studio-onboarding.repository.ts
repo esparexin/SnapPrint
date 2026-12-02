@@ -44,14 +44,19 @@ export async function createStudioWithOnboarding(
 }
 
 export async function findStudioDocumentById(db: Db, id: string): Promise<StudioDocument | null> {
-  return db.collection<StudioDocument>(STUDIOS_COLLECTION).findOne({ id });
+  return db
+    .collection<StudioDocument>(STUDIOS_COLLECTION)
+    .findOne({ id }, { projection: { _id: 0 } });
 }
 
 export async function findStudiosByOwnerUserId(
   db: Db,
   ownerUserId: string
 ): Promise<StudioDocument[]> {
-  return db.collection<StudioDocument>(STUDIOS_COLLECTION).find({ ownerUserId }).toArray();
+  return db
+    .collection<StudioDocument>(STUDIOS_COLLECTION)
+    .find({ ownerUserId }, { projection: { _id: 0 } })
+    .toArray();
 }
 
 export async function updateStudioOnboardingProfile(
