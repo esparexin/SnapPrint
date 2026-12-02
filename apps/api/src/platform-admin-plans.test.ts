@@ -99,8 +99,9 @@ describe('Platform Admin Plans & Notification Routes', () => {
     await app.close();
   });
 
-  it('triggers and queues a subscription notification with audit log', async () => {
-    const { app, login } = await seedPlatformEnvironment();
+  it('dispatches a real subscription notification email and logs admin actorId', async () => {
+    const ctx = await seedPlatformEnvironment();
+    const { app, login, emailService, db } = ctx;
     const adminCookie = await login('superadmin@snapprint.in');
 
     const res = await app.inject({
@@ -115,8 +116,34 @@ describe('Platform Admin Plans & Notification Routes', () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload);
     expect(body.success).toBe(true);
-    expect(body.queued).toBe(true);
+    expect(body.delivered).toBe(true);
+    expect(body.recipientEmail).toBe('owner@example.com');
     expect(body.studioId).toBe('studio_one');
+
+    const sent = emailService.getLastEmailFor('owner@example.com');
+    expect(sent?.subject).toContain('Studio One');
+    expect(sent?.text).toContain('Your 30-day trial is nearing expiration.');
+
+    const audit = await db
+      .collection('platform_audit_logs')
+      .findOne({ targetId: 'studio_one', action: 'subscription.notification_sent' });
+    expect(audit?.actorId).toBe('admin_user');
+
+    const missingRes = await app.inject({
+      method: 'POST',
+      url: '/admin/studios/studio_missing/subscription/notify',
+      cookies: { [adminCookie.name]: adminCookie.value },
+      payload: { type: 'expiry_reminder' },
+    });
+    expect(missingRes.statusCode).toBe(404);
+
+    const noEmailRes = await app.inject({
+      method: 'POST',
+      url: '/admin/studios/studio_two/subscription/notify',
+      cookies: { [adminCookie.name]: adminCookie.value },
+      payload: { type: 'expiry_reminder' },
+    });
+    expect(noEmailRes.statusCode).toBe(422);
 
     await app.close();
   });

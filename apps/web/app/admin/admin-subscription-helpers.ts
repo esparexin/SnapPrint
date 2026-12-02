@@ -1,5 +1,5 @@
 import { CSSProperties } from 'react';
-import { PlatformStudioItem } from '@snapprint/contracts';
+import { PlatformStudioItem, SubscriptionPlanDefinition } from '@snapprint/contracts';
 import { TierCounts } from './admin-subscription-tier-cards';
 
 export const PLAN_LABELS: Record<string, string> = {
@@ -9,8 +9,10 @@ export const PLAN_LABELS: Record<string, string> = {
   yearly: 'Yearly',
 };
 
-export function formatPlanLabel(plan?: string): string {
+export function formatPlanLabel(plan?: string, catalog?: SubscriptionPlanDefinition[]): string {
   if (!plan) return 'No Plan';
+  const match = catalog?.find((item) => item.id === plan);
+  if (match) return match.name;
   return PLAN_LABELS[plan] || plan;
 }
 

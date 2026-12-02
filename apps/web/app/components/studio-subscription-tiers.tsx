@@ -1,53 +1,47 @@
 'use client';
 
 import React from 'react';
-import { SubscriptionPlanId } from '@snapprint/contracts';
+import { SubscriptionPlanDefinition, SubscriptionPlanId } from '@snapprint/contracts';
+import { mapCatalogPlansToTierOptions } from '../../src/subscription-client';
 
-export interface PlanTierOption {
-  id: SubscriptionPlanId;
-  name: string;
-  duration: string;
-  price: string;
-  perMonth: string;
-  popular?: boolean;
-}
+const emptyBoxStyle: React.CSSProperties = {
+  marginTop: '0.75rem',
+  padding: '1rem',
+  borderRadius: '0.5rem',
+  border: '1px solid #e2e8f0',
+  color: '#64748b',
+  fontSize: '0.8125rem',
+  textAlign: 'center',
+};
 
-export const PAID_TIERS: PlanTierOption[] = [
-  { id: 'quarterly', name: 'Quarterly', duration: '90 Days', price: '₹999', perMonth: '₹333/mo' },
-  {
-    id: 'half_yearly',
-    name: 'Half-Yearly',
-    duration: '180 Days',
-    price: '₹1,799',
-    perMonth: '₹299/mo',
-  },
-  {
-    id: 'yearly',
-    name: 'Yearly Plan',
-    duration: '365 Days',
-    price: '₹2,999',
-    perMonth: '₹249/mo',
-    popular: true,
-  },
-];
+const gridStyle: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+  gap: '0.75rem',
+  marginTop: '0.75rem',
+};
 
 export function StudioSubscriptionTiers({
+  plans,
   loadingPlan,
   onSelectPlan,
 }: {
+  plans: SubscriptionPlanDefinition[];
   loadingPlan: SubscriptionPlanId | null;
   onSelectPlan: (plan: SubscriptionPlanId) => void;
 }) {
+  const tiers = mapCatalogPlansToTierOptions(plans);
+  if (tiers.length === 0) {
+    return (
+      <div style={emptyBoxStyle}>
+        No paid subscription plans are currently active. Contact platform support.
+      </div>
+    );
+  }
+
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '0.75rem',
-        marginTop: '0.75rem',
-      }}
-    >
-      {PAID_TIERS.map((tier) => (
+    <div style={gridStyle}>
+      {tiers.map((tier) => (
         <div
           key={tier.id}
           style={{

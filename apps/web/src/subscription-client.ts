@@ -1,4 +1,9 @@
-import { StudioSubscriptionRecord, SubscriptionPlanId } from '@snapprint/contracts';
+import {
+  StudioSubscriptionRecord,
+  SubscriptionPlanDefinition,
+  SubscriptionPlanDefinitionSchema,
+  SubscriptionPlanId,
+} from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
 
 export class SubscriptionApiError extends Error {
@@ -49,6 +54,38 @@ async function requestJson<T>(
   return data as T;
 }
 
+export interface PlanTierOption {
+  id: SubscriptionPlanId;
+  name: string;
+  duration: string;
+  price: string;
+  perMonth: string;
+  description?: string;
+  popular?: boolean;
+}
+
+export function mapCatalogPlansToTierOptions(
+  plans: SubscriptionPlanDefinition[]
+): PlanTierOption[] {
+  const paidPlans = plans
+    .filter((p) => p.isActive && p.category === 'paid')
+    .sort((a, b) => a.durationDays - b.durationDays);
+  const longestId = paidPlans.length > 1 ? paidPlans[paidPlans.length - 1]?.id : undefined;
+
+  return paidPlans.map((plan) => {
+    const perMonth = Math.round(plan.priceRupees / Math.max(1, plan.durationDays / 30));
+    return {
+      id: plan.id,
+      name: plan.name,
+      duration: `${plan.durationDays} Days`,
+      price: `₹${plan.priceRupees.toLocaleString('en-IN')}`,
+      perMonth: `₹${perMonth.toLocaleString('en-IN')}/mo`,
+      description: plan.description,
+      popular: plan.id === longestId || plan.id === 'yearly',
+    };
+  });
+}
+
 export async function fetchStudioSubscription(
   studioId: string,
   customFetch?: typeof fetch
@@ -58,6 +95,18 @@ export async function fetchStudioSubscription(
     { method: 'GET' },
     customFetch
   );
+}
+
+export async function fetchStudioSubscriptionPlans(
+  studioId: string,
+  customFetch?: typeof fetch
+): Promise<{ plans: SubscriptionPlanDefinition[] }> {
+  const res = await requestJson<{ plans: unknown[] }>(
+    `/studios/${encodeURIComponent(studioId)}/subscription/plans`,
+    { method: 'GET' },
+    customFetch
+  );
+  return { plans: SubscriptionPlanDefinitionSchema.array().parse(res.plans ?? []) };
 }
 
 export async function activateStudioTrial(

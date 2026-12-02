@@ -103,7 +103,7 @@ app.register(orderRoutes);
 app.register(paymentRoutes);
 app.register(operatorPaymentRoutes);
 app.register(platformAdminRoutes);
-app.register(platformAdminPlansRoutes);
+app.register(platformAdminPlansRoutes, { emailService });
 app.register(platformAdminPrinterRoutes);
 app.register(platformAdminPaperRoutes);
 app.register(platformAdminReportsRoutes);

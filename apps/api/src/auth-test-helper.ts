@@ -88,7 +88,11 @@ export async function createTestApp(
   await app.register(paymentRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(operatorPaymentRoutes, { db: mock.db });
   await app.register(platformAdminRoutes, { getCustomDb: () => mock.db });
-  await app.register(platformAdminPlansRoutes, { getCustomDb: () => mock.db });
+  await app.register(platformAdminPlansRoutes, {
+    getCustomDb: () => mock.db,
+    config: testConfig,
+    emailService,
+  });
   await app.register(platformAdminPrinterRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminPaperRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminReportsRoutes, { getCustomDb: () => mock.db });

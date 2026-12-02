@@ -62,12 +62,14 @@ export async function deletePlatformSubscriptionPlan(
 export async function notifyStudioSubscription(
   studioId: string,
   payload?: SubscriptionNotificationRequest
-): Promise<{ success: boolean; message: string }> {
-  return fetchJson<{ success: boolean; message: string }>(
-    `/admin/studios/${studioId}/subscription/notify`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload || { type: 'expiry_reminder' }),
-    }
-  );
+): Promise<{ success: boolean; delivered?: boolean; recipientEmail?: string; message: string }> {
+  return fetchJson<{
+    success: boolean;
+    delivered?: boolean;
+    recipientEmail?: string;
+    message: string;
+  }>(`/admin/studios/${studioId}/subscription/notify`, {
+    method: 'POST',
+    body: JSON.stringify(payload || { type: 'expiry_reminder' }),
+  });
 }

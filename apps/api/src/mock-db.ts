@@ -40,7 +40,7 @@ function matchComparisonOp(actual: unknown, op: string, target: unknown): boolea
   return op === '$lt' ? a < b : op === '$lte' ? a <= b : false;
 }
 
-function matchDoc(item: Record<string, unknown>, filter: Record<string, unknown>): boolean {
+function matchDoc(item: Record<string, unknown>, filter: Record<string, unknown> = {}): boolean {
   for (const [k, v] of Object.entries(filter)) {
     if (v === undefined) continue;
     if (k === '$or' && Array.isArray(v)) {
@@ -200,7 +200,7 @@ export function createMockDb(): { db: Db } & MockCollections {
           };
           return cursor;
         },
-        async countDocuments(filter: Record<string, unknown>) {
+        async countDocuments(filter: Record<string, unknown> = {}) {
           return list.filter((i) => matchDoc(i, filter)).length;
         },
         async deleteOne(filter: Record<string, unknown>) {

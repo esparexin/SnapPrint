@@ -154,11 +154,19 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRouteOptions> = async (app
               typeof event.created_at === 'number' && event.created_at > 0
                 ? new Date(event.created_at * 1000).toISOString()
                 : new Date().toISOString();
-            await updateSubscriptionOrderStatus(db, gatewayOrderId, 'PAID', {
+            const paidSubOrder = await updateSubscriptionOrderStatus(db, gatewayOrderId, 'PAID', {
               gatewayPaymentId,
               capturedAt,
             });
-            await applySubscriptionRenewal(db, subOrder.studioId, subOrder.plan, capturedAt);
+            if (paidSubOrder) {
+              await applySubscriptionRenewal(
+                db,
+                paidSubOrder.studioId,
+                paidSubOrder.plan,
+                capturedAt,
+                paidSubOrder.durationDays
+              );
+            }
           } else if (eventType === 'payment.failed') {
             await updateSubscriptionOrderStatus(db, gatewayOrderId, 'FAILED');
           }

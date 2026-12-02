@@ -49,12 +49,12 @@ export function useAdminSubscriptions(studios: PlatformStudioItem[]) {
     setNotifying(true);
     setNotifyError(null);
     try {
-      await notifyStudioSubscription(pendingNotifyStudio.id);
-      setNotifyMsg(`Notification email queued successfully for ${pendingNotifyStudio.name}`);
+      const res = await notifyStudioSubscription(pendingNotifyStudio.id);
+      setNotifyMsg(res.message || `Notification email sent to ${pendingNotifyStudio.name}`);
       setPendingNotifyStudio(null);
       setTimeout(() => setNotifyMsg(null), 4000);
     } catch (err) {
-      setNotifyError(err instanceof Error ? err.message : 'Failed to queue notification');
+      setNotifyError(err instanceof Error ? err.message : 'Failed to send notification');
     } finally {
       setNotifying(false);
     }

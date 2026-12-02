@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { SubscriptionPlanId } from '@snapprint/contracts';
+import React from 'react';
 import { ControlledNumericInput } from '../components/controlled-numeric-input';
-import { overridePlatformStudioSubscription } from '../../src/platform-admin-client';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { adminTableStyles } from './admin-table-styles';
+import { useAdminSubscriptionOverride } from './use-admin-subscription-override';
 
 export interface AdminSubscriptionOverrideFormProps {
   studioId: string;
@@ -13,46 +12,24 @@ export interface AdminSubscriptionOverrideFormProps {
   onCancel: () => void;
 }
 
-const PLAN_OPTIONS: Array<{ value: SubscriptionPlanId; label: string }> = [
-  { value: 'quarterly', label: 'Quarterly Plan (90 Days)' },
-  { value: 'half_yearly', label: 'Half-Yearly Plan (180 Days)' },
-  { value: 'yearly', label: 'Yearly Plan (365 Days)' },
-  { value: 'free', label: 'Free Trial (30 Days)' },
-];
-
 export function AdminSubscriptionOverrideForm({
   studioId,
   onSuccess,
   onCancel,
 }: AdminSubscriptionOverrideFormProps) {
-  const [plan, setPlan] = useState<SubscriptionPlanId>('quarterly');
-  const [durationDays, setDurationDays] = useState<string>('');
-  const [reason, setReason] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (reason.trim().length < 3) return setError('Audit reason (min 3 chars) is required.');
-    const days = durationDays.trim() ? parseInt(durationDays.trim(), 10) : undefined;
-    if (days !== undefined && (isNaN(days) || days <= 0 || days > 3650)) {
-      return setError('Duration must be between 1 and 3650 days.');
-    }
-    setSubmitting(true);
-    setError(null);
-    try {
-      await overridePlatformStudioSubscription(studioId, {
-        plan,
-        durationDays: days,
-        reason: reason.trim(),
-      });
-      onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to override subscription');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const {
+    plans,
+    plan,
+    setPlan,
+    selectedPlan,
+    durationDays,
+    setDurationDays,
+    reason,
+    setReason,
+    submitting,
+    error,
+    handleSubmit,
+  } = useAdminSubscriptionOverride(studioId, onSuccess);
 
   return (
     <form
@@ -61,17 +38,24 @@ export function AdminSubscriptionOverrideForm({
     >
       {error && <div style={adminLayoutStyles.errorBanner}>{error}</div>}
       <div>
-        <label style={adminTableStyles.formLabel}>Target Plan</label>
+        <label htmlFor="override-target-plan" style={adminTableStyles.formLabel}>
+          Target Plan
+        </label>
         <select
+          id="override-target-plan"
           value={plan}
-          onChange={(e) => setPlan(e.target.value as SubscriptionPlanId)}
+          onChange={(e) => setPlan(e.target.value)}
           style={adminTableStyles.formControl}
         >
-          {PLAN_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
+          {plans.length > 0 ? (
+            plans.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.name} ({opt.durationDays} Days{opt.isActive ? '' : ' - Inactive'})
+              </option>
+            ))
+          ) : (
+            <option value={plan}>{plan}</option>
+          )}
         </select>
       </div>
       <div>
@@ -82,17 +66,22 @@ export function AdminSubscriptionOverrideForm({
         <ControlledNumericInput
           min={1}
           max={3650}
-          placeholder="Leave empty for standard duration"
+          placeholder={
+            selectedPlan
+              ? `Default: ${selectedPlan.durationDays} days`
+              : 'Leave empty for catalog duration'
+          }
           value={durationDays}
           onChange={(val) => setDurationDays(String(val))}
           style={adminTableStyles.formControl}
         />
       </div>
       <div>
-        <label style={adminTableStyles.formLabel}>
+        <label htmlFor="override-audit-reason" style={adminTableStyles.formLabel}>
           Audit Reason <span style={{ color: '#dc2626' }}>*</span>
         </label>
         <textarea
+          id="override-audit-reason"
           rows={2}
           required
           placeholder="e.g., VIP onboarding partner, promotional grant, SLA compensation"
@@ -124,11 +113,6 @@ export function AdminSubscriptionOverrideForm({
             ...adminTableStyles.primaryBtn,
             minHeight: '44px',
             padding: '0 1.25rem',
-            backgroundColor: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '0.375rem',
-            fontWeight: 600,
             cursor: submitting ? 'not-allowed' : 'pointer',
           }}
         >

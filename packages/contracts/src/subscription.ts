@@ -3,23 +3,29 @@ import { StudioIdSchema } from './tenant.js';
 import { OrderPaymentStatusSchema } from './payment.js';
 
 /**
- * Single Source of Truth (SSOT) for subscription plan identifiers.
- * Feature parity is 100% across all tiers; only duration and pricing differ.
+ * Built-in seed plan IDs and dynamic plan identifier schema (Option A).
+ * Feature parity is 100% across all tiers; pricing and duration come from `subscription_plans`.
  */
 export const SubscriptionPlanIds = ['free', 'quarterly', 'half_yearly', 'yearly'] as const;
-export const SubscriptionPlanIdSchema = z.enum(SubscriptionPlanIds);
+export type BuiltInSubscriptionPlanId = (typeof SubscriptionPlanIds)[number];
+export const SubscriptionPlanIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9_-]+$/i, 'Plan ID must be alphanumeric');
 export type SubscriptionPlanId = z.infer<typeof SubscriptionPlanIdSchema>;
 
 /**
- * Approved fixed-day duration mapping (Decision 3: Fixed-Day Duration).
- * Fixed days are invariant under leap years and 28/30/31-day calendar variances.
+ * Default seed duration mapping used for initial catalog seeding / legacy fallbacks.
  */
-export const PLAN_DURATIONS_DAYS: Readonly<Record<SubscriptionPlanId, number>> = Object.freeze({
-  free: 30,
-  quarterly: 90,
-  half_yearly: 180,
-  yearly: 365,
-});
+export const PLAN_DURATIONS_DAYS: Readonly<Record<BuiltInSubscriptionPlanId, number>> =
+  Object.freeze({
+    free: 30,
+    quarterly: 90,
+    half_yearly: 180,
+    yearly: 365,
+  });
 
 /**
  * Approved subscription status (Decision 2: Zero-Day Grace Period).
@@ -77,10 +83,9 @@ export const OrderEntitlementResultSchema = z.object({
 export type OrderEntitlementResult = z.infer<typeof OrderEntitlementResultSchema>;
 
 /**
- * Default configurable subscription pricing in paise (minor currency).
- * 1-month free trial = 0 paise.
+ * Default seed pricing in paise (minor currency) used for catalog initialization.
  */
-export const DEFAULT_PLAN_PRICES_PAISE: Readonly<Record<SubscriptionPlanId, number>> =
+export const DEFAULT_PLAN_PRICES_PAISE: Readonly<Record<BuiltInSubscriptionPlanId, number>> =
   Object.freeze({
     free: 0,
     quarterly: 99900,
@@ -89,12 +94,13 @@ export const DEFAULT_PLAN_PRICES_PAISE: Readonly<Record<SubscriptionPlanId, numb
   });
 
 /**
- * Subscription order record for gateway renewal tracking.
+ * Subscription order record for gateway renewal tracking (with price & duration snapshots).
  */
 export const SubscriptionOrderRecordSchema = z.object({
   subscriptionOrderId: z.string().min(1),
   studioId: StudioIdSchema,
   plan: SubscriptionPlanIdSchema,
+  planName: z.string().trim().min(1).max(100).optional(),
   durationDays: z.number().int().positive(),
   amountMinor: z.number().int().nonnegative(),
   currency: z.literal('INR'),

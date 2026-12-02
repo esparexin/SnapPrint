@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { StudioSubscriptionRecord } from '@snapprint/contracts';
+import { StudioSubscriptionRecord, SubscriptionPlanDefinition } from '@snapprint/contracts';
 import {
   formatDaysRemaining,
   formatPlanLabel,
@@ -10,17 +10,22 @@ import {
 
 interface StatusCardProps {
   subscription: StudioSubscriptionRecord | null;
+  plans?: SubscriptionPlanDefinition[];
+  freePlan?: SubscriptionPlanDefinition;
   activatingTrial: boolean;
   onActivateTrial: () => void;
 }
 
 export function StudioSubscriptionStatusCard({
   subscription,
+  plans,
+  freePlan,
   activatingTrial,
   onActivateTrial,
 }: StatusCardProps) {
   const isTrial = subscription?.plan === 'free';
   const isActive = subscription?.status === 'active';
+  const canActivateTrial = !subscription && Boolean(freePlan && freePlan.isActive);
 
   return (
     <div
@@ -42,7 +47,7 @@ export function StudioSubscriptionStatusCard({
               marginTop: '0.125rem',
             }}
           >
-            {formatPlanLabel(subscription?.plan)}
+            {formatPlanLabel(subscription?.plan, plans)}
             {isTrial && ' (Free Trial)'}
           </div>
         </div>
@@ -54,10 +59,12 @@ export function StudioSubscriptionStatusCard({
           ? `${formatDaysRemaining(subscription.expiresAt, isActive)} · Expires ${new Date(
               subscription.expiresAt
             ).toLocaleDateString()}`
-          : 'No active subscription. Choose a plan below or activate your free trial.'}
+          : canActivateTrial
+            ? 'No active subscription. Choose a plan below or activate your free trial.'
+            : 'No active subscription. Choose a plan below to subscribe.'}
       </div>
 
-      {!subscription && (
+      {canActivateTrial && freePlan && (
         <button
           type="button"
           onClick={onActivateTrial}
@@ -75,7 +82,7 @@ export function StudioSubscriptionStatusCard({
             cursor: activatingTrial ? 'not-allowed' : 'pointer',
           }}
         >
-          {activatingTrial ? 'Activating...' : '🎉 Activate 30-Day Free Trial'}
+          {activatingTrial ? 'Activating...' : `Activate ${freePlan.durationDays}-Day Free Trial`}
         </button>
       )}
     </div>
