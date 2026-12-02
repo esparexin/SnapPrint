@@ -12,7 +12,7 @@ export interface CustomPaperSizeDocument {
   name: string;
   width: number;
   height: number;
-  unit: 'mm' | 'in';
+  unit: 'mm' | 'cm' | 'in';
   isEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -189,7 +189,7 @@ export async function updateCustomPaperSize(
     name?: string;
     width?: number;
     height?: number;
-    unit?: 'mm' | 'in';
+    unit?: 'mm' | 'cm' | 'in';
     isEnabled?: boolean;
   }
 ): Promise<CustomPaperSize | null> {

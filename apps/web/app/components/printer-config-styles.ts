@@ -55,17 +55,6 @@ export const getPrinterTabStyle = (selected: boolean): React.CSSProperties => ({
   transition: 'all 0.15s ease-in-out',
 });
 
-export const cpsInputStyle: React.CSSProperties = {
-  width: '100%',
-  minHeight: '44px',
-  padding: '0 8px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  fontSize: '16px',
-  backgroundColor: '#fff',
-  boxSizing: 'border-box',
-};
-
 export const cpsLabelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: '11px',
@@ -73,32 +62,6 @@ export const cpsLabelStyle: React.CSSProperties = {
   color: '#475569',
   marginBottom: '2px',
 };
-
-export const cpsFormStyle: React.CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '8px',
-  alignItems: 'flex-end',
-  backgroundColor: '#f8fafc',
-  padding: '12px',
-  borderRadius: '8px',
-  border: '1px solid #e2e8f0',
-};
-
-export const getSizeBtnStyle = (active: boolean, busy: boolean): React.CSSProperties => ({
-  fontSize: '12px',
-  padding: '4px 10px',
-  borderRadius: '6px',
-  minHeight: '36px',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  cursor: busy ? 'wait' : 'pointer',
-  fontWeight: active ? 600 : 400,
-  backgroundColor: active ? '#e0f2fe' : '#f8fafc',
-  color: active ? '#0369a1' : '#64748b',
-  border: active ? '1px solid #7dd3fc' : '1px dashed #cbd5e1',
-});
 
 export const fleetTabBtnStyle = (active: boolean): React.CSSProperties => ({
   minHeight: '32px',
@@ -128,14 +91,4 @@ export const adminSyncBadgeStyle: React.CSSProperties = {
   backgroundColor: '#eff6ff',
   color: '#1d4ed8',
   border: '1px solid #bfdbfe',
-};
-
-export const cpsDeleteBtnStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  color: '#0369a1',
-  fontWeight: 700,
-  cursor: 'pointer',
-  padding: '0 2px',
-  fontSize: '14px',
 };

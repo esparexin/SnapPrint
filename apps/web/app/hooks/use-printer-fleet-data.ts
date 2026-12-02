@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PrinterRole, Studio } from '@snapprint/contracts';
 import { deleteStudioPrinter, updatePrinterRole } from '../../src/printer-client';
-import { deleteAgentDevice } from '../../src/printer-capability-client';
+import { deleteAgentDevice, updatePrinterConfiguration } from '../../src/printer-capability-client';
 import {
   FleetSnapshot,
   getCachedFleetSnapshot,
@@ -87,6 +87,17 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
         printerId,
         () => updatePrinterRole(studioId, printerId, role),
         'Failed to update printer role'
+      ),
+    handleStatusChange: (printerId: string, value: PrinterRole | 'deactivated') =>
+      runMutation(
+        printerId,
+        () =>
+          updatePrinterConfiguration(
+            studioId,
+            printerId,
+            value === 'deactivated' ? { isEnabled: false } : { isEnabled: true, role: value }
+          ),
+        'Failed to update printer status'
       ),
     handleDeletePrinter: (printerId: string) =>
       runMutation(

@@ -3,10 +3,13 @@
 import React, { useState } from 'react';
 import { CustomPaperSize, PaperSize, Studio, StudioPrintRatesContract } from '@snapprint/contracts';
 import { DEFAULT_DOCUMENT_PRINT_RATES } from '@snapprint/domain';
+import { clearPaperSizesCache } from '../../src/printer-capability-client';
+import { updateStudioProfile } from '../../src/studio-client';
 import { updateStudioSettings, WorkspaceApiError } from '../../src/workspace-client';
 import { useAutoDismiss } from '../hooks/use-auto-dismiss';
 import { getNoticeBoxStyle } from './operator-portal-styles';
 import { getSaveBtnStyle } from './printer-config-styles';
+import { PrinterPaperSizePicker } from './printer-paper-size-picker';
 import { ShopPrintRatesFields } from './shop-print-rates-fields';
 
 interface StudioDefaultRatesSectionProps {
@@ -26,29 +29,45 @@ export function StudioDefaultRatesSection({
 }: StudioDefaultRatesSectionProps) {
   const initialRates: StudioPrintRatesContract =
     studio.settings?.printRates || DEFAULT_DOCUMENT_PRINT_RATES;
+  const initialSizes: PaperSize[] =
+    enabledSizes && enabledSizes.length > 0
+      ? enabledSizes.filter((s): s is PaperSize => !s.startsWith('cps_'))
+      : ['A4'];
+
   const [rates, setRates] = useState<StudioPrintRatesContract>(initialRates);
+  const [fallbackSizes, setFallbackSizes] = useState<PaperSize[]>(initialSizes);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
 
   useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
 
-  const fallbackSizes: PaperSize[] =
-    enabledSizes && enabledSizes.length > 0
-      ? enabledSizes.filter((s): s is PaperSize => !s.startsWith('cps_'))
-      : ['A4'];
+  const handleToggleSize = (size: PaperSize) => {
+    if (fallbackSizes.includes(size) && fallbackSizes.length <= 1) {
+      setNotice({ kind: 'error', text: 'At least one paper size must remain enabled.' });
+      return;
+    }
+    setNotice(null);
+    setFallbackSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+    );
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setNotice(null);
     try {
-      await updateStudioSettings(studioId, { printRates: rates });
-      setNotice({ kind: 'saved', text: '✓ Studio fallback print rates saved.' });
+      await Promise.all([
+        updateStudioProfile(studioId, { capabilities: { supportedPaperSizes: fallbackSizes } }),
+        updateStudioSettings(studioId, { printRates: rates }),
+      ]);
+      clearPaperSizesCache(studioId);
+      setNotice({ kind: 'saved', text: 'Studio fallback paper sizes & print rates saved.' });
       onSaved?.();
     } catch (err) {
       setNotice({
         kind: 'error',
-        text: err instanceof WorkspaceApiError ? err.message : 'Failed to save print rates.',
+        text: err instanceof WorkspaceApiError ? err.message : 'Failed to save fallback settings.',
       });
     } finally {
       setSaving(false);
@@ -65,8 +84,8 @@ export function StudioDefaultRatesSection({
           Studio Fallback Print Rates (No Connected Printers)
         </h4>
         <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-          No physical printers are currently paired. These fallback rates apply to storefront quotes
-          until printers are enrolled.
+          No physical printers are currently paired. Configure fallback paper sizes and rates for
+          storefront quotes until printers are enrolled.
         </span>
       </div>
 
@@ -78,6 +97,8 @@ export function StudioDefaultRatesSection({
           {notice.text}
         </div>
       )}
+
+      <PrinterPaperSizePicker selectedSizes={fallbackSizes} onToggleSize={handleToggleSize} />
 
       <ShopPrintRatesFields
         printRates={rates}

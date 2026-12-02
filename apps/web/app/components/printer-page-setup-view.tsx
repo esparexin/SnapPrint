@@ -14,7 +14,8 @@ export interface PrinterPageSetupViewProps {
   studioName?: string;
   studio?: Studio | null;
   onClose?: () => void;
-  initialTab?: 'printers' | 'workstations' | 'sizes';
+  initialTab?: 'printers' | 'workstations';
+  navGuardRef?: React.MutableRefObject<((run: () => void) => void) | null>;
 }
 
 export function PrinterPageSetupView({
@@ -23,11 +24,11 @@ export function PrinterPageSetupView({
   studio: initialStudio,
   onClose,
   initialTab,
+  navGuardRef,
 }: PrinterPageSetupViewProps) {
   const {
     printers,
     devices,
-    standardSizes,
     customSizes,
     enabledSizes,
     studio,
@@ -36,7 +37,7 @@ export function PrinterPageSetupView({
     error,
     updatingId,
     loadAll,
-    handleRoleChange,
+    handleStatusChange,
     handleDeletePrinter,
     handleDeleteDevice,
   } = usePrinterFleetData(studioId, initialStudio);
@@ -86,14 +87,14 @@ export function PrinterPageSetupView({
           studio={studio}
           printers={printers}
           devices={devices}
-          standardSizes={standardSizes}
           customSizes={customSizes}
           enabledSizes={enabledSizes}
           adminManagedConfig={adminManagedConfig}
           loading={loading}
           updatingId={updatingId}
           initialTab={selectedTab || initialTab}
-          onRoleChange={handleRoleChange}
+          navGuardRef={navGuardRef}
+          onStatusChange={handleStatusChange}
           onPairAgent={handlePairOrWorkstation}
           onConfirmDuplex={setPrinterForDuplex}
           onUnbindDevice={setDeviceToUnbind}

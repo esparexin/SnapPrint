@@ -4,6 +4,7 @@ import {
   AdminCreatePrinterRequest,
   AdminUpdatePrinterRequest,
   PaperSize,
+  PrinterRole,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import { PRINTERS_COLLECTION, StudioPrinterDocument } from './printer.repository.js';
@@ -170,6 +171,8 @@ export async function updateStudioPrinterConfiguration(
     supportedPaperSizes?: PaperSize[];
     supportedDuplexSizes?: PaperSize[];
     printRates?: StudioPrintRatesContract;
+    isEnabled?: boolean;
+    role?: PrinterRole;
   }
 ): Promise<StudioPrinterDocument | null> {
   const printer = await db
@@ -178,6 +181,13 @@ export async function updateStudioPrinterConfiguration(
   if (!printer) return null;
 
   const updateData: Partial<StudioPrinterDocument> = { updatedAt: new Date() };
+  if (config.isEnabled !== undefined) {
+    updateData.isEnabled = config.isEnabled;
+  }
+  if (config.role !== undefined) {
+    updateData.role =
+      config.role === 'active_color' && !printer.isColorSupported ? 'active_bw' : config.role;
+  }
   if (config.supportedPaperSizes && config.supportedPaperSizes.length > 0) {
     updateData.supportedPaperSizes = config.supportedPaperSizes;
   }

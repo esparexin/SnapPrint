@@ -177,6 +177,17 @@ describe('Printer Capability & Workstation Routes (apps/api)', () => {
     expect(toggleRes.statusCode).toBe(200);
     expect(toggleRes.json().isEnabled).toBe(false);
 
+    // 3b. Edit custom paper size dimensions and unit (cm)
+    const editRes = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/paper-sizes/${customSize.id}`,
+      headers: { cookie: `${cookie.name}=${cookie.value}` },
+      payload: { name: 'Poster A2', width: 42, height: 59.4, unit: 'cm' },
+    });
+    expect(editRes.statusCode).toBe(200);
+    expect(editRes.json().name).toBe('Poster A2');
+    expect(editRes.json().unit).toBe('cm');
+
     // 4. Delete custom paper size
     const deleteRes = await app.inject({
       method: 'DELETE',

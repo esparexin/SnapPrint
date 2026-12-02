@@ -103,6 +103,7 @@ export async function printerRoutes(
           assignmentType: p.assignmentType || 'agent_discovered',
           configLock: p.configLock,
           deviceId: p.deviceId,
+          deviceHostname: p.deviceHostname,
           lastSeenAt: p.lastSeenAt.toISOString(),
           printRates: p.printRates,
         })),
@@ -140,7 +141,6 @@ export async function printerRoutes(
           message: 'Printer not found in this studio.',
         });
       }
-
       return reply.send({
         success: true,
         printerId: request.params.printerId,

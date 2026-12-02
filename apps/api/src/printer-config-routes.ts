@@ -1,9 +1,13 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { UpdatePrinterConfigurationRequestSchema } from '@snapprint/contracts';
+import {
+  UpdateCustomPaperSizeRequestSchema,
+  UpdatePrinterConfigurationRequestSchema,
+} from '@snapprint/contracts';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
+import { updateCustomPaperSize } from './repositories/custom-paper-size.repository.js';
 import {
   findStudioPrinterById,
   updateStudioPrinterConfiguration,
@@ -97,11 +101,44 @@ export async function registerPrinterConfigRoutes(
           capabilityProvenance: updated!.capabilityProvenance || 'unverified',
           status: updated!.status,
           isDefaultOsPrinter: updated!.isDefaultOsPrinter,
+          isEnabled: updated!.isEnabled !== false,
           deviceId: updated!.deviceId,
           lastSeenAt: updated!.lastSeenAt.toISOString(),
           printRates: updated!.printRates,
         },
       });
+    }
+  );
+
+  // Operator: Update Custom Paper Size (Name, Dimensions, Unit)
+  app.patch<{ Params: { studioId: string; id: string } }>(
+    '/studios/:studioId/paper-sizes/:id',
+    { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
+    async (request, reply) => {
+      const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
+      const body = UpdateCustomPaperSizeRequestSchema.safeParse(request.body);
+      if (!body.success) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid custom paper size update payload.',
+        });
+      }
+      const updated = await updateCustomPaperSize(
+        db,
+        request.params.studioId,
+        request.params.id,
+        body.data
+      );
+      if (!updated) {
+        return reply.status(404).send({
+          statusCode: 404,
+          code: 'PAPER_SIZE_NOT_FOUND',
+          message: 'Custom paper size not found.',
+        });
+      }
+      return reply.send(updated);
     }
   );
 }

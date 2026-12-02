@@ -21,10 +21,8 @@ export type PrinterStatus = z.infer<typeof PrinterStatusSchema>;
 
 export const PrinterConnectionTypeSchema = z.enum(['usb', 'network', 'virtual', 'unknown']);
 export type PrinterConnectionType = z.infer<typeof PrinterConnectionTypeSchema>;
-
 export const DuplexSupportSchema = z.enum(['supported', 'unsupported', 'unknown']);
 export type DuplexSupport = z.infer<typeof DuplexSupportSchema>;
-
 export const CapabilityProvenanceSchema = z.enum([
   'driver_query',
   'system_detected',
@@ -66,6 +64,7 @@ export type PrinterHardwareTelemetry = z.infer<typeof PrinterHardwareTelemetrySc
 export const DiscoveredPrinterSchema = z.object({
   printerId: PrinterIdSchema,
   deviceId: z.string().trim().min(3).max(64).optional(),
+  deviceHostname: z.string().trim().max(128).optional(),
   name: z.string().trim().min(1).max(120),
   driverName: z.string().trim().min(1).max(160),
   manufacturer: z.string().trim().max(120).optional(),
@@ -93,6 +92,7 @@ export const AssignedStudioPrinterSchema = z.object({
   id: PrinterIdSchema,
   studioId: StudioIdSchema,
   deviceId: z.string().trim().min(3).max(64).optional(),
+  deviceHostname: z.string().trim().max(128).optional(),
   boundUserId: z.string().trim().min(3).max(64).optional(),
   name: z.string().trim().min(1).max(120),
   driverName: z.string().trim().min(1).max(160),

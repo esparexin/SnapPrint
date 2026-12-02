@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { fetchCurrentUser } from '../../src/auth-client';
 import { isActivePlatformAdmin, resolveStudioAuthorization } from '../../src/studio-authorization';
@@ -36,10 +36,13 @@ export function OperatorPortal({
   const [selectedStudioId, setSelectedStudioId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<OperatorView>('orders');
   const [showPairingModal, setShowPairingModal] = useState(false);
-  const [printerSetupTab, setPrinterSetupTab] = useState<'printers' | 'workstations' | 'sizes'>(
-    'printers'
-  );
+  const [printerSetupTab, setPrinterSetupTab] = useState<'printers' | 'workstations'>('printers');
   const studioNames = useStudioNames(auth?.memberships);
+  const printerNavGuardRef = useRef<((run: () => void) => void) | null>(null);
+  const guardNav = (run: () => void) =>
+    activeView === 'printer_setup' && printerNavGuardRef.current
+      ? printerNavGuardRef.current(run)
+      : run();
 
   const authState = auth ? resolveStudioAuthorization(auth, selectedStudioId) : null;
   const isPlatformScope = authState?.selectedStudioId === 'platform_scope';
@@ -52,8 +55,10 @@ export function OperatorPortal({
 
   const handleOpenPairingOrDetails = () => {
     if (isPcBound) {
-      setActiveView('printer_setup');
-      setPrinterSetupTab('workstations');
+      guardNav(() => {
+        setActiveView('printer_setup');
+        setPrinterSetupTab('workstations');
+      });
     } else {
       setShowPairingModal(true);
     }
@@ -98,7 +103,7 @@ export function OperatorPortal({
         logoutLoading={logoutLoading}
         onLogout={handleLogout}
         hideSignOut={hideHeaderSignOut}
-        onClosePortal={onClosePortal}
+        onClosePortal={onClosePortal ? () => guardNav(onClosePortal) : undefined}
         studioName={activeStudioName}
         studioId={activeStudioId}
         isBound={isPcBound}
@@ -113,15 +118,15 @@ export function OperatorPortal({
         authState={authState}
         selectedStudioId={selectedStudioId}
         studioNames={studioNames}
-        onResetStudio={() => setSelectedStudioId(null)}
-        onOpenWizard={() => setActiveView('setup')}
-        onSelectStudio={setSelectedStudioId}
+        onResetStudio={() => guardNav(() => setSelectedStudioId(null))}
+        onOpenWizard={() => guardNav(() => setActiveView('setup'))}
+        onSelectStudio={(id) => guardNav(() => setSelectedStudioId(id))}
       >
         <OperatorStudioHub
           studioId={activeStudioId}
           activeView={activeView}
           can={authState.can}
-          onNavigate={setActiveView}
+          onNavigate={(view) => guardNav(() => setActiveView(view))}
         />
       </PortalScopeContainer>
       {(showStudioWorkspace || activeView === 'setup') && (
@@ -133,8 +138,9 @@ export function OperatorPortal({
           inShell={showStudioWorkspace}
           showPairingModal={showPairingModal}
           initialPrinterTab={printerSetupTab}
+          printerNavGuardRef={printerNavGuardRef}
           onClosePairing={() => setShowPairingModal(false)}
-          onBackToHub={() => setActiveView('orders')}
+          onBackToHub={() => guardNav(() => setActiveView('orders'))}
           onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
           onSetupComplete={async (saved) => {
             setActiveView('orders');

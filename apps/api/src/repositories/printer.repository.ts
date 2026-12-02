@@ -41,6 +41,7 @@ export interface StudioPrinterDocument {
   telemetry?: PrinterHardwareTelemetry;
   printRates?: StudioPrintRatesContract;
   deviceId?: string;
+  deviceHostname?: string;
   lastSeenAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -75,8 +76,17 @@ export async function listStudioPrintersWithLiveness(
     db
       .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
       .find(
-        { studioId, status: 'active' },
-        { projection: { _id: 0, deviceId: 1, lastHeartbeatAt: 1 } }
+        { studioId },
+        {
+          projection: {
+            _id: 0,
+            deviceId: 1,
+            status: 1,
+            lastHeartbeatAt: 1,
+            hostname: 1,
+            workstationLabel: 1,
+          },
+        }
       )
       .toArray(),
   ]);
@@ -85,14 +95,21 @@ export async function listStudioPrintersWithLiveness(
     return printers;
   }
 
-  const onlineDeviceIds = new Set(
-    allStudioDevices
-      .filter((d) => d.lastHeartbeatAt && new Date(d.lastHeartbeatAt) >= cutoff)
-      .map((d) => d.deviceId)
-  );
+  const hostByDeviceId = new Map<string, string>();
+  const onlineDeviceIds = new Set<string>();
+  for (const d of allStudioDevices) {
+    const label = d.workstationLabel || d.hostname;
+    if (d.deviceId && label) hostByDeviceId.set(d.deviceId, label);
+    if (d.status === 'active' && d.lastHeartbeatAt && new Date(d.lastHeartbeatAt) >= cutoff) {
+      onlineDeviceIds.add(d.deviceId);
+    }
+  }
 
   return printers.map((p) => ({
     ...p,
+    ...(p.deviceId && hostByDeviceId.has(p.deviceId)
+      ? { deviceHostname: hostByDeviceId.get(p.deviceId) }
+      : {}),
     status:
       p.status === 'online' &&
       (p.deviceId ? onlineDeviceIds.has(p.deviceId) : onlineDeviceIds.size > 0)

@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
+import { usePrinterExpandState } from '../hooks/use-printer-expand-state';
 import { PrinterAdminManagedCard } from './printer-admin-managed-card';
 import { PrinterConfigEditor } from './printer-config-editor';
 import { getPrinterTabStyle } from './printer-config-styles';
 import { StudioDefaultRatesSection } from './studio-default-rates-section';
+import { UnsavedPrinterChangesModal } from './unsaved-printer-changes-modal';
 
 interface PrinterPageSetupSectionProps {
   studioId: string;
@@ -15,6 +17,7 @@ interface PrinterPageSetupSectionProps {
   customSizes?: CustomPaperSize[];
   enabledSizes?: string[];
   adminManagedConfig?: boolean;
+  defaultExpandedPrinterId?: string | null;
   onRefresh?: () => void;
 }
 
@@ -25,9 +28,10 @@ export function PrinterPageSetupSection({
   customSizes,
   enabledSizes,
   adminManagedConfig = false,
+  defaultExpandedPrinterId = null,
   onRefresh,
 }: PrinterPageSetupSectionProps) {
-  const [selectedPrinterId, setSelectedPrinterId] = useState<string>(printers[0]?.id || '');
+  const expand = usePrinterExpandState({ initialExpandedId: defaultExpandedPrinterId });
 
   if (printers.length === 0) {
     return (
@@ -41,9 +45,11 @@ export function PrinterPageSetupSection({
     );
   }
 
-  const activePrinter = printers.find((p) => p.id === selectedPrinterId) || printers[0];
-  const printerCustomSizes = customSizes?.filter((c) => c.printerId === activePrinter.id);
-  const isLocked = adminManagedConfig || Boolean(activePrinter.configLock?.managedByAdmin);
+  const activePrinter = printers.find((p) => p.id === expand.expandedPrinterId) || null;
+  const printerCustomSizes = activePrinter
+    ? customSizes?.filter((c) => c.printerId === activePrinter.id)
+    : undefined;
+  const isLocked = adminManagedConfig || Boolean(activePrinter?.configLock?.managedByAdmin);
 
   return (
     <div style={{ borderTop: '2px solid #e2e8f0', paddingTop: '16px', marginTop: '12px' }}>
@@ -52,9 +58,7 @@ export function PrinterPageSetupSection({
           Printer Configuration &amp; Pricing
         </h4>
         <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-          {isLocked
-            ? 'Printer capabilities, enabled paper sizes, and rates are managed centrally by Platform Admin.'
-            : 'Select a printer to independently configure its supported paper sizes, print modes, and pricing.'}
+          Click a printer name to configure its supported paper sizes and pricing.
         </span>
       </div>
 
@@ -64,62 +68,55 @@ export function PrinterPageSetupSection({
         style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}
       >
         {printers.map((p) => {
-          const isSelected = p.id === activePrinter.id;
+          const isSelected = p.id === expand.expandedPrinterId;
           const roleLabel =
             p.role === 'active_color' ? 'Color' : p.role === 'active_bw' ? 'B&W' : 'Standby';
-
           return (
             <button
               key={p.id}
               type="button"
               role="tab"
               aria-selected={isSelected}
-              onClick={() => setSelectedPrinterId(p.id)}
+              onClick={() => expand.requestSelectPrinter(p.id)}
               style={getPrinterTabStyle(isSelected)}
             >
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: p.status === 'online' ? '#10b981' : '#94a3b8',
-                  display: 'inline-block',
-                }}
-              />
               <span>{p.name}</span>
-              <span
-                style={{
-                  fontSize: '10px',
-                  padding: '1px 5px',
-                  borderRadius: '3px',
-                  backgroundColor: isSelected ? 'rgba(255,255,255,0.25)' : '#e2e8f0',
-                  color: isSelected ? '#ffffff' : '#475569',
-                }}
-              >
-                {roleLabel}
-              </span>
+              <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>{roleLabel}</span>
             </button>
           );
         })}
       </div>
 
-      {isLocked ? (
-        <PrinterAdminManagedCard
-          key={activePrinter.id}
-          printer={activePrinter}
-          customSizes={printerCustomSizes}
-          studioRates={studio.settings?.printRates}
-        />
-      ) : (
-        <PrinterConfigEditor
-          key={activePrinter.id}
-          studioId={studioId}
-          printer={activePrinter}
-          customSizes={printerCustomSizes}
-          studioRates={studio.settings?.printRates}
-          onConfigSaved={onRefresh}
-        />
-      )}
+      {activePrinter &&
+        (isLocked ? (
+          <PrinterAdminManagedCard
+            key={activePrinter.id}
+            printer={activePrinter}
+            customSizes={printerCustomSizes}
+            studioRates={studio.settings?.printRates}
+          />
+        ) : (
+          <PrinterConfigEditor
+            key={activePrinter.id}
+            studioId={studioId}
+            printer={activePrinter}
+            customSizes={printerCustomSizes}
+            studioRates={studio.settings?.printRates}
+            onConfigSaved={onRefresh}
+            onDirtyChange={expand.setHasUnsavedChanges}
+            onCloseAfterSave={expand.closeAfterSave}
+            saveTriggerRef={expand.saveTriggerRef}
+          />
+        ))}
+
+      <UnsavedPrinterChangesModal
+        pendingAction={expand.pendingAction}
+        saving={expand.savingSwitch}
+        error={expand.switchError}
+        onSaveAndSwitch={expand.handleSaveAndProceed}
+        onDiscardAndSwitch={expand.handleDiscardAndProceed}
+        onCancel={expand.handleCancelSwitch}
+      />
     </div>
   );
 }

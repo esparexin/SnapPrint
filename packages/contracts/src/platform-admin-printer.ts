@@ -20,7 +20,7 @@ export const UpdateCustomPaperSizeRequestSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
   width: z.coerce.number().positive().max(2000).optional(),
   height: z.coerce.number().positive().max(2000).optional(),
-  unit: z.enum(['mm', 'in']).optional(),
+  unit: z.enum(['mm', 'cm', 'in']).optional(),
   isEnabled: z.boolean().optional(),
 });
 export type UpdateCustomPaperSizeRequest = z.infer<typeof UpdateCustomPaperSizeRequestSchema>;

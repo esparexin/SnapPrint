@@ -98,7 +98,7 @@ export const CustomPaperSizeSummarySchema = z.object({
   name: z.string().trim().min(1).max(64),
   width: z.number().positive().max(2000),
   height: z.number().positive().max(2000),
-  unit: z.enum(['mm', 'in']),
+  unit: z.enum(['mm', 'cm', 'in']),
 });
 export type CustomPaperSizeSummary = z.infer<typeof CustomPaperSizeSummarySchema>;
 

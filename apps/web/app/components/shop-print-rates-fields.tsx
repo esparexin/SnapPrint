@@ -129,15 +129,7 @@ export function ShopPrintRatesFields({
         onUpdateColorRate={(side, rs) => updateRate('color', side, rs)}
       />
 
-      <ShopPricingPreviewCard
-        paperSize={currentSize}
-        sizeLabel={curCustom?.name}
-        bwRates={currentSizeRates.black_and_white}
-        colorRates={currentSizeRates.color}
-        supportsColor={supportsColor}
-        supportsBw={supportsBlackAndWhite}
-        supportsDuplex={supportsDuplex}
-      />
+      <ShopPricingPreviewCard paperSize={currentSize} sizeLabel={curCustom?.name} />
     </div>
   );
 }

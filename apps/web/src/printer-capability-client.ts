@@ -3,6 +3,7 @@ import {
   CreateCustomPaperSizeRequest,
   CustomPaperSize,
   StandardPaperSizeDefinition,
+  UpdateCustomPaperSizeRequest,
   UpdatePrinterConfigurationRequest,
 } from '@snapprint/contracts';
 import {
@@ -19,6 +20,40 @@ export interface StudioPaperSizesResponse {
   adminManagedConfig?: boolean;
 }
 
+const paperSizesCache = new Map<
+  string,
+  { timestamp: number; promise: Promise<StudioPaperSizesResponse> }
+>();
+
+export function clearPaperSizesCache(studioId?: string): void {
+  if (studioId) paperSizesCache.delete(studioId);
+  else paperSizesCache.clear();
+}
+
+async function requestCapability<T>(
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  fallbackMsg: string,
+  fetchImpl: typeof fetch,
+  body?: unknown,
+  studioIdToInvalidate?: string
+): Promise<T> {
+  const res = await fetchImpl(`${getApiBaseUrl()}${path}`, {
+    method,
+    ...(body !== undefined
+      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : {}),
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new PrinterApiError(data?.message || fallbackMsg, res.status, data?.code);
+  }
+  if (studioIdToInvalidate) clearPaperSizesCache(studioIdToInvalidate);
+  if (method !== 'GET') clearFleetStatusCache();
+  return data;
+}
+
 export async function confirmPrinterCapability(
   studioId: string,
   printerId: string,
@@ -30,23 +65,13 @@ export async function confirmPrinterCapability(
   duplexSupport: string;
   capabilityProvenance: string;
 }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/capabilities/confirm`;
-  const res = await fetchImpl(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to confirm printer capability',
-      res.status,
-      data?.code
-    );
-  }
-  return data;
+  return requestCapability(
+    'PATCH',
+    `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/capabilities/confirm`,
+    'Failed to confirm printer capability',
+    fetchImpl,
+    payload
+  );
 }
 
 export async function unbindAgentDevice(
@@ -55,23 +80,13 @@ export async function unbindAgentDevice(
   reason?: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; deviceId: string; status: string }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/unbind`;
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ reason: reason || 'Workstation migration' }),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to unbind workstation computer',
-      res.status,
-      data?.code
-    );
-  }
-  return data;
+  return requestCapability(
+    'POST',
+    `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/unbind`,
+    'Failed to unbind workstation computer',
+    fetchImpl,
+    { reason: reason || 'Workstation migration' }
+  );
 }
 
 export async function deleteAgentDevice(
@@ -79,32 +94,12 @@ export async function deleteAgentDevice(
   deviceId: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; deviceId: string }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}`;
-  const res = await fetchImpl(url, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to delete workstation device',
-      res.status,
-      data?.code
-    );
-  }
-  clearFleetStatusCache();
-  return data;
-}
-
-const paperSizesCache = new Map<
-  string,
-  { timestamp: number; promise: Promise<StudioPaperSizesResponse> }
->();
-
-export function clearPaperSizesCache(studioId?: string): void {
-  if (studioId) paperSizesCache.delete(studioId);
-  else paperSizesCache.clear();
+  return requestCapability(
+    'DELETE',
+    `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}`,
+    'Failed to delete workstation device',
+    fetchImpl
+  );
 }
 
 export async function fetchStudioPaperSizes(
@@ -113,19 +108,14 @@ export async function fetchStudioPaperSizes(
   fetchImpl: typeof fetch = fetch
 ): Promise<StudioPaperSizesResponse> {
   const query = printerId ? `?printerId=${encodeURIComponent(printerId)}` : '';
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/paper-sizes${query}`;
-  const run = async (): Promise<StudioPaperSizesResponse> => {
-    const res = await fetchImpl(url, { method: 'GET', credentials: 'include' });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new PrinterApiError(
-        data?.message || 'Failed to fetch paper sizes',
-        res.status,
-        data?.code
-      );
-    }
-    return data;
-  };
+  const path = `/studios/${encodeURIComponent(studioId)}/paper-sizes${query}`;
+  const run = () =>
+    requestCapability<StudioPaperSizesResponse>(
+      'GET',
+      path,
+      'Failed to fetch paper sizes',
+      fetchImpl
+    );
   if (!printerId && fetchImpl === fetch) {
     const now = Date.now();
     const cached = paperSizesCache.get(studioId);
@@ -145,24 +135,30 @@ export async function createCustomPaperSize(
   payload: CreateCustomPaperSizeRequest,
   fetchImpl: typeof fetch = fetch
 ): Promise<CustomPaperSize> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/paper-sizes`;
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  });
+  return requestCapability(
+    'POST',
+    `/studios/${encodeURIComponent(studioId)}/paper-sizes`,
+    'Failed to create custom paper size',
+    fetchImpl,
+    payload,
+    studioId
+  );
+}
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to create custom paper size',
-      res.status,
-      data?.code
-    );
-  }
-  clearPaperSizesCache(studioId);
-  return data;
+export async function updateCustomPaperSize(
+  studioId: string,
+  id: string,
+  payload: UpdateCustomPaperSizeRequest,
+  fetchImpl: typeof fetch = fetch
+): Promise<CustomPaperSize> {
+  return requestCapability(
+    'PATCH',
+    `/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(id)}`,
+    'Failed to update custom paper size',
+    fetchImpl,
+    payload,
+    studioId
+  );
 }
 
 export async function toggleCustomPaperSize(
@@ -171,24 +167,14 @@ export async function toggleCustomPaperSize(
   isEnabled: boolean,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; id: string; isEnabled: boolean }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(id)}/toggle`;
-  const res = await fetchImpl(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ isEnabled }),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to toggle custom paper size',
-      res.status,
-      data?.code
-    );
-  }
-  clearPaperSizesCache(studioId);
-  return data;
+  return requestCapability(
+    'PATCH',
+    `/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(id)}/toggle`,
+    'Failed to toggle custom paper size',
+    fetchImpl,
+    { isEnabled },
+    studioId
+  );
 }
 
 export async function deleteCustomPaperSize(
@@ -196,22 +182,14 @@ export async function deleteCustomPaperSize(
   id: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; id: string }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(id)}`;
-  const res = await fetchImpl(url, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to delete custom paper size',
-      res.status,
-      data?.code
-    );
-  }
-  clearPaperSizesCache(studioId);
-  return data;
+  return requestCapability(
+    'DELETE',
+    `/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(id)}`,
+    'Failed to delete custom paper size',
+    fetchImpl,
+    undefined,
+    studioId
+  );
 }
 
 export async function updatePrinterConfiguration(
@@ -220,22 +198,11 @@ export async function updatePrinterConfiguration(
   payload: UpdatePrinterConfigurationRequest,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; printer: StudioPrinter }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/configuration`;
-  const res = await fetchImpl(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(
-      data?.message || 'Failed to update printer configuration',
-      res.status,
-      data?.code
-    );
-  }
-  clearFleetStatusCache();
-  return data;
+  return requestCapability(
+    'PATCH',
+    `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/configuration`,
+    'Failed to update printer configuration',
+    fetchImpl,
+    payload
+  );
 }

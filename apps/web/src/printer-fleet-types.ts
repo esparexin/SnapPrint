@@ -38,6 +38,7 @@ export interface StudioPrinter {
   configLock?: { managedByAdmin?: boolean };
   telemetry?: PrinterHardwareTelemetry;
   deviceId?: string;
+  deviceHostname?: string;
   printRates?: StudioPrintRatesContract;
   lastSeenAt: string;
 }

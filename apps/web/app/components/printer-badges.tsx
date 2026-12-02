@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CustomPaperSize } from '@snapprint/contracts';
+import { resolveFormatLabel } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { DUPLEX_BADGES, printerPill, UNVERIFIED_DUPLEX } from './operator-portal-styles';
 
@@ -40,7 +41,7 @@ export function PrinterBadges({ printer, customSizes, onConfirmDuplex }: Printer
       )}
       {printer.supportedPaperSizes.map((size) => {
         const match = size.startsWith('cps_') ? customSizes?.find((c) => c.id === size) : undefined;
-        const name = match ? match.name : size;
+        const name = resolveFormatLabel(size, customSizes);
         return (
           <span
             key={size}
