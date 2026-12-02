@@ -29,7 +29,6 @@ import { platformAdminDeletedUsersRoutes } from './platform-admin-deleted-users-
 import { userProfileRoutes } from './user-profile-routes.js';
 import { subscriptionRoutes } from './subscription-routes.js';
 import { webhookRoutes } from './webhook-routes.js';
-import { agentDownloadRoutes } from './agent-download-routes.js';
 import { MemoryStorageService, StorageService } from './storage/storage-service.js';
 import { registerSecurityAndCacheHeaders } from './security-headers.js';
 
@@ -100,7 +99,6 @@ export async function createTestApp(
   await app.register(userProfileRoutes, { db: mock.db, config: testConfig });
   await app.register(subscriptionRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(webhookRoutes, { db: mock.db, config: testConfig, gateway });
-  await app.register(agentDownloadRoutes);
   await app.ready();
 
   return {

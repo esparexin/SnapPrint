@@ -25,9 +25,7 @@
     "check:governance": "tsx scripts/check-architecture-boundaries.ts",
     "security:audit": "pnpm audit --audit-level=high --prod",
     "admin:provision": "tsx apps/api/src/cli/provision-platform-admin.ts",
-    "build:service": "pnpm --filter @snapprint/print-service build",
-    "agent:pair": "pnpm --filter @snapprint/print-agent start enroll",
-    "agent:start": "pnpm --filter @snapprint/print-agent start start"
+    "build:service": "pnpm --filter @snapprint/print-service build"
   },
   "devDependencies": {
     "typescript": "~5.8.0",

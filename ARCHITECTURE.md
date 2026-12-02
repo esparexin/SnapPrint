@@ -13,9 +13,8 @@
 - **Shared Packages:**
   - `@snapprint/contracts` (`packages/contracts`): Single Source of Truth (SSOT) for Zod v4 schemas, DTOs, enums, and inferred types (`z.infer`).
   - `@snapprint/domain` (`packages/domain`): 100% framework-independent pure business rules, state machines, pricing, routing, and crypto verifiers.
-- **Workstation Print Daemons:**
+- **Workstation Print Service:**
   - `@snapprint/print-service` (`apps/print-service`): Native C# / .NET Framework 4.0+ Win32/WinForms Windows Print Service & System Tray app (`SnapPrintService.exe`), compiled with `csc.exe`.
-  - `@snapprint/print-agent` (`apps/print-agent`): Node.js/TypeScript CLI, local HTTP GUI (`127.0.0.1`), and bundled Windows SEA/WiX MSI print agent.
 - **Governance & Boundaries:**
   - `packages/domain` cannot import `next`, `fastify`, `react`, or app packages (`scripts/check-architecture-boundaries.ts`).
   - Apps import shared packages strictly by package name (`@snapprint/*`), never deep relative paths.
@@ -33,8 +32,7 @@
 | `apps/api/`           | `@snapprint/api`           | `src/index.ts` (Fastify bootstrap), `*-routes.ts` (HTTP handlers), `plugins/` (auth/tenant), `repositories/` (MongoDB DAL), `email/`, `payment/`, `storage/`, `cli/` |
 | `apps/web/`           | `@snapprint/web`           | `app/` (Next.js pages, `components/`, `hooks/`, `admin/`, `s/[slug]/`), `src/` (typed API clients, auth helpers, Vitest UI tests)                                    |
 | `apps/print-service/` | `@snapprint/print-service` | `src/*.cs` (native Windows Service + WinForms Setup/Tray + Win32/WinRT PDF spooler), `build.ps1`, `build.ts`                                                         |
-| `apps/print-agent/`   | `@snapprint/print-agent`   | `src/*.ts` (Node CLI, daemon loop, local HTTP GUI, spooler adapter, auto-updater), `installer/wix/`, `scripts/`                                                      |
-| `scripts/`            | Repo tooling               | `check-file-sizes.ts`, `check-architecture-boundaries.ts`, `clean.ts`, diagnostics/install scripts                                                                   |
+| `scripts/`            | Repo tooling               | `check-file-sizes.ts`, `check-architecture-boundaries.ts`, `clean.ts`                                                                                                |
 | `docs/`               | Static docs & ADRs         | `architecture/overview.md`, `decisions/0001..0004`                                                                                                                   |
 
 ---
@@ -48,13 +46,13 @@ All cross-boundary validation and types live in `packages/contracts/src/` (re-ex
 - **Identity & Sessions:** `identity.ts` (`UserSchema`, `UserRoleSchema`, `PermissionSchema`, `UserMembershipSchema`, `AuthResponseSchema`, `LoginRequestSchema`), `otp.ts` (`RequestOwnerLoginOtpRequestSchema`, `VerifyOwnerLoginOtpRequestSchema`, `RequestOwnerRegistrationOtpRequestSchema`, `VerifyOwnerRegistrationOtpRequestSchema`, `OtpDispatchResponseSchema`), `session.ts` (`CustomerQrSessionSchema`, `CustomerSessionResponseSchema`), `deleted-users.ts`.
 - **Assets & Orders:** `assets.ts` (`UploadIntentRequestSchema`, `UploadIntentResponseSchema`, `PhotoAssetSchema`, `UploadLimits`), `document-print.ts` (`QuoteRequestSchema`, `QuoteResponseSchema`, `OrderSubmissionRequestSchema`, `OrderRecordSchema`, `OrderStatusUpdateRequestSchema`, `OrderListResponseSchema`).
 - **Payments & Subscriptions:** `payment.ts` (`PaymentInitiateRequestSchema`, `PaymentInitiateResponseSchema`, `PaymentVerifyRequestSchema`, `CounterPaymentRequestSchema`, `PaymentRecordSchema`, `PaymentHistoryResponseSchema`), `subscription.ts` (`SubscriptionSchema`, `SubscriptionPlanSchema`, `DEFAULT_PLAN_PRICES_PAISE`, `PLAN_DURATIONS_DAYS`).
-- **Printers & Agents:** `printer-core.ts`, `printer-lock.ts`, `printer-agent.ts`, `printer.ts` (capabilities, telemetry, config, print jobs), `printer-registration.ts`, `agent-download.ts`.
+- **Printers & Agents:** `printer-core.ts`, `printer-lock.ts`, `printer-agent.ts`, `printer.ts` (capabilities, telemetry, config, print jobs), `printer-registration.ts`.
 - **Platform Admin:** `platform-admin.ts`, `platform-admin-printer.ts`.
 
 Dependency graph:
 
 - `packages/domain` → `@snapprint/contracts`
-- `apps/api`, `apps/web`, `apps/print-agent` → `@snapprint/contracts` + `@snapprint/domain`
+- `apps/api`, `apps/web` → `@snapprint/contracts` + `@snapprint/domain`
 - `apps/print-service` (C#) → communicates strictly over HTTP/JSON with `apps/api` `/agent/*` & `/downloads/windows-service/*` endpoints.
 
 ---
@@ -118,7 +116,7 @@ Dependency graph:
   - `printer-job-routes.ts`: `GET /agent/jobs/pending` (atomic lease claim + subscription entitlement check), `GET /agent/jobs/:jobId/document`, `POST /agent/jobs/:jobId/status` (auto-transitions order to `ready` when all sibling jobs complete).
 - **Webhooks & Downloads:**
   - `webhook-routes.ts`: `POST /webhooks/razorpay` (raw-body HMAC verify, idempotent `webhook_events` dedup, reconciles order payments + auto-dispatch and subscription renewals).
-  - `agent-download-routes.ts` (`/downloads/windows-agent/*`) & `native-service-download-routes.ts` (`/downloads/windows-service/*`): proxy/resolve GitHub Releases via `github-release-client.ts`.
+  - `native-service-download-routes.ts` (`/downloads/windows-service/*`): proxies/resolves GitHub Releases via `github-release-client.ts`.
 - **Platform Admin (`/admin/*`, `requirePlatformAdminAuth`):**
   - `platform-admin-routes.ts`: `/admin/metrics`, `/admin/studios`, `/admin/users`, `/admin/audit-logs`, `/admin/studios/:studioId/status`, `/admin/users/:userId/status`, `/admin/studios/:studioId/details`, `/admin/studios/:studioId/subscription`.
   - `platform-admin-plans-routes.ts`: `GET/POST /admin/plans`, `PUT/DELETE /admin/plans/:planId`, `POST /admin/studios/:studioId/subscription/notify` (`platform-subscription-notify.repository.ts`).
@@ -193,9 +191,7 @@ _(Test-only in-memory mock DB lives in `apps/api/src/mock-db.ts` and `mock-db-ag
 
 ---
 
-## 8. Windows Print Daemons (`apps/print-service` & `apps/print-agent`)
-
-### Native C# / .NET Windows Print Service (`apps/print-service/`)
+## 8. Native Windows Print Service (`apps/print-service`)
 
 - **Build:** `build.ps1` / `build.ts` compiles `src/*.cs` via .NET 4.0 `csc.exe` into `dist/SnapPrintService.exe` (versioned from `apps/print-service/package.json`, surfaced in `apps/web/next.config.ts` as `NEXT_PUBLIC_SERVICE_VERSION`).
 - **Modes (`Program.cs`):** `--service` runs `SnapPrintWindowsService` (`ServiceBase`); default runs single-instance WinForms `SetupWindow` + system tray UI (`SetupWindow*.cs`, `ModernUiControls.cs`, `AdaptiveLayoutCalculator.cs`).
@@ -204,12 +200,6 @@ _(Test-only in-memory mock DB lives in `apps/api/src/mock-db.ts` and `mock-db-ag
   - Enrolls via `POST /agent/enroll`; polls `GET /agent/jobs/pending` every 3s; sends `POST /agent/heartbeat` and `POST /agent/sync-printers` (`status_only` for owned printers) every 30s.
   - Downloads document (`GET /agent/jobs/:jobId/document`), prints PDFs via WinRT PDF rendering + `PrintDocument` (`WindowsPdfPrinter.cs`), images/RAW via GDI+/Win32 spooler (`Win32Spooler.cs`, `Win32Native.cs`), then reports `processing` / `completed` / `failed` to `POST /agent/jobs/:jobId/status`.
 - **Self-Update (`SelfUpdater.cs`):** Checks `/downloads/windows-service/metadata` or GitHub Releases, verifies SHA-256, and executes a PowerShell trampoline to replace `SnapPrintService.exe`.
-
-### Node.js Desktop Print Agent (`apps/print-agent/`)
-
-- **Entry (`cli.ts`):** CLI commands (`desktop`, `gui`, `enroll`/`pair`, `start`, `sync`, `unpair`, `status`, `update`).
-- **Daemon & Local GUI:** `AgentDaemon` (`daemon.ts`) manages 30s heartbeat/sync, 3s job polling, `InFlightJobTracker` (`job-tracker.ts`) crash recovery, and `spooler-adapter.ts` (`windows-print-dispatcher.ts` / OS spooler). `gui-server.ts` serves a local web dashboard on `127.0.0.1` (`gui-html.ts`).
-- **Packaging:** `scripts/bundle-agent.ts` + `sea-config.json` (Node SEA) + `scripts/build-windows-package.ts` + `installer/wix/Package.wxs` (WiX MSI).
 
 ---
 
@@ -222,7 +212,7 @@ _(Test-only in-memory mock DB lives in `apps/api/src/mock-db.ts` and `mock-db-ag
 - **CI/CD (`.github/workflows/`):**
   - `ci.yml`: Runs `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:file-sizes`, `pnpm check:architecture`, `pnpm security:audit`, and secret scan on `main` pushes/PRs.
   - `cd.yml`: Production build readiness check (`pnpm build`; deployment inactive until configured).
-  - `package-windows-agent.yml` & `package-windows-service.yml`: Windows release artifact packaging.
+  - `package-windows-service.yml`: Windows native service artifact packaging.
 
 ---
 

@@ -6,7 +6,6 @@ import {
   StudioSubscriptionRecordSchema,
   OrderEntitlementEvaluationSchema,
   OrderEntitlementResultSchema,
-  AgentDownloadMetadataSchema,
   SubscriptionPlanDefinitionSchema,
   CreateSubscriptionPlanRequestSchema,
   UpdateSubscriptionPlanRequestSchema,
@@ -67,35 +66,6 @@ describe('Subscription Contracts SSOT', () => {
       evaluatedAt: '2026-04-01T00:00:00.000Z',
     };
     expect(OrderEntitlementResultSchema.parse(resData)).toEqual(resData);
-  });
-
-  it('validates AgentDownloadMetadataSchema', () => {
-    const validMeta = {
-      version: '1.0.0',
-      installerName: 'SnapPrint-Print-Agent.msi' as const,
-      downloadUrl:
-        'https://github.com/snapprint/snapprint/releases/download/v1.0.0/SnapPrint-Print-Agent.msi',
-      sha256: 'a1b2c3d4e5f67890123456789abcdef0123456789abcdef0123456789abcdef0',
-      sizeBytes: 45678901,
-      releaseDate: '2026-11-24T12:00:00.000Z',
-    };
-    expect(AgentDownloadMetadataSchema.parse(validMeta)).toEqual(validMeta);
-
-    // Invalid hash length
-    expect(() =>
-      AgentDownloadMetadataSchema.parse({
-        ...validMeta,
-        sha256: 'tooshort',
-      })
-    ).toThrow();
-
-    // Invalid installer name
-    expect(() =>
-      AgentDownloadMetadataSchema.parse({
-        ...validMeta,
-        installerName: 'other.exe',
-      })
-    ).toThrow();
   });
 
   it('validates SubscriptionPlanDefinitionSchema, Create, and Update schemas', () => {

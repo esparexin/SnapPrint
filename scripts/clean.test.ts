@@ -9,7 +9,6 @@ describe('Build Hygiene & Stale Artifact Purge (PR-3)', () => {
     expect(ARTIFACT_DIRS).toContain('packages/contracts/dist');
     expect(ARTIFACT_DIRS).toContain('packages/domain/dist');
     expect(ARTIFACT_DIRS).toContain('apps/api/dist');
-    expect(ARTIFACT_DIRS).toContain('apps/print-agent/dist');
     expect(ARTIFACT_DIRS).toContain('apps/web/.next');
   });
 
