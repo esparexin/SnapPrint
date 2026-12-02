@@ -1,4 +1,9 @@
-import { StudioSubscriptionRecord, SubscriptionPlanId } from '@snapprint/contracts';
+import {
+  StudioSubscriptionRecord,
+  SubscriptionPlanDefinition,
+  SubscriptionPlanDefinitionSchema,
+  SubscriptionPlanId,
+} from '@snapprint/contracts';
 import { getApiBaseUrl } from './auth-client.js';
 
 export class SubscriptionApiError extends Error {
@@ -58,6 +63,18 @@ export async function fetchStudioSubscription(
     { method: 'GET' },
     customFetch
   );
+}
+
+export async function fetchStudioSubscriptionPlans(
+  studioId: string,
+  customFetch?: typeof fetch
+): Promise<{ plans: SubscriptionPlanDefinition[] }> {
+  const res = await requestJson<{ plans: unknown[] }>(
+    `/studios/${encodeURIComponent(studioId)}/subscription/plans`,
+    { method: 'GET' },
+    customFetch
+  );
+  return { plans: SubscriptionPlanDefinitionSchema.array().parse(res.plans ?? []) };
 }
 
 export async function activateStudioTrial(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAID_TIERS } from '../app/components/studio-subscription-tiers';
+import { mapCatalogPlansToTierOptions } from '../app/components/studio-subscription-tiers';
 import {
   formatDaysRemaining,
   formatPlanLabel,
@@ -8,21 +8,64 @@ import {
 } from '../app/admin/admin-subscription-helpers';
 
 describe('studio-subscription-ui', () => {
-  it('defines valid paid tiers with quarterly, half-yearly, and yearly options', () => {
-    expect(PAID_TIERS).toHaveLength(3);
-    const plans = PAID_TIERS.map((t) => t.id);
-    expect(plans).toEqual(['quarterly', 'half_yearly', 'yearly']);
-
-    const yearly = PAID_TIERS.find((t) => t.id === 'yearly');
-    expect(yearly?.popular).toBe(true);
-    expect(yearly?.duration).toBe('365 Days');
+  it('maps active paid catalog plans dynamically and filters inactive or free tiers', () => {
+    const options = mapCatalogPlansToTierOptions([
+      {
+        id: 'free',
+        name: 'Free Trial',
+        durationDays: 30,
+        priceRupees: 0,
+        category: 'free',
+        isActive: true,
+      },
+      {
+        id: 'promo_31',
+        name: 'Promo 31',
+        durationDays: 31,
+        priceRupees: 299,
+        category: 'paid',
+        isActive: true,
+      },
+      {
+        id: 'retired',
+        name: 'Retired',
+        durationDays: 60,
+        priceRupees: 499,
+        category: 'paid',
+        isActive: false,
+      },
+      {
+        id: 'yearly',
+        name: 'Yearly',
+        durationDays: 365,
+        priceRupees: 2999,
+        category: 'paid',
+        isActive: true,
+      },
+    ]);
+    expect(options.map((t) => t.id)).toEqual(['promo_31', 'yearly']);
+    expect(options[0]?.duration).toBe('31 Days');
+    expect(options[0]?.price).toBe('₹299');
+    expect(options[1]?.popular).toBe(true);
   });
 
-  it('formats plan labels correctly', () => {
+  it('formats built-in and dynamic catalog plan labels correctly', () => {
     expect(formatPlanLabel('free')).toBe('Free Trial');
     expect(formatPlanLabel('quarterly')).toBe('Quarterly');
     expect(formatPlanLabel('half_yearly')).toBe('Half-Yearly');
     expect(formatPlanLabel('yearly')).toBe('Yearly');
+    expect(
+      formatPlanLabel('promo_31', [
+        {
+          id: 'promo_31',
+          name: 'Promo 31-Day Special',
+          durationDays: 31,
+          priceRupees: 299,
+          category: 'paid',
+          isActive: true,
+        },
+      ])
+    ).toBe('Promo 31-Day Special');
     expect(formatPlanLabel()).toBe('No Plan');
   });
 

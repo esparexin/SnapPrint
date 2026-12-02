@@ -21,13 +21,14 @@ describe('Subscription Contracts SSOT', () => {
     expect(PLAN_DURATIONS_DAYS.yearly).toBe(365);
   });
 
-  it('validates subscription plan identifiers', () => {
+  it('validates built-in and dynamic subscription plan identifiers', () => {
     expect(SubscriptionPlanIdSchema.parse('free')).toBe('free');
     expect(SubscriptionPlanIdSchema.parse('quarterly')).toBe('quarterly');
     expect(SubscriptionPlanIdSchema.parse('half_yearly')).toBe('half_yearly');
     expect(SubscriptionPlanIdSchema.parse('yearly')).toBe('yearly');
-    expect(() => SubscriptionPlanIdSchema.parse('monthly')).toThrow();
-    expect(() => SubscriptionPlanIdSchema.parse('lifetime')).toThrow();
+    expect(SubscriptionPlanIdSchema.parse('promo_31')).toBe('promo_31');
+    expect(() => SubscriptionPlanIdSchema.parse('')).toThrow();
+    expect(() => SubscriptionPlanIdSchema.parse('invalid plan!')).toThrow();
   });
 
   it('validates zero-grace subscription statuses', () => {

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { SubscriptionPlanId } from '@snapprint/contracts';
+import React, { useEffect, useState } from 'react';
+import { SubscriptionPlanDefinition, SubscriptionPlanId } from '@snapprint/contracts';
 import { ControlledNumericInput } from '../components/controlled-numeric-input';
 import { overridePlatformStudioSubscription } from '../../src/platform-admin-client';
+import { listPlatformSubscriptionPlans } from '../../src/platform-plans-client';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { adminTableStyles } from './admin-table-styles';
 
@@ -13,23 +14,33 @@ export interface AdminSubscriptionOverrideFormProps {
   onCancel: () => void;
 }
 
-const PLAN_OPTIONS: Array<{ value: SubscriptionPlanId; label: string }> = [
-  { value: 'quarterly', label: 'Quarterly Plan (90 Days)' },
-  { value: 'half_yearly', label: 'Half-Yearly Plan (180 Days)' },
-  { value: 'yearly', label: 'Yearly Plan (365 Days)' },
-  { value: 'free', label: 'Free Trial (30 Days)' },
-];
-
 export function AdminSubscriptionOverrideForm({
   studioId,
   onSuccess,
   onCancel,
 }: AdminSubscriptionOverrideFormProps) {
+  const [plans, setPlans] = useState<SubscriptionPlanDefinition[]>([]);
   const [plan, setPlan] = useState<SubscriptionPlanId>('quarterly');
   const [durationDays, setDurationDays] = useState<string>('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listPlatformSubscriptionPlans()
+      .then((res) => {
+        if (!active || res.plans.length === 0) return;
+        setPlans(res.plans);
+        setPlan((prev) => (res.plans.some((p) => p.id === prev) ? prev : res.plans[0]!.id));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedPlan = plans.find((p) => p.id === plan);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,17 +72,24 @@ export function AdminSubscriptionOverrideForm({
     >
       {error && <div style={adminLayoutStyles.errorBanner}>{error}</div>}
       <div>
-        <label style={adminTableStyles.formLabel}>Target Plan</label>
+        <label htmlFor="override-target-plan" style={adminTableStyles.formLabel}>
+          Target Plan
+        </label>
         <select
+          id="override-target-plan"
           value={plan}
-          onChange={(e) => setPlan(e.target.value as SubscriptionPlanId)}
+          onChange={(e) => setPlan(e.target.value)}
           style={adminTableStyles.formControl}
         >
-          {PLAN_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
+          {plans.length > 0 ? (
+            plans.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.name} ({opt.durationDays} Days{opt.isActive ? '' : ' - Inactive'})
+              </option>
+            ))
+          ) : (
+            <option value={plan}>{plan}</option>
+          )}
         </select>
       </div>
       <div>
@@ -82,17 +100,22 @@ export function AdminSubscriptionOverrideForm({
         <ControlledNumericInput
           min={1}
           max={3650}
-          placeholder="Leave empty for standard duration"
+          placeholder={
+            selectedPlan
+              ? `Default: ${selectedPlan.durationDays} days`
+              : 'Leave empty for catalog duration'
+          }
           value={durationDays}
           onChange={(val) => setDurationDays(String(val))}
           style={adminTableStyles.formControl}
         />
       </div>
       <div>
-        <label style={adminTableStyles.formLabel}>
+        <label htmlFor="override-audit-reason" style={adminTableStyles.formLabel}>
           Audit Reason <span style={{ color: '#dc2626' }}>*</span>
         </label>
         <textarea
+          id="override-audit-reason"
           rows={2}
           required
           placeholder="e.g., VIP onboarding partner, promotional grant, SLA compensation"
@@ -102,12 +125,7 @@ export function AdminSubscriptionOverrideForm({
         />
       </div>
       <div
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          justifyContent: 'flex-end',
-          marginTop: '0.5rem',
-        }}
+        style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}
       >
         <button
           type="button"

@@ -189,6 +189,6 @@ export async function ensureIndexes(db: Db): Promise<void> {
   // 18. Subscription plans: unique plan ID and active catalog status
   await db.collection('subscription_plans').createIndexes([
     { key: { id: 1 }, unique: true, name: 'uid_subscription_plan_id' },
-    { key: { status: 1 }, name: 'idx_subscription_plan_status' },
+    { key: { isActive: 1 }, name: 'idx_subscription_plan_active' },
   ]);
 }

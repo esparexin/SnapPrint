@@ -54,7 +54,7 @@ export const DEFAULT_PLANS: SubscriptionPlanDefinition[] = [
 ];
 
 export async function ensureDefaultPlans(db: Db): Promise<void> {
-  const count = await db.collection(SUBSCRIPTION_PLANS_COLLECTION).countDocuments();
+  const count = await db.collection(SUBSCRIPTION_PLANS_COLLECTION).countDocuments({});
   if (count === 0) {
     const now = new Date().toISOString();
     const docs = DEFAULT_PLANS.map((p) => ({
@@ -72,13 +72,27 @@ export async function listSubscriptionPlans(db: Db): Promise<SubscriptionPlanDef
     .collection(SUBSCRIPTION_PLANS_COLLECTION)
     .find({}, { projection: { _id: 0 } })
     .toArray();
-  return docs.map((d) => SubscriptionPlanDefinitionSchema.parse(d));
+  return docs
+    .map((d) => SubscriptionPlanDefinitionSchema.parse(d))
+    .sort((a, b) => a.durationDays - b.durationDays);
+}
+
+export async function listActiveSubscriptionPlans(db: Db): Promise<SubscriptionPlanDefinition[]> {
+  await ensureDefaultPlans(db);
+  const docs = await db
+    .collection(SUBSCRIPTION_PLANS_COLLECTION)
+    .find({ isActive: true }, { projection: { _id: 0 } })
+    .toArray();
+  return docs
+    .map((d) => SubscriptionPlanDefinitionSchema.parse(d))
+    .sort((a, b) => a.durationDays - b.durationDays);
 }
 
 export async function findSubscriptionPlanById(
   db: Db,
   id: string
 ): Promise<SubscriptionPlanDefinition | null> {
+  await ensureDefaultPlans(db);
   const doc = await db
     .collection(SUBSCRIPTION_PLANS_COLLECTION)
     .findOne({ id }, { projection: { _id: 0 } });

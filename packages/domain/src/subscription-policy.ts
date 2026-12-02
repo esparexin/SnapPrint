@@ -1,4 +1,5 @@
 import {
+  BuiltInSubscriptionPlanId,
   OrderEntitlementReasonCode,
   OrderPaymentStatus,
   PLAN_DURATIONS_DAYS,
@@ -7,6 +8,20 @@ import {
 } from '@snapprint/contracts';
 
 const MS_PER_DAY = 86_400_000;
+
+function resolveDurationDays(plan: SubscriptionPlanId, durationDaysOverride?: number): number {
+  if (durationDaysOverride !== undefined) {
+    if (!Number.isInteger(durationDaysOverride) || durationDaysOverride <= 0) {
+      throw new Error(`Invalid durationDays override: "${String(durationDaysOverride)}"`);
+    }
+    return durationDaysOverride;
+  }
+  const builtIn = PLAN_DURATIONS_DAYS[plan as BuiltInSubscriptionPlanId];
+  if (!builtIn) {
+    throw new Error(`Unknown subscription plan: "${String(plan)}"`);
+  }
+  return builtIn;
+}
 
 function parseDateInput(value: Date | string, fieldName: string): Date {
   const d = value instanceof Date ? value : new Date(value);
@@ -17,18 +32,15 @@ function parseDateInput(value: Date | string, fieldName: string): Date {
 }
 
 /**
- * Calculates deterministic subscription expiration using approved fixed-day duration.
- * Decision 3: Fixed-Day Duration (30, 90, 180, 365 days).
+ * Calculates deterministic subscription expiration using catalog durationDays or built-in defaults.
  */
 export function calculateSubscriptionExpiry(
   startDate: Date | string,
-  plan: SubscriptionPlanId
+  plan: SubscriptionPlanId,
+  durationDaysOverride?: number
 ): Date {
   const start = parseDateInput(startDate, 'startDate');
-  const durationDays = PLAN_DURATIONS_DAYS[plan];
-  if (!durationDays) {
-    throw new Error(`Unknown subscription plan: "${String(plan)}"`);
-  }
+  const durationDays = resolveDurationDays(plan, durationDaysOverride);
   return new Date(start.getTime() + durationDays * MS_PER_DAY);
 }
 
@@ -75,13 +87,11 @@ export interface SubscriptionExtensionResult {
 export function extendSubscription(
   currentExpiresAt: Date | string | null | undefined,
   plan: SubscriptionPlanId,
-  renewalTimestamp: Date | string = new Date()
+  renewalTimestamp: Date | string = new Date(),
+  durationDaysOverride?: number
 ): SubscriptionExtensionResult {
   const renewal = parseDateInput(renewalTimestamp, 'renewalTimestamp');
-  const durationDays = PLAN_DURATIONS_DAYS[plan];
-  if (!durationDays) {
-    throw new Error(`Unknown subscription plan: "${String(plan)}"`);
-  }
+  const durationDays = resolveDurationDays(plan, durationDaysOverride);
 
   let baseTime = renewal.getTime();
   let prevExpiryIso: string | null = null;

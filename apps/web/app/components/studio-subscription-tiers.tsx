@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { SubscriptionPlanId } from '@snapprint/contracts';
+import { SubscriptionPlanDefinition, SubscriptionPlanId } from '@snapprint/contracts';
 
 export interface PlanTierOption {
   id: SubscriptionPlanId;
@@ -9,35 +9,61 @@ export interface PlanTierOption {
   duration: string;
   price: string;
   perMonth: string;
+  description?: string;
   popular?: boolean;
 }
 
-export const PAID_TIERS: PlanTierOption[] = [
-  { id: 'quarterly', name: 'Quarterly', duration: '90 Days', price: '₹999', perMonth: '₹333/mo' },
-  {
-    id: 'half_yearly',
-    name: 'Half-Yearly',
-    duration: '180 Days',
-    price: '₹1,799',
-    perMonth: '₹299/mo',
-  },
-  {
-    id: 'yearly',
-    name: 'Yearly Plan',
-    duration: '365 Days',
-    price: '₹2,999',
-    perMonth: '₹249/mo',
-    popular: true,
-  },
-];
+export function mapCatalogPlansToTierOptions(
+  plans: SubscriptionPlanDefinition[]
+): PlanTierOption[] {
+  const paidPlans = plans
+    .filter((p) => p.isActive && p.category === 'paid')
+    .sort((a, b) => a.durationDays - b.durationDays);
+  const longestId = paidPlans.length > 1 ? paidPlans[paidPlans.length - 1]?.id : undefined;
+
+  return paidPlans.map((plan) => {
+    const approxMonths = Math.max(1, plan.durationDays / 30);
+    const perMonth = Math.round(plan.priceRupees / approxMonths);
+    return {
+      id: plan.id,
+      name: plan.name,
+      duration: `${plan.durationDays} Days`,
+      price: `₹${plan.priceRupees.toLocaleString('en-IN')}`,
+      perMonth: `₹${perMonth.toLocaleString('en-IN')}/mo`,
+      description: plan.description,
+      popular: plan.id === longestId || plan.id === 'yearly',
+    };
+  });
+}
 
 export function StudioSubscriptionTiers({
+  plans,
   loadingPlan,
   onSelectPlan,
 }: {
+  plans: SubscriptionPlanDefinition[];
   loadingPlan: SubscriptionPlanId | null;
   onSelectPlan: (plan: SubscriptionPlanId) => void;
 }) {
+  const tiers = mapCatalogPlansToTierOptions(plans);
+  if (tiers.length === 0) {
+    return (
+      <div
+        style={{
+          marginTop: '0.75rem',
+          padding: '1rem',
+          borderRadius: '0.5rem',
+          border: '1px solid #e2e8f0',
+          color: '#64748b',
+          fontSize: '0.8125rem',
+          textAlign: 'center',
+        }}
+      >
+        No paid subscription plans are currently active. Contact platform support.
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -47,7 +73,7 @@ export function StudioSubscriptionTiers({
         marginTop: '0.75rem',
       }}
     >
-      {PAID_TIERS.map((tier) => (
+      {tiers.map((tier) => (
         <div
           key={tier.id}
           style={{

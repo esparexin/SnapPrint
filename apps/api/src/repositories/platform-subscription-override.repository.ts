@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { Db } from 'mongodb';
 import {
   AdminOverrideSubscriptionRequest,
+  BuiltInSubscriptionPlanId,
   PLAN_DURATIONS_DAYS,
   StudioSubscriptionRecord,
 } from '@snapprint/contracts';
 import { isSubscriptionActive } from '@snapprint/domain';
 import { AUDIT_LOGS_COLLECTION } from './platform-admin.repository.js';
+import { findSubscriptionPlanById } from './platform-plans.repository.js';
 import {
   SUBSCRIPTIONS_COLLECTION,
   StudioSubscriptionDocument,
@@ -26,10 +28,17 @@ export async function overridePlatformStudioSubscription(
     .collection<StudioSubscriptionDocument>(SUBSCRIPTIONS_COLLECTION)
     .findOne({ studioId });
 
+  const catalogPlan =
+    request.durationDays && request.durationDays > 0
+      ? null
+      : await findSubscriptionPlanById(db, request.plan);
+
   const durationDays =
     request.durationDays && request.durationDays > 0
       ? request.durationDays
-      : PLAN_DURATIONS_DAYS[request.plan] || 30;
+      : (catalogPlan?.durationDays ??
+        PLAN_DURATIONS_DAYS[request.plan as BuiltInSubscriptionPlanId] ??
+        30);
 
   let startsAt: Date = now;
   let expiresAt: Date;

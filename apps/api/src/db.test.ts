@@ -202,8 +202,8 @@ describe('Database Indexes & Connection State', () => {
       name: 'uid_subscription_plan_id',
     });
     expect(createdIndexes['subscription_plans']).toContainEqual({
-      key: { status: 1 },
-      name: 'idx_subscription_plan_status',
+      key: { isActive: 1 },
+      name: 'idx_subscription_plan_active',
     });
   });
 });

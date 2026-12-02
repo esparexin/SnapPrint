@@ -52,11 +52,12 @@ describe('Subscription Policy Pure Domain SSOT', () => {
       );
     });
 
-    it('rejects invalid plan identifiers', () => {
-      // @ts-expect-error Testing invalid runtime input
+    it('rejects unknown plan identifiers without explicit durationDays', () => {
       expect(() => calculateSubscriptionExpiry('2026-01-01T00:00:00.000Z', 'unknown_plan')).toThrow(
         /Unknown subscription plan/
       );
+      const custom = calculateSubscriptionExpiry('2026-01-01T00:00:00.000Z', 'promo_31', 31);
+      expect(custom.toISOString()).toBe('2026-02-01T00:00:00.000Z');
     });
   });
 

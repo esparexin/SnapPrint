@@ -5,7 +5,9 @@ import {
   SubscriptionNotificationRequestSchema,
   UpdateSubscriptionPlanRequestSchema,
 } from '@snapprint/contracts';
+import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
+import { createEmailService, EmailService } from './email/email-service.js';
 import { requirePlatformAdminAuth } from './plugins/authorization.js';
 import {
   createSubscriptionPlan,
@@ -13,11 +15,12 @@ import {
   listSubscriptionPlans,
   updateSubscriptionPlan,
 } from './repositories/platform-plans.repository.js';
-import { AUDIT_LOGS_COLLECTION } from './repositories/platform-admin.repository.js';
-import { randomUUID } from 'node:crypto';
+import { sendStudioSubscriptionNotification } from './repositories/platform-subscription-notify.repository.js';
 
 export interface PlatformAdminPlansRoutesOptions {
   getCustomDb?: () => Db;
+  emailService?: EmailService;
+  config?: AppConfig;
 }
 
 export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRoutesOptions> = async (
@@ -25,6 +28,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
   options
 ) => {
   const getActiveDb = options.getCustomDb || getDb;
+  const emailService = options.emailService ?? createEmailService(options.config ?? loadConfig());
   const adminAuth = requirePlatformAdminAuth(getActiveDb);
 
   // 1. List All Configured Plans
@@ -37,7 +41,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
   // 2. Create New Plan Tier
   fastify.post('/admin/plans', { preHandler: [adminAuth] }, async (request, reply) => {
     const db = getActiveDb();
-    const actorId = (request as unknown as { user?: { id?: string } }).user?.id || 'admin';
+    const actorId = request.operator?.user.id || 'system';
     const parsed = CreateSubscriptionPlanRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({
@@ -65,7 +69,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
     { preHandler: [adminAuth] },
     async (request, reply) => {
       const db = getActiveDb();
-      const actorId = (request as unknown as { user?: { id?: string } }).user?.id || 'admin';
+      const actorId = request.operator?.user.id || 'system';
       const parsed = UpdateSubscriptionPlanRequestSchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.status(400).send({
@@ -93,7 +97,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
     { preHandler: [adminAuth] },
     async (request, reply) => {
       const db = getActiveDb();
-      const actorId = (request as unknown as { user?: { id?: string } }).user?.id || 'admin';
+      const actorId = request.operator?.user.id || 'system';
       const success = await deleteSubscriptionPlan(db, request.params.planId, actorId);
       if (!success) {
         return reply.status(404).send({
@@ -106,37 +110,44 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
     }
   );
 
-  // 5. Trigger Subscription Notification
+  // 5. Send Studio Subscription Notification Email
   fastify.post<{ Params: { studioId: string } }>(
     '/admin/studios/:studioId/subscription/notify',
     { preHandler: [adminAuth] },
     async (request, reply) => {
       const db = getActiveDb();
-      const actorId = (request as unknown as { user?: { id?: string } }).user?.id || 'admin';
-      const parsed = SubscriptionNotificationRequestSchema.safeParse(request.body || {});
-      const reqData = parsed.success ? parsed.data : { type: 'expiry_reminder' as const };
+      const actorId = request.operator?.user.id || 'system';
+      const parsed = SubscriptionNotificationRequestSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message || 'Invalid notification request payload.',
+        });
+      }
 
-      // Record immutable compliance audit event
-      await db.collection(AUDIT_LOGS_COLLECTION).insertOne({
-        id: `audit_${randomUUID()}`,
-        timestamp: new Date(),
+      const result = await sendStudioSubscriptionNotification(
+        db,
+        emailService,
+        request.params.studioId,
         actorId,
-        action: 'subscription.notification_triggered',
-        targetType: 'studio',
-        targetId: request.params.studioId,
-        metadata: {
-          notificationType: reqData.type,
-          message: reqData.message,
-          queuedAt: new Date().toISOString(),
-        },
-      });
+        parsed.data
+      );
+      if (!result.ok) {
+        return reply.status(result.status).send({
+          statusCode: result.status,
+          code: result.code,
+          message: result.message,
+        });
+      }
 
       return reply.status(200).send({
         success: true,
-        queued: true,
-        studioId: request.params.studioId,
-        type: reqData.type,
-        message: 'Subscription notification event queued successfully.',
+        delivered: true,
+        recipientEmail: result.recipientEmail,
+        studioId: result.studioId,
+        type: result.type,
+        message: result.message,
       });
     }
   );

@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { StudioSubscriptionRecord, SubscriptionPlanId } from '@snapprint/contracts';
+import {
+  StudioSubscriptionRecord,
+  SubscriptionPlanDefinition,
+  SubscriptionPlanId,
+} from '@snapprint/contracts';
 import {
   activateStudioTrial,
   createSubscriptionOrder,
   fetchStudioSubscription,
+  fetchStudioSubscriptionPlans,
   loadRazorpayCheckoutScript,
   verifySubscriptionPayment,
 } from '../../src/subscription-client';
@@ -14,6 +19,7 @@ import { useAutoDismiss } from '../hooks/use-auto-dismiss';
 
 export interface UseStudioSubscriptionReturn {
   sub: StudioSubscriptionRecord | null;
+  plans: SubscriptionPlanDefinition[];
   loading: boolean;
   loadingPlan: SubscriptionPlanId | null;
   activatingTrial: boolean;
@@ -24,6 +30,7 @@ export interface UseStudioSubscriptionReturn {
 
 export function useStudioSubscription(studioId: string): UseStudioSubscriptionReturn {
   const [sub, setSub] = useState<StudioSubscriptionRecord | null>(null);
+  const [plans, setPlans] = useState<SubscriptionPlanDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingPlan, setLoadingPlan] = useState<SubscriptionPlanId | null>(null);
   const [activatingTrial, setActivatingTrial] = useState(false);
@@ -34,12 +41,14 @@ export function useStudioSubscription(studioId: string): UseStudioSubscriptionRe
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    fetchStudioSubscription(studioId)
-      .then((res) => {
-        if (mounted) setSub(res.subscription);
+    Promise.all([fetchStudioSubscription(studioId), fetchStudioSubscriptionPlans(studioId)])
+      .then(([subRes, plansRes]) => {
+        if (!mounted) return;
+        setSub(subRes.subscription);
+        setPlans(plansRes.plans);
       })
       .catch(() => {
-        if (mounted) setNotice({ kind: 'error', text: 'Failed to load subscription status.' });
+        if (mounted) setNotice({ kind: 'error', text: 'Failed to load subscription details.' });
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -55,7 +64,18 @@ export function useStudioSubscription(studioId: string): UseStudioSubscriptionRe
     try {
       const res = await activateStudioTrial(studioId);
       setSub(res.subscription);
-      setNotice({ kind: 'success', text: '🎉 Free Trial activated! 30 days granted.' });
+      const freePlan = plans.find((p) => p.id === res.subscription.plan);
+      const grantedDays =
+        freePlan?.durationDays ??
+        Math.max(
+          1,
+          Math.round(
+            (new Date(res.subscription.expiresAt).getTime() -
+              new Date(res.subscription.startsAt).getTime()) /
+              86_400_000
+          )
+        );
+      setNotice({ kind: 'success', text: `Free Trial activated (${grantedDays} days granted).` });
     } catch (err) {
       setNotice({
         kind: 'error',
@@ -73,12 +93,13 @@ export function useStudioSubscription(studioId: string): UseStudioSubscriptionRe
       const orderRes = await createSubscriptionOrder(studioId, plan);
       await loadRazorpayCheckoutScript();
       if (typeof window !== 'undefined' && window.Razorpay) {
+        const label = formatPlanLabel(plan, plans);
         const rzp = new window.Razorpay({
           key: orderRes.keyId,
           amount: orderRes.amountMinor,
           currency: orderRes.currency,
           name: 'SnapPrint Cloud',
-          description: `${formatPlanLabel(plan)} Subscription (${orderRes.durationDays} Days)`,
+          description: `${label} Subscription (${orderRes.durationDays} Days)`,
           order_id: orderRes.gatewayOrderId,
           theme: { color: '#0284c7' },
           modal: { ondismiss: () => setLoadingPlan(null) },
@@ -90,7 +111,7 @@ export function useStudioSubscription(studioId: string): UseStudioSubscriptionRe
                 gatewaySignature: resp.razorpay_signature,
               });
               setSub(verified.subscription);
-              setNotice({ kind: 'success', text: 'Subscription activated successfully!' });
+              setNotice({ kind: 'success', text: 'Subscription activated successfully.' });
             } catch (err) {
               setNotice({
                 kind: 'error',
@@ -116,6 +137,7 @@ export function useStudioSubscription(studioId: string): UseStudioSubscriptionRe
 
   return {
     sub,
+    plans,
     loading,
     loadingPlan,
     activatingTrial,

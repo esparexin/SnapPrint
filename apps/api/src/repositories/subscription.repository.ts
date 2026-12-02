@@ -16,8 +16,15 @@ import { findOrderById } from './order.repository.js';
 import { listPaymentsByOrder } from './payment.repository.js';
 import { hasActivePrinterAssigned, hasOnlineAgentDevice } from './printer.repository.js';
 
+export {
+  SUBSCRIPTION_ORDERS_COLLECTION,
+  type SubscriptionOrderDocument,
+  createSubscriptionOrder,
+  findSubscriptionOrderByGatewayOrderId,
+  updateSubscriptionOrderStatus,
+} from './subscription-order.repository.js';
+
 export const SUBSCRIPTIONS_COLLECTION = 'subscriptions';
-export const SUBSCRIPTION_ORDERS_COLLECTION = 'subscription_orders';
 
 export interface StudioSubscriptionDocument {
   studioId: string;
@@ -25,21 +32,6 @@ export interface StudioSubscriptionDocument {
   status: SubscriptionStatus;
   startsAt: Date;
   expiresAt: Date;
-  updatedAt: Date;
-}
-
-export interface SubscriptionOrderDocument {
-  subscriptionOrderId: string;
-  studioId: string;
-  plan: SubscriptionPlanId;
-  durationDays: number;
-  amountMinor: number;
-  currency: 'INR';
-  gatewayOrderId: string;
-  gatewayPaymentId?: string;
-  status: 'CREATED' | 'PAID' | 'FAILED';
-  capturedAt?: Date;
-  createdAt: Date;
   updatedAt: Date;
 }
 
@@ -107,10 +99,16 @@ export async function applySubscriptionRenewal(
   db: Db,
   studioId: string,
   plan: SubscriptionPlanId,
-  renewalTimestamp: Date | string = new Date()
+  renewalTimestamp: Date | string = new Date(),
+  durationDaysOverride?: number
 ): Promise<StudioSubscriptionRecord> {
   const current = await getStudioSubscription(db, studioId);
-  const result = extendSubscription(current?.expiresAt, plan, renewalTimestamp);
+  const result = extendSubscription(
+    current?.expiresAt,
+    plan,
+    renewalTimestamp,
+    durationDaysOverride
+  );
 
   const now = new Date();
   const startsAt = current ? new Date(current.startsAt) : new Date(result.previousExpiresAt);
@@ -130,58 +128,6 @@ export async function applySubscriptionRenewal(
     .updateOne({ studioId }, { $set: updatedDoc }, { upsert: true });
 
   return toSubscriptionRecord(updatedDoc);
-}
-
-export async function createSubscriptionOrder(
-  db: Db,
-  order: Omit<SubscriptionOrderDocument, 'createdAt' | 'updatedAt'>
-): Promise<SubscriptionOrderDocument> {
-  const now = new Date();
-  const doc: SubscriptionOrderDocument = {
-    ...order,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await db.collection<SubscriptionOrderDocument>(SUBSCRIPTION_ORDERS_COLLECTION).insertOne(doc);
-  return doc;
-}
-
-export async function findSubscriptionOrderByGatewayOrderId(
-  db: Db,
-  gatewayOrderId: string
-): Promise<SubscriptionOrderDocument | null> {
-  return db
-    .collection<SubscriptionOrderDocument>(SUBSCRIPTION_ORDERS_COLLECTION)
-    .findOne({ gatewayOrderId }, { projection: { _id: 0 } });
-}
-
-export async function updateSubscriptionOrderStatus(
-  db: Db,
-  gatewayOrderId: string,
-  status: 'PAID' | 'FAILED',
-  metadata?: { gatewayPaymentId?: string; capturedAt?: Date | string }
-): Promise<SubscriptionOrderDocument | null> {
-  const now = new Date();
-  const updateFields: Record<string, unknown> = { status, updatedAt: now };
-  if (metadata?.gatewayPaymentId) {
-    updateFields.gatewayPaymentId = metadata.gatewayPaymentId;
-  }
-  if (metadata?.capturedAt) {
-    const d =
-      metadata.capturedAt instanceof Date ? metadata.capturedAt : new Date(metadata.capturedAt);
-    if (!Number.isNaN(d.getTime())) {
-      updateFields.capturedAt = d;
-    }
-  }
-
-  const result = await db
-    .collection<SubscriptionOrderDocument>(SUBSCRIPTION_ORDERS_COLLECTION)
-    .findOneAndUpdate(
-      { gatewayOrderId },
-      { $set: updateFields },
-      { returnDocument: 'after', projection: { _id: 0 } }
-    );
-  return result;
 }
 
 export async function isJobEntitledForFulfillment(

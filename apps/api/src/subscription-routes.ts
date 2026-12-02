@@ -1,23 +1,18 @@
-import crypto from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { z } from 'zod';
-import {
-  CreateSubscriptionOrderRequestSchema,
-  DEFAULT_PLAN_PRICES_PAISE,
-  PLAN_DURATIONS_DAYS,
-} from '@snapprint/contracts';
+import { CreateSubscriptionOrderRequestSchema } from '@snapprint/contracts';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createPaymentGatewayService, PaymentGatewayService } from './payment/gateway-service.js';
 import { requireStudioPermission } from './plugins/authorization.js';
+import { listActiveSubscriptionPlans } from './repositories/platform-plans.repository.js';
+import { getStudioSubscription } from './repositories/subscription.repository.js';
 import {
-  applySubscriptionRenewal,
-  createSubscriptionOrder,
-  findSubscriptionOrderByGatewayOrderId,
-  getStudioSubscription,
-  updateSubscriptionOrderStatus,
-} from './repositories/subscription.repository.js';
+  activateStudioTrialFromCatalog,
+  createCatalogSubscriptionOrder,
+  verifyAndApplySubscriptionPayment,
+} from './subscription-checkout.js';
 
 export interface SubscriptionRouteOptions {
   db?: Db;
@@ -39,46 +34,47 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const gateway = opts?.gateway ?? createPaymentGatewayService(config);
 
-  // 1. Get Studio Subscription
   app.get<{ Params: { studioId: string } }>(
     '/studios/:studioId/subscription',
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
-      const studioId = request.params.studioId;
-      const sub = await getStudioSubscription(db, studioId);
+      const sub = await getStudioSubscription(getEffectiveDb(), request.params.studioId);
       return reply.send({ subscription: sub });
     }
   );
 
-  // 2. Activate Free Trial
+  app.get<{ Params: { studioId: string } }>(
+    '/studios/:studioId/subscription/plans',
+    { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
+    async (_request, reply) => {
+      const plans = await listActiveSubscriptionPlans(getEffectiveDb());
+      return reply.send({ plans });
+    }
+  );
+
   app.post<{ Params: { studioId: string } }>(
     '/studios/:studioId/subscription/trial',
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
-      const studioId = request.params.studioId;
-      const existing = await getStudioSubscription(db, studioId);
-      if (existing) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'TRIAL_ALREADY_USED',
-          message: 'Studio has already activated a trial or subscription.',
+      const result = await activateStudioTrialFromCatalog(
+        getEffectiveDb(),
+        request.params.studioId
+      );
+      if (!result.ok) {
+        return reply.status(result.status).send({
+          statusCode: result.status,
+          code: result.code,
+          message: result.message,
         });
       }
-
-      const activated = await applySubscriptionRenewal(db, studioId, 'free', new Date());
-      return reply.status(201).send({ subscription: activated });
+      return reply.status(result.status).send(result.data);
     }
   );
 
-  // 3. Create Subscription Renewal Order
   app.post<{ Params: { studioId: string } }>(
     '/studios/:studioId/subscription/order',
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
-      const studioId = request.params.studioId;
       const bodyResult = CreateSubscriptionOrderRequestSchema.safeParse(request.body);
       if (!bodyResult.success) {
         return reply.status(400).send({
@@ -88,56 +84,27 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
         });
       }
 
-      const { plan } = bodyResult.data;
-      if (plan === 'free') {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'INVALID_PLAN',
-          message: 'Free plan trial cannot be purchased via order.',
+      const result = await createCatalogSubscriptionOrder(
+        getEffectiveDb(),
+        gateway,
+        request.params.studioId,
+        bodyResult.data.plan
+      );
+      if (!result.ok) {
+        return reply.status(result.status).send({
+          statusCode: result.status,
+          code: result.code,
+          message: result.message,
         });
       }
-
-      const amountMinor = DEFAULT_PLAN_PRICES_PAISE[plan];
-      const durationDays = PLAN_DURATIONS_DAYS[plan];
-      const subscriptionOrderId = `subord_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
-
-      const gatewayOrder = await gateway.createGatewayOrder({
-        orderId: subscriptionOrderId,
-        amountMinor,
-        currency: 'INR',
-        notes: { studioId, plan, subscriptionOrderId },
-      });
-
-      await createSubscriptionOrder(db, {
-        subscriptionOrderId,
-        studioId,
-        plan,
-        durationDays,
-        amountMinor,
-        currency: 'INR',
-        gatewayOrderId: gatewayOrder.gatewayOrderId,
-        status: 'CREATED',
-      });
-
-      return reply.status(201).send({
-        subscriptionOrderId,
-        gatewayOrderId: gatewayOrder.gatewayOrderId,
-        amountMinor,
-        currency: 'INR',
-        keyId: gateway.getKeyId(),
-        plan,
-        durationDays,
-      });
+      return reply.status(result.status).send(result.data);
     }
   );
 
-  // 4. Verify Subscription Payment Signature
   app.post<{ Params: { studioId: string } }>(
     '/studios/:studioId/subscription/verify',
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
-      const studioId = request.params.studioId;
       const bodyResult = VerifySubscriptionPaymentRequestSchema.safeParse(request.body);
       if (!bodyResult.success) {
         return reply.status(400).send({
@@ -147,44 +114,20 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
         });
       }
 
-      const { gatewayOrderId, gatewayPaymentId, gatewaySignature } = bodyResult.data;
-      const isValid = gateway.verifyPaymentSignature(
-        gatewayOrderId,
-        gatewayPaymentId,
-        gatewaySignature
+      const result = await verifyAndApplySubscriptionPayment(
+        getEffectiveDb(),
+        gateway,
+        request.params.studioId,
+        bodyResult.data
       );
-      if (!isValid) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'INVALID_PAYMENT_SIGNATURE',
-          message: 'Razorpay payment signature verification failed.',
+      if (!result.ok) {
+        return reply.status(result.status).send({
+          statusCode: result.status,
+          code: result.code,
+          message: result.message,
         });
       }
-
-      const subOrder = await findSubscriptionOrderByGatewayOrderId(db, gatewayOrderId);
-      if (!subOrder || subOrder.studioId !== studioId) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'SUBSCRIPTION_ORDER_NOT_FOUND',
-          message: 'Subscription order not found for this studio.',
-        });
-      }
-
-      let updatedSub = await getStudioSubscription(db, studioId);
-      if (subOrder.status !== 'PAID') {
-        const capturedAt = new Date().toISOString();
-        await updateSubscriptionOrderStatus(db, gatewayOrderId, 'PAID', {
-          gatewayPaymentId,
-          capturedAt,
-        });
-        updatedSub = await applySubscriptionRenewal(db, studioId, subOrder.plan, capturedAt);
-      }
-
-      return reply.send({
-        success: true,
-        status: 'PAID',
-        subscription: updatedSub,
-      });
+      return reply.status(result.status).send(result.data);
     }
   );
 };

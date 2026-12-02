@@ -21,6 +21,7 @@ export function StudioSubscriptionModal({
 }: StudioSubscriptionModalProps) {
   const {
     sub,
+    plans,
     loading,
     loadingPlan,
     activatingTrial,
@@ -28,6 +29,8 @@ export function StudioSubscriptionModal({
     handleActivateTrial,
     handleSelectPlan,
   } = useStudioSubscription(studioId);
+
+  const freePlan = plans.find((p) => p.id === 'free' && p.category === 'free' && p.isActive);
 
   return (
     <ModalSheetShell isOpen onClose={onClose} inShell={inShell} titleId="sub-title">
@@ -97,6 +100,8 @@ export function StudioSubscriptionModal({
           <>
             <StudioSubscriptionStatusCard
               subscription={sub}
+              plans={plans}
+              freePlan={freePlan}
               activatingTrial={activatingTrial}
               onActivateTrial={handleActivateTrial}
             />
@@ -108,7 +113,11 @@ export function StudioSubscriptionModal({
               <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.125rem' }}>
                 Instant activation with Razorpay UPI, Cards & Netbanking
               </div>
-              <StudioSubscriptionTiers loadingPlan={loadingPlan} onSelectPlan={handleSelectPlan} />
+              <StudioSubscriptionTiers
+                plans={plans}
+                loadingPlan={loadingPlan}
+                onSelectPlan={handleSelectPlan}
+              />
             </div>
           </>
         )}
