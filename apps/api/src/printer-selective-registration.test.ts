@@ -153,7 +153,7 @@ describe('Selective Printer Discovery & Registration (apps/api)', () => {
     ).json().printers;
     expect(list).toHaveLength(2);
     const epson = list.find((x: { id: string }) => x.id === 'epson_usb');
-    expect(epson.role).toBe('active_color');
+    expect(epson.role).toBe('primary');
     expect(epson.duplexSupport).toBe('supported');
     expect(epson.capabilityProvenance).toBe('manual_verified');
     expect(epson.printRates.singleBwPaise).toBe(300);

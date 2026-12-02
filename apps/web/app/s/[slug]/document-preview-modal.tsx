@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { CustomPaperSizeSummary, DocumentPrintConfig } from '@snapprint/contracts';
 import { getPhotoPreviewUrl } from '../../../src/upload-client';
+import { useCustomerDocumentPreview } from '../../hooks/use-customer-document-preview';
 import { useDialog } from '../../hooks/use-dialog';
 import { DocumentPreviewFooter } from './document-preview-footer';
 import { DocumentPreviewHeader } from './document-preview-header';
@@ -29,19 +30,20 @@ export function DocumentPreviewModal({
   customPaperSizes,
   onClose,
 }: DocumentPreviewModalProps) {
-  const previewUrl = getPhotoPreviewUrl(slug, sessionId, config.assetId, token);
+  const fallbackPreviewUrl = getPhotoPreviewUrl(slug, sessionId, config.assetId, token);
   const isPdf = filename.toLowerCase().endsWith('.pdf');
-  const [loadingPreview, setLoadingPreview] = useState(true);
-  const [previewError, setPreviewError] = useState(false);
+  const { blobUrl, loading, error } = useCustomerDocumentPreview(
+    slug,
+    sessionId,
+    config.assetId,
+    token
+  );
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: true,
     onClose,
     enableSwipeDown: true,
   });
-  const handleErr = () => {
-    setLoadingPreview(false);
-    setPreviewError(true);
-  };
+  const activeUrl = blobUrl || fallbackPreviewUrl;
 
   return (
     <div
@@ -66,19 +68,19 @@ export function DocumentPreviewModal({
         />
 
         <div className="sf-preview-body">
-          {loadingPreview && !previewError && (
+          {loading && (
             <div role="status" aria-live="polite" className="sf-preview-status">
               <FileTextIcon size={24} />
               <span>Loading document preview...</span>
             </div>
           )}
-          {previewError ? (
+          {!loading && error && (
             <div
               style={{ padding: '24px', textAlign: 'center', color: '#475569', fontSize: '13px' }}
             >
-              <p style={{ margin: '0 0 12px' }}>Unable to render preview inline in this browser.</p>
+              <p style={{ margin: '0 0 12px' }}>{error}</p>
               <a
-                href={previewUrl}
+                href={fallbackPreviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'underline' }}
@@ -86,13 +88,12 @@ export function DocumentPreviewModal({
                 Open document in new tab
               </a>
             </div>
-          ) : isPdf ? (
+          )}
+          {!loading && !error && blobUrl && isPdf && (
             <>
               <iframe
-                src={previewUrl}
+                src={blobUrl}
                 title={filename}
-                onLoad={() => setLoadingPreview(false)}
-                onError={handleErr}
                 style={{
                   width: '100%',
                   height: '460px',
@@ -102,7 +103,7 @@ export function DocumentPreviewModal({
               />
               <div style={{ padding: '6px 12px', fontSize: '11.5px', color: '#64748b' }}>
                 <a
-                  href={previewUrl}
+                  href={activeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: '#0284c7', fontWeight: 600 }}
@@ -111,12 +112,11 @@ export function DocumentPreviewModal({
                 </a>
               </div>
             </>
-          ) : (
+          )}
+          {!loading && !error && blobUrl && !isPdf && (
             <img
-              src={previewUrl}
+              src={blobUrl}
               alt={filename}
-              onLoad={() => setLoadingPreview(false)}
-              onError={handleErr}
               style={{ maxWidth: '100%', maxHeight: 'min(500px, 60vh)', objectFit: 'contain' }}
             />
           )}

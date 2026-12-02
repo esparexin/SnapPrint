@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { CustomPaperSize, PrinterRole, Studio } from '@snapprint/contracts';
+import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { AgentDevice, StudioPrinter } from '../../src/printer-client';
+import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
 import { fleetTabBarStyle, fleetTabBtnStyle } from './printer-config-styles';
 import { PrinterFleetList } from './printer-fleet-list';
 import { StudioDefaultRatesSection } from './studio-default-rates-section';
@@ -20,8 +21,7 @@ interface PrinterFleetTabContentProps {
   updatingId: string | null;
   initialTab?: 'printers' | 'workstations';
   navGuardRef?: React.MutableRefObject<((run: () => void) => void) | null>;
-  onStatusChange?: (printerId: string, value: PrinterRole | 'deactivated') => void;
-  onRoleChange?: (printerId: string, role: PrinterRole) => void;
+  onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onPairAgent: () => void;
   onConfirmDuplex: (printer: StudioPrinter) => void;
   onUnbindDevice: (device: AgentDevice) => void;
@@ -42,8 +42,7 @@ export function PrinterFleetTabContent({
   updatingId,
   initialTab = 'printers',
   navGuardRef,
-  onStatusChange,
-  onRoleChange,
+  onConfigPatch,
   onPairAgent,
   onConfirmDuplex,
   onUnbindDevice,
@@ -99,8 +98,7 @@ export function PrinterFleetTabContent({
             loading={loading}
             updatingId={updatingId}
             navGuardRef={activeGuardRef}
-            onStatusChange={onStatusChange}
-            onRoleChange={onRoleChange}
+            onConfigPatch={onConfigPatch}
             onPairAgent={onPairAgent}
             onConfirmDuplex={onConfirmDuplex}
             onDeletePrinter={onDeletePrinter}

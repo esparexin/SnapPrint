@@ -95,7 +95,7 @@ describe('Printer Capability & Workstation Repositories', () => {
     await updateStudioPrinterRole(ctx.db, studioId, 'prn_2', 'active_bw');
 
     const printers = await listStudioPrinters(ctx.db, studioId);
-    const activePrinters = printers.filter((p) => p.role === 'active_bw');
+    const activePrinters = printers.filter((p) => p.role === 'primary');
     expect(activePrinters).toHaveLength(2);
 
     const allowance = await getStudioFleetAllowance(ctx.db, studioId);
@@ -201,7 +201,7 @@ describe('Printer Capability & Workstation Repositories', () => {
     let printers = await listStudioPrinters(ctx.db, studioId);
     expect(printers).toHaveLength(1);
     expect(printers[0].name).toBe('Microsoft Print to PDF');
-    expect(printers[0].role).toBe('active_bw');
+    expect(printers[0].role).toBe('primary');
 
     const physicalArrived: DiscoveredPrinter[] = [
       ...virtualOnly,

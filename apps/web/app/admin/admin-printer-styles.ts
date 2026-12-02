@@ -1,5 +1,4 @@
 import type React from 'react';
-import type { DuplexSupport, PrinterRole } from '@snapprint/contracts';
 
 export const adminPrinterInputStyle: React.CSSProperties = {
   width: '100%',
@@ -168,69 +167,3 @@ export const adminPrinterHeadingStyle: React.CSSProperties = {
   fontWeight: 700,
   color: '#0f172a',
 };
-
-export interface AdminPrinterCapsState {
-  isEnabled: boolean;
-  role: PrinterRole;
-  isColor: boolean;
-  duplexSupport: DuplexSupport;
-}
-
-export interface AdminPrinterSelectDef {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  opts: Array<{ v: string; l: string; disabled?: boolean }>;
-}
-
-export function buildAdminPrinterSelects(
-  printerId: string,
-  caps: AdminPrinterCapsState,
-  onChange: (patch: Partial<AdminPrinterCapsState>) => void
-): AdminPrinterSelectDef[] {
-  return [
-    {
-      id: `prn-status-${printerId}`,
-      label: 'Assignment Status',
-      value: caps.isEnabled ? 'enabled' : 'disabled',
-      onChange: (v: string) => onChange({ isEnabled: v === 'enabled' }),
-      opts: [
-        { v: 'enabled', l: 'Enabled (Active in Fleet)' },
-        { v: 'disabled', l: 'Disabled (Hidden from Customers)' },
-      ],
-    },
-    {
-      id: `prn-role-${printerId}`,
-      label: 'Routing Role',
-      value: caps.role,
-      onChange: (v: string) => onChange({ role: v as PrinterRole }),
-      opts: [
-        { v: 'active_bw', l: 'Active B&W (Primary)' },
-        { v: 'active_color', l: 'Active Color (Primary)', disabled: !caps.isColor },
-        { v: 'standby', l: 'Standby (Backup)' },
-      ],
-    },
-    {
-      id: `prn-color-${printerId}`,
-      label: 'Color Capability',
-      value: caps.isColor ? 'color' : 'mono',
-      onChange: (v: string) => onChange({ isColor: v === 'color' }),
-      opts: [
-        { v: 'mono', l: 'Monochrome Only (B&W)' },
-        { v: 'color', l: 'Color + Monochrome' },
-      ],
-    },
-    {
-      id: `prn-duplex-${printerId}`,
-      label: 'Duplex Capability',
-      value: caps.duplexSupport,
-      onChange: (v: string) => onChange({ duplexSupport: v as DuplexSupport }),
-      opts: [
-        { v: 'unsupported', l: 'Single-Sided Only' },
-        { v: 'supported', l: 'Duplex Supported (Two-Sided)' },
-        { v: 'unknown', l: 'Unverified' },
-      ],
-    },
-  ];
-}

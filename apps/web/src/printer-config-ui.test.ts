@@ -129,33 +129,35 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
       lastSeenAt: new Date().toISOString(),
     };
 
-    it('renders Status dropdown with Deactivate Printer, chevron button, and real hostname', () => {
+    it('renders compact Print Type, Role, Enabled controls, chevron button, and real hostname', () => {
       const html = renderToStaticMarkup(
         React.createElement(PrinterRowItem, {
           printer: basePrinter,
           isUpdating: false,
           isExpanded: true,
           onToggleExpand: vi.fn(),
-          onStatusChange: vi.fn(),
+          onConfigPatch: vi.fn(),
         })
       );
       expect(html).toContain('aria-expanded="true"');
       expect(html).toContain('<svg');
-      expect(html).toContain('Status:');
-      expect(html).toContain('Deactivate Printer');
+      expect(html).toContain('B&amp;W Only');
+      expect(html).toContain('Primary');
+      expect(html).toContain('Enabled');
+      expect(html).toContain('Online');
       expect(html).toContain('Host: COUNTER-WIN-PC');
       expect(html).not.toContain('dev_91682106cdd31de8');
     });
 
-    it('renders Deactivated badge when printer.isEnabled is false and never leaks raw deviceId', () => {
+    it('renders Disabled badge when printer.isEnabled is false and never leaks raw deviceId', () => {
       const html = renderToStaticMarkup(
         React.createElement(PrinterRowItem, {
           printer: { ...basePrinter, deviceHostname: undefined, isEnabled: false },
           isUpdating: false,
-          onStatusChange: vi.fn(),
+          onConfigPatch: vi.fn(),
         })
       );
-      expect(html).toContain('Deactivated');
+      expect(html).toContain('Disabled');
       expect(html).not.toContain('dev_91682106cdd31de8');
     });
   });

@@ -1,18 +1,24 @@
 'use client';
 
 import React from 'react';
-import { PrinterRole } from '@snapprint/contracts';
+import { PrinterPrintMode, PrinterRole } from '@snapprint/contracts';
+import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
+import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
 import { ROLE_COLORS } from './operator-portal-styles';
-import { getPrinterRemoveBtnStyle, getPrinterStatusSelectStyle } from './printer-compact-styles';
+import {
+  compactControlRowStyle,
+  getCompactEnableBtnStyle,
+  getPrinterRemoveBtnStyle,
+  getPrinterStatusSelectStyle,
+} from './printer-compact-styles';
 
 interface PrinterRowStatusControlsProps {
   printer: StudioPrinter;
   isOnline: boolean;
   isLocked: boolean;
   isUpdating: boolean;
-  onStatusChange?: (printerId: string, value: PrinterRole | 'deactivated') => void;
-  onRoleChange?: (printerId: string, role: PrinterRole) => void;
+  onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onDeletePrinter?: (printerId: string) => void;
 }
 
@@ -21,53 +27,80 @@ export function PrinterRowStatusControls({
   isOnline,
   isLocked,
   isUpdating,
-  onStatusChange,
-  onRoleChange,
+  onConfigPatch,
   onDeletePrinter,
 }: PrinterRowStatusControlsProps) {
-  const isDeactivated = printer.isEnabled === false;
-  const statusValue: PrinterRole | 'deactivated' = isDeactivated ? 'deactivated' : printer.role;
-  const statusTheme = isDeactivated
-    ? { bg: '#fef2f2', color: '#b91c1c' }
-    : ROLE_COLORS[printer.role] || { bg: '#f8fafc', color: '#475569' };
-  const statusSelectId = `printer-status-${printer.id}`;
-
-  const handleSelectChange = (val: string) => {
-    if (onStatusChange) {
-      onStatusChange(printer.id, val as PrinterRole | 'deactivated');
-    } else if (val !== 'deactivated' && onRoleChange) {
-      onRoleChange(printer.id, val as PrinterRole);
-    }
-  };
+  const isEnabled = printer.isEnabled !== false;
+  const role = normalizePrinterRole(printer.role);
+  const printMode = resolveEffectivePrintMode(printer);
+  const roleTheme = ROLE_COLORS[role] || { bg: '#f8fafc', color: '#475569' };
+  const modeId = `printer-mode-${printer.id}`;
+  const roleId = `printer-role-${printer.id}`;
+  const controlsDisabled = isUpdating || isLocked || !onConfigPatch;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-      <label
-        htmlFor={statusSelectId}
-        style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}
-      >
-        Status:
-      </label>
-      <select
-        id={statusSelectId}
-        aria-label={`Status for ${printer.name}`}
-        value={statusValue}
-        disabled={isUpdating || isLocked}
-        onChange={(e) => handleSelectChange(e.target.value)}
-        style={{
-          minHeight: '34px',
-          ...getPrinterStatusSelectStyle(statusTheme.bg, statusTheme.color),
-        }}
-      >
-        <option value="active_bw">Active B&amp;W (Primary)</option>
-        <option value="active_color" disabled={!printer.isColorSupported}>
-          {printer.isColorSupported
-            ? 'Active Color (Primary)'
-            : 'Active Color (Unavailable on B&W)'}
-        </option>
-        <option value="standby">Standby (Backup)</option>
-        <option value="deactivated">Deactivate Printer</option>
-      </select>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
+      <div style={compactControlRowStyle}>
+        <label htmlFor={modeId} className="sr-only">
+          Print Type for {printer.name}
+        </label>
+        <select
+          id={modeId}
+          aria-label={`Print Type for ${printer.name}`}
+          value={printMode}
+          disabled={controlsDisabled || !printer.isColorSupported}
+          title={
+            !printer.isColorSupported
+              ? 'Monochrome hardware supports B&W Only'
+              : `Print Type for ${printer.name}`
+          }
+          onChange={(e) =>
+            onConfigPatch?.(printer.id, { printMode: e.target.value as PrinterPrintMode })
+          }
+          style={{
+            minHeight: '34px',
+            ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a'),
+          }}
+        >
+          <option value="bw_only">B&amp;W Only</option>
+          <option value="color_only" disabled={!printer.isColorSupported}>
+            Colour Only
+          </option>
+          <option value="both" disabled={!printer.isColorSupported}>
+            Both (B&amp;W &amp; Colour)
+          </option>
+        </select>
+
+        <label htmlFor={roleId} className="sr-only">
+          Role for {printer.name}
+        </label>
+        <select
+          id={roleId}
+          aria-label={`Role for ${printer.name}`}
+          value={role}
+          disabled={controlsDisabled}
+          onChange={(e) => onConfigPatch?.(printer.id, { role: e.target.value as PrinterRole })}
+          style={{
+            minHeight: '34px',
+            ...getPrinterStatusSelectStyle(roleTheme.bg, roleTheme.color),
+          }}
+        >
+          <option value="primary">Primary</option>
+          <option value="backup">Backup</option>
+        </select>
+
+        <button
+          type="button"
+          aria-pressed={isEnabled}
+          aria-label={`${isEnabled ? 'Disable' : 'Enable'} ${printer.name}`}
+          disabled={controlsDisabled}
+          onClick={() => onConfigPatch?.(printer.id, { isEnabled: !isEnabled })}
+          style={getCompactEnableBtnStyle(isEnabled, controlsDisabled)}
+        >
+          {isEnabled ? 'Enabled' : 'Disabled'}
+        </button>
+      </div>
+
       {onDeletePrinter && (
         <button
           type="button"

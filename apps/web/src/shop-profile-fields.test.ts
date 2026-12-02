@@ -28,6 +28,8 @@ describe('ShopProfileFields Accessibility & Labels', () => {
 
     expect(html).toContain('for="shop-address-input"');
     expect(html).toContain('id="shop-address-input"');
+    expect(html).toContain('maxLength="140"');
+    expect(html).toContain('11/140 characters');
   });
 
   it('omits Accepting Customer Orders status card and Pause Orders button', () => {

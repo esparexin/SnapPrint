@@ -34,6 +34,7 @@ export interface OnlineCheckoutParams {
   studioName?: string;
   onSuccess: () => void;
   onDismiss: () => void;
+  onError?: (message: string) => void;
 }
 
 export async function triggerOnlineCheckout({
@@ -43,6 +44,7 @@ export async function triggerOnlineCheckout({
   studioName,
   onSuccess,
   onDismiss,
+  onError,
 }: OnlineCheckoutParams): Promise<void> {
   const init = await initiateOnlinePayment(slug, order.orderId, sessionToken);
 
@@ -62,18 +64,26 @@ export async function triggerOnlineCheckout({
       theme: { color: '#0284c7' },
       modal: { ondismiss: onDismiss },
       handler: async (response: RazorpayResponse) => {
-        const verified = await verifyOnlinePayment(
-          slug,
-          order.orderId,
-          {
-            paymentId: init.paymentId,
-            gatewayOrderId: response.razorpay_order_id,
-            gatewayPaymentId: response.razorpay_payment_id,
-            gatewaySignature: response.razorpay_signature,
-          },
-          sessionToken
-        );
-        if (verified.status === 'SUCCEEDED') onSuccess();
+        try {
+          const verified = await verifyOnlinePayment(
+            slug,
+            order.orderId,
+            {
+              paymentId: init.paymentId,
+              gatewayOrderId: response.razorpay_order_id,
+              gatewayPaymentId: response.razorpay_payment_id,
+              gatewaySignature: response.razorpay_signature,
+            },
+            sessionToken
+          );
+          if (verified.status === 'SUCCEEDED') {
+            onSuccess();
+          } else {
+            onError?.('Payment verification did not succeed. Please retry or check status.');
+          }
+        } catch (err) {
+          onError?.(err instanceof Error ? err.message : 'Payment verification failed.');
+        }
       },
     });
     rzp.open();

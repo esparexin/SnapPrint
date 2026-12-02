@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { OrderRecord, OrderStatus } from '@snapprint/contracts';
 import {
   deleteOperatorOrderDocument,
   fetchOperatorOrderQueue,
-  OrderApiError,
   retryOperatorOrderPrint,
   updateOperatorOrderStatus,
 } from '../../src/order-client';
+import type { OrderQueueFilterTab } from '../components/order-queue-filter-bar';
+import {
+  applyDeletedAssetToOrders,
+  resolveStatusFeedback,
+  resolveStatusUpdateError,
+} from './operator-queue-feedback';
 import { useAutoDismiss } from './use-auto-dismiss';
 
 export const ORDERS_PAGE_SIZE = 20;
 
-export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | 'all', page = 1) {
+export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilterTab, page = 1) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -21,29 +26,39 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
 
   useAutoDismiss(successMessage, () => setSuccessMessage(null));
 
-  async function loadOrders() {
-    setLoading(true);
-    setError(null);
-    setSuccessMessage(null);
-    try {
-      const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
-      const filter = statusFilter === 'all' ? undefined : statusFilter;
-      const res = await fetchOperatorOrderQueue(studioId, filter, {
-        limit: ORDERS_PAGE_SIZE,
-        skip,
-      });
-      setOrders(res.orders);
-      setTotalCount(res.totalCount);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load order queue');
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadOrders = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+        setSuccessMessage(null);
+      }
+      try {
+        const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
+        const filter = statusFilter === 'all' ? undefined : statusFilter;
+        const res = await fetchOperatorOrderQueue(studioId, filter, {
+          limit: ORDERS_PAGE_SIZE,
+          skip,
+        });
+        setOrders(res.orders);
+        setTotalCount(res.totalCount);
+      } catch (err) {
+        if (!silent) setError(err instanceof Error ? err.message : 'Failed to load order queue');
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [studioId, statusFilter, page]
+  );
 
   useEffect(() => {
-    loadOrders();
-  }, [studioId, statusFilter, page]);
+    void loadOrders(false);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible')
+        void loadOrders(true);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [loadOrders]);
 
   async function handleStatusChange(
     orderId: string,
@@ -61,26 +76,13 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
         undefined,
         confirmedHandover
       );
-      setOrders((prev) => prev.map((o) => (o.orderId === orderId ? updated : o)));
-      const msgs: Partial<Record<OrderStatus, string>> = {
-        processing: `Order #${updated.orderNumber} printing started & dispatched to printer spooler.`,
-        ready: `Order #${updated.orderNumber} marked ready for pickup.`,
-        completed: `Order #${updated.orderNumber} handover completed.`,
-        cancelled: `Order #${updated.orderNumber} cancelled.`,
-      };
-      if (msgs[newStatus]) setSuccessMessage(msgs[newStatus]);
+      void loadOrders(true);
+      const feedback = resolveStatusFeedback(updated, newStatus);
+      if (feedback.error) setError(feedback.error);
+      else if (feedback.success) setSuccessMessage(feedback.success);
       return true;
     } catch (err) {
-      const isPayReq =
-        (err instanceof OrderApiError && err.code === 'PAYMENT_REQUIRED_BEFORE_PRINT') ||
-        (err instanceof Error && err.message.includes('PAYMENT_REQUIRED_BEFORE_PRINT'));
-      setError(
-        isPayReq
-          ? 'Payment Required: Collect payment before printing this order.'
-          : err instanceof Error
-            ? err.message
-            : 'Failed to update status'
-      );
+      setError(resolveStatusUpdateError(err));
       return false;
     } finally {
       setUpdatingId(null);
@@ -91,20 +93,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
     setError(null);
     try {
       await deleteOperatorOrderDocument(studioId, orderId, assetId);
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.orderId !== orderId
-            ? o
-            : {
-                ...o,
-                items: o.items.map((i) =>
-                  i.assetId === assetId
-                    ? { ...i, isDeleted: true, deletedAt: new Date().toISOString() }
-                    : i
-                ),
-              }
-        )
-      );
+      setOrders((prev) => applyDeletedAssetToOrders(prev, orderId, assetId));
       setSuccessMessage('Document deleted successfully.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete document');
@@ -112,8 +101,13 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
   }
 
   function handlePaymentSuccess(updatedOrder: OrderRecord) {
+    void loadOrders(true);
     setOrders((prev) => prev.map((o) => (o.orderId === updatedOrder.orderId ? updatedOrder : o)));
-    setSuccessMessage(`Payment recorded for order #${updatedOrder.orderNumber}.`);
+    setSuccessMessage(
+      updatedOrder.status === 'processing'
+        ? `Payment recorded & order #${updatedOrder.orderNumber} dispatched to printer.`
+        : `Payment recorded for order #${updatedOrder.orderNumber}.`
+    );
   }
 
   async function handleRetryPrint(order: OrderRecord) {
@@ -122,9 +116,11 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
     setSuccessMessage(null);
     try {
       const res = await retryOperatorOrderPrint(studioId, order.orderId);
-      setSuccessMessage(
-        `Order #${order.orderNumber}: ${res.resetCount} print job(s) queued for physical printing.`
-      );
+      void loadOrders(true);
+      const count = res.resetCount;
+      if (count === 0)
+        setError(`Order #${order.orderNumber}: 0 print jobs queued. Check printer status & specs.`);
+      else setSuccessMessage(`Order #${order.orderNumber}: ${count} print job(s) queued.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to retry print jobs');
     } finally {
@@ -139,11 +135,14 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderStatus | '
     error,
     successMessage,
     updatingId,
-    loadOrders,
+    loadOrders: () => loadOrders(false),
     handleStatusChange,
     handleDeleteDocument,
     handlePaymentSuccess,
     handleRetryPrint,
-    clearFeedback: () => (setError(null), setSuccessMessage(null)),
+    clearFeedback: () => {
+      setError(null);
+      setSuccessMessage(null);
+    },
   };
 }

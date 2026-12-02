@@ -10,7 +10,12 @@ import {
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
 import { getPaperSizeButtonLabel } from './format-size-label';
-import { GRID_STYLE, SELECT_STYLE, parseSizes } from './document-options-helpers';
+import {
+  GRID_STYLE,
+  SELECT_STYLE,
+  parseSizes,
+  resolveSizeModeSupport,
+} from './document-options-helpers';
 
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
@@ -44,18 +49,25 @@ export function DocumentOptionsGrid({
     ? config.paperSize
     : availableSizes[0];
 
-  const hasColorRate = Boolean(
-    printRates?.[effectivePaperSize] ? printRates[effectivePaperSize].color : printRates?.A4?.color
-  );
-  const isColorSupported = Boolean(
-    capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
+  const { isBwSupported, isColorSupported } = resolveSizeModeSupport(
+    effectivePaperSize,
+    capabilities,
+    printRates
   );
 
   React.useEffect(() => {
-    if (!isColorSupported && config.colorMode === 'color') {
-      onUpdate({ ...config, colorMode: 'black_and_white' });
+    if (effectivePaperSize && !availableSizes.includes(config.paperSize)) {
+      onUpdate({ ...config, paperSize: effectivePaperSize });
     }
-  }, [isColorSupported, config.colorMode]);
+  }, [availableSizes, config.paperSize, effectivePaperSize]);
+
+  React.useEffect(() => {
+    if (!isColorSupported && config.colorMode === 'color' && isBwSupported) {
+      onUpdate({ ...config, colorMode: 'black_and_white' });
+    } else if (!isBwSupported && config.colorMode === 'black_and_white' && isColorSupported) {
+      onUpdate({ ...config, colorMode: 'color' });
+    }
+  }, [isBwSupported, isColorSupported, config.colorMode]);
 
   function handleRateSelect(colorMode: ColorMode, sides: PrintSides) {
     if (!effectivePaperSize) return;

@@ -37,7 +37,7 @@ export function PrinterPageSetupView({
     error,
     updatingId,
     loadAll,
-    handleStatusChange,
+    handleConfigPatch,
     handleDeletePrinter,
     handleDeleteDevice,
   } = usePrinterFleetData(studioId, initialStudio);
@@ -94,7 +94,7 @@ export function PrinterPageSetupView({
           updatingId={updatingId}
           initialTab={selectedTab || initialTab}
           navGuardRef={navGuardRef}
-          onStatusChange={handleStatusChange}
+          onConfigPatch={handleConfigPatch}
           onPairAgent={handlePairOrWorkstation}
           onConfirmDuplex={setPrinterForDuplex}
           onUnbindDevice={setDeviceToUnbind}

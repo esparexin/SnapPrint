@@ -59,10 +59,10 @@ describe('OrderConfirmationView Mobile-First Compact Layout', () => {
     expect(html).not.toContain('Print Settings Manifest');
     expect(html).toContain('Document');
     expect(html).toContain('546A7712.JPG');
-    expect(html).toContain('Settings');
+    expect(html).toContain('Print Format');
     expect(html).toContain('A4 · Color · Single-sided');
-    expect(html).toContain('Quantity');
-    expect(html).toContain('1 sheet × 1 copy');
+    expect(html).toContain('Copies');
+    expect(html).toContain('1 (1 sheet)');
     expect(html).toContain('Total Amount');
     expect(html).toContain('₹2.00');
     expect(html).not.toContain('>Amount<');
@@ -103,7 +103,7 @@ describe('OrderConfirmationView Mobile-First Compact Layout', () => {
     );
 
     expect(html).toContain('Amount');
-    expect(html).toContain('3 sheets × 2 copies');
+    expect(html).toContain('2 (3 sheets)');
     expect(html).toContain('₹6.00');
     expect(html).toContain('₹8.00');
   });

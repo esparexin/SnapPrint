@@ -14,8 +14,7 @@ export function formatPrintSettingsSummary(
 
 export function formatQuantitySummary(item: OrderRecord['items'][number]): string {
   const sheets = `${item.sheetsCount} ${item.sheetsCount === 1 ? 'sheet' : 'sheets'}`;
-  const copies = `${item.copies} ${item.copies === 1 ? 'copy' : 'copies'}`;
-  return `${sheets} × ${copies}`;
+  return `${item.copies} (${sheets})`;
 }
 
 export function formatCurrencyMinor(amountMinor: number): string {
@@ -55,8 +54,8 @@ export function buildPrintDetailRows(
 ): PrintDetailRow[] {
   const rows: PrintDetailRow[] = [
     { label: 'Document', value: item.filename, valueStyle: filenameWrapStyle },
-    { label: 'Settings', value: formatPrintSettingsSummary(item, customSizes) },
-    { label: 'Quantity', value: formatQuantitySummary(item) },
+    { label: 'Print Format', value: formatPrintSettingsSummary(item, customSizes) },
+    { label: 'Copies', value: formatQuantitySummary(item) },
   ];
   if (includeAmount) {
     rows.push({

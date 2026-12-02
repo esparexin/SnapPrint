@@ -1,10 +1,25 @@
-import type { PaperSize, PrinterRole, PrinterStatus } from '@snapprint/contracts';
+import type {
+  PaperSize,
+  PrinterPrintMode,
+  PrinterRole,
+  PrinterStatus,
+  PrintJobPaperSizeMeta,
+} from '@snapprint/contracts';
+import {
+  computeRoutingTierRank,
+  doesPrinterAcceptColorMode,
+  doesPrinterSupportDuplexForSize,
+  isPrinterEligible,
+} from './printer-eligibility.js';
 
 export interface PrinterRoutingCandidate {
   id: string;
   name: string;
   role: PrinterRole;
   isColorSupported: boolean;
+  printMode?: PrinterPrintMode;
+  isEnabled?: boolean;
+  isOsInstalled?: boolean;
   supportedPaperSizes: readonly PaperSize[];
   status: PrinterStatus;
   duplexSupport?: 'supported' | 'unsupported' | 'unknown';
@@ -27,7 +42,8 @@ export interface PrinterRoutingResult {
     | 'NO_ONLINE_PRINTERS'
     | 'NO_PAPER_SIZE_SUPPORT'
     | 'NO_DUPLEX_SUPPORT'
-    | 'NO_COLOR_SUPPORT';
+    | 'NO_COLOR_SUPPORT'
+    | 'NO_BW_SUPPORT';
 }
 
 export function resolvePrinterForJob(input: ResolvePrinterJobInput): PrinterRoutingResult {
@@ -37,60 +53,44 @@ export function resolvePrinterForJob(input: ResolvePrinterJobInput): PrinterRout
     return { allowed: false, reason: 'NO_PRINTERS_CONFIGURED' };
   }
 
-  // 1. Only online printers can accept cloud jobs
-  const onlinePrinters = printers.filter((p) => p.status === 'online');
-  if (onlinePrinters.length === 0) {
+  // 1. Only enabled, OS-installed, online or busy printers can accept queued jobs
+  const availablePrinters = printers.filter(isPrinterEligible);
+  if (availablePrinters.length === 0) {
     return { allowed: false, reason: 'NO_ONLINE_PRINTERS' };
   }
 
   // 2. Filter by paper size compatibility
-  const paperCompatible = onlinePrinters.filter((p) => p.supportedPaperSizes.includes(paperSize));
+  const paperCompatible = availablePrinters.filter((p) =>
+    p.supportedPaperSizes.includes(paperSize)
+  );
   if (paperCompatible.length === 0) {
     return { allowed: false, reason: 'NO_PAPER_SIZE_SUPPORT' };
   }
 
-  // 3. Filter by duplex support if double-sided printing requested (fail-closed)
+  // 3. Filter by color/B&W printMode permission and hardware support
+  const modeCompatible = paperCompatible.filter((p) => doesPrinterAcceptColorMode(p, colorMode));
+  if (modeCompatible.length === 0) {
+    return {
+      allowed: false,
+      reason: colorMode === 'color' ? 'NO_COLOR_SUPPORT' : 'NO_BW_SUPPORT',
+    };
+  }
+
+  // 4. Filter by duplex support if double-sided printing requested (fail-closed)
   const isDuplex = sides === 'double' || sides === 'double_sided';
   const candidates = isDuplex
-    ? paperCompatible.filter((p) => {
-        if (p.duplexSupport !== 'supported') return false;
-        if (p.supportedDuplexSizes && p.supportedDuplexSizes.length > 0) {
-          return p.supportedDuplexSizes.includes(paperSize);
-        }
-        return true;
-      })
-    : paperCompatible;
+    ? modeCompatible.filter((p) => doesPrinterSupportDuplexForSize(p, paperSize))
+    : modeCompatible;
 
   if (isDuplex && candidates.length === 0) {
     return { allowed: false, reason: 'NO_DUPLEX_SUPPORT' };
   }
 
-  // 4. Routing logic based on color mode
-  if (colorMode === 'color') {
-    const colorCapable = candidates.filter((p) => p.isColorSupported);
-    if (colorCapable.length === 0) {
-      return { allowed: false, reason: 'NO_COLOR_SUPPORT' };
-    }
-
-    const activeColor = colorCapable.find((p) => p.role === 'active_color');
-    if (activeColor) return { allowed: true, selectedPrinter: activeColor };
-
-    const standbyColor = colorCapable.find((p) => p.role === 'standby');
-    if (standbyColor) return { allowed: true, selectedPrinter: standbyColor };
-
-    return { allowed: true, selectedPrinter: colorCapable[0] };
-  }
-
-  // B&W Routing logic:
-  // Preference: 1. active_bw, 2. standby B&W, 3. active_color (fallback for B&W jobs)
-  const activeBw = candidates.find((p) => p.role === 'active_bw');
-  if (activeBw) return { allowed: true, selectedPrinter: activeBw };
-
-  const standbyBw = candidates.find((p) => p.role === 'standby' && !p.isColorSupported);
-  if (standbyBw) return { allowed: true, selectedPrinter: standbyBw };
-
-  const fallback = candidates.find((p) => p.role === 'active_color') ?? candidates[0];
-  return { allowed: true, selectedPrinter: fallback };
+  // 5. Sort deterministically: primary online -> primary busy -> backup online -> backup busy
+  const sorted = [...candidates].sort(
+    (a, b) => computeRoutingTierRank(a, colorMode) - computeRoutingTierRank(b, colorMode)
+  );
+  return { allowed: true, selectedPrinter: sorted[0] };
 }
 
 const PAIRING_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -112,14 +112,11 @@ export function canRedeemPairingKey(
   if (key.status !== 'active') {
     return { allowed: false, reason: 'KEY_NOT_ACTIVE' };
   }
-
   const expiresTime = new Date(key.expiresAt).getTime();
   const currentTime = new Date(currentTimeIso).getTime();
-
   if (currentTime > expiresTime) {
     return { allowed: false, reason: 'KEY_EXPIRED' };
   }
-
   return { allowed: true };
 }
 
@@ -127,6 +124,7 @@ export interface OrderItemForPrintRouting {
   assetId: string;
   filename: string;
   paperSize: PaperSize;
+  paperSizeMeta?: PrintJobPaperSizeMeta;
   colorMode: 'black_and_white' | 'color' | 'bw';
   sides: 'single_sided' | 'double_sided' | 'single' | 'double';
   copies: number;
@@ -151,6 +149,7 @@ export interface GeneratedPrintJobDescriptor {
   deviceId?: string;
   colorMode: 'bw' | 'color';
   paperSize: PaperSize;
+  paperSizeMeta?: PrintJobPaperSizeMeta;
   sides: 'single' | 'double';
   copies: number;
   filename: string;
@@ -217,6 +216,7 @@ export function createPrintJobsForOrder(
       deviceId: routeResult.selectedPrinter.deviceId,
       colorMode: normalizedColorMode,
       paperSize: item.paperSize,
+      ...(item.paperSizeMeta ? { paperSizeMeta: item.paperSizeMeta } : {}),
       sides: normalizedSides,
       copies: Math.max(1, item.copies || 1),
       filename: item.filename,

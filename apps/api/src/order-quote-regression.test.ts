@@ -160,4 +160,31 @@ describe('Quote Regression: PDF Null Dimensions, Deleted Assets & Ownership', ()
     });
     expect(crossTenantRes.statusCode).toBe(404);
   });
+
+  it('quotes cleanly even if legacy studio contactPhone exceeds 20 chars in DB', async () => {
+    const { ctx, studioId, slug, sessionId, token } = await seedQuoteContext();
+    ctx.studios[0].contactPhone = '+91 98765 43210 (Shop Counter)';
+    const imgId = 'asset_legacy_phone_123456';
+    await ctx.db.collection('photo_assets').insertOne({
+      assetId: imgId,
+      studioId,
+      sessionId,
+      originalFilename: 'scan.jpg',
+      mimeType: 'image/jpeg',
+      fileSizeBytes: 2048,
+      widthPx: 800,
+      heightPx: 600,
+      pageCount: 1,
+      storageKey: `studios/${studioId}/sessions/${sessionId}/${imgId}/scan.jpg`,
+      createdAt: new Date(),
+    });
+
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/public/studios/${slug}/sessions/${sessionId}/quote`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { items: [{ assetId: imgId }] },
+    });
+    expect(res.statusCode).toBe(200);
+  });
 });

@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { CustomPaperSize, PrinterRole } from '@snapprint/contracts';
+import { CustomPaperSize } from '@snapprint/contracts';
 import { resolveHardwareAlertLabel, resolveHardwareAlertSeverity } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
+import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
 import { printerCardStyle, printerPill } from './operator-portal-styles';
 import { PrinterBadges } from './printer-badges';
 import { getPrinterNameBtnStyle, getPrinterStatusDotStyle } from './printer-compact-styles';
@@ -17,10 +18,16 @@ interface PrinterRowItemProps {
   isUpdating: boolean;
   isExpanded?: boolean;
   onToggleExpand?: (printerId: string) => void;
-  onStatusChange?: (printerId: string, value: PrinterRole | 'deactivated') => void;
-  onRoleChange?: (printerId: string, role: PrinterRole) => void;
+  onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
   onDeletePrinter?: (printerId: string) => void;
+}
+
+function getHardwareStatusPill(status: string): { label: string; bg: string; fg: string } {
+  if (status === 'online') return { label: 'Online', bg: '#dcfce7', fg: '#166534' };
+  if (status === 'busy') return { label: 'Printing', bg: '#e0f2fe', fg: '#0369a1' };
+  if (status === 'error') return { label: 'Error', bg: '#fee2e2', fg: '#991b1b' };
+  return { label: 'Offline', bg: '#f1f5f9', fg: '#475569' };
 }
 
 export function PrinterRowItem({
@@ -31,24 +38,24 @@ export function PrinterRowItem({
   isUpdating,
   isExpanded = false,
   onToggleExpand,
-  onStatusChange,
-  onRoleChange,
+  onConfigPatch,
   onConfirmDuplex,
   onDeletePrinter,
 }: PrinterRowItemProps) {
-  const isOnline = printer.status === 'online';
-  const isDeactivated = printer.isEnabled === false;
+  const isLive = printer.status === 'online' || printer.status === 'busy';
+  const isEnabled = printer.isEnabled !== false;
   const isLocked = adminManagedConfig || Boolean(printer.configLock?.managedByAdmin);
   const resolvedHost = deviceHostname || printer.deviceHostname;
   const hwAlert = printer.telemetry?.hardwareAlert;
   const alertIsErr =
     hwAlert && hwAlert !== 'none' && resolveHardwareAlertSeverity(hwAlert) === 'error';
+  const statusPill = getHardwareStatusPill(printer.status);
 
   return (
     <div style={printerCardStyle}>
       <div style={{ flex: '1 1 240px', minWidth: '240px' }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-          <span style={getPrinterStatusDotStyle(isOnline && !isDeactivated)} />
+          <span style={getPrinterStatusDotStyle(printer.status, isEnabled)} />
           {onToggleExpand ? (
             <button
               type="button"
@@ -76,7 +83,8 @@ export function PrinterRowItem({
           ) : (
             <strong style={{ fontSize: '0.875rem', color: '#0f172a' }}>{printer.name}</strong>
           )}
-          {isDeactivated && <span style={printerPill('#fee2e2', '#b91c1c')}>Deactivated</span>}
+          <span style={printerPill(statusPill.bg, statusPill.fg)}>{statusPill.label}</span>
+          {!isEnabled && <span style={printerPill('#fee2e2', '#b91c1c')}>Disabled</span>}
           {printer.isDefaultOsPrinter && (
             <span style={printerPill('#e0e7ff', '#3730a3')}>OS Default</span>
           )}
@@ -113,11 +121,10 @@ export function PrinterRowItem({
 
       <PrinterRowStatusControls
         printer={printer}
-        isOnline={isOnline}
+        isOnline={isLive}
         isLocked={isLocked}
         isUpdating={isUpdating}
-        onStatusChange={onStatusChange}
-        onRoleChange={onRoleChange}
+        onConfigPatch={onConfigPatch}
         onDeletePrinter={onDeletePrinter}
       />
     </div>

@@ -85,6 +85,8 @@ export const StudioSchema = z.object({
   slug: StudioSlugSchema,
   name: StudioNameSchema,
   status: StudioStatusSchema,
+  tagline: z.string().trim().max(160).optional(),
+  address: z.string().trim().max(250).optional(),
   settings: StudioSettingsSchema,
   payment: ShopPaymentSettingsSchema.optional(),
   createdAt: z.string().datetime(),
@@ -102,11 +104,20 @@ export const CustomPaperSizeSummarySchema = z.object({
 });
 export type CustomPaperSizeSummary = z.infer<typeof CustomPaperSizeSummarySchema>;
 
+export const PaperSizeCapabilityMatrixSchema = z.object({
+  supportsBw: z.boolean(),
+  supportsColor: z.boolean(),
+  supportsDuplex: z.boolean(),
+});
+export type PaperSizeCapabilityMatrix = z.infer<typeof PaperSizeCapabilityMatrixSchema>;
+
 export const StudioPublicCapabilitiesSchema = z.object({
   supportsDuplex: z.boolean().default(false),
   supportedDuplexSizes: z.array(z.string()).default([]),
   supportsColor: z.boolean().default(false),
+  supportsBlackAndWhite: z.boolean().default(true).optional(),
   supportedPaperSizes: z.array(z.string()).default(['A4']),
+  paperSizeCapabilities: z.record(z.string(), PaperSizeCapabilityMatrixSchema).optional(),
   customPaperSizes: z.array(CustomPaperSizeSummarySchema).optional(),
 });
 export type StudioPublicCapabilities = z.infer<typeof StudioPublicCapabilitiesSchema>;
@@ -119,6 +130,7 @@ export const PublicStudioSchema = z.object({
   currency: z.string().length(3).default('INR'),
   contactPhone: z.string().min(5).max(20).optional(),
   contactEmail: z.string().email().optional(),
+  address: z.string().trim().max(250).optional(),
   isAcceptingOrders: z.boolean().default(true).optional(),
   payment: PublicPaymentSettingsSchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),

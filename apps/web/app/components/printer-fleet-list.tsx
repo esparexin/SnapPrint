@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { CustomPaperSize, PrinterRole, Studio } from '@snapprint/contracts';
+import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { AgentDevice, StudioPrinter } from '../../src/printer-client';
+import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
 import { usePrinterExpandState } from '../hooks/use-printer-expand-state';
 import { EmptyPrinterState } from './empty-printer-state';
 import { PrinterExpandedPanel } from './printer-expanded-panel';
@@ -19,8 +20,7 @@ interface PrinterFleetListProps {
   loading: boolean;
   updatingId: string | null;
   navGuardRef?: React.MutableRefObject<((run: () => void) => void) | null>;
-  onStatusChange?: (printerId: string, value: PrinterRole | 'deactivated') => void;
-  onRoleChange?: (printerId: string, role: PrinterRole) => void;
+  onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onPairAgent: () => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
   onDeletePrinter?: (printerId: string) => void;
@@ -38,8 +38,7 @@ export function PrinterFleetList({
   loading,
   updatingId,
   navGuardRef,
-  onStatusChange,
-  onRoleChange,
+  onConfigPatch,
   onPairAgent,
   onConfirmDuplex,
   onDeletePrinter,
@@ -86,8 +85,7 @@ export function PrinterFleetList({
                   isUpdating={updatingId === printer.id}
                   isExpanded={isExpanded}
                   onToggleExpand={expand.requestSelectPrinter}
-                  onStatusChange={onStatusChange}
-                  onRoleChange={onRoleChange}
+                  onConfigPatch={onConfigPatch}
                   onConfirmDuplex={onConfirmDuplex}
                   onDeletePrinter={onDeletePrinter}
                 />

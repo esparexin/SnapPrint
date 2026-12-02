@@ -1,122 +1,19 @@
 import { Db } from 'mongodb';
+import { DuplexSupport, PaperSize, PrinterRole } from '@snapprint/contracts';
+import { normalizePrinterRole } from '@snapprint/domain';
 import {
-  CapabilityProvenance,
-  DuplexSupport,
-  PaperSize,
-  PrinterAssignmentType,
-  PrinterConfigLock,
-  PrinterHardwareTelemetry,
-  PrinterRole,
-  PrinterStatus,
-  StudioPrintRatesContract,
-} from '@snapprint/contracts';
-import {
-  AGENT_DEVICES_COLLECTION,
-  AgentDeviceDocument,
-  AGENT_HEARTBEAT_TIMEOUT_MS,
-} from './agent-device.repository.js';
+  normalizePrinterDocument,
+  PRINTERS_COLLECTION,
+  StudioPrinterDocument,
+} from './printer-liveness.repository.js';
 
-export const PRINTERS_COLLECTION = 'studio_printers';
-
-export interface StudioPrinterDocument {
-  id: string;
-  studioId: string;
-  name: string;
-  driverName: string;
-  manufacturer?: string;
-  model?: string;
-  portName?: string;
-  role: PrinterRole;
-  isColorSupported: boolean;
-  supportedPaperSizes: PaperSize[];
-  duplexSupport: DuplexSupport;
-  supportedDuplexSizes: PaperSize[];
-  capabilityProvenance: CapabilityProvenance;
-  status: PrinterStatus;
-  isDefaultOsPrinter: boolean;
-  isOsInstalled?: boolean;
-  isEnabled?: boolean;
-  assignmentType?: PrinterAssignmentType;
-  configLock?: PrinterConfigLock;
-  telemetry?: PrinterHardwareTelemetry;
-  printRates?: StudioPrintRatesContract;
-  deviceId?: string;
-  deviceHostname?: string;
-  lastSeenAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
+export * from './printer-liveness.repository.js';
 
 export {
   registerSelectedPrinters,
   syncDiscoveredPrinters,
   unregisterAgentPrinter,
 } from './printer-sync.repository.js';
-
-export async function listStudioPrinters(
-  db: Db,
-  studioId: string
-): Promise<StudioPrinterDocument[]> {
-  return db
-    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .find({ studioId }, { projection: { _id: 0 } })
-    .toArray();
-}
-
-export async function listStudioPrintersWithLiveness(
-  db: Db,
-  studioId: string
-): Promise<StudioPrinterDocument[]> {
-  const cutoff = new Date(Date.now() - AGENT_HEARTBEAT_TIMEOUT_MS);
-  const [printers, allStudioDevices] = await Promise.all([
-    db
-      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .find({ studioId }, { projection: { _id: 0 } })
-      .toArray(),
-    db
-      .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-      .find(
-        { studioId },
-        {
-          projection: {
-            _id: 0,
-            deviceId: 1,
-            status: 1,
-            lastHeartbeatAt: 1,
-            hostname: 1,
-            workstationLabel: 1,
-          },
-        }
-      )
-      .toArray(),
-  ]);
-
-  if (allStudioDevices.length === 0) {
-    return printers;
-  }
-
-  const hostByDeviceId = new Map<string, string>();
-  const onlineDeviceIds = new Set<string>();
-  for (const d of allStudioDevices) {
-    const label = d.workstationLabel || d.hostname;
-    if (d.deviceId && label) hostByDeviceId.set(d.deviceId, label);
-    if (d.status === 'active' && d.lastHeartbeatAt && new Date(d.lastHeartbeatAt) >= cutoff) {
-      onlineDeviceIds.add(d.deviceId);
-    }
-  }
-
-  return printers.map((p) => ({
-    ...p,
-    ...(p.deviceId && hostByDeviceId.has(p.deviceId)
-      ? { deviceHostname: hostByDeviceId.get(p.deviceId) }
-      : {}),
-    status:
-      p.status === 'online' &&
-      (p.deviceId ? onlineDeviceIds.has(p.deviceId) : onlineDeviceIds.size > 0)
-        ? 'online'
-        : 'offline',
-  }));
-}
 
 export async function updateStudioPrinterRole(
   db: Db,
@@ -130,10 +27,15 @@ export async function updateStudioPrinterRole(
   if (!printer) return false;
   if (role === 'active_color' && !printer.isColorSupported) return false;
 
-  const now = new Date();
+  const canonicalRole = normalizePrinterRole(role);
+  const updateData: Partial<StudioPrinterDocument> = {
+    role: canonicalRole,
+    updatedAt: new Date(),
+  };
+
   const res = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .updateOne({ studioId, id: printerId }, { $set: { role, updatedAt: now } });
+    .updateOne({ studioId, id: printerId }, { $set: updateData });
   return res.matchedCount > 0;
 }
 
@@ -161,16 +63,19 @@ export async function deleteStudioPrinter(
 
     const activeCount = await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .countDocuments({ studioId, role: { $in: ['active_bw', 'active_color'] } });
+      .countDocuments({
+        studioId,
+        isEnabled: { $ne: false },
+        role: { $in: ['primary', 'active_bw', 'active_color'] },
+      });
     if (activeCount === 0) {
       const next = await db
         .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-        .findOne({ studioId });
+        .findOne({ studioId, isEnabled: { $ne: false } });
       if (next) {
-        const nextRole: PrinterRole = next.isColorSupported ? 'active_color' : 'active_bw';
         await db
           .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-          .updateOne({ studioId, id: next.id }, { $set: { role: nextRole, updatedAt: now } });
+          .updateOne({ studioId, id: next.id }, { $set: { role: 'primary', updatedAt: now } });
       }
     }
     return true;
@@ -183,9 +88,10 @@ export async function findStudioPrinterById(
   studioId: string,
   printerId: string
 ): Promise<StudioPrinterDocument | null> {
-  return db
+  const doc = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: printerId });
+  return doc ? normalizePrinterDocument(doc) : null;
 }
 
 export async function confirmPrinterCapability(
@@ -209,5 +115,9 @@ export async function confirmPrinterCapability(
 
 export * from './agent-device.repository.js';
 export * from './print-job.repository.js';
+export {
+  autoDispatchOrderPrintJobs,
+  resetFailedPrintJobsForOrder,
+} from './print-job-dispatch.repository.js';
 export * from './printer-allowance.repository.js';
 export { updateStudioPrinterConfiguration } from './printer-config.repository.js';

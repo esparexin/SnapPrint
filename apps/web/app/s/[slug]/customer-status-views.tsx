@@ -88,7 +88,7 @@ export function CustomerStudioInactive({ studio }: { studio: PublicStudio }) {
 export function CustomerStudioHeader({
   studio,
 }: {
-  studio: { name: string; contactPhone?: string };
+  studio: { name: string; contactPhone?: string; address?: string };
 }) {
   return (
     <header className="sf-header">
@@ -101,7 +101,7 @@ export function CustomerStudioHeader({
           <h1 className="sf-studio-name">{studio.name}</h1>
           <span className="sf-brand-pill-mobile">SnapPrint</span>
         </div>
-        <div className="sf-studio-tagline">Xerox &amp; Digital Document Printing</div>
+        {studio.address && <div className="sf-studio-address">{studio.address}</div>}
         {studio.contactPhone && (
           <div className="sf-studio-contact">Shop Contact: {studio.contactPhone}</div>
         )}

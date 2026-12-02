@@ -72,6 +72,6 @@ describe('Printer Status & Hostname Resolution Routes (apps/api)', () => {
     });
     expect(reactivateRes.statusCode).toBe(200);
     expect(reactivateRes.json().printer.isEnabled).toBe(true);
-    expect(reactivateRes.json().printer.role).toBe('active_bw');
+    expect(reactivateRes.json().printer.role).toBe('primary');
   });
 });

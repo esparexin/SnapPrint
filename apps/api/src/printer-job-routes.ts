@@ -4,7 +4,10 @@ import { AgentJobStatusUpdateRequestSchema } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import { findPhotoAssetByStudioAndAssetId } from './repositories/photo-asset.repository.js';
-import { atomicClaimNextPendingJobs } from './repositories/print-job-claim.repository.js';
+import {
+  atomicClaimNextPendingJobs,
+  releaseClaimedPrintJobToPending,
+} from './repositories/print-job-claim.repository.js';
 import {
   findActiveOrUnboundDevice,
   findPrintJobById,
@@ -72,9 +75,8 @@ export async function registerPrinterJobRoutes(
     const eligibleJobs = [];
     for (const job of claimedJobs) {
       const entitled = await isJobEntitledForFulfillment(db, device.studioId, job.orderId, sub);
-      if (entitled) {
-        eligibleJobs.push(job);
-      }
+      if (entitled) eligibleJobs.push(job);
+      else await releaseClaimedPrintJobToPending(db, device.studioId, job.jobId);
     }
 
     return reply.send({ jobs: eligibleJobs.map(toPrintJobRecord) });

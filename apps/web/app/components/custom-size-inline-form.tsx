@@ -8,7 +8,7 @@ import {
   inlineCustomBoxStyle,
   inlineCustomBtnStyle,
   inlineCustomFieldStyle,
-} from './printer-compact-styles';
+} from './printer-custom-size-styles';
 import { cpsLabelStyle } from './printer-config-styles';
 
 export type { CustomSizeDraftValues };

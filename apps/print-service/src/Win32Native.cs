@@ -33,6 +33,8 @@ namespace SnapPrint.Service
         public string model { get; set; }
         public string portName { get; set; }
         public string role { get; set; }
+        public string printMode { get; set; }
+        public bool isEnabled { get; set; }
         public string status { get; set; }
         public bool isOsInstalled { get; set; }
         public bool isColorSupported { get; set; }
@@ -146,6 +148,15 @@ namespace SnapPrint.Service
 
         [DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        public static void TryEnableDpiAwareness()
+        {
+            try { SetProcessDPIAware(); }
+            catch { }
+        }
 
         public const int SW_RESTORE = 9;
 

@@ -51,15 +51,14 @@ export function OrderConfirmationView({
     return () => clearInterval(timer);
   }, [slug, sessionToken, order.status, refreshOrder]);
 
-  const handlePaymentSuccess = useCallback(
-    () =>
-      setOrder((prev) => ({
-        ...prev,
-        paymentStatus: 'PAID',
-        paidAmountMinor: prev.totalAmountMinor,
-      })),
-    []
-  );
+  const handlePaymentSuccess = useCallback(() => {
+    setOrder((prev) => ({
+      ...prev,
+      paymentStatus: 'PAID',
+      paidAmountMinor: prev.totalAmountMinor,
+    }));
+    void refreshOrder();
+  }, [refreshOrder]);
 
   const canRefresh = Boolean(
     slug && sessionToken && order.status !== 'completed' && order.status !== 'cancelled'

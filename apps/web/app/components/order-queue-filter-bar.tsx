@@ -3,13 +3,15 @@
 import React from 'react';
 import { OrderStatus } from '@snapprint/contracts';
 
+export type OrderQueueFilterTab = OrderStatus | 'open' | 'all';
+
 interface OrderQueueFilterBarProps {
-  statusFilter: OrderStatus | 'all';
-  onSelectStatus: (status: OrderStatus | 'all') => void;
+  statusFilter: OrderQueueFilterTab;
+  onSelectStatus: (status: OrderQueueFilterTab) => void;
 }
 
-const filterOptions: { id: OrderStatus | 'all'; label: string }[] = [
-  { id: 'submitted', label: 'Active' },
+const filterOptions: { id: OrderQueueFilterTab; label: string }[] = [
+  { id: 'open', label: 'Active' },
   { id: 'processing', label: 'Printing' },
   { id: 'ready', label: 'Printed Files' },
   { id: 'completed', label: 'Delivered' },

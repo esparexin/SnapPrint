@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CustomPaperSize, Studio } from '@snapprint/contracts';
+import { normalizePrinterRole } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { usePrinterExpandState } from '../hooks/use-printer-expand-state';
 import { PrinterAdminManagedCard } from './printer-admin-managed-card';
@@ -70,7 +71,11 @@ export function PrinterPageSetupSection({
         {printers.map((p) => {
           const isSelected = p.id === expand.expandedPrinterId;
           const roleLabel =
-            p.role === 'active_color' ? 'Color' : p.role === 'active_bw' ? 'B&W' : 'Standby';
+            p.isEnabled === false
+              ? 'Disabled'
+              : normalizePrinterRole(p.role) === 'primary'
+                ? 'Primary'
+                : 'Backup';
           return (
             <button
               key={p.id}

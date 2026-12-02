@@ -63,6 +63,11 @@ export function CustomerPaymentCard({
           inFlightRef.current = false;
           setLoading(false);
         },
+        onError: (message) => {
+          inFlightRef.current = false;
+          setLoading(false);
+          setError(message);
+        },
       });
     } catch (err) {
       inFlightRef.current = false;
@@ -132,7 +137,7 @@ export function CustomerPaymentCard({
           }}
         >
           <ZapIcon size={14} />
-          {loading ? 'Processing...' : 'Pay Online on Phone (Instant Auto-Verify)'}
+          {loading ? 'Processing...' : 'Pay Online (UPI / Card)'}
         </button>
       )}
     </div>

@@ -148,7 +148,7 @@ describe('CustomerPaymentCard Component', () => {
 
     expect(html).toContain('Pay at Counter (Cash or UPI)');
     expect(html).toContain('ORD-9999');
-    expect(html).toContain('Pay Online on Phone');
+    expect(html).toContain('Pay Online (UPI / Card)');
     expect(html).not.toContain('💵');
     expect(html).not.toContain('⚡');
   });
@@ -169,7 +169,7 @@ describe('CustomerPaymentCard Component', () => {
 
     expect(html).toContain('Payment Completed (PAID)');
     expect(html).toContain('PAID');
-    expect(html).not.toContain('Pay Online on Phone');
+    expect(html).not.toContain('Pay Online (UPI / Card)');
     expect(html).not.toContain('💳');
   });
 

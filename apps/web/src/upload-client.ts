@@ -20,6 +20,43 @@ export function getPhotoPreviewUrl(
   return token ? `${path}?token=${encodeURIComponent(token)}` : path;
 }
 
+export async function fetchSessionDocumentBlob(
+  slug: string,
+  sessionId: string,
+  assetId: string,
+  token: string,
+  signal?: AbortSignal,
+  customFetch: typeof fetch = fetch
+): Promise<{ blob: Blob; mimeType: string }> {
+  const url = getPhotoPreviewUrl(slug, sessionId, assetId);
+  let res: Response;
+  try {
+    res = await customFetch(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new CustomerApiError('Failed to connect to preview service', 0, 'NETWORK_ERROR');
+  }
+
+  if (!res.ok) {
+    const payload = await res.json().catch(() => null);
+    throw new CustomerApiError(
+      payload?.message || `Failed to load document preview (HTTP ${res.status})`,
+      res.status,
+      payload?.code || 'PREVIEW_FAILED'
+    );
+  }
+
+  const mimeType = res.headers.get('content-type') || 'application/octet-stream';
+  const blob = await res.blob();
+  return { blob, mimeType };
+}
+
 export async function requestUploadIntent(
   slug: string,
   sessionId: string,

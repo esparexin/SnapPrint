@@ -8,6 +8,7 @@ import {
   CustomPaperSize,
 } from '@snapprint/contracts';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
+import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
 import {
   markStudioAdminManaged,
   recordAdminAudit,
@@ -29,28 +30,25 @@ export {
   adminUpdateStudioPrintSettingsWithAudit,
 } from './platform-admin-paper-size.repository.js';
 
-function normalizeRole(
-  role: unknown,
-  isColorSupported: boolean
-): 'active_bw' | 'active_color' | 'standby' {
-  if (role === 'active_bw' || role === 'active_color' || role === 'standby') return role;
-  if (role === 'primary') return isColorSupported ? 'active_color' : 'active_bw';
-  return 'standby';
-}
-
 function toAdminPrinterItem(
   p: StudioPrinterDocument,
   customSizes: CustomPaperSize[]
 ): AdminPrinterConfigItem {
   const isColor = Boolean(p.isColorSupported);
+  const role = normalizePrinterRole(p.role);
+  const printMode = resolveEffectivePrintMode({
+    isColorSupported: isColor,
+    printMode: p.printMode,
+  });
   return {
     id: p.id,
     studioId: p.studioId,
     deviceId: p.deviceId,
     name: p.name || p.id,
     driverName: p.driverName || p.name || 'Generic Driver',
-    role: normalizeRole(p.role, isColor),
+    role,
     isColorSupported: isColor,
+    printMode,
     supportedPaperSizes: p.supportedPaperSizes?.length ? p.supportedPaperSizes : ['A4'],
     duplexSupport: p.duplexSupport || 'unknown',
     supportedDuplexSizes: p.supportedDuplexSizes || [],

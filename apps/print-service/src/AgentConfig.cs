@@ -16,16 +16,27 @@ namespace SnapPrint.Service
         public string DeviceTokenEncrypted { get; set; }
     }
 
+    public class PaperSizeMetaInfo
+    {
+        public string name { get; set; }
+        public double widthMm { get; set; }
+        public double heightMm { get; set; }
+    }
+
     public class PrintJobItem
     {
         public string jobId { get; set; }
         public string studioId { get; set; }
         public string orderId { get; set; }
+        public string targetPrinterId { get; set; }
         public string printerName { get; set; }
         public string filename { get; set; }
         public int copies { get; set; }
         public string sides { get; set; }
         public string paperSize { get; set; }
+        public PaperSizeMetaInfo paperSizeMeta { get; set; }
+        public string colorMode { get; set; }
+        public string pageRange { get; set; }
         public string status { get; set; }
     }
 

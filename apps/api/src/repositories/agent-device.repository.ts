@@ -155,7 +155,10 @@ export async function unbindAgentDevice(
   if (res.modifiedCount > 0) {
     await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .updateMany({ studioId, deviceId }, { $set: { status: 'offline', updatedAt: now } });
+      .updateMany(
+        { studioId, deviceId },
+        { $set: { status: 'offline', updatedAt: now }, $unset: { deviceId: '' } }
+      );
     return true;
   }
   return false;

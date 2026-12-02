@@ -12,6 +12,10 @@ describe('Public Studio & Customer Session Routes', () => {
       slug: 'active-studio',
       name: 'Active Photo Studio',
       status: 'active',
+      location: {
+        city: 'Hanamkonda',
+        addressLine: 'Shop #4, Main Road, Hanamkonda',
+      },
       settings: {
         currency: 'INR',
         contactPhone: '+919876543210',
@@ -75,6 +79,7 @@ describe('Public Studio & Customer Session Routes', () => {
       expect(body.currency).toBe('INR');
       expect(body.contactPhone).toBe('+919876543210');
       expect(body.contactEmail).toBe('hello@activestudio.in');
+      expect(body.address).toBe('Shop #4, Main Road, Hanamkonda');
 
       // Verify internal settings are not leaked
       expect(body.maxActivePrinters).toBeUndefined();

@@ -1,8 +1,40 @@
 import React from 'react';
-import { PaperSize, PaperSizeSchema } from '@snapprint/contracts';
+import {
+  PaperSize,
+  PaperSizeSchema,
+  StudioPrintRatesContract,
+  StudioPublicCapabilities,
+} from '@snapprint/contracts';
 
 export const parseSizes = (s: string[]) =>
   s.filter((k) => PaperSizeSchema.safeParse(k).success) as PaperSize[];
+
+export function resolveSizeModeSupport(
+  paperSize: PaperSize | undefined,
+  capabilities?: StudioPublicCapabilities,
+  printRates?: StudioPrintRatesContract
+): { isBwSupported: boolean; isColorSupported: boolean } {
+  const sizeCaps = paperSize ? capabilities?.paperSizeCapabilities?.[paperSize] : undefined;
+  const hasBwRate = Boolean(
+    paperSize && printRates?.[paperSize]
+      ? printRates[paperSize].black_and_white
+      : printRates?.A4?.black_and_white
+  );
+  const hasColorRate = Boolean(
+    paperSize && printRates?.[paperSize] ? printRates[paperSize].color : printRates?.A4?.color
+  );
+  const isBwSupported = sizeCaps
+    ? sizeCaps.supportsBw
+    : capabilities
+      ? capabilities.supportsBlackAndWhite !== false
+      : !printRates || hasBwRate;
+  const isColorSupported = sizeCaps
+    ? sizeCaps.supportsColor
+    : Boolean(
+        capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
+      );
+  return { isBwSupported, isColorSupported };
+}
 
 export const GRID_STYLE: React.CSSProperties = {
   display: 'grid',

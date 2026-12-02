@@ -1,7 +1,9 @@
 import { Db } from 'mongodb';
-import { AgentSyncMode, DiscoveredPrinter, PrinterRole } from '@snapprint/contracts';
+import { AgentSyncMode, DiscoveredPrinter } from '@snapprint/contracts';
+import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
 import {
   deleteStudioPrinter,
+  normalizePrinterDocument,
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer.repository.js';
@@ -29,13 +31,24 @@ async function upsertStudioPrinter(
       ? existing.supportedPaperSizes
       : Array.from(new Set([...p.supportedPaperSizes, ...existingCustomSizes]));
 
+  const effectiveColorSupport = isManualVerified ? existing!.isColorSupported : p.isColorSupported;
+  const preservedPrintMode = existing
+    ? resolveEffectivePrintMode({
+        isColorSupported: effectiveColorSupport,
+        printMode: existing.printMode,
+      })
+    : effectiveColorSupport
+      ? 'both'
+      : 'bw_only';
+
   const pFields: Partial<StudioPrinterDocument> = {
     name: p.name,
     driverName: p.driverName,
     ...(p.manufacturer ? { manufacturer: p.manufacturer } : {}),
     ...(p.model ? { model: p.model } : {}),
     ...(p.portName ? { portName: p.portName } : {}),
-    isColorSupported: isManualVerified ? existing!.isColorSupported : p.isColorSupported,
+    isColorSupported: effectiveColorSupport,
+    printMode: preservedPrintMode,
     supportedPaperSizes: mergedSupportedPaperSizes,
     duplexSupport: isManualVerified ? existing!.duplexSupport : (p.duplexSupport ?? 'unknown'),
     supportedDuplexSizes: isManualVerified
@@ -55,22 +68,23 @@ async function upsertStudioPrinter(
   };
 
   if (existing) {
+    pFields.role = normalizePrinterRole(existing.role);
     await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
       .updateOne({ studioId, id: p.printerId }, { $set: pFields });
-    return { ...existing, ...pFields } as StudioPrinterDocument;
+    return normalizePrinterDocument({ ...existing, ...pFields } as StudioPrinterDocument);
   }
 
   const inserted: StudioPrinterDocument = {
     id: p.printerId,
     studioId,
-    role: 'standby',
+    role: 'backup',
     assignmentType: 'agent_discovered',
     ...(pFields as Omit<StudioPrinterDocument, 'id' | 'studioId' | 'role' | 'createdAt'>),
     createdAt: now,
   } as StudioPrinterDocument;
   await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).insertOne(inserted);
-  return inserted;
+  return normalizePrinterDocument(inserted);
 }
 
 async function ensureStudioHasActivePrinter(
@@ -83,17 +97,25 @@ async function ensureStudioHasActivePrinter(
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .countDocuments({
       studioId,
-      role: { $in: ['active_bw', 'active_color'] },
+      isEnabled: { $ne: false },
+      role: { $in: ['primary', 'active_bw', 'active_color'] },
     });
   if (activeCount === 0 && candidates.length > 0) {
-    const target = candidates.find((p) => p.isDefaultOsPrinter) || candidates[0];
-    const targetRole: PrinterRole = target.isColorSupported ? 'active_color' : 'active_bw';
-    await db
+    const enabledDocs = await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .updateOne(
-        { studioId, id: target.printerId },
-        { $set: { role: targetRole, updatedAt: now } }
-      );
+      .find({ studioId, isEnabled: { $ne: false } }, { projection: { _id: 0, id: 1 } })
+      .toArray();
+    const enabledIds = new Set(enabledDocs.map((d) => d.id));
+    const eligible = candidates.filter((p) => enabledIds.has(p.printerId));
+    const target = eligible.find((p) => p.isDefaultOsPrinter) || eligible[0];
+    if (target) {
+      await db
+        .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+        .updateOne(
+          { studioId, id: target.printerId },
+          { $set: { role: 'primary', updatedAt: now } }
+        );
+    }
   }
 }
 
@@ -111,7 +133,7 @@ export async function registerSelectedPrinters(
     );
   }
   await ensureStudioHasActivePrinter(db, studioId, printers, now);
-  return saved;
+  return saved.map(normalizePrinterDocument);
 }
 
 export async function unregisterAgentPrinter(

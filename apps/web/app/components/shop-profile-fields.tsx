@@ -76,11 +76,15 @@ export function ShopProfileFields({
         <input
           id="shop-address-input"
           type="text"
+          maxLength={140}
           placeholder="e.g. Shop #4, Main Road, Hanamkonda"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           style={fieldInputStyle}
         />
+        <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+          Shown on your customer storefront (max 2 lines, {address.length}/140 characters).
+        </p>
       </div>
     </>
   );

@@ -5,7 +5,6 @@ import {
   OrderAuditEvent,
   OrderListResponseSchema,
   OrderRecordSchema,
-  OrderStatus,
   OrderStatusUpdateRequestSchema,
 } from '@snapprint/contracts';
 import {
@@ -21,10 +20,11 @@ import {
   countOrdersByStudio,
   findOrderById,
   listOrdersByStudio,
+  OrderQueryFilterStatus,
   updateOrderStatus,
 } from './repositories/order.repository.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import { findStudioById } from './repositories/studio.repository.js';
+import { dispatchPaidOrderPrintJobsWithDiagnostic } from './order-dispatch-helper.js';
 import { processOrderCancellationRefund } from './order-refund-helper.js';
 import { PaymentGatewayService } from './payment/gateway-service.js';
 import { StorageService } from './storage/storage-service.js';
@@ -48,7 +48,7 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
   // Operator Operational Queue: List Orders
   app.get<{
     Params: { studioId: string };
-    Querystring: { status?: OrderStatus; limit?: string; skip?: string };
+    Querystring: { status?: OrderQueryFilterStatus; limit?: string; skip?: string };
   }>(
     '/studios/:studioId/orders',
     { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
@@ -173,28 +173,18 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
         });
       }
 
-      if (bodyResult.data.status === 'processing') {
-        try {
-          const dispatched = await autoDispatchOrderPrintJobs(
-            db,
-            request.studioId!,
-            request.params.orderId
-          );
-          if (dispatched.length === 0) {
-            request.log.warn(
-              { studioId: request.studioId, orderId: request.params.orderId },
-              'Auto-dispatch returned 0 print jobs during operator start-print transition'
-            );
-          }
-        } catch (dispatchErr) {
-          request.log.error(
-            { err: dispatchErr, studioId: request.studioId, orderId: request.params.orderId },
-            'Failed to auto-dispatch print jobs during operator start-print transition'
-          );
-        }
-      }
+      const finalOrder =
+        bodyResult.data.status === 'processing'
+          ? await dispatchPaidOrderPrintJobsWithDiagnostic(
+              db,
+              request.studioId!,
+              request.params.orderId,
+              updated,
+              request.log
+            )
+          : updated;
 
-      return reply.status(200).send(OrderRecordSchema.parse(updated));
+      return reply.status(200).send(OrderRecordSchema.parse(finalOrder));
     }
   );
 };

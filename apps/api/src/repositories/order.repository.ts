@@ -100,8 +100,17 @@ export async function findOrderBySessionAndId(
   return doc ? toOrderContract(doc) : null;
 }
 
+export type OrderQueryFilterStatus = OrderStatus | 'open';
+
+const OPEN_ORDER_STATUSES: OrderStatus[] = ['submitted', 'processing', 'ready'];
+
+function resolveStatusMongoFilter(status?: OrderQueryFilterStatus): unknown {
+  if (!status) return undefined;
+  return status === 'open' ? { $in: OPEN_ORDER_STATUSES } : status;
+}
+
 export interface ListOrdersOptions {
-  status?: OrderStatus;
+  status?: OrderQueryFilterStatus;
   limit?: number;
   skip?: number;
 }
@@ -109,10 +118,11 @@ export interface ListOrdersOptions {
 export async function countOrdersByStudio(
   db: Db,
   studioId: string,
-  status?: OrderStatus
+  status?: OrderQueryFilterStatus
 ): Promise<number> {
   const filter: Record<string, unknown> = { studioId };
-  if (status) filter.status = status;
+  const statusFilter = resolveStatusMongoFilter(status);
+  if (statusFilter) filter.status = statusFilter;
   return db.collection(ORDERS_COLLECTION).countDocuments(filter);
 }
 
@@ -125,7 +135,7 @@ export async function listOrdersByStudio(
   const skip = typeof opts === 'object' ? (opts?.skip ?? 0) : 0;
   const filter: Record<string, unknown> = { studioId };
   if (typeof opts === 'object' && opts?.status) {
-    filter.status = opts.status;
+    filter.status = resolveStatusMongoFilter(opts.status);
   }
 
   const cursor = db

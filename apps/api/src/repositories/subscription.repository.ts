@@ -218,7 +218,12 @@ export async function isJobEntitledForFulfillment(
 
 export async function checkStudioCheckoutAvailability(
   db: Db,
-  studio: { id: string; status: string; isAcceptingOrders?: boolean },
+  studio: {
+    id: string;
+    status: string;
+    isAcceptingOrders?: boolean;
+    settings?: { isAcceptingOrders?: boolean };
+  },
   now: Date | string = new Date(),
   cachedActivePrinter?: boolean
 ): Promise<StorefrontCheckoutAvailabilityDecision> {
@@ -233,7 +238,7 @@ export async function checkStudioCheckoutAvailability(
 
   return evaluateStorefrontCheckoutAvailability({
     studioStatus: studio.status,
-    isAcceptingOrders: studio.isAcceptingOrders ?? true,
+    isAcceptingOrders: studio.settings?.isAcceptingOrders ?? studio.isAcceptingOrders ?? true,
     hasActiveSubscription,
     hasOnlineAgent,
     hasActivePrinter,

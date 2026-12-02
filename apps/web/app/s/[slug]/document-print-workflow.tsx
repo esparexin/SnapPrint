@@ -47,7 +47,8 @@ export function DocumentPrintWorkflow({
     token,
     isNewSession,
     Boolean(submittedOrder),
-    onSessionCreated
+    onSessionCreated,
+    capabilities
   );
   const { items, docs, activeConfigs, removingKeys, feedback, setFeedback } = docState;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
@@ -96,7 +97,7 @@ export function DocumentPrintWorkflow({
           {docs.map((doc, idx) => (
             <DocumentConfigForm
               key={doc.assetId}
-              config={activeConfigs[idx] || createDefaultConfig(doc.assetId)}
+              config={activeConfigs[idx] || createDefaultConfig(doc.assetId, capabilities)}
               filename={doc.filename}
               pageCount={doc.pageCount}
               printRates={printRates}
@@ -118,6 +119,7 @@ export function DocumentPrintWorkflow({
             sessionId={sessionId}
             token={token}
             configs={activeConfigs}
+            pageCounts={Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount]))}
             onOrderSubmitted={(order, method) => {
               customerStore.storeCustomerActiveOrder(slug, order);
               setSubmittedMethod(method ?? 'cash');

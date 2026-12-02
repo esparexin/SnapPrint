@@ -10,7 +10,7 @@ import {
 } from '@snapprint/contracts';
 import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
-import { hasInvalidPageSelection } from './document-print-workflow-helpers';
+import { getPageSelectionValidationError } from './document-print-workflow-helpers';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
@@ -29,6 +29,7 @@ interface OrderSummaryCardProps {
   isAcceptingOrders?: boolean;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   payment?: PublicPaymentSettings;
+  pageCounts?: Record<string, number>;
 }
 
 const activeOrderSubmissions = new Set<string>();
@@ -42,6 +43,7 @@ export function OrderSummaryCard({
   isAcceptingOrders = true,
   customPaperSizes,
   payment,
+  pageCounts,
 }: OrderSummaryCardProps) {
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
@@ -56,20 +58,22 @@ export function OrderSummaryCard({
     'razorpay'
   );
   const configHash = JSON.stringify(configs);
+  const pageCountsHash = JSON.stringify(pageCounts ?? {});
 
   useEffect(() => {
     let mounted = true;
     const controller = new AbortController();
-    if (configs.length === 0) {
+    if (configs.length === 0 || !sessionId || !token) {
       setQuote(null);
       setError(null);
       setLoadingQuote(false);
       return;
     }
-    if (hasInvalidPageSelection(configs)) {
+    const pageError = getPageSelectionValidationError(configs, pageCounts);
+    if (pageError) {
       setQuote(null);
       setLoadingQuote(false);
-      setError('Please enter a valid page selection (e.g. all or 1-5).');
+      setError(pageError);
       return;
     }
 
@@ -96,7 +100,7 @@ export function OrderSummaryCard({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [slug, sessionId, token, configHash]);
+  }, [slug, sessionId, token, configHash, pageCountsHash]);
 
   async function handleSubmitOrder(method: 'cash' | 'online' = 'cash') {
     const lockKey = `${slug}:${sessionId}`;

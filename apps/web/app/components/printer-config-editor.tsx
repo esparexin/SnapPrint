@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CustomPaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
+import { resolveEffectivePrintMode } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { usePrinterConfigForm } from '../hooks/use-printer-config-form';
 import { getNoticeBoxStyle } from './operator-portal-styles';
@@ -60,6 +61,9 @@ export function PrinterConfigEditor({
 
   const isColor = printer.isColorSupported;
   const isDuplex = printer.duplexSupport === 'supported';
+  const effectiveMode = resolveEffectivePrintMode(printer);
+  const acceptsBw = effectiveMode === 'bw_only' || effectiveMode === 'both';
+  const acceptsColor = isColor && (effectiveMode === 'color_only' || effectiveMode === 'both');
 
   return (
     <form onSubmit={handleSave} style={{ ...editorCardStyle, marginTop: '8px' }}>
@@ -99,8 +103,8 @@ export function PrinterConfigEditor({
         printRates={rates}
         supportedPaperSizes={sizes}
         customSizes={draftCustomSizes}
-        supportsColor={isColor}
-        supportsBlackAndWhite={true}
+        supportsColor={acceptsColor}
+        supportsBlackAndWhite={acceptsBw}
         supportsDuplex={isDuplex}
         onChange={setRates}
       />

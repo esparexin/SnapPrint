@@ -70,7 +70,7 @@ export type RevokeStaffResponse = z.infer<typeof RevokeStaffResponseSchema>;
 export const UpdateStudioProfileRequestSchema = z.object({
   tagline: z.string().trim().max(160).optional(),
   contactPhone: z.string().trim().max(25).optional(),
-  address: z.string().trim().max(250).optional(),
+  address: z.string().trim().max(140).optional(),
   isAcceptingOrders: z.boolean().optional(),
 });
 

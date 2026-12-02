@@ -16,6 +16,7 @@ export * from './order-state-machine.js';
 export * from './signature-verification.js';
 export * from './otp.js';
 export * from './shop-lifecycle.js';
+export * from './printer-eligibility.js';
 export * from './printer-routing.js';
 export * from './mobile-validator.js';
 export * from './subscription-policy.js';

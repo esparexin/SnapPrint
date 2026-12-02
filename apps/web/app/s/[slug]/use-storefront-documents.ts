@@ -5,8 +5,9 @@ import {
   AllowedMimeType,
   CustomerSessionResponse,
   DocumentPrintConfig,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { ensureCustomerSession, getStoredCustomerActiveOrder } from '../../../src/customer-client';
+import { getStoredCustomerActiveOrder } from '../../../src/customer-client';
 import { useAutoDismiss } from '../../hooks/use-auto-dismiss';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
@@ -17,7 +18,8 @@ export function useStorefrontDocuments(
   token: string,
   isNewSession = false,
   hasActiveOrder = false,
-  onSessionCreated?: (session: CustomerSessionResponse) => void
+  onSessionCreated?: (session: CustomerSessionResponse) => void,
+  capabilities?: StudioPublicCapabilities
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [configs, setConfigs] = useState<DocumentPrintConfig[]>([]);
@@ -40,8 +42,8 @@ export function useStorefrontDocuments(
 
   const docs = useMemo(() => docHelpers.toCompletedDocs(items), [items]);
   const activeConfigs = useMemo(
-    () => docHelpers.reconcileDocumentConfigs(docs, configs),
-    [docs, configs]
+    () => docHelpers.reconcileDocumentConfigs(docs, configs, capabilities),
+    [docs, configs, capabilities]
   );
 
   const uploadFile = useCallback(
@@ -54,19 +56,14 @@ export function useStorefrontDocuments(
 
       patch({ status: 'uploading', abortController: abort, error: undefined });
       try {
-        let [sid, tok] = [sessionId, token];
-        if (!sid || !tok) {
-          const fresh = await ensureCustomerSession(slug);
-          [sid, tok] = [fresh.session.sessionId, fresh.token];
-          onSessionCreated?.(fresh);
-        }
-        const asset = await docHelpers.uploadSingleAsset(
+        const asset = await docHelpers.uploadDocumentWithSession(
           slug,
-          sid,
-          tok,
+          sessionId,
+          token,
           item.file,
           resolvedMime,
-          abort.signal
+          abort.signal,
+          onSessionCreated
         );
         patch(docHelpers.makeCompletedUploadPatch(asset));
         setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
@@ -136,7 +133,7 @@ export function useStorefrontDocuments(
     handleUpdateConfig: (assetId: string, updated: DocumentPrintConfig) =>
       setConfigs((prev) =>
         docHelpers
-          .reconcileDocumentConfigs(docs, prev)
+          .reconcileDocumentConfigs(docs, prev, capabilities)
           .map((c) => (c.assetId === assetId ? updated : c))
       ),
     resetDocuments: () => {

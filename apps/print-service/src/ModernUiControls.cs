@@ -21,7 +21,6 @@ namespace SnapPrint.Service
         public static readonly Color AccentViolet = Color.FromArgb(109, 40, 217);
         public static readonly Color AccentVioletHover = Color.FromArgb(91, 33, 182);
         public static readonly Color AccentSky = Color.FromArgb(2, 132, 199);
-        public static readonly Color AccentSkyHover = Color.FromArgb(3, 105, 161);
         public static readonly Color BrandCyan = Color.FromArgb(56, 189, 248);
         public static readonly Color SuccessBg = Color.FromArgb(220, 252, 231);
         public static readonly Color SuccessFg = Color.FromArgb(21, 128, 61);
@@ -30,7 +29,6 @@ namespace SnapPrint.Service
         public static readonly Color DangerBg = Color.FromArgb(254, 226, 226);
         public static readonly Color DangerFg = Color.FromArgb(185, 28, 28);
         public static readonly Color DangerSolid = Color.FromArgb(220, 38, 38);
-        public static readonly Color DangerSolidHover = Color.FromArgb(185, 28, 28);
         public static readonly Color NeutralBg = Color.FromArgb(241, 245, 249);
         public static readonly Color NeutralFg = Color.FromArgb(71, 85, 105);
         public static readonly Color InfoBg = Color.FromArgb(224, 242, 254);
@@ -53,7 +51,7 @@ namespace SnapPrint.Service
         public static GraphicsPath CreateRoundRect(Rectangle rect, int radius)
         {
             var path = new GraphicsPath();
-            int d = Math.Max(2, radius * 2);
+            int d = Math.Max(2, Math.Min(radius * 2, Math.Min(rect.Width, rect.Height)));
             Rectangle arc = new Rectangle(rect.Location, new Size(d, d));
             path.AddArc(arc, 180, 90);
             arc.X = rect.Right - d;
@@ -78,18 +76,23 @@ namespace SnapPrint.Service
             }
         }
 
-        public static int DrawPill(Graphics g, string text, int x, int y, Font font, Color bg, Color fg)
+        public static int MeasurePillWidth(Graphics g, string text, Font font, int padX)
         {
-            Size textSize = TextRenderer.MeasureText(g, text, font, new Size(400, 30), TextFormatFlags.NoPadding);
-            int width = textSize.Width + 14;
-            int height = 18;
+            Size sz = TextRenderer.MeasureText(g, text, font, new Size(400, 50), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            return sz.Width + padX;
+        }
+
+        public static int DrawPill(Graphics g, string text, int x, int y, int height, int padX, Font font, Color bg, Color fg)
+        {
+            int width = MeasurePillWidth(g, text, font, padX);
             var rect = new Rectangle(x, y, width, height);
-            using (var path = CreateRoundRect(rect, 9))
+            using (var path = CreateRoundRect(rect, Math.Max(4, height / 2)))
             using (var brush = new SolidBrush(bg))
             {
                 g.FillPath(brush, path);
             }
-            TextRenderer.DrawText(g, text, font, rect, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, text, font, rect, fg,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             return width;
         }
     }
@@ -104,7 +107,7 @@ namespace SnapPrint.Service
         {
             SurfaceColor = BrandTheme.CardBg;
             BorderColor = BrandTheme.CardBorder;
-            CornerRadius = 10;
+            CornerRadius = 8;
             DoubleBuffered = true;
             BackColor = BrandTheme.CanvasBg;
         }
@@ -135,10 +138,8 @@ namespace SnapPrint.Service
             HoverBg = BrandTheme.AccentVioletHover;
             NormalFg = Color.White;
             BorderCol = Color.Transparent;
-            CornerRadius = 7;
-            Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            CornerRadius = 6;
             Cursor = Cursors.Hand;
-            Size = new Size(110, 30);
         }
 
         protected override void OnEnabledChanged(EventArgs e)
@@ -152,18 +153,8 @@ namespace SnapPrint.Service
         protected override void OnMouseLeave(EventArgs e) { isHovered = false; isPressed = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { isPressed = true; Invalidate(); } base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { isPressed = false; Invalidate(); base.OnMouseUp(e); }
-
-        protected override void OnGotFocus(EventArgs e)
-        {
-            base.OnGotFocus(e);
-            Invalidate();
-        }
-
-        protected override void OnLostFocus(EventArgs e)
-        {
-            base.OnLostFocus(e);
-            Invalidate();
-        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -177,7 +168,8 @@ namespace SnapPrint.Service
 
             Rectangle r = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
             BrandTheme.DrawRoundedBox(g, r, CornerRadius, bg, border);
-            TextRenderer.DrawText(g, Text, Font, r, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Text, Font, r, fg,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             if (Focused && ShowFocusCues)
                 ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(r, -4, -4));
         }
@@ -193,8 +185,6 @@ namespace SnapPrint.Service
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             PillBg = BrandTheme.SuccessBg;
             PillFg = BrandTheme.SuccessFg;
-            Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
-            Size = new Size(120, 24);
         }
 
         protected override void OnTextChanged(EventArgs e)
@@ -210,7 +200,8 @@ namespace SnapPrint.Service
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             Rectangle r = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
             BrandTheme.DrawRoundedBox(g, r, Math.Max(4, Height / 2), PillBg, PillBg);
-            TextRenderer.DrawText(g, Text, Font, r, PillFg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Text, Font, r, PillFg,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 }

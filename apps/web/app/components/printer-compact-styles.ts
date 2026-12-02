@@ -79,12 +79,46 @@ export const getPrinterStatusSelectStyle = (bg: string, color: string): React.CS
   cursor: 'pointer',
 });
 
-export const getPrinterStatusDotStyle = (online: boolean): React.CSSProperties => ({
+export const getPrinterStatusDotStyle = (
+  status: string,
+  enabled: boolean
+): React.CSSProperties => ({
   width: 8,
   height: 8,
   borderRadius: '50%',
-  backgroundColor: online ? '#22c55e' : '#94a3b8',
   flexShrink: 0,
+  backgroundColor: !enabled
+    ? '#94a3b8'
+    : status === 'online'
+      ? '#22c55e'
+      : status === 'busy'
+        ? '#0284c7'
+        : status === 'error'
+          ? '#ef4444'
+          : '#94a3b8',
+});
+
+export const compactControlRowStyle: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: '6px',
+};
+
+export const getCompactEnableBtnStyle = (
+  enabled: boolean,
+  disabled: boolean
+): React.CSSProperties => ({
+  minHeight: '34px',
+  padding: '0 10px',
+  borderRadius: '6px',
+  border: `1px solid ${enabled ? '#bbf7d0' : '#fecaca'}`,
+  backgroundColor: enabled ? '#f0fdf4' : '#fef2f2',
+  color: enabled ? '#166534' : '#b91c1c',
+  fontSize: '0.75rem',
+  fontWeight: 600,
+  cursor: disabled ? 'not-allowed' : 'pointer',
 });
 
 export const customSizeAddToggleStyle = (open: boolean): React.CSSProperties => ({
@@ -100,35 +134,4 @@ export const customSizeAddToggleStyle = (open: boolean): React.CSSProperties => 
   display: 'inline-flex',
   alignItems: 'center',
   whiteSpace: 'nowrap',
-});
-
-export const inlineCustomBoxStyle: React.CSSProperties = {
-  marginTop: '8px',
-  padding: '10px 12px',
-  borderRadius: '6px',
-  border: '1px solid #bae6fd',
-  backgroundColor: '#f8fafc',
-};
-
-export const inlineCustomFieldStyle: React.CSSProperties = {
-  width: '100%',
-  minHeight: '44px',
-  padding: '0 8px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  fontSize: '0.8125rem',
-  backgroundColor: '#fff',
-  boxSizing: 'border-box',
-};
-
-export const inlineCustomBtnStyle = (primary: boolean): React.CSSProperties => ({
-  minHeight: '44px',
-  padding: primary ? '0 12px' : '0 10px',
-  borderRadius: '6px',
-  border: primary ? 'none' : '1px solid #cbd5e1',
-  backgroundColor: primary ? '#0284c7' : '#ffffff',
-  color: primary ? '#ffffff' : '#475569',
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: 'pointer',
 });

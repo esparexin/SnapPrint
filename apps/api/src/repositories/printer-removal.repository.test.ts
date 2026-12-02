@@ -129,7 +129,7 @@ describe('Printer Removal & Reconciliation (Repository & Route)', () => {
     const remaining = await listStudioPrinters(ctx.db, studioId);
     expect(remaining).toHaveLength(1);
     expect(remaining[0].id).toBe('prn_backup');
-    expect(remaining[0].role).toBe('active_bw');
+    expect(remaining[0].role).toBe('primary');
 
     const job = await ctx.db.collection(PRINT_JOBS_COLLECTION).findOne({ jobId: 'job_pending_1' });
     expect(job?.status).toBe('failed');
