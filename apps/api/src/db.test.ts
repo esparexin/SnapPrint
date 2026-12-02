@@ -174,6 +174,11 @@ describe('Database Indexes & Connection State', () => {
       unique: true,
       name: 'uid_print_job_studio_id',
     });
+    expect(createdIndexes['print_jobs']).toContainEqual({
+      key: { studioId: 1, orderId: 1, itemId: 1 },
+      unique: true,
+      name: 'uid_print_job_studio_order_item',
+    });
     expect(createdIndexes['studio_paper_sizes']).toContainEqual({
       key: { studioId: 1, id: 1 },
       unique: true,

@@ -1,10 +1,9 @@
 import type { Db } from 'mongodb';
 import type { PaymentRecord, PaymentVerifyRequest } from '@snapprint/contracts';
 import type { PaymentGatewayService } from './payment/gateway-service.js';
-import { syncPayment } from './payment-sync.js';
+import { reconcileOrderPaymentAndDispatch } from './payment-sync.js';
 import { findOrderById } from './repositories/order.repository.js';
 import { findPaymentById, updatePaymentStatus } from './repositories/payment.repository.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import { resolveSessionIdFromHeader } from './session-token.js';
 
 interface VerificationError {
@@ -88,7 +87,17 @@ export async function verifyAndReconcilePayment(
       gatewayPaymentId,
       gatewaySignature,
     });
-    if (failedUpdate) await syncPayment(db, studioId, payment.orderId, order.totalAmountMinor);
+    if (failedUpdate) {
+      await reconcileOrderPaymentAndDispatch(
+        db,
+        studioId,
+        payment.orderId,
+        order.totalAmountMinor,
+        {
+          dispatchIfPaid: false,
+        }
+      );
+    }
     return {
       ok: false,
       error: { status: 400, code: 'INVALID_PAYMENT_SIGNATURE', message: 'Signature failed.' },
@@ -109,8 +118,8 @@ export async function verifyAndReconcilePayment(
     };
   }
 
-  const summary = await syncPayment(db, studioId, payment.orderId, order.totalAmountMinor);
-  if (summary.paymentStatus === 'PAID')
-    await autoDispatchOrderPrintJobs(db, studioId, payment.orderId);
+  await reconcileOrderPaymentAndDispatch(db, studioId, payment.orderId, order.totalAmountMinor, {
+    dispatchIfPaid: true,
+  });
   return { ok: true, payment: updatedPayment };
 }

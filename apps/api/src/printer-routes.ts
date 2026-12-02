@@ -176,7 +176,7 @@ export async function printerRoutes(
   );
 
   await registerPrinterDeviceRoutes(app, opts);
-  await registerPrinterAgentRoutes(app, opts);
+  await app.register(registerPrinterAgentRoutes, opts ?? {});
   await registerPrinterAgentRegistrationRoutes(app, opts);
   await registerPrinterCapabilityRoutes(app, opts);
   await registerPrinterConfigRoutes(app, opts);

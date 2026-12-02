@@ -1,16 +1,14 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { deriveOrderPaymentStatus } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createPaymentGatewayService, PaymentGatewayService } from './payment/gateway-service.js';
-import { findOrderById, updateOrderPaymentSummary } from './repositories/order.repository.js';
+import { reconcileOrderPaymentAndDispatch } from './payment-sync.js';
+import { findOrderById } from './repositories/order.repository.js';
 import {
   findPaymentByGatewayOrderId,
-  listPaymentsByOrder,
   updatePaymentStatus,
 } from './repositories/payment.repository.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import {
   applySubscriptionRenewal,
   findSubscriptionOrderByGatewayOrderId,
@@ -35,6 +33,7 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRouteOptions> = async (app
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const gateway = opts?.gateway ?? createPaymentGatewayService(config);
 
+  app.removeContentTypeParser('application/json');
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (req, body, done) => {
     try {
       req.rawBody = body as Buffer;
@@ -118,32 +117,24 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRouteOptions> = async (app
 
             const order = await findOrderById(db, payment.studioId, payment.orderId);
             if (order) {
-              const allPayments = await listPaymentsByOrder(db, payment.studioId, payment.orderId);
-              const summary = deriveOrderPaymentStatus(order.totalAmountMinor, allPayments);
-              await updateOrderPaymentSummary(
+              await reconcileOrderPaymentAndDispatch(
                 db,
                 payment.studioId,
                 payment.orderId,
-                summary.paidAmountMinor,
-                summary.paymentStatus
+                order.totalAmountMinor,
+                { dispatchIfPaid: true }
               );
-
-              if (summary.paymentStatus === 'PAID') {
-                await autoDispatchOrderPrintJobs(db, payment.studioId, payment.orderId);
-              }
             }
           } else if (eventType === 'payment.failed') {
             await updatePaymentStatus(db, payment.studioId, payment.paymentId, 'FAILED');
             const order = await findOrderById(db, payment.studioId, payment.orderId);
             if (order) {
-              const allPayments = await listPaymentsByOrder(db, payment.studioId, payment.orderId);
-              const summary = deriveOrderPaymentStatus(order.totalAmountMinor, allPayments);
-              await updateOrderPaymentSummary(
+              await reconcileOrderPaymentAndDispatch(
                 db,
                 payment.studioId,
                 payment.orderId,
-                summary.paidAmountMinor,
-                summary.paymentStatus
+                order.totalAmountMinor,
+                { dispatchIfPaid: false }
               );
             }
           }

@@ -41,10 +41,17 @@ export async function recordWebhookEvent(
   const parsed = WebhookEventRecordSchema.parse(event);
   const existing = await findWebhookEvent(db, parsed.eventId);
   if (existing) {
-    return {
-      isNew: false,
-      alreadyProcessed: existing.status === 'PROCESSED',
-    };
+    if (existing.status === 'FAILED') {
+      const reclaimed = await db
+        .collection<WebhookEventDocument>(WEBHOOK_EVENTS_COLLECTION)
+        .findOneAndUpdate(
+          { eventId: parsed.eventId, status: 'FAILED' },
+          { $set: { status: 'PENDING', receivedAt: new Date() }, $unset: { error: '' } },
+          { returnDocument: 'after' }
+        );
+      return { isNew: false, alreadyProcessed: !reclaimed };
+    }
+    return { isNew: false, alreadyProcessed: true };
   }
 
   const doc: WebhookEventDocument = {
@@ -60,10 +67,17 @@ export async function recordWebhookEvent(
     return { isNew: true, alreadyProcessed: false };
   } catch {
     const retry = await findWebhookEvent(db, parsed.eventId);
-    return {
-      isNew: false,
-      alreadyProcessed: retry?.status === 'PROCESSED',
-    };
+    if (retry?.status === 'FAILED') {
+      const reclaimed = await db
+        .collection<WebhookEventDocument>(WEBHOOK_EVENTS_COLLECTION)
+        .findOneAndUpdate(
+          { eventId: parsed.eventId, status: 'FAILED' },
+          { $set: { status: 'PENDING', receivedAt: new Date() }, $unset: { error: '' } },
+          { returnDocument: 'after' }
+        );
+      return { isNew: false, alreadyProcessed: !reclaimed };
+    }
+    return { isNew: false, alreadyProcessed: true };
   }
 }
 
