@@ -126,6 +126,11 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { studioId: 1, paperSize: 1, status: 1 }, name: 'idx_print_jobs_paper_status' },
     { key: { jobId: 1 }, unique: true, name: 'uid_print_job_id' },
     { key: { studioId: 1, jobId: 1 }, unique: true, name: 'uid_print_job_studio_id' },
+    {
+      key: { studioId: 1, orderId: 1, itemId: 1 },
+      unique: true,
+      name: 'uid_print_job_studio_order_item',
+    },
     { key: { orderId: 1 }, name: 'idx_print_jobs_order' },
     { key: { studioId: 1, claimedByDeviceId: 1 }, name: 'idx_print_jobs_device_claim' },
   ]);

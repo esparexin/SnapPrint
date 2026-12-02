@@ -95,8 +95,20 @@ export async function createPrintJobs(
     };
   });
 
-  await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).insertMany(docs);
-  return docs;
+  try {
+    await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).insertMany(docs);
+    return docs;
+  } catch (err: unknown) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code: number }).code === 11000
+    ) {
+      return findPrintJobsByOrderId(db, jobs[0]!.orderId, jobs[0]!.studioId);
+    }
+    throw err;
+  }
 }
 
 export async function findPendingPrintJobsByStudio(

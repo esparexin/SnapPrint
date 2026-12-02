@@ -14,10 +14,10 @@ import {
   validatePaymentAttempt,
 } from '@snapprint/domain';
 import { getDb } from './db.js';
+import { reconcileOrderPaymentAndDispatch } from './payment-sync.js';
 import { requireStudioPermission } from './plugins/authorization.js';
-import { findOrderById, updateOrderPaymentSummary } from './repositories/order.repository.js';
+import { findOrderById } from './repositories/order.repository.js';
 import { createPaymentRecord, listPaymentsByOrder } from './repositories/payment.repository.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 import { getStudioSubscription } from './repositories/subscription.repository.js';
 
 export interface OperatorPaymentRouteOptions {
@@ -100,25 +100,17 @@ export const operatorPaymentRoutes: FastifyPluginAsync<OperatorPaymentRouteOptio
       };
 
       const createdPayment = await createPaymentRecord(db, paymentRecord);
-      const allPayments = await listPaymentsByOrder(db, studioId, order.orderId);
-      const summary = deriveOrderPaymentStatus(order.totalAmountMinor, allPayments);
-      const updatedOrder = await updateOrderPaymentSummary(
+      const reconciled = await reconcileOrderPaymentAndDispatch(
         db,
         studioId,
         order.orderId,
-        summary.paidAmountMinor,
-        summary.paymentStatus
+        order.totalAmountMinor,
+        { dispatchIfPaid: true }
       );
-
-      if (summary.paymentStatus === 'PAID') {
-        await autoDispatchOrderPrintJobs(db, studioId, order.orderId);
-      }
-
-      const finalOrder = (await findOrderById(db, studioId, order.orderId)) ?? updatedOrder;
 
       return reply.status(200).send({
         payment: PaymentRecordSchema.parse(createdPayment),
-        order: finalOrder ? OrderRecordSchema.parse(finalOrder) : null,
+        order: reconciled.order ? OrderRecordSchema.parse(reconciled.order) : null,
       });
     }
   );

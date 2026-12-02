@@ -27,6 +27,7 @@ export interface OrderDocument {
   status: OrderStatus;
   paidAmountMinor?: number;
   paymentStatus?: OrderPaymentStatus;
+  jobsDispatchedAt?: Date;
   events?: unknown[];
   createdAt: Date;
   updatedAt: Date;
