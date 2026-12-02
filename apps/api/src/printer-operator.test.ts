@@ -133,7 +133,7 @@ describe('Printer Operator Routes (apps/api)', () => {
       payload: { role: 'active_bw' },
     });
     expect(roleBwRes.statusCode).toBe(200);
-    expect(roleBwRes.json().role).toBe('active_bw');
+    expect(roleBwRes.json().role).toBe('primary');
 
     // 3. Set Epson as active_color
     const roleColorRes = await app.inject({
@@ -143,7 +143,7 @@ describe('Printer Operator Routes (apps/api)', () => {
       payload: { role: 'active_color' },
     });
     expect(roleColorRes.statusCode).toBe(200);
-    expect(roleColorRes.json().role).toBe('active_color');
+    expect(roleColorRes.json().role).toBe('primary');
 
     // 4. Verify listed printers have updated roles
     const listRes = await app.inject({
@@ -153,8 +153,8 @@ describe('Printer Operator Routes (apps/api)', () => {
     });
     expect(listRes.statusCode).toBe(200);
     const { printers } = listRes.json();
-    expect(printers.find((p: { id: string }) => p.id === 'hp_01').role).toBe('active_bw');
-    expect(printers.find((p: { id: string }) => p.id === 'epson_01').role).toBe('active_color');
+    expect(printers.find((p: { id: string }) => p.id === 'hp_01').role).toBe('primary');
+    expect(printers.find((p: { id: string }) => p.id === 'epson_01').role).toBe('primary');
 
     // 5. Reject active_color on monochromatic printer
     const invalidColorRes = await app.inject({
@@ -242,6 +242,6 @@ describe('Printer Operator Routes (apps/api)', () => {
     const { printers } = listRes.json();
     expect(printers).toHaveLength(1);
     expect(printers[0].name).toBe('\\\\manasa\\HP LaserJet M1005');
-    expect(printers[0].role).toBe('active_bw');
+    expect(printers[0].role).toBe('primary');
   });
 });

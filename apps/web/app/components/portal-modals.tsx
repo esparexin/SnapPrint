@@ -24,7 +24,8 @@ export interface PortalModalsProps {
   activeView?: OperatorView;
   inShell?: boolean;
   showPairingModal?: boolean;
-  initialPrinterTab?: 'printers' | 'workstations' | 'sizes';
+  initialPrinterTab?: 'printers' | 'workstations';
+  printerNavGuardRef?: React.MutableRefObject<((run: () => void) => void) | null>;
   onClosePairing?: () => void;
   onBackToHub?: () => void;
   onUserUpdated?: (updated: User) => void;
@@ -40,6 +41,7 @@ export function PortalModals({
   inShell = false,
   showPairingModal = false,
   initialPrinterTab,
+  printerNavGuardRef,
   onClosePairing,
   onBackToHub,
   onUserUpdated,
@@ -99,6 +101,7 @@ export function PortalModals({
           studioName={currentStudio.name}
           studio={fetchedStudio}
           initialTab={initialPrinterTab}
+          navGuardRef={printerNavGuardRef}
           onClose={inShell ? undefined : handleClose}
         />
       ),

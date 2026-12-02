@@ -114,9 +114,11 @@ export const operatorPaymentRoutes: FastifyPluginAsync<OperatorPaymentRouteOptio
         await autoDispatchOrderPrintJobs(db, studioId, order.orderId);
       }
 
+      const finalOrder = (await findOrderById(db, studioId, order.orderId)) ?? updatedOrder;
+
       return reply.status(200).send({
         payment: PaymentRecordSchema.parse(createdPayment),
-        order: updatedOrder ? OrderRecordSchema.parse(updatedOrder) : null,
+        order: finalOrder ? OrderRecordSchema.parse(finalOrder) : null,
       });
     }
   );

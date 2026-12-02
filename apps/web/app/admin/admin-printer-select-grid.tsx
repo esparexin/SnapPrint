@@ -1,12 +1,11 @@
 'use client';
 
 import React from 'react';
+import { AdminPrinterCapsState, buildAdminPrinterSelects } from './admin-printer-selects';
 import {
-  AdminPrinterCapsState,
   adminGridStyle,
   adminPrinterInputStyle,
   adminPrinterLabelStyle,
-  buildAdminPrinterSelects,
 } from './admin-printer-styles';
 
 interface AdminPrinterSelectGridProps {

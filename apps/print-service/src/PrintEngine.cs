@@ -96,7 +96,7 @@ namespace SnapPrint.Service
 
         private void ExecuteJob(PrintJobItem job)
         {
-            if (!client.UpdateJobStatus(job.jobId, "processing")) return;
+            client.UpdateJobStatus(job.jobId, "processing");
 
             string tempFile = null;
             // Leave an uncertain submission in processing for server-side stall detection.
@@ -105,7 +105,9 @@ namespace SnapPrint.Service
             {
                 string ext = Path.GetExtension(job.filename);
                 if (string.IsNullOrEmpty(ext)) ext = ".pdf";
-                tempFile = Path.Combine(Path.GetTempPath(), string.Format("snapprint_{0}_{1}", job.jobId, Path.GetFileName(job.filename)));
+                string safeName = Path.GetFileName(job.filename) ?? "document.bin";
+                foreach (char bad in Path.GetInvalidFileNameChars()) safeName = safeName.Replace(bad, '_');
+                tempFile = Path.Combine(Path.GetTempPath(), string.Format("snapprint_{0}_{1}", job.jobId, safeName));
                 if (client.DownloadDocument(job.jobId, tempFile))
                 {
                     bool isDuplex = string.Equals(job.sides, "double", StringComparison.OrdinalIgnoreCase);
@@ -116,13 +118,24 @@ namespace SnapPrint.Service
                         ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
                     {
                         submissionAttempted = true;
-                        Win32Spooler.PrintImageDocument(job.printerName, tempFile, copies, isDuplex);
+                        Win32Spooler.PrintImageDocument(
+                            job.printerName, tempFile, copies, isDuplex,
+                            job.filename, job.paperSize, job.colorMode, job.paperSizeMeta);
                     }
                     else
                     {
-                        byte[] bytes = File.ReadAllBytes(tempFile);
                         submissionAttempted = true;
-                        Win32Spooler.SendRawBytesToPrinter(job.printerName, job.filename, bytes);
+                        if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                        {
+                            WindowsPdfPrinter.PrintPdfDocument(
+                                job.printerName, tempFile, job.filename,
+                                Math.Max(1, job.copies), job.sides, job.paperSize, job.colorMode, job.pageRange, null, job.paperSizeMeta);
+                        }
+                        else
+                        {
+                            byte[] bytes = File.ReadAllBytes(tempFile);
+                            Win32Spooler.SendRawBytesToPrinter(job.printerName, job.filename, bytes);
+                        }
                     }
 
                     client.UpdateJobStatus(job.jobId, "completed");
@@ -132,10 +145,12 @@ namespace SnapPrint.Service
                     client.UpdateJobStatus(job.jobId, "failed", "Failed to download document from server.");
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                if (!submissionAttempted)
-                    client.UpdateJobStatus(job.jobId, "failed", "Could not prepare the document for printing.");
+                string errMsg = ex.Message ?? "Print execution failed.";
+                if (errMsg.Length > 450) errMsg = errMsg.Substring(0, 450);
+                client.UpdateJobStatus(job.jobId, "failed",
+                    submissionAttempted ? "Printer spool error: " + errMsg : "Print preparation failed: " + errMsg);
             }
             finally
             {

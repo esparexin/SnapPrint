@@ -4,27 +4,40 @@ import {
   AdminCreatePrinterRequest,
   AdminUpdatePrinterRequest,
   PaperSize,
+  PrinterPrintMode,
+  PrinterRole,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { PRINTERS_COLLECTION, StudioPrinterDocument } from './printer.repository.js';
+import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import {
+  normalizePrinterDocument,
+  PRINTERS_COLLECTION,
+  StudioPrinterDocument,
+} from './printer.repository.js';
 
 export function sanitizePrinterRates(
   rawRates: StudioPrintRatesContract,
   isColorSupported: boolean,
-  isDuplexSupported: boolean
+  isDuplexSupported: boolean,
+  printMode?: PrinterPrintMode
 ): StudioPrintRatesContract {
+  const mode = printMode ?? (isColorSupported ? 'both' : 'bw_only');
+  const allowBw = mode === 'bw_only' || mode === 'both';
+  const allowColor = isColorSupported && (mode === 'color_only' || mode === 'both');
   const sanitizedRates: StudioPrintRatesContract = {};
+
   for (const [size, rates] of Object.entries(rawRates)) {
     if (!rates) continue;
-    const rateEntry: Record<string, { singleSidedMinor: number; doubleSidedMinor: number }> = {
-      black_and_white: {
+    const rateEntry: Record<string, { singleSidedMinor: number; doubleSidedMinor: number }> = {};
+    if (allowBw && (rates.black_and_white || !allowColor)) {
+      rateEntry.black_and_white = {
         singleSidedMinor: rates.black_and_white?.singleSidedMinor ?? 200,
         doubleSidedMinor: isDuplexSupported
           ? (rates.black_and_white?.doubleSidedMinor ?? 300)
           : (rates.black_and_white?.singleSidedMinor ?? 200) * 2,
-      },
-    };
-    if (isColorSupported && rates.color) {
+      };
+    }
+    if (allowColor && rates.color) {
       rateEntry.color = {
         singleSidedMinor: rates.color.singleSidedMinor ?? 1000,
         doubleSidedMinor: isDuplexSupported
@@ -32,7 +45,9 @@ export function sanitizePrinterRates(
           : (rates.color.singleSidedMinor ?? 1000) * 2,
       };
     }
-    sanitizedRates[size as PaperSize] = rateEntry;
+    if (rateEntry.black_and_white || rateEntry.color) {
+      sanitizedRates[size as PaperSize] = rateEntry;
+    }
   }
   return sanitizedRates;
 }
@@ -47,7 +62,11 @@ export async function createAdminStudioPrinter(
   const id = `prn_${crypto.randomBytes(6).toString('hex')}`;
   const isColor = Boolean(input.isColorSupported);
   const duplexSupport = input.duplexSupport ?? 'unsupported';
-  const role = input.role === 'active_color' && !isColor ? 'active_bw' : (input.role ?? 'standby');
+  const role = normalizePrinterRole(input.role ?? 'backup');
+  const printMode = resolveEffectivePrintMode({
+    isColorSupported: isColor,
+    printMode: input.printMode,
+  });
 
   const doc: StudioPrinterDocument = {
     id,
@@ -55,6 +74,7 @@ export async function createAdminStudioPrinter(
     name: input.name,
     driverName: input.driverName || input.name,
     role,
+    printMode,
     isColorSupported: isColor,
     supportedPaperSizes: Array.from(new Set(input.supportedPaperSizes ?? ['A4'])),
     duplexSupport,
@@ -78,7 +98,8 @@ export async function createAdminStudioPrinter(
           printRates: sanitizePrinterRates(
             input.printRates,
             isColor,
-            duplexSupport === 'supported'
+            duplexSupport === 'supported',
+            printMode
           ),
         }
       : {}),
@@ -88,7 +109,7 @@ export async function createAdminStudioPrinter(
   };
 
   await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).insertOne(doc);
-  return doc;
+  return normalizePrinterDocument(doc);
 }
 
 export async function updateAdminStudioPrinter(
@@ -106,19 +127,24 @@ export async function updateAdminStudioPrinter(
   const now = new Date();
   const effectiveColor = patch.isColorSupported ?? existing.isColorSupported;
   const effectiveDuplex = patch.duplexSupport ?? existing.duplexSupport;
-  const updateData: Partial<StudioPrinterDocument> = { updatedAt: now };
+  const effectivePrintMode = resolveEffectivePrintMode({
+    isColorSupported: effectiveColor,
+    printMode: patch.printMode ?? existing.printMode,
+  });
+
+  const updateData: Partial<StudioPrinterDocument> = {
+    updatedAt: now,
+    printMode: effectivePrintMode,
+  };
 
   if (patch.name !== undefined) updateData.name = patch.name;
   if (patch.driverName !== undefined) updateData.driverName = patch.driverName;
   if (patch.isEnabled !== undefined) updateData.isEnabled = patch.isEnabled;
   if (patch.role !== undefined) {
-    updateData.role = patch.role === 'active_color' && !effectiveColor ? 'active_bw' : patch.role;
+    updateData.role = normalizePrinterRole(patch.role);
   }
   if (patch.isColorSupported !== undefined) {
     updateData.isColorSupported = patch.isColorSupported;
-    if (!patch.isColorSupported && (updateData.role ?? existing.role) === 'active_color') {
-      updateData.role = 'active_bw';
-    }
   }
   if (patch.duplexSupport !== undefined) {
     updateData.duplexSupport = patch.duplexSupport;
@@ -137,7 +163,8 @@ export async function updateAdminStudioPrinter(
     updateData.printRates = sanitizePrinterRates(
       patch.printRates,
       effectiveColor,
-      effectiveDuplex === 'supported'
+      effectiveDuplex === 'supported',
+      effectivePrintMode
     );
   }
 
@@ -157,9 +184,10 @@ export async function updateAdminStudioPrinter(
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .updateOne({ studioId, id: printerId }, { $set: updateData });
 
-  return db
+  const updated = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: printerId });
+  return updated ? normalizePrinterDocument(updated) : null;
 }
 
 export async function updateStudioPrinterConfiguration(
@@ -170,6 +198,9 @@ export async function updateStudioPrinterConfiguration(
     supportedPaperSizes?: PaperSize[];
     supportedDuplexSizes?: PaperSize[];
     printRates?: StudioPrintRatesContract;
+    isEnabled?: boolean;
+    printMode?: PrinterPrintMode;
+    role?: PrinterRole;
   }
 ): Promise<StudioPrinterDocument | null> {
   const printer = await db
@@ -177,7 +208,21 @@ export async function updateStudioPrinterConfiguration(
     .findOne({ studioId, id: printerId });
   if (!printer) return null;
 
-  const updateData: Partial<StudioPrinterDocument> = { updatedAt: new Date() };
+  const nextPrintMode = resolveEffectivePrintMode({
+    isColorSupported: printer.isColorSupported,
+    printMode: config.printMode ?? printer.printMode,
+  });
+
+  const updateData: Partial<StudioPrinterDocument> = {
+    updatedAt: new Date(),
+    printMode: nextPrintMode,
+  };
+  if (config.isEnabled !== undefined) {
+    updateData.isEnabled = config.isEnabled;
+  }
+  if (config.role !== undefined) {
+    updateData.role = normalizePrinterRole(config.role);
+  }
   if (config.supportedPaperSizes && config.supportedPaperSizes.length > 0) {
     updateData.supportedPaperSizes = config.supportedPaperSizes;
   }
@@ -188,7 +233,8 @@ export async function updateStudioPrinterConfiguration(
     updateData.printRates = sanitizePrinterRates(
       config.printRates,
       printer.isColorSupported,
-      printer.duplexSupport === 'supported'
+      printer.duplexSupport === 'supported',
+      nextPrintMode
     );
   }
 
@@ -196,7 +242,8 @@ export async function updateStudioPrinterConfiguration(
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .updateOne({ studioId, id: printerId }, { $set: updateData });
 
-  return db
+  const updated = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: printerId });
+  return updated ? normalizePrinterDocument(updated) : null;
 }

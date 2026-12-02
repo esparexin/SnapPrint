@@ -3,6 +3,7 @@ import {
   DuplexSupport,
   PaperSize,
   PrinterHardwareTelemetry,
+  PrinterPrintMode,
   PrinterRole,
   PrinterStatus,
   StudioPrintRatesContract,
@@ -22,6 +23,7 @@ export interface StudioPrinter {
   name: string;
   driverName: string;
   role: PrinterRole;
+  printMode?: PrinterPrintMode;
   isColorSupported: boolean;
   supportedPaperSizes: PaperSize[];
   duplexSupport?: DuplexSupport;
@@ -38,6 +40,7 @@ export interface StudioPrinter {
   configLock?: { managedByAdmin?: boolean };
   telemetry?: PrinterHardwareTelemetry;
   deviceId?: string;
+  deviceHostname?: string;
   printRates?: StudioPrintRatesContract;
   lastSeenAt: string;
 }

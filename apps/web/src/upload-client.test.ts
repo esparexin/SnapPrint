@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   deleteSessionPhoto,
+  fetchSessionDocumentBlob,
   getPhotoPreviewUrl,
   listSessionPhotos,
   requestUploadIntent,
@@ -131,5 +132,52 @@ describe('Upload Client Layer', () => {
         mockFetch as unknown as typeof fetch
       )
     ).resolves.not.toThrow();
+  });
+
+  it('fetches session document preview as a blob with Bearer auth and surfaces 404 errors', async () => {
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const mockFetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/pdf' }),
+      blob: async () => pdfBlob,
+    });
+
+    const result = await fetchSessionDocumentBlob(
+      'vikram-mobiles',
+      'sess_1',
+      'asset_1',
+      'tok_123',
+      undefined,
+      mockFetch as unknown as typeof fetch
+    );
+    expect(result.mimeType).toBe('application/pdf');
+    expect(result.blob).toBe(pdfBlob);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '/public/studios/vikram-mobiles/sessions/sess_1/assets/asset_1/preview'
+      ),
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer tok_123' },
+      })
+    );
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      json: async () => ({ code: 'ASSET_NOT_FOUND', message: 'Document asset was not found.' }),
+    });
+
+    await expect(
+      fetchSessionDocumentBlob(
+        'vikram-mobiles',
+        'sess_1',
+        'asset_missing',
+        'tok_123',
+        undefined,
+        mockFetch as unknown as typeof fetch
+      )
+    ).rejects.toMatchObject({ statusCode: 404, code: 'ASSET_NOT_FOUND' });
   });
 });

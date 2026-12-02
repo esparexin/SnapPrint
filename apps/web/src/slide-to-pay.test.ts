@@ -5,12 +5,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { OrderRecord, QuoteResponse } from '@snapprint/contracts';
 import { CustomerPaymentCard } from '../app/s/[slug]/customer-payment-card';
 import { OrderStickyCtaBar } from '../app/s/[slug]/order-sticky-cta-bar';
+import {
+  applySlideTrackVisuals,
+  calcSlideMaxDist,
+  resetTrackVisuals,
+} from '../components/ui/slide-to-pay-styles';
 import { SlideToPay } from '../components/ui/slide-to-pay';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
 describe('SlideToPay Component', () => {
-  it('renders dual-direction mode with Cash and Online labels and amounts', () => {
+  it('renders full-width dual-direction mode with Cash, Online, and ARIA slider attributes', () => {
     const html = renderToStaticMarkup(
       React.createElement(SlideToPay, {
         amountFormatted: '₹145.00',
@@ -20,37 +25,48 @@ describe('SlideToPay Component', () => {
       })
     );
 
+    expect(html).toContain('sf-slide-track sf-slide-track--dual');
     expect(html).toContain('CASH');
     expect(html).toContain('ONLINE');
     expect(html).toContain('₹145.00');
     expect(html).toContain('role="slider"');
-    expect(html).toContain('Slide left for Cash, right for Online');
+    expect(html).toContain('aria-valuemin="-100"');
+    expect(html).toContain('aria-valuemax="100"');
+    expect(html).toContain('aria-valuetext="₹145.00"');
+    expect(html).toContain('Slide left for Cash or right for Online to pay ₹145.00');
+    expect(html).not.toContain('💵');
+    expect(html).not.toContain('💳');
   });
 
-  it('renders single-direction Cash mode when Online is disabled', () => {
+  it('renders full-width single-direction mode displaying "Slide to Pay ₹120.00"', () => {
     const html = renderToStaticMarkup(
       React.createElement(SlideToPay, {
-        amountFormatted: '₹145.00',
+        amountFormatted: '₹120.00',
         enableOnline: false,
         onSelectCash: vi.fn(),
       })
     );
 
-    expect(html).toContain('SLIDE TO CONFIRM CASH AT COUNTER · ₹145.00');
+    expect(html).toContain('sf-slide-track');
+    expect(html).toContain('Slide to Pay ₹120.00');
     expect(html).not.toContain('ONLINE');
-    expect(html).toContain('Slide right for Cash');
+    expect(html).toContain('aria-valuemin="0"');
+    expect(html).toContain('Slide right to Pay ₹120.00');
   });
 
-  it('renders loading state on the draggable handle', () => {
-    const html = renderToStaticMarkup(
+  it('updates displayed payable amount dynamically and reflects loading state', () => {
+    const updatedHtml = renderToStaticMarkup(
       React.createElement(SlideToPay, {
-        amountFormatted: '₹145.00',
+        amountFormatted: '₹240.00',
+        enableOnline: false,
         loading: true,
         onSelectCash: vi.fn(),
       })
     );
 
-    expect(html).toContain('⟳');
+    expect(updatedHtml).toContain('Slide to Pay ₹240.00');
+    expect(updatedHtml).toContain('aria-busy="true"');
+    expect(updatedHtml).toContain('⟳');
   });
 });
 
@@ -63,22 +79,22 @@ describe('OrderStickyCtaBar Integration', () => {
     calculatedAt: new Date().toISOString(),
   };
 
-  it('renders SlideToPay inside sticky bar with formatted amount and sheets count', () => {
+  it('renders full-width SlideToPay inside sticky bar without redundant header text', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderStickyCtaBar, {
         quote: mockQuote,
         loadingQuote: false,
         submitting: false,
         isAcceptingOrders: true,
-        enableOnline: true,
+        enableOnline: false,
         onSubmit: vi.fn(),
       })
     );
 
-    expect(html).toContain('₹15.00');
-    expect(html).toContain('3 total sheets');
-    expect(html).toContain('CASH');
-    expect(html).toContain('ONLINE');
+    expect(html).toContain('sf-sticky-bar');
+    expect(html).toContain('Slide to Pay ₹15.00');
+    expect(html).not.toContain('total sheets');
+    expect(html).not.toContain('Payable');
   });
 
   it('renders Printer Offline button when shop cannot accept orders', () => {
@@ -116,7 +132,7 @@ describe('CustomerPaymentCard Component', () => {
     updatedAt: new Date().toISOString(),
   };
 
-  it('renders counter pickup instructions and online payment option', () => {
+  it('renders counter pickup instructions and online payment option without casual emojis', () => {
     const html = renderToStaticMarkup(
       React.createElement(CustomerPaymentCard, {
         order: mockOrder,
@@ -132,10 +148,12 @@ describe('CustomerPaymentCard Component', () => {
 
     expect(html).toContain('Pay at Counter (Cash or UPI)');
     expect(html).toContain('ORD-9999');
-    expect(html).toContain('Pay Online on Phone');
+    expect(html).toContain('Pay Online (UPI / Card)');
+    expect(html).not.toContain('💵');
+    expect(html).not.toContain('⚡');
   });
 
-  it('renders completed payment state when order is paid', () => {
+  it('renders completed payment state when order is paid without casual emojis', () => {
     const html = renderToStaticMarkup(
       React.createElement(CustomerPaymentCard, {
         order: { ...mockOrder, paymentStatus: 'PAID', paidAmountMinor: 14500 },
@@ -151,6 +169,35 @@ describe('CustomerPaymentCard Component', () => {
 
     expect(html).toContain('Payment Completed (PAID)');
     expect(html).toContain('PAID');
-    expect(html).not.toContain('Pay Online on Phone');
+    expect(html).not.toContain('Pay Online (UPI / Card)');
+    expect(html).not.toContain('💳');
+  });
+
+  it('computes responsive maxDist and updates/resets visual DOM elements without React re-renders', () => {
+    expect(calcSlideMaxDist(320, false)).toBe(262);
+    expect(calcSlideMaxDist(600, false)).toBe(542);
+    expect(calcSlideMaxDist(320, true)).toBe(134);
+
+    const attrs = new Map<string, string>();
+    const mockHandle = {
+      style: { transition: '', transform: '' },
+      setAttribute: (k: string, v: string) => attrs.set(k, v),
+    } as unknown as HTMLButtonElement;
+    const mockLeft = { style: { transition: '', opacity: '1' } } as unknown as HTMLDivElement;
+    const mockRight = { style: { transition: '', opacity: '1' } } as unknown as HTMLDivElement;
+    const mockSingle = { style: { transition: '', opacity: '1' } } as unknown as HTMLDivElement;
+
+    const els = { handle: mockHandle, left: mockLeft, right: mockRight, single: mockSingle };
+    applySlideTrackVisuals(els, 134, 134, true, false, false);
+    expect(mockHandle.style.transform).toBe('translate3d(134px, 0, 0)');
+    expect(attrs.get('aria-valuenow')).toBe('100');
+    expect(mockLeft.style.opacity).toBe('0');
+    expect(mockRight.style.opacity).toBe('1');
+
+    resetTrackVisuals(els, false);
+    expect(mockHandle.style.transform).toBe('translate3d(0, 0, 0)');
+    expect(attrs.get('aria-valuenow')).toBe('0');
+    expect(mockLeft.style.opacity).toBe('1');
+    expect(mockRight.style.opacity).toBe('1');
   });
 });

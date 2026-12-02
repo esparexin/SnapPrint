@@ -1,0 +1,128 @@
+'use client';
+
+import React from 'react';
+import { PrinterPrintMode, PrinterRole } from '@snapprint/contracts';
+import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import { StudioPrinter } from '../../src/printer-client';
+import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
+import { ROLE_COLORS } from './operator-portal-styles';
+import {
+  compactControlRowStyle,
+  getCompactEnableBtnStyle,
+  getPrinterRemoveBtnStyle,
+  getPrinterStatusSelectStyle,
+} from './printer-compact-styles';
+
+interface PrinterRowStatusControlsProps {
+  printer: StudioPrinter;
+  isOnline: boolean;
+  isLocked: boolean;
+  isUpdating: boolean;
+  onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
+  onDeletePrinter?: (printerId: string) => void;
+}
+
+export function PrinterRowStatusControls({
+  printer,
+  isOnline,
+  isLocked,
+  isUpdating,
+  onConfigPatch,
+  onDeletePrinter,
+}: PrinterRowStatusControlsProps) {
+  const isEnabled = printer.isEnabled !== false;
+  const role = normalizePrinterRole(printer.role);
+  const printMode = resolveEffectivePrintMode(printer);
+  const roleTheme = ROLE_COLORS[role] || { bg: '#f8fafc', color: '#475569' };
+  const modeId = `printer-mode-${printer.id}`;
+  const roleId = `printer-role-${printer.id}`;
+  const controlsDisabled = isUpdating || isLocked || !onConfigPatch;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
+      <div style={compactControlRowStyle}>
+        <label htmlFor={modeId} className="sr-only">
+          Print Type for {printer.name}
+        </label>
+        <select
+          id={modeId}
+          aria-label={`Print Type for ${printer.name}`}
+          value={printMode}
+          disabled={controlsDisabled || !printer.isColorSupported}
+          title={
+            !printer.isColorSupported
+              ? 'Monochrome hardware supports B&W Only'
+              : `Print Type for ${printer.name}`
+          }
+          onChange={(e) =>
+            onConfigPatch?.(printer.id, { printMode: e.target.value as PrinterPrintMode })
+          }
+          style={{
+            minHeight: '34px',
+            ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a'),
+          }}
+        >
+          <option value="bw_only">B&amp;W Only</option>
+          <option value="color_only" disabled={!printer.isColorSupported}>
+            Colour Only
+          </option>
+          <option value="both" disabled={!printer.isColorSupported}>
+            Both (B&amp;W &amp; Colour)
+          </option>
+        </select>
+
+        <label htmlFor={roleId} className="sr-only">
+          Role for {printer.name}
+        </label>
+        <select
+          id={roleId}
+          aria-label={`Role for ${printer.name}`}
+          value={role}
+          disabled={controlsDisabled}
+          onChange={(e) => onConfigPatch?.(printer.id, { role: e.target.value as PrinterRole })}
+          style={{
+            minHeight: '34px',
+            ...getPrinterStatusSelectStyle(roleTheme.bg, roleTheme.color),
+          }}
+        >
+          <option value="primary">Primary</option>
+          <option value="backup">Backup</option>
+        </select>
+
+        <button
+          type="button"
+          aria-pressed={isEnabled}
+          aria-label={`${isEnabled ? 'Disable' : 'Enable'} ${printer.name}`}
+          disabled={controlsDisabled}
+          onClick={() => onConfigPatch?.(printer.id, { isEnabled: !isEnabled })}
+          style={getCompactEnableBtnStyle(isEnabled, controlsDisabled)}
+        >
+          {isEnabled ? 'Enabled' : 'Disabled'}
+        </button>
+      </div>
+
+      {onDeletePrinter && (
+        <button
+          type="button"
+          aria-label={`Remove ${printer.name}`}
+          disabled={isUpdating || isOnline || isLocked}
+          title={
+            isLocked
+              ? 'Printer fleet is managed by Platform Admin.'
+              : isOnline
+                ? 'Active online printers cannot be removed. Unbind workstation first.'
+                : `Remove ${printer.name}`
+          }
+          onClick={() => {
+            if (window.confirm(`Remove "${printer.name}" from this studio's printer fleet?`)) {
+              onDeletePrinter(printer.id);
+            }
+          }}
+          style={getPrinterRemoveBtnStyle(isUpdating || isOnline || isLocked)}
+        >
+          Remove
+        </button>
+      )}
+    </div>
+  );
+}

@@ -5,118 +5,57 @@ export interface SlideToPayProps {
   onSelectOnline?: () => void;
   loading?: boolean;
   disabled?: boolean;
+  resetKey?: number;
 }
 
-export function resetTrackHandle(
-  handle: HTMLButtonElement | null,
-  left: HTMLDivElement | null,
-  right: HTMLDivElement | null
+export interface SlideVisualElements {
+  handle: HTMLButtonElement | null;
+  left: HTMLDivElement | null;
+  right: HTMLDivElement | null;
+  single: HTMLDivElement | null;
+}
+
+export const calcSlideMaxDist = (width: number, enableOnline: boolean) =>
+  enableOnline ? Math.max(40, (width - 52) / 2) : Math.max(40, width - 58);
+
+export function applySlideTrackVisuals(
+  els: SlideVisualElements,
+  dx: number,
+  maxDist: number,
+  enableOnline: boolean,
+  animated: boolean,
+  reducedMotion: boolean
 ) {
-  if (!handle) return;
-  handle.style.transition = 'transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1)';
-  handle.style.transform = 'translate3d(0, 0, 0)';
-  if (left) left.style.opacity = '1';
-  if (right) right.style.opacity = '1';
+  if (els.handle) {
+    els.handle.style.transition =
+      animated && !reducedMotion ? 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none';
+    els.handle.style.transform = `translate3d(${dx}px, 0, 0)`;
+    els.handle.setAttribute('aria-valuenow', String(Math.round((dx / maxDist) * 100)));
+  }
+  const ratio = Math.min(1, Math.abs(dx) / (maxDist * 0.75));
+  if (enableOnline && els.left && els.right) {
+    els.left.style.transition = 'none';
+    els.right.style.transition = 'none';
+    els.right.style.opacity = dx < 0 ? `${1 - ratio}` : '1';
+    els.left.style.opacity = dx > 0 ? `${1 - ratio}` : '1';
+  } else if (els.single) {
+    els.single.style.transition = 'none';
+    els.single.style.opacity = `${Math.max(0.2, 1 - ratio * 0.8)}`;
+  }
 }
 
-const laneBase = {
-  position: 'absolute',
-  top: 0,
-  bottom: 0,
-  width: 'calc(50% - 26px)',
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'center',
-  pointerEvents: 'none',
-  zIndex: 1,
-} as const;
-
-const fillBase = {
-  position: 'absolute',
-  top: 0,
-  bottom: 0,
-  width: '50%',
-  pointerEvents: 'none',
-  zIndex: 0,
-} as const;
-
-const titleBase = {
-  fontSize: '11.5px',
-  fontWeight: 700,
-  display: 'flex',
-  alignItems: 'center',
-  gap: '4px',
-  lineHeight: 1.1,
-} as const;
-
-export const slideToPayStyles = {
-  track: {
-    position: 'relative',
-    height: '56px',
-    width: '100%',
-    maxWidth: '380px',
-    borderRadius: '9999px',
-    backgroundColor: '#f8fafc',
-    border: '1.5px solid #e2e8f0',
-    overflow: 'hidden',
-    userSelect: 'none',
-    touchAction: 'pan-y',
-    boxSizing: 'border-box',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    margin: '0',
-  } as const,
-  leftLane: { ...laneBase, left: '10px', alignItems: 'flex-start' } as const,
-  rightLane: { ...laneBase, right: '10px', alignItems: 'flex-end' } as const,
-  laneTitleGreen: { ...titleBase, color: '#065f46' } as const,
-  laneTitleBlue: { ...titleBase, color: '#0369a1' } as const,
-  amountTextGreen: {
-    fontSize: '13px',
-    fontWeight: 800,
-    color: '#047857',
-    marginTop: '1px',
-  } as const,
-  amountTextBlue: {
-    fontSize: '13px',
-    fontWeight: 800,
-    color: '#0284c7',
-    marginTop: '1px',
-  } as const,
-  leftFill: { ...fillBase, left: 0, backgroundColor: '#ecfdf5' } as const,
-  rightFill: { ...fillBase, right: 0, backgroundColor: '#f0f9ff' } as const,
-  handle: {
-    position: 'absolute',
-    top: '5px',
-    width: '44px',
-    height: '44px',
-    borderRadius: '50%',
-    backgroundColor: '#0284c7',
-    color: '#ffffff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 4px 14px rgba(2, 132, 199, 0.35)',
-    cursor: 'grab',
-    zIndex: 10,
-    outline: 'none',
-    border: 'none',
-    willChange: 'transform',
-    boxSizing: 'border-box',
-  } as const,
-  singleLabel: {
-    position: 'absolute',
-    inset: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '11px',
-    fontWeight: 700,
-    color: '#065f46',
-    paddingLeft: '50px',
-    paddingRight: '12px',
-    pointerEvents: 'none',
-    zIndex: 1,
-    whiteSpace: 'nowrap',
-  } as const,
-};
+export function resetTrackVisuals(els: SlideVisualElements, reducedMotion: boolean) {
+  const dur = reducedMotion ? '0s' : '0.25s';
+  if (els.handle) {
+    els.handle.style.transition = `transform ${dur} cubic-bezier(0.2, 0.9, 0.3, 1)`;
+    els.handle.style.transform = 'translate3d(0, 0, 0)';
+    els.handle.setAttribute('aria-valuenow', '0');
+  }
+  const fade = `opacity ${reducedMotion ? '0s' : '0.2s'} ease`;
+  [els.left, els.right, els.single].forEach((el) => {
+    if (el) {
+      el.style.transition = fade;
+      el.style.opacity = '1';
+    }
+  });
+}

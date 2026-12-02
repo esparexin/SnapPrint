@@ -34,20 +34,37 @@ export function DocumentRateSelector({
   const bw = paperRates?.black_and_white || DEFAULT_RATES.A4.black_and_white;
   const color = paperRates?.color || DEFAULT_RATES.A4.color;
 
+  const sizeCaps = capabilities?.paperSizeCapabilities?.[paperSize];
+  const hasBwRate = Boolean(
+    printRates?.[paperSize]
+      ? printRates[paperSize].black_and_white
+      : printRates?.A4?.black_and_white
+  );
   const hasColorRate = Boolean(
     printRates?.[paperSize] ? printRates[paperSize].color : printRates?.A4?.color
   );
-  const isColorSupported = Boolean(
-    capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
-  );
 
-  const isDuplexSupported = Boolean(
-    capabilities?.supportsDuplex &&
-      (capabilities.supportedDuplexSizes?.length === 0 ||
-        capabilities.supportedDuplexSizes?.includes(paperSize))
-  );
+  const isBwSupported = sizeCaps
+    ? sizeCaps.supportsBw
+    : capabilities
+      ? capabilities.supportsBlackAndWhite !== false
+      : !printRates || hasBwRate;
+  const isColorSupported = sizeCaps
+    ? sizeCaps.supportsColor
+    : Boolean(
+        capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
+      );
+
+  const isDuplexSupported = sizeCaps
+    ? sizeCaps.supportsDuplex
+    : Boolean(
+        capabilities?.supportsDuplex &&
+          (capabilities.supportedDuplexSizes?.length === 0 ||
+            capabilities.supportedDuplexSizes?.includes(paperSize))
+      );
 
   const canShowDuplex = !isSinglePage && isDuplexSupported;
+  const bothModes = isBwSupported && isColorSupported;
 
   const singleSublabel = (minor: number) => (
     <>
@@ -76,7 +93,7 @@ export function DocumentRateSelector({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: isColorSupported || !canShowDuplex ? '1fr' : '1fr 1fr',
+            gridTemplateColumns: bothModes || !canShowDuplex ? '1fr' : '1fr 1fr',
             gap: '6px',
           }}
         >
@@ -102,20 +119,20 @@ export function DocumentRateSelector({
   };
 
   return (
-    <div style={{ marginBottom: '10px' }}>
-      <div className="sf-field-label">Print Mode &amp; Color</div>
+    <div style={{ marginBottom: '6px' }}>
+      <div className="sf-field-label">Print Type</div>
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: isColorSupported ? '1fr 1fr' : '1fr',
-          gap: '8px',
+          gridTemplateColumns: bothModes ? '1fr 1fr' : '1fr',
+          gap: '6px',
         }}
       >
-        {renderModeColumn('black_and_white', 'Black & White', '#1e293b', bw)}
+        {isBwSupported && renderModeColumn('black_and_white', 'Black & White', '#1e293b', bw)}
         {isColorSupported &&
           renderModeColumn(
             'color',
-            'Color',
+            'Colour',
             'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)',
             color
           )}

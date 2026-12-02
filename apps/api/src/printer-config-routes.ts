@@ -1,9 +1,15 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { UpdatePrinterConfigurationRequestSchema } from '@snapprint/contracts';
+import {
+  UpdateCustomPaperSizeRequestSchema,
+  UpdatePrinterConfigurationRequestSchema,
+} from '@snapprint/contracts';
+import { normalizePrinterRole } from '@snapprint/domain';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
+import { updateCustomPaperSize } from './repositories/custom-paper-size.repository.js';
+import { getStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
   findStudioPrinterById,
   updateStudioPrinterConfiguration,
@@ -19,7 +25,7 @@ export async function registerPrinterConfigRoutes(
 ): Promise<void> {
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
 
-  // Operator: Update Printer Configuration (Paper sizes, Duplex sizes & Print rates)
+  // Operator: Update Printer Configuration (Print Mode, Role, Enabled, Paper sizes & Print rates)
   app.patch<{ Params: { studioId: string; printerId: string } }>(
     '/studios/:studioId/printers/:printerId/configuration',
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
@@ -49,7 +55,17 @@ export async function registerPrinterConfigRoutes(
         });
       }
 
-      // Capability bounding: reject color rates if printer does not support color
+      // Capability bounding: reject color printMode or color rates if hardware is monochrome
+      if (
+        !existing.isColorSupported &&
+        (body.data.printMode === 'color_only' || body.data.printMode === 'both')
+      ) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'COLOR_NOT_SUPPORTED',
+          message: 'This printer hardware does not support color printing.',
+        });
+      }
       if (
         !existing.isColorSupported &&
         body.data.printRates &&
@@ -75,6 +91,23 @@ export async function registerPrinterConfigRoutes(
         });
       }
 
+      // Enforce optional maxActivePrinters allowance when enabling or promoting to primary
+      const nextEnabled = body.data.isEnabled ?? existing.isEnabled !== false;
+      const nextRole = body.data.role ? normalizePrinterRole(body.data.role) : existing.role;
+      const wasActivePrimary =
+        existing.isEnabled !== false && normalizePrinterRole(existing.role) === 'primary';
+      const willBeActivePrimary = nextEnabled && nextRole === 'primary';
+      if (!wasActivePrimary && willBeActivePrimary) {
+        const allowance = await getStudioFleetAllowance(db, request.params.studioId);
+        if (allowance.isLimitReached) {
+          return reply.status(409).send({
+            statusCode: 409,
+            code: 'FLEET_LIMIT_REACHED',
+            message: 'Maximum active primary printer limit reached for this studio.',
+          });
+        }
+      }
+
       const updated = await updateStudioPrinterConfiguration(
         db,
         request.params.studioId,
@@ -90,6 +123,7 @@ export async function registerPrinterConfigRoutes(
           name: updated!.name,
           driverName: updated!.driverName,
           role: updated!.role,
+          printMode: updated!.printMode,
           isColorSupported: updated!.isColorSupported,
           supportedPaperSizes: updated!.supportedPaperSizes,
           duplexSupport: updated!.duplexSupport || 'unknown',
@@ -97,11 +131,44 @@ export async function registerPrinterConfigRoutes(
           capabilityProvenance: updated!.capabilityProvenance || 'unverified',
           status: updated!.status,
           isDefaultOsPrinter: updated!.isDefaultOsPrinter,
+          isEnabled: updated!.isEnabled !== false,
           deviceId: updated!.deviceId,
           lastSeenAt: updated!.lastSeenAt.toISOString(),
           printRates: updated!.printRates,
         },
       });
+    }
+  );
+
+  // Operator: Update Custom Paper Size (Name, Dimensions, Unit)
+  app.patch<{ Params: { studioId: string; id: string } }>(
+    '/studios/:studioId/paper-sizes/:id',
+    { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
+    async (request, reply) => {
+      const db = getEffectiveDb();
+      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
+      const body = UpdateCustomPaperSizeRequestSchema.safeParse(request.body);
+      if (!body.success) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid custom paper size update payload.',
+        });
+      }
+      const updated = await updateCustomPaperSize(
+        db,
+        request.params.studioId,
+        request.params.id,
+        body.data
+      );
+      if (!updated) {
+        return reply.status(404).send({
+          statusCode: 404,
+          code: 'PAPER_SIZE_NOT_FOUND',
+          message: 'Custom paper size not found.',
+        });
+      }
+      return reply.send(updated);
     }
   );
 }

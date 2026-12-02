@@ -53,16 +53,14 @@ namespace SnapPrint.Service
             return true;
         }
 
-        public static void PrintImageDocument(string printerName, string imagePath, int copies, bool duplex)
+        public static void PrintImageDocument(
+            string printerName, string imagePath, int copies, bool duplex,
+            string displayName = null, string paperSize = null, string colorMode = null, PaperSizeMetaInfo paperSizeMeta = null)
         {
             using (var doc = new PrintDocument())
             {
-                doc.PrinterSettings.PrinterName = printerName;
-                doc.PrinterSettings.Copies = (short)Math.Max(1, copies);
-                if (duplex && doc.PrinterSettings.CanDuplex)
-                {
-                    doc.PrinterSettings.Duplex = Duplex.Vertical;
-                }
+                WindowsPdfPrinter.ApplyPrinterSettings(
+                    doc, printerName, displayName, copies, duplex ? "double" : "single", paperSize, colorMode, paperSizeMeta);
                 doc.PrintPage += (s, ev) =>
                 {
                     using (Image img = Image.FromFile(imagePath))

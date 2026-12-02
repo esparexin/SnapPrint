@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { AlertIcon, FileTextIcon, TrashIcon } from './storefront-icons';
 
 export interface UploadItem {
   id: string;
@@ -22,50 +23,6 @@ interface PhotoItemCardProps {
   onDelete: (id: string) => void;
 }
 
-const cardStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  padding: '12px',
-  backgroundColor: '#ffffff',
-  border: '1px solid #e2e8f0',
-  borderRadius: '8px',
-  gap: '12px',
-  marginBottom: '10px',
-  minWidth: 0,
-  maxWidth: '100%',
-};
-
-const pdfIconStyle: React.CSSProperties = {
-  width: '56px',
-  height: '56px',
-  borderRadius: '6px',
-  backgroundColor: '#e0f2fe',
-  color: '#0284c7',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: '24px',
-  flexShrink: 0,
-};
-
-const thumbStyle: React.CSSProperties = {
-  width: '56px',
-  height: '56px',
-  objectFit: 'cover',
-  borderRadius: '6px',
-  backgroundColor: '#f1f5f9',
-  flexShrink: 0,
-};
-
-const cancelBtnStyle: React.CSSProperties = {
-  padding: '6px 10px',
-  backgroundColor: '#f1f5f9',
-  border: '1px solid #cbd5e1',
-  borderRadius: '6px',
-  fontSize: '12px',
-  cursor: 'pointer',
-};
-
 const fileNameStyle: React.CSSProperties = {
   fontWeight: 600,
   fontSize: '14px',
@@ -75,38 +32,15 @@ const fileNameStyle: React.CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-const progressTrackStyle: React.CSSProperties = {
-  width: '100%',
-  height: '4px',
-  backgroundColor: '#e2e8f0',
-  borderRadius: '2px',
-  overflow: 'hidden',
-};
-
-const progressBarFillStyle: React.CSSProperties = {
-  width: '60%',
-  height: '100%',
-  backgroundColor: '#0284c7',
-  animation: 'pulse 1.5s infinite',
-};
-
 const errorBoxStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: '4px',
   fontSize: '11px',
   color: '#dc2626',
   marginTop: '4px',
   wordBreak: 'break-word',
   overflowWrap: 'anywhere',
-};
-
-const retryBtnStyle: React.CSSProperties = {
-  padding: '6px 10px',
-  backgroundColor: '#fef2f2',
-  border: '1px solid #fecaca',
-  borderRadius: '6px',
-  fontSize: '12px',
-  color: '#dc2626',
-  fontWeight: 600,
-  cursor: 'pointer',
 };
 
 export function PhotoItemCard({ item, onRetry, onCancel, onDelete }: PhotoItemCardProps) {
@@ -115,11 +49,13 @@ export function PhotoItemCard({ item, onRetry, onCancel, onDelete }: PhotoItemCa
     item.file.type === 'application/pdf' || item.file.name.toLowerCase().endsWith('.pdf');
 
   return (
-    <div style={cardStyle}>
+    <div className="sf-upload-item">
       {isPdf ? (
-        <div style={pdfIconStyle}>📄</div>
+        <div className="sf-upload-thumb-pdf" aria-hidden="true">
+          <FileTextIcon size={24} />
+        </div>
       ) : (
-        <img src={item.previewUrl} alt={item.file.name} style={thumbStyle} />
+        <img src={item.previewUrl} alt={item.file.name} className="sf-upload-thumb-img" />
       )}
 
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -133,8 +69,12 @@ export function PhotoItemCard({ item, onRetry, onCancel, onDelete }: PhotoItemCa
 
         {item.status === 'uploading' && (
           <div style={{ marginTop: '6px' }}>
-            <div style={progressTrackStyle}>
-              <div style={progressBarFillStyle} />
+            <div
+              role="progressbar"
+              aria-label={`Uploading ${item.file.name}`}
+              className="sf-upload-track"
+            >
+              <div className="sf-upload-progress-fill" />
             </div>
             <span
               style={{ fontSize: '11px', color: '#0284c7', marginTop: '2px', display: 'block' }}
@@ -145,37 +85,56 @@ export function PhotoItemCard({ item, onRetry, onCancel, onDelete }: PhotoItemCa
         )}
 
         {item.status === 'failed' && (
-          <div style={errorBoxStyle}>⚠️ {item.error || 'Upload failed'}</div>
+          <div role="alert" style={errorBoxStyle}>
+            <span style={{ flexShrink: 0, marginTop: '1px' }}>
+              <AlertIcon size={12} />
+            </span>
+            <span>{item.error || 'Upload failed'}</span>
+          </div>
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: '4px', flexShrink: 0, alignItems: 'center' }}>
         {item.status === 'uploading' && (
-          <button type="button" onClick={() => onCancel(item.id)} style={cancelBtnStyle}>
+          <button
+            type="button"
+            onClick={() => onCancel(item.id)}
+            className="sf-upload-item-btn"
+            style={{ backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155' }}
+          >
             Cancel
           </button>
         )}
-
         {item.status === 'failed' && (
-          <button type="button" onClick={() => onRetry(item.id)} style={retryBtnStyle}>
+          <button
+            type="button"
+            onClick={() => onRetry(item.id)}
+            className="sf-upload-item-btn"
+            style={{
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#dc2626',
+              fontWeight: 600,
+            }}
+          >
             Retry
           </button>
         )}
-
         <button
           type="button"
           onClick={() => onDelete(item.id)}
+          aria-label={`Delete ${item.file.name}`}
+          title="Delete"
+          className="sf-upload-item-btn"
           style={{
-            padding: '6px 10px',
+            minWidth: '44px',
+            padding: '6px',
             backgroundColor: 'transparent',
             border: 'none',
-            color: '#94a3b8',
-            fontSize: '14px',
-            cursor: 'pointer',
+            color: '#64748b',
           }}
-          title="Delete"
         >
-          🗑️
+          <TrashIcon size={16} />
         </button>
       </div>
     </div>

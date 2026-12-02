@@ -83,6 +83,7 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
         ? printerData.capabilities
         : {
             supportsColor: doc.capabilities?.supportsColor ?? false,
+            supportsBlackAndWhite: doc.capabilities?.supportsBlackAndWhite ?? true,
             supportsDuplex: false,
             supportedDuplexSizes: [],
             supportedPaperSizes: studioSizes ?? ['A4'],
@@ -95,8 +96,9 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
       name: studio.name,
       status: studio.status,
       currency: studio.settings.currency,
-      contactPhone: studio.settings.contactPhone,
+      contactPhone: doc.contactPhone ?? studio.settings.contactPhone,
       contactEmail: studio.settings.contactEmail,
+      address: doc.location?.addressLine || undefined,
       isAcceptingOrders: avail.allowed,
       printRates: resolveEffectiveStorefrontRates(
         studio.settings.printRates,

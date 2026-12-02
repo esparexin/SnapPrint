@@ -68,7 +68,12 @@ export const platformAdminPrinterRoutes: FastifyPluginAsync<
           .status(400)
           .send({ statusCode: 400, code: 'VALIDATION_ERROR', message: 'Invalid printer payload.' });
       }
-      if (!body.data.isColorSupported && hasColorRates(body.data.printRates)) {
+      if (
+        !body.data.isColorSupported &&
+        (hasColorRates(body.data.printRates) ||
+          body.data.printMode === 'color_only' ||
+          body.data.printMode === 'both')
+      ) {
         return reply
           .status(400)
           .send({ statusCode: 400, code: 'COLOR_NOT_SUPPORTED', message: 'Color not supported.' });
@@ -122,7 +127,12 @@ export const platformAdminPrinterRoutes: FastifyPluginAsync<
       }
       const effectiveColor = body.data.isColorSupported ?? existing.isColorSupported;
       const effectiveDuplex = body.data.duplexSupport ?? existing.duplexSupport;
-      if (!effectiveColor && hasColorRates(body.data.printRates)) {
+      if (
+        !effectiveColor &&
+        (hasColorRates(body.data.printRates) ||
+          body.data.printMode === 'color_only' ||
+          body.data.printMode === 'both')
+      ) {
         return reply
           .status(400)
           .send({ statusCode: 400, code: 'COLOR_NOT_SUPPORTED', message: 'Color not supported.' });

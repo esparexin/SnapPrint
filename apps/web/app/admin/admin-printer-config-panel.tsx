@@ -10,9 +10,9 @@ import {
 import { DEFAULT_DOCUMENT_PRINT_RATES } from '@snapprint/domain';
 import { ShopPrintRatesFields } from '../components/shop-print-rates-fields';
 import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
+import { AdminPrinterCapsState, buildInitialPrinterCaps } from './admin-printer-selects';
 import { AdminPrinterSizesPanel } from './admin-printer-sizes-panel';
 import {
-  AdminPrinterCapsState,
   adminBtnDanger,
   adminBtnPrimary,
   adminFormStackStyle,
@@ -45,12 +45,7 @@ export function AdminPrinterConfigPanel({
   onToggleCustomSize,
   onDeleteCustomSize,
 }: AdminPrinterConfigPanelProps) {
-  const [caps, setCaps] = useState<AdminPrinterCapsState>({
-    isEnabled: printer.isEnabled,
-    role: printer.role,
-    isColor: printer.isColorSupported,
-    duplexSupport: printer.duplexSupport,
-  });
+  const [caps, setCaps] = useState<AdminPrinterCapsState>(() => buildInitialPrinterCaps(printer));
   const [sizes, setSizes] = useState<PaperSize[]>(printer.supportedPaperSizes);
   const [duplexSizes, setDuplexSizes] = useState<PaperSize[]>(printer.supportedDuplexSizes);
   const [rates, setRates] = useState<StudioPrintRatesContract>(
@@ -58,33 +53,35 @@ export function AdminPrinterConfigPanel({
   );
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleToggleSize = (size: PaperSize) => {
+  const toggleSize = (size: PaperSize) => {
     setLocalError(null);
-    if (sizes.includes(size)) {
-      if (sizes.length <= 1) {
-        setLocalError('At least one paper size must remain enabled for this printer.');
-        return;
-      }
-      setSizes(sizes.filter((s) => s !== size));
-      setDuplexSizes(duplexSizes.filter((s) => s !== size));
-    } else {
-      setSizes([...sizes, size]);
-    }
+    if (!sizes.includes(size)) return setSizes([...sizes, size]);
+    if (sizes.length <= 1) return setLocalError('At least one paper size must remain enabled.');
+    setSizes(sizes.filter((s) => s !== size));
+    setDuplexSizes(duplexSizes.filter((s) => s !== size));
   };
+  const toggleDuplex = (s: PaperSize) =>
+    setDuplexSizes((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+    const effectivePrintMode = caps.isColor ? caps.printMode : 'bw_only';
     await onSave(printer.id, {
       isEnabled: caps.isEnabled,
-      role: !caps.isColor && caps.role === 'active_color' ? 'active_bw' : caps.role,
+      role: caps.role,
       isColorSupported: caps.isColor,
+      printMode: effectivePrintMode,
       duplexSupport: caps.duplexSupport,
       supportedPaperSizes: sizes,
       supportedDuplexSizes: caps.duplexSupport === 'supported' ? duplexSizes : [],
       printRates: rates,
     });
   };
+
+  const acceptsColor =
+    caps.isColor && (caps.printMode === 'color_only' || caps.printMode === 'both');
+  const acceptsBw = !caps.isColor || caps.printMode === 'bw_only' || caps.printMode === 'both';
 
   return (
     <form onSubmit={handleSave} style={adminFormStackStyle}>
@@ -121,10 +118,8 @@ export function AdminPrinterConfigPanel({
         customSizes={printer.customPaperSizes}
         isDuplexSupported={caps.duplexSupport === 'supported'}
         saving={saving}
-        onToggleStandardSize={handleToggleSize}
-        onToggleDuplexSize={(s) =>
-          setDuplexSizes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]))
-        }
+        onToggleStandardSize={toggleSize}
+        onToggleDuplexSize={toggleDuplex}
         onCreateCustomSize={(p) => onCreateCustomSize(printer.id, p)}
         onToggleCustomSize={onToggleCustomSize}
         onDeleteCustomSize={onDeleteCustomSize}
@@ -133,8 +128,8 @@ export function AdminPrinterConfigPanel({
         printRates={rates}
         supportedPaperSizes={sizes}
         customSizes={printer.customPaperSizes}
-        supportsColor={caps.isColor}
-        supportsBlackAndWhite={true}
+        supportsColor={acceptsColor}
+        supportsBlackAndWhite={acceptsBw}
         supportsDuplex={caps.duplexSupport === 'supported'}
         onChange={setRates}
       />

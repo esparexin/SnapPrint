@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
+import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
 import { OrderFulfillmentOverlays } from './order-fulfillment-overlays';
-import { OrderQueueFilterBar } from './order-queue-filter-bar';
+import { OrderQueueFilterBar, OrderQueueFilterTab } from './order-queue-filter-bar';
 import { OrderQueuePagination } from './order-queue-pagination';
 
 export interface OrderFulfillmentViewProps {
@@ -16,7 +16,7 @@ export interface OrderFulfillmentViewProps {
 }
 
 export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFulfillmentViewProps) {
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('submitted');
+  const [statusFilter, setStatusFilter] = useState<OrderQueueFilterTab>('open');
   const [page, setPage] = useState(1);
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
   const [handoverOrder, setHandoverOrder] = useState<OrderRecord | null>(null);

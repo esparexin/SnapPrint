@@ -142,6 +142,7 @@ describe('Storefront Quote Recalculation & Cancellation Lifecycle', () => {
     const jpgConfig: DocumentPrintConfig = { ...pdfConfig, assetId: 'asset_jpg_1234567890' };
 
     let currentConfigs = [pdfConfig, jpgConfig];
+    const pageCountsRef: { current?: Record<string, number> } = {};
     let lastVnode: ReturnType<typeof OrderSummaryCard> = null;
     const render = () => {
       hookRuntime.cursor = 0;
@@ -150,6 +151,7 @@ describe('Storefront Quote Recalculation & Cancellation Lifecycle', () => {
         sessionId: 'sess_vikram_12345678',
         token: 'tok_123',
         configs: currentConfigs,
+        pageCounts: pageCountsRef.current,
         onOrderSubmitted: vi.fn(),
       });
       flushEffects();
@@ -198,6 +200,16 @@ describe('Storefront Quote Recalculation & Cancellation Lifecycle', () => {
     expect(requireVnode().props.children[4].props.quote).toBeNull();
     expect(requireVnode().props.children[1].props.children).toContain(
       'exceeds total document page count'
+    );
+
+    // 6. When pageCounts are provided, out-of-range pageSelection is caught locally without a 400 fetch
+    currentConfigs = [{ ...pdfConfig, pageSelection: '1-5' }];
+    pageCountsRef.current = { [pdfConfig.assetId]: 2 };
+    render();
+    await tick(250);
+    expect(quoteRequests).toHaveLength(4);
+    expect(requireVnode().props.children[1].props.children).toContain(
+      'exceeds total document page count of 2'
     );
   });
 });

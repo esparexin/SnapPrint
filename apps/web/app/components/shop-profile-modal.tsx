@@ -25,9 +25,9 @@ export function ShopProfileModal({
   onUpdated,
   inShell = false,
 }: ShopProfileModalProps) {
-  const [tagline, setTagline] = useState('');
+  const [tagline, setTagline] = useState(studio.tagline || '');
   const [contactPhone, setContactPhone] = useState(studio.settings?.contactPhone || '');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(studio.address || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -47,9 +47,9 @@ export function ShopProfileModal({
     }
     try {
       const res = await updateStudioProfile(studioId, {
-        tagline: tagline.trim() || undefined,
-        contactPhone: contactPhone.trim() || undefined,
-        address: address.trim() || undefined,
+        tagline: tagline.trim(),
+        contactPhone: contactPhone.trim(),
+        address: address.trim(),
       });
       onUpdated(res.studio);
       if (inShell) setSavedNotice(true);

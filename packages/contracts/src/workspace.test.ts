@@ -108,6 +108,11 @@ describe('Workspace Contracts', () => {
       if (parsed.success) {
         expect(parsed.data.isAcceptingOrders).toBe(false);
       }
+
+      const tooLongAddress = UpdateStudioProfileRequestSchema.safeParse({
+        address: 'A'.repeat(141),
+      });
+      expect(tooLongAddress.success).toBe(false);
     });
   });
 });

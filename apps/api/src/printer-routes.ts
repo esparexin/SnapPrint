@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdatePrinterRoleRequestSchema } from '@snapprint/contracts';
-import { generatePairingCode } from '@snapprint/domain';
+import { generatePairingCode, normalizePrinterRole } from '@snapprint/domain';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -45,16 +45,14 @@ export async function printerRoutes(
         return reply.status(409).send({
           statusCode: 409,
           code: 'ACTIVE_DEVICE_ALREADY_BOUND',
-          message:
-            'An active PC Agent is already bound to this studio. Unbind it before generating a new pairing code.',
+          message: 'Active PC Agent already bound. Unbind before generating a new pairing code.',
         });
       }
-      const code = generatePairingCode();
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
       const created = await createPairingKey(
         db,
         request.params.studioId,
-        code,
+        generatePairingCode(),
         expiresAt,
         request.operator?.user.id
       );
@@ -87,6 +85,7 @@ export async function printerRoutes(
           name: p.name,
           driverName: p.driverName,
           role: p.role,
+          printMode: p.printMode,
           isColorSupported: p.isColorSupported,
           supportedPaperSizes: p.supportedPaperSizes,
           duplexSupport: p.duplexSupport || 'unknown',
@@ -103,6 +102,7 @@ export async function printerRoutes(
           assignmentType: p.assignmentType || 'agent_discovered',
           configLock: p.configLock,
           deviceId: p.deviceId,
+          deviceHostname: p.deviceHostname,
           lastSeenAt: p.lastSeenAt.toISOString(),
           printRates: p.printRates,
         })),
@@ -125,14 +125,8 @@ export async function printerRoutes(
           message: 'Invalid printer role payload.',
         });
       }
-
-      const updated = await updateStudioPrinterRole(
-        db,
-        request.params.studioId,
-        request.params.printerId,
-        body.data.role
-      );
-
+      const { studioId, printerId } = request.params;
+      const updated = await updateStudioPrinterRole(db, studioId, printerId, body.data.role);
       if (!updated) {
         return reply.status(404).send({
           statusCode: 404,
@@ -140,12 +134,7 @@ export async function printerRoutes(
           message: 'Printer not found in this studio.',
         });
       }
-
-      return reply.send({
-        success: true,
-        printerId: request.params.printerId,
-        role: body.data.role,
-      });
+      return reply.send({ success: true, printerId, role: normalizePrinterRole(body.data.role) });
     }
   );
 
@@ -154,13 +143,9 @@ export async function printerRoutes(
     '/studios/:studioId/printers/:printerId',
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
       if (rejectIfAdminManagedConfig(request, reply)) return;
-      const deleted = await deleteStudioPrinter(
-        db,
-        request.params.studioId,
-        request.params.printerId
-      );
+      const { studioId, printerId } = request.params;
+      const deleted = await deleteStudioPrinter(getEffectiveDb(), studioId, printerId);
       if (!deleted) {
         return reply.status(404).send({
           statusCode: 404,
@@ -168,7 +153,7 @@ export async function printerRoutes(
           message: 'Printer not found in this studio.',
         });
       }
-      return reply.send({ success: true, printerId: request.params.printerId });
+      return reply.send({ success: true, printerId });
     }
   );
 
@@ -177,8 +162,8 @@ export async function printerRoutes(
     '/studios/:studioId/jobs/:jobId/requeue',
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
-      const requeued = await requeuePrintJob(db, request.params.studioId, request.params.jobId);
+      const { studioId, jobId } = request.params;
+      const requeued = await requeuePrintJob(getEffectiveDb(), studioId, jobId);
       if (!requeued) {
         return reply.status(404).send({
           statusCode: 404,
@@ -186,7 +171,7 @@ export async function printerRoutes(
           message: 'Job not found or not in stalled/failed state.',
         });
       }
-      return reply.send({ success: true, jobId: request.params.jobId, status: requeued.status });
+      return reply.send({ success: true, jobId, status: requeued.status });
     }
   );
 

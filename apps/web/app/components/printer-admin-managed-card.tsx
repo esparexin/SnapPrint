@@ -7,7 +7,11 @@ import {
   STANDARD_PAPER_CATALOGUE,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { DEFAULT_DOCUMENT_PRINT_RATES, resolveFormatLabel } from '@snapprint/domain';
+import {
+  DEFAULT_DOCUMENT_PRINT_RATES,
+  resolveEffectivePrintMode,
+  resolveFormatLabel,
+} from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { adminSyncBadgeStyle, editorCardStyle, headerRowStyle } from './printer-config-styles';
 
@@ -32,6 +36,16 @@ export function PrinterAdminManagedCard({
   const rates = printer.printRates || studioRates || DEFAULT_DOCUMENT_PRINT_RATES;
   const enabledSizes = printer.supportedPaperSizes || ['A4'];
   const isDuplex = printer.duplexSupport === 'supported';
+  const printMode = resolveEffectivePrintMode(printer);
+  const acceptsBw = printMode === 'bw_only' || printMode === 'both';
+  const acceptsColor =
+    printer.isColorSupported && (printMode === 'color_only' || printMode === 'both');
+  const modeLabel =
+    printMode === 'bw_only'
+      ? 'B&W Only'
+      : printMode === 'color_only'
+        ? 'Colour Only'
+        : 'B&W & Colour';
   const disabledStandard = STANDARD_PAPER_CATALOGUE.filter(
     (s) => !enabledSizes.includes(s.id as PaperSize)
   );
@@ -49,9 +63,8 @@ export function PrinterAdminManagedCard({
         <div>
           <strong style={{ fontSize: '0.9375rem', color: '#0f172a' }}>{printer.name}</strong>
           <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-            {printer.isEnabled === false ? 'Disabled by Admin' : 'Active'} &bull;{' '}
-            {printer.isColorSupported ? 'Color & B&W' : 'Monochrome Only'} &bull;{' '}
-            {isDuplex ? 'Duplex Supported' : 'Single-Sided Only'}
+            {printer.isEnabled === false ? 'Disabled by Admin' : 'Enabled'} &bull; {modeLabel}{' '}
+            &bull; {isDuplex ? 'Duplex Supported' : 'Single-Sided Only'}
           </div>
         </div>
         <span style={adminSyncBadgeStyle}>Synced from Platform Admin</span>
@@ -70,10 +83,10 @@ export function PrinterAdminManagedCard({
                 style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}
               >
                 <th style={cellStyle}>Paper Size</th>
-                <th style={cellStyle}>B&amp;W Single</th>
-                {isDuplex && <th style={cellStyle}>B&amp;W Duplex</th>}
-                {printer.isColorSupported && <th style={cellStyle}>Color Single</th>}
-                {printer.isColorSupported && isDuplex && <th style={cellStyle}>Color Duplex</th>}
+                {acceptsBw && <th style={cellStyle}>B&amp;W Single</th>}
+                {acceptsBw && isDuplex && <th style={cellStyle}>B&amp;W Duplex</th>}
+                {acceptsColor && <th style={cellStyle}>Color Single</th>}
+                {acceptsColor && isDuplex && <th style={cellStyle}>Color Duplex</th>}
               </tr>
             </thead>
             <tbody>
@@ -86,14 +99,16 @@ export function PrinterAdminManagedCard({
                     <td style={{ ...cellStyle, fontWeight: 600 }}>
                       {resolveFormatLabel(size, customSummaries)}
                     </td>
-                    <td style={cellStyle}>{formatRs(r.black_and_white?.singleSidedMinor)}</td>
-                    {isDuplex && (
+                    {acceptsBw && (
+                      <td style={cellStyle}>{formatRs(r.black_and_white?.singleSidedMinor)}</td>
+                    )}
+                    {acceptsBw && isDuplex && (
                       <td style={cellStyle}>{formatRs(r.black_and_white?.doubleSidedMinor)}</td>
                     )}
-                    {printer.isColorSupported && (
+                    {acceptsColor && (
                       <td style={cellStyle}>{formatRs(r.color?.singleSidedMinor)}</td>
                     )}
-                    {printer.isColorSupported && isDuplex && (
+                    {acceptsColor && isDuplex && (
                       <td style={cellStyle}>{formatRs(r.color?.doubleSidedMinor)}</td>
                     )}
                   </tr>

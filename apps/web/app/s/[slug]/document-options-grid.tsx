@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import {
   ColorMode,
   DocumentPrintConfig,
@@ -10,7 +10,12 @@ import {
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
 import { getPaperSizeButtonLabel } from './format-size-label';
-import { GRID_STYLE, SELECT_STYLE, parseSizes } from './document-options-helpers';
+import {
+  GRID_STYLE,
+  SELECT_STYLE,
+  parseSizes,
+  resolveSizeModeSupport,
+} from './document-options-helpers';
 
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
@@ -27,6 +32,7 @@ export function DocumentOptionsGrid({
   capabilities,
   onUpdate,
 }: DocumentOptionsGridProps) {
+  const orientationId = useId();
   const isSinglePage = pageCount === 1;
 
   const availableSizes = useMemo(() => {
@@ -43,18 +49,25 @@ export function DocumentOptionsGrid({
     ? config.paperSize
     : availableSizes[0];
 
-  const hasColorRate = Boolean(
-    printRates?.[effectivePaperSize] ? printRates[effectivePaperSize].color : printRates?.A4?.color
-  );
-  const isColorSupported = Boolean(
-    capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
+  const { isBwSupported, isColorSupported } = resolveSizeModeSupport(
+    effectivePaperSize,
+    capabilities,
+    printRates
   );
 
   React.useEffect(() => {
-    if (!isColorSupported && config.colorMode === 'color') {
-      onUpdate({ ...config, colorMode: 'black_and_white' });
+    if (effectivePaperSize && !availableSizes.includes(config.paperSize)) {
+      onUpdate({ ...config, paperSize: effectivePaperSize });
     }
-  }, [isColorSupported, config.colorMode]);
+  }, [availableSizes, config.paperSize, effectivePaperSize]);
+
+  React.useEffect(() => {
+    if (!isColorSupported && config.colorMode === 'color' && isBwSupported) {
+      onUpdate({ ...config, colorMode: 'black_and_white' });
+    } else if (!isBwSupported && config.colorMode === 'black_and_white' && isColorSupported) {
+      onUpdate({ ...config, colorMode: 'color' });
+    }
+  }, [isBwSupported, isColorSupported, config.colorMode]);
 
   function handleRateSelect(colorMode: ColorMode, sides: PrintSides) {
     if (!effectivePaperSize) return;
@@ -108,12 +121,13 @@ export function DocumentOptionsGrid({
           </div>
         </div>
         <div>
-          <label htmlFor="orientation-select" className="sf-field-label">
+          <label htmlFor={orientationId} className="sf-field-label">
             Orientation
           </label>
           <select
-            id="orientation-select"
+            id={orientationId}
             aria-label="Orientation"
+            className="sf-select-control"
             value={config.orientation}
             onChange={(e) =>
               onUpdate({

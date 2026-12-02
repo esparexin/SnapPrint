@@ -208,6 +208,8 @@ namespace SnapPrint.Service
                                 model = GetString(row, "model"),
                                 portName = GetString(row, "portName"),
                                 role = GetString(row, "role"),
+                                printMode = GetString(row, "printMode"),
+                                isEnabled = !row.ContainsKey("isEnabled") || GetBool(row, "isEnabled"),
                                 status = GetString(row, "status"),
                                 isOsInstalled = !row.ContainsKey("isOsInstalled") || GetBool(row, "isOsInstalled"),
                                 isColorSupported = GetBool(row, "isColorSupported"),
@@ -378,7 +380,7 @@ namespace SnapPrint.Service
                     string json = wc.DownloadString(url);
                     var dict = serializer.Deserialize<Dictionary<string, object>>(json);
                     var list = new List<PrintJobItem>();
-                    if (dict.ContainsKey("jobs") && dict["jobs"] is System.Collections.ArrayList)
+                    if (dict != null && dict.ContainsKey("jobs") && dict["jobs"] is System.Collections.ArrayList)
                     {
                         var arr = (System.Collections.ArrayList)dict["jobs"];
                         foreach (var item in arr)
@@ -389,6 +391,7 @@ namespace SnapPrint.Service
                     return list;
                 }
                 catch (WebException ex) { CheckIfUnbound(ex); return new List<PrintJobItem>(); }
+                catch { return new List<PrintJobItem>(); }
             }
         }
 
@@ -401,7 +404,9 @@ namespace SnapPrint.Service
             using (var wc = new WebClient())
             {
                 wc.Headers["x-device-token"] = token;
-                try { wc.DownloadFile(url, targetPath); return true; } catch { return false; }
+                try { wc.DownloadFile(url, targetPath); return true; }
+                catch (WebException ex) { CheckIfUnbound(ex); return false; }
+                catch { return false; }
             }
         }
 

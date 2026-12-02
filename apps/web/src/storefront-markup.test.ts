@@ -106,16 +106,23 @@ describe('Storefront Markup, Accessibility & Helper Logic', () => {
     expect(removingDeleteBtn).toContain('disabled=""');
   });
 
-  it('renders left-aligned storefront header lockup, singular sheet grammar, and accessible sticky CTA bar', () => {
+  it('renders left-aligned storefront header lockup without tagline, showing address when set', () => {
     const headerHtml = renderToStaticMarkup(
       React.createElement(CustomerStudioHeader, {
-        studio: { name: 'Vikram Mobiles', contactPhone: '9876543210' },
+        studio: {
+          name: 'Vikram Mobiles',
+          contactPhone: '9876543210',
+          address: 'Shop #4, Main Road, Hanamkonda',
+        },
       })
     );
     expect(headerHtml).toContain('sf-header');
     expect(headerHtml).toContain('sf-brand-logo');
     expect(headerHtml).toContain('Vikram Mobiles');
-    expect(headerHtml).toContain('Xerox &amp; Digital Document Printing');
+    expect(headerHtml).toContain('sf-studio-address');
+    expect(headerHtml).toContain('Shop #4, Main Road, Hanamkonda');
+    expect(headerHtml).not.toContain('sf-studio-tagline');
+    expect(headerHtml).not.toContain('Xerox &amp; Digital Document Printing');
 
     const singlePageConfigHtml = renderToStaticMarkup(
       React.createElement(DocumentConfigForm, {

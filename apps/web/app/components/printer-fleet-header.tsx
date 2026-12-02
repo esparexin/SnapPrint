@@ -82,7 +82,7 @@ export function PrinterFleetHeader({
             boxSizing: 'border-box',
           }}
         >
-          📥 Download Print Service (.exe)
+          Download Print Service (.exe)
         </a>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">

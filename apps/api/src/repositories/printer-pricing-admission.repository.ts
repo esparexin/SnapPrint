@@ -1,6 +1,11 @@
 import { Db } from 'mongodb';
 import { CustomPaperSize, PaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
-import { PricingMatrix, resolveFormatLabel, resolvePrinterForJob } from '@snapprint/domain';
+import {
+  PricingMatrix,
+  resolveEffectiveRatesFromFleet,
+  resolveFormatLabel,
+  resolvePrinterForJob,
+} from '@snapprint/domain';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import { resolveItemsWithMeta } from './photo-asset.repository.js';
 import { StudioPrinterDocument } from './printer.repository.js';
@@ -31,7 +36,12 @@ export async function prepareOrderAdmission<
   studioId: string,
   sessionId: string,
   items: readonly T[],
-  studioRates?: StudioPrintRatesContract
+  studioRates?: StudioPrintRatesContract,
+  studioCapabilities?: {
+    supportsColor?: boolean;
+    supportsBlackAndWhite?: boolean;
+    supportedPaperSizes?: string[];
+  }
 ): Promise<{
   error?: { status: number; code: string; message: string };
   items?: Array<{
@@ -63,6 +73,9 @@ export async function prepareOrderAdmission<
       name: p.name,
       role: p.role,
       isColorSupported: p.isColorSupported,
+      printMode: p.printMode,
+      isEnabled: p.isEnabled,
+      isOsInstalled: p.isOsInstalled,
       supportedPaperSizes: p.supportedPaperSizes,
       status: p.status,
       duplexSupport: p.duplexSupport,
@@ -81,12 +94,15 @@ export async function prepareOrderAdmission<
 
       if (!route.allowed || !route.selectedPrinter) {
         const code = route.reason || 'NO_PAPER_SIZE_SUPPORT';
+        const label = resolveFormatLabel(item.config.paperSize, customSummaries);
         const message =
           code === 'NO_DUPLEX_SUPPORT'
-            ? `Double-sided (duplex) printing is not supported for ${resolveFormatLabel(item.config.paperSize, customSummaries)} (${item.config.colorMode}).`
+            ? `Double-sided (duplex) printing is not supported for ${label} (${item.config.colorMode}).`
             : code === 'NO_COLOR_SUPPORT'
-              ? `Color printing is not supported for ${resolveFormatLabel(item.config.paperSize, customSummaries)}.`
-              : `Paper size ${resolveFormatLabel(item.config.paperSize, customSummaries)} is currently disabled or unsupported by active printers.`;
+              ? `Color printing is not supported for ${label}.`
+              : code === 'NO_BW_SUPPORT'
+                ? `Black & White printing is not supported for ${label}.`
+                : `Paper size ${label} is currently disabled or unsupported by active printers.`;
         return { error: { status: 422, code, message } };
       }
 
@@ -109,6 +125,46 @@ export async function prepareOrderAdmission<
     };
   }
 
+  let effectiveStudioCaps = studioCapabilities;
+  if (!effectiveStudioCaps) {
+    const studioDoc = await db
+      .collection<{
+        capabilities?: {
+          supportsColor?: boolean;
+          supportsBlackAndWhite?: boolean;
+          supportedPaperSizes?: string[];
+        };
+      }>('studios')
+      .findOne({ id: studioId }, { projection: { _id: 0, capabilities: 1 } });
+    effectiveStudioCaps = studioDoc?.capabilities;
+  }
+
+  if (effectiveStudioCaps) {
+    for (const item of itemsWithMeta) {
+      if (item.config.colorMode === 'color' && effectiveStudioCaps.supportsColor === false) {
+        return {
+          error: {
+            status: 422,
+            code: 'NO_COLOR_SUPPORT',
+            message: `Color printing is not supported for ${resolveFormatLabel(item.config.paperSize, customSummaries)}.`,
+          },
+        };
+      }
+      if (
+        item.config.colorMode !== 'color' &&
+        effectiveStudioCaps.supportsBlackAndWhite === false
+      ) {
+        return {
+          error: {
+            status: 422,
+            code: 'NO_BW_SUPPORT',
+            message: `Black & White printing is not supported for ${resolveFormatLabel(item.config.paperSize, customSummaries)}.`,
+          },
+        };
+      }
+    }
+  }
+
   return {
     items: itemsWithMeta.map((it) => ({
       ...it,
@@ -122,28 +178,5 @@ export function resolveEffectiveStorefrontRates(
   studioRates?: StudioPrintRatesContract,
   activePrinters?: StudioPrinterDocument[]
 ): StudioPrintRatesContract {
-  const effective: StudioPrintRatesContract = { ...(studioRates || {}) };
-  if (!activePrinters || activePrinters.length === 0) return effective;
-
-  const sorted = [...activePrinters]
-    .filter((p) => p.isEnabled !== false)
-    .sort((a, b) => {
-      const rank = (role: string) => (role === 'standby' ? 1 : 0);
-      return rank(a.role) - rank(b.role);
-    });
-
-  // Merge standby first, then primary active printers so primary rates take precedence.
-  for (const printer of sorted.reverse()) {
-    if (!printer.printRates) continue;
-    const supported = new Set(printer.supportedPaperSizes || []);
-    for (const [size, modes] of Object.entries(printer.printRates)) {
-      if (!modes || (supported.size > 0 && !supported.has(size as PaperSize))) continue;
-      effective[size] = {
-        ...(effective[size] || {}),
-        black_and_white: modes.black_and_white ?? effective[size]?.black_and_white,
-        ...(printer.isColorSupported && modes.color ? { color: modes.color } : {}),
-      };
-    }
-  }
-  return effective;
+  return resolveEffectiveRatesFromFleet(studioRates, activePrinters ?? []);
 }

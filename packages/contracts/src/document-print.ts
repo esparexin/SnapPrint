@@ -62,6 +62,9 @@ export const STANDARD_PAPER_CATALOGUE: readonly StandardPaperSizeDefinition[] = 
   { id: '5x7', name: '5 × 7″ Photo', widthMm: 127.0, heightMm: 177.8, widthIn: 5.0, heightIn: 7.0 },
 ]);
 
+export const CustomPaperUnitSchema = z.enum(['mm', 'cm', 'in']);
+export type CustomPaperUnit = z.infer<typeof CustomPaperUnitSchema>;
+
 export const CustomPaperSizeSchema = z.object({
   id: z.string().min(3).max(64),
   studioId: StudioIdSchema,
@@ -69,7 +72,7 @@ export const CustomPaperSizeSchema = z.object({
   name: z.string().trim().min(1).max(64),
   width: z.number().positive().max(2000),
   height: z.number().positive().max(2000),
-  unit: z.enum(['mm', 'in']),
+  unit: CustomPaperUnitSchema,
   isEnabled: z.boolean().default(true),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -81,7 +84,7 @@ export const CreateCustomPaperSizeRequestSchema = z.object({
   name: z.string().trim().min(1).max(64),
   width: z.coerce.number().positive().max(2000),
   height: z.coerce.number().positive().max(2000),
-  unit: z.enum(['mm', 'in']),
+  unit: CustomPaperUnitSchema,
   isEnabled: z.boolean().default(true).optional(),
 });
 export type CreateCustomPaperSizeRequest = z.infer<typeof CreateCustomPaperSizeRequestSchema>;

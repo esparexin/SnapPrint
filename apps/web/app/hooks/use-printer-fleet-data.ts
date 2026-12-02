@@ -1,14 +1,20 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { PrinterRole, Studio } from '@snapprint/contracts';
-import { deleteStudioPrinter, updatePrinterRole } from '../../src/printer-client';
-import { deleteAgentDevice } from '../../src/printer-capability-client';
+import { PrinterPrintMode, PrinterRole, Studio } from '@snapprint/contracts';
+import { deleteStudioPrinter } from '../../src/printer-client';
+import { deleteAgentDevice, updatePrinterConfiguration } from '../../src/printer-capability-client';
 import {
   FleetSnapshot,
   getCachedFleetSnapshot,
   loadFleetSnapshot,
 } from '../../src/printer-fleet-bundle';
+
+export interface PrinterConfigPatch {
+  isEnabled?: boolean;
+  role?: PrinterRole;
+  printMode?: PrinterPrintMode;
+}
 
 export function usePrinterFleetData(studioId: string, initialStudio?: Studio | null) {
   const cached = getCachedFleetSnapshot(studioId);
@@ -58,8 +64,13 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
   useEffect(() => {
     mountedRef.current = true;
     loadAll(Boolean(getCachedFleetSnapshot(studioId)), false);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadAll(true, false);
+    }, 20_000);
     return () => {
       mountedRef.current = false;
+      clearInterval(timer);
     };
   }, [studioId]);
 
@@ -82,11 +93,11 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
     error,
     updatingId,
     loadAll: (silent = false) => loadAll(silent, true),
-    handleRoleChange: (printerId: string, role: PrinterRole) =>
+    handleConfigPatch: (printerId: string, patch: PrinterConfigPatch) =>
       runMutation(
         printerId,
-        () => updatePrinterRole(studioId, printerId, role),
-        'Failed to update printer role'
+        () => updatePrinterConfiguration(studioId, printerId, patch),
+        'Failed to update printer configuration'
       ),
     handleDeletePrinter: (printerId: string) =>
       runMutation(

@@ -87,3 +87,18 @@ export async function requeuePrintJob(
     { returnDocument: 'after' }
   );
 }
+
+/** Releases a claimed job back to pending when subscription entitlement checks fail. */
+export async function releaseClaimedPrintJobToPending(
+  db: Db,
+  studioId: string,
+  jobId: string
+): Promise<void> {
+  await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).updateOne(
+    { studioId, jobId, status: 'processing' },
+    {
+      $set: { status: 'pending', updatedAt: new Date() },
+      $unset: { claimedByDeviceId: '', claimedAt: '', leaseExpiresAt: '' },
+    }
+  );
+}

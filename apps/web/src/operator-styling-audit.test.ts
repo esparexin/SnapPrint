@@ -80,12 +80,12 @@ describe('Operator Dashboard Frontend & CSS Audit Verification', () => {
       path.join(componentsDir, 'workstation-fleet-section.tsx'),
       'utf-8'
     );
-    const sizeSection = fs.readFileSync(
-      path.join(componentsDir, 'custom-paper-size-section.tsx'),
+    const sizePicker = fs.readFileSync(
+      path.join(componentsDir, 'printer-paper-size-picker.tsx'),
       'utf-8'
     );
     const sizeForm = fs.readFileSync(
-      path.join(componentsDir, 'custom-paper-size-form.tsx'),
+      path.join(componentsDir, 'custom-size-inline-form.tsx'),
       'utf-8'
     );
 
@@ -93,8 +93,8 @@ describe('Operator Dashboard Frontend & CSS Audit Verification', () => {
     expect(printerRow).not.toContain('bg-slate-');
     expect(fleetSection).toContain('cardStyle');
     expect(fleetSection).not.toContain('border-slate-');
-    expect(sizeSection).not.toContain('bg-sky-100');
-    expect(sizeForm).toContain('inputStyle');
+    expect(sizePicker).not.toContain('bg-sky-100');
+    expect(sizeForm).toContain('inlineCustomFieldStyle');
     expect(sizeForm).not.toContain('bg-slate-50');
   });
 });

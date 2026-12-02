@@ -198,11 +198,13 @@ describe('Studio Workspace API (Issue #29)', () => {
           isAcceptingOrders: false,
           tagline: 'High Speed Printing',
           contactPhone: '+91 98765 43210',
+          address: 'Shop #4, Main Road, Hanamkonda',
         },
       });
       expect(pauseRes.statusCode).toBe(200);
       const paused = JSON.parse(pauseRes.body);
       expect(paused.studio.settings.isAcceptingOrders).toBe(false);
+      expect(paused.studio.address).toBe('Shop #4, Main Road, Hanamkonda');
 
       // Owner resumes orders
       const resumeRes = await ctx.app.inject({

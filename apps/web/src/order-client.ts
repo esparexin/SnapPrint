@@ -110,9 +110,11 @@ export async function fetchOrderDetails(
   return OrderRecordSchema.parse(data);
 }
 
+export type OrderQueueFilterStatus = OrderStatus | 'open';
+
 export async function fetchOperatorOrderQueue(
   studioId: string,
-  status?: OrderStatus,
+  status?: OrderQueueFilterStatus,
   options?: { limit?: number; skip?: number }
 ): Promise<OrderListResponse> {
   const params = new URLSearchParams();

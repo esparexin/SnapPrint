@@ -36,7 +36,7 @@ export function CustomerStudioError({ slug, error }: CustomerStudioErrorProps) {
           : error?.message || 'An unexpected error occurred while connecting to the studio.'}
       </p>
       <div style={{ marginTop: '24px' }}>
-        <a
+        <Link
           href="/"
           style={{
             display: 'inline-block',
@@ -49,7 +49,7 @@ export function CustomerStudioError({ slug, error }: CustomerStudioErrorProps) {
           }}
         >
           Return Home
-        </a>
+        </Link>
       </div>
     </div>
   );
@@ -71,7 +71,7 @@ export function CustomerStudioInactive({ studio }: { studio: PublicStudio }) {
           fontWeight: 500,
         }}
       >
-        Studio is currently {studio.status} and not accepting orders.
+        This studio is currently unavailable and not accepting orders.
       </div>
       <p style={{ color: '#64748b', fontSize: '14px', lineHeight: 1.6 }}>
         Please contact the studio directly for assistance.
@@ -88,7 +88,7 @@ export function CustomerStudioInactive({ studio }: { studio: PublicStudio }) {
 export function CustomerStudioHeader({
   studio,
 }: {
-  studio: { name: string; contactPhone?: string };
+  studio: { name: string; contactPhone?: string; address?: string };
 }) {
   return (
     <header className="sf-header">
@@ -101,11 +101,32 @@ export function CustomerStudioHeader({
           <h1 className="sf-studio-name">{studio.name}</h1>
           <span className="sf-brand-pill-mobile">SnapPrint</span>
         </div>
-        <div className="sf-studio-tagline">Xerox &amp; Digital Document Printing</div>
+        {studio.address && <div className="sf-studio-address">{studio.address}</div>}
         {studio.contactPhone && (
           <div className="sf-studio-contact">Shop Contact: {studio.contactPhone}</div>
         )}
       </div>
     </header>
+  );
+}
+
+export function CustomerOfflineBanner() {
+  return (
+    <div
+      role="status"
+      style={{
+        padding: '10px 12px',
+        marginBottom: '12px',
+        borderRadius: '8px',
+        backgroundColor: '#fffbeb',
+        border: '1px solid #fde68a',
+        color: '#92400e',
+        fontSize: '12.5px',
+        fontWeight: 500,
+      }}
+    >
+      This studio&apos;s printer is currently offline. You can configure documents, and ordering
+      will resume once hardware is online.
+    </div>
   );
 }

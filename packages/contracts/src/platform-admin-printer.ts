@@ -4,6 +4,7 @@ import {
   CapabilityProvenanceSchema,
   DuplexSupportSchema,
   PrinterIdSchema,
+  PrinterPrintModeSchema,
   PrinterRoleSchema,
   PrinterStatusSchema,
 } from './printer.js';
@@ -20,7 +21,7 @@ export const UpdateCustomPaperSizeRequestSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
   width: z.coerce.number().positive().max(2000).optional(),
   height: z.coerce.number().positive().max(2000).optional(),
-  unit: z.enum(['mm', 'in']).optional(),
+  unit: z.enum(['mm', 'cm', 'in']).optional(),
   isEnabled: z.boolean().optional(),
 });
 export type UpdateCustomPaperSizeRequest = z.infer<typeof UpdateCustomPaperSizeRequestSchema>;
@@ -28,8 +29,9 @@ export type UpdateCustomPaperSizeRequest = z.infer<typeof UpdateCustomPaperSizeR
 export const AdminCreatePrinterRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
   driverName: z.string().trim().min(1).max(160).optional(),
-  role: PrinterRoleSchema.default('standby'),
+  role: PrinterRoleSchema.default('backup'),
   isColorSupported: z.boolean().default(false),
+  printMode: PrinterPrintModeSchema.optional(),
   duplexSupport: DuplexSupportSchema.default('unsupported'),
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).default(['A4']),
   supportedDuplexSizes: z.array(PaperSizeSchema).default([]),
@@ -45,6 +47,7 @@ export const AdminUpdatePrinterRequestSchema = z.object({
   role: PrinterRoleSchema.optional(),
   isEnabled: z.boolean().optional(),
   isColorSupported: z.boolean().optional(),
+  printMode: PrinterPrintModeSchema.optional(),
   duplexSupport: DuplexSupportSchema.optional(),
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).optional(),
   supportedDuplexSizes: z.array(PaperSizeSchema).optional(),
@@ -60,6 +63,7 @@ export const AdminPrinterConfigItemSchema = z.object({
   driverName: z.string(),
   role: PrinterRoleSchema,
   isColorSupported: z.boolean(),
+  printMode: PrinterPrintModeSchema.default('bw_only'),
   supportedPaperSizes: z.array(PaperSizeSchema),
   duplexSupport: DuplexSupportSchema,
   supportedDuplexSizes: z.array(PaperSizeSchema),

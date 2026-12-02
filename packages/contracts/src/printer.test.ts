@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   AgentEnrollmentRequestSchema,
-  AgentJobStatusUpdateRequestSchema,
   AgentPairingKeySchema,
-  AgentPendingJobsResponseSchema,
   AgentSyncPrintersRequestSchema,
   AssignedStudioPrinterSchema,
   CapabilityProvenanceSchema,
   DiscoveredPrinterSchema,
   DuplexSupportSchema,
   PrinterIdSchema,
+  PrinterPrintModeSchema,
   PrinterRoleSchema,
   PrinterStatusSchema,
-  PrintJobRecordSchema,
-  PrintJobStatusSchema,
 } from './printer.js';
 
 describe('Printer Schemas (contracts)', () => {
@@ -38,11 +35,18 @@ describe('Printer Schemas (contracts)', () => {
       expect(() => CapabilityProvenanceSchema.parse('guessed')).toThrow();
     });
 
-    it('validates printer role enums', () => {
+    it('validates printer role and printMode enums', () => {
+      expect(PrinterRoleSchema.parse('primary')).toBe('primary');
+      expect(PrinterRoleSchema.parse('backup')).toBe('backup');
       expect(PrinterRoleSchema.parse('active_bw')).toBe('active_bw');
       expect(PrinterRoleSchema.parse('active_color')).toBe('active_color');
       expect(PrinterRoleSchema.parse('standby')).toBe('standby');
       expect(() => PrinterRoleSchema.parse('invalid_role')).toThrow();
+
+      expect(PrinterPrintModeSchema.parse('bw_only')).toBe('bw_only');
+      expect(PrinterPrintModeSchema.parse('color_only')).toBe('color_only');
+      expect(PrinterPrintModeSchema.parse('both')).toBe('both');
+      expect(() => PrinterPrintModeSchema.parse('invalid_mode')).toThrow();
     });
 
     it('validates printer status enums', () => {
@@ -101,7 +105,7 @@ describe('Printer Schemas (contracts)', () => {
   });
 
   describe('AssignedStudioPrinterSchema', () => {
-    it('parses assigned studio printer with standby default role', () => {
+    it('parses assigned studio printer with backup default role and bw_only default printMode', () => {
       const now = new Date().toISOString();
       const printer = AssignedStudioPrinterSchema.parse({
         id: 'prn_hp_01',
@@ -112,7 +116,9 @@ describe('Printer Schemas (contracts)', () => {
         createdAt: now,
         updatedAt: now,
       });
-      expect(printer.role).toBe('standby');
+      expect(printer.role).toBe('backup');
+      expect(printer.printMode).toBe('bw_only');
+      expect(printer.isEnabled).toBe(true);
       expect(printer.studioId).toBe('std_koramangala');
     });
   });
@@ -168,77 +174,6 @@ describe('Printer Schemas (contracts)', () => {
       });
       expect(sync.printers).toHaveLength(1);
       expect(sync.printers[0].isColorSupported).toBe(true);
-    });
-  });
-
-  describe('PrintJob Contracts', () => {
-    it('validates print job status enum', () => {
-      expect(PrintJobStatusSchema.parse('pending')).toBe('pending');
-      expect(PrintJobStatusSchema.parse('processing')).toBe('processing');
-      expect(PrintJobStatusSchema.parse('completed')).toBe('completed');
-      expect(PrintJobStatusSchema.parse('failed')).toBe('failed');
-      expect(() => PrintJobStatusSchema.parse('unknown')).toThrow();
-    });
-
-    it('parses valid print job record', () => {
-      const now = new Date().toISOString();
-      const job = PrintJobRecordSchema.parse({
-        jobId: 'job_123456',
-        studioId: 'std_test',
-        orderId: 'ord_987654',
-        itemId: 'item_1',
-        assetId: 'asset_pdf_01',
-        targetPrinterId: 'prn_hp_01',
-        printerName: 'HP LaserJet Pro M126nw',
-        colorMode: 'bw',
-        paperSize: 'A4',
-        sides: 'single',
-        copies: 2,
-        filename: 'invoice.pdf',
-        createdAt: now,
-      });
-
-      expect(job.status).toBe('pending');
-      expect(job.copies).toBe(2);
-      expect(job.printerName).toBe('HP LaserJet Pro M126nw');
-    });
-
-    it('parses agent pending jobs response', () => {
-      const now = new Date().toISOString();
-      const res = AgentPendingJobsResponseSchema.parse({
-        jobs: [
-          {
-            jobId: 'job_1',
-            studioId: 'std_test',
-            orderId: 'ord_1',
-            itemId: 'itm_1',
-            assetId: 'ast_1',
-            targetPrinterId: 'prn_epson',
-            printerName: 'Epson L3150',
-            colorMode: 'color',
-            paperSize: 'A4',
-            sides: 'single',
-            copies: 1,
-            filename: 'photo.jpg',
-            createdAt: now,
-          },
-        ],
-      });
-      expect(res.jobs).toHaveLength(1);
-      expect(res.jobs[0].colorMode).toBe('color');
-    });
-
-    it('parses agent job status update request', () => {
-      const req = AgentJobStatusUpdateRequestSchema.parse({
-        status: 'completed',
-      });
-      expect(req.status).toBe('completed');
-
-      const failedReq = AgentJobStatusUpdateRequestSchema.parse({
-        status: 'failed',
-        errorMessage: 'Paper jam in tray 1',
-      });
-      expect(failedReq.errorMessage).toBe('Paper jam in tray 1');
     });
   });
 });

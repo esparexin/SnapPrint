@@ -50,13 +50,22 @@ export const CreateStudioInputSchema = z.object({
 
 export type CreateStudioInput = z.input<typeof CreateStudioInputSchema>;
 
+function pickValidPhone(phone?: string): string | undefined {
+  const trimmed = phone?.trim();
+  return trimmed && trimmed.length >= 5 && trimmed.length <= 20 ? trimmed : undefined;
+}
+
 export function toStudioContract(doc: StudioDocument): Studio {
+  const resolvedPhone =
+    pickValidPhone(doc.settings?.contactPhone) ?? pickValidPhone(doc.contactPhone);
   return StudioSchema.parse({
     id: doc.id,
     slug: doc.slug,
     name: doc.name,
     status: doc.status,
-    settings: doc.settings,
+    tagline: doc.tagline || undefined,
+    address: doc.location?.addressLine || undefined,
+    settings: doc.settings ? { ...doc.settings, contactPhone: resolvedPhone } : doc.settings,
     payment: doc.payment,
     createdAt:
       doc.createdAt instanceof Date
@@ -174,19 +183,28 @@ export async function updateStudioProfile(
   if (!current) return null;
 
   const updateDoc: Record<string, unknown> = { updatedAt: new Date() };
-  if (fields.tagline !== undefined) updateDoc.tagline = fields.tagline;
-  if (fields.contactPhone !== undefined) updateDoc.contactPhone = fields.contactPhone;
+  if (fields.tagline !== undefined) updateDoc.tagline = fields.tagline || undefined;
   if (fields.status !== undefined) updateDoc.status = fields.status;
   if (fields.address !== undefined) {
     updateDoc.location = {
       ...current.location,
-      addressLine: fields.address,
+      addressLine: fields.address || undefined,
       ...(current.location?.city ? { city: current.location.city } : {}),
       ...(current.location?.state ? { state: current.location.state } : {}),
     };
   }
-  if (fields.isAcceptingOrders !== undefined) {
-    updateDoc.settings = { ...current.settings, isAcceptingOrders: fields.isAcceptingOrders };
+  if (fields.contactPhone !== undefined || fields.isAcceptingOrders !== undefined) {
+    const nextSettings: StudioSettings = { ...current.settings };
+    if (fields.isAcceptingOrders !== undefined) {
+      nextSettings.isAcceptingOrders = fields.isAcceptingOrders;
+    }
+    if (fields.contactPhone !== undefined) {
+      const cleanPhone = fields.contactPhone.trim();
+      updateDoc.contactPhone = cleanPhone || undefined;
+      nextSettings.contactPhone =
+        cleanPhone.length >= 5 && cleanPhone.length <= 20 ? cleanPhone : undefined;
+    }
+    updateDoc.settings = nextSettings;
   }
 
   await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: updateDoc });

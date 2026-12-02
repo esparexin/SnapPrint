@@ -99,6 +99,7 @@ namespace SnapPrint.Service
                 return;
             }
 
+            Win32Native.TryEnableDpiAwareness();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

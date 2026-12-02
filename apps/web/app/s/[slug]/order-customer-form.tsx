@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 
 interface OrderCustomerFormProps {
   customerName: string;
   customerPhone: string;
+  focusPhoneSignal?: number;
   onChangeName: (val: string) => void;
   onChangePhone: (val: string) => void;
 }
@@ -12,15 +13,23 @@ interface OrderCustomerFormProps {
 export function OrderCustomerForm({
   customerName,
   customerPhone,
+  focusPhoneSignal = 0,
   onChangeName,
   onChangePhone,
 }: OrderCustomerFormProps) {
   const nameId = useId();
   const phoneId = useId();
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focusPhoneSignal > 0 && phoneInputRef.current) {
+      phoneInputRef.current.focus();
+      phoneInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [focusPhoneSignal]);
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const onlyNumbers = e.target.value.replace(/\D/g, '').slice(0, 10);
-    onChangePhone(onlyNumbers);
+    onChangePhone(e.target.value.replace(/\D/g, '').slice(0, 10));
   };
 
   const isPhoneIncomplete = customerPhone.length > 0 && customerPhone.length < 10;
@@ -47,6 +56,7 @@ export function OrderCustomerForm({
           Mobile Number (Optional)
         </label>
         <input
+          ref={phoneInputRef}
           id={phoneId}
           type="tel"
           value={customerPhone}
@@ -63,16 +73,7 @@ export function OrderCustomerForm({
           aria-describedby={isPhoneIncomplete ? `${phoneId}-error` : undefined}
         />
         {isPhoneIncomplete && (
-          <div
-            id={`${phoneId}-error`}
-            role="alert"
-            style={{
-              color: '#dc2626',
-              fontSize: '11px',
-              marginTop: '4px',
-              fontWeight: 500,
-            }}
-          >
+          <div id={`${phoneId}-error`} role="alert" className="sf-inline-error">
             Please enter a 10-digit mobile number ({customerPhone.length}/10)
           </div>
         )}

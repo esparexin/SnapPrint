@@ -17,7 +17,7 @@ interface AdminAddPrinterFormProps {
 
 export function AdminAddPrinterForm({ saving, onCreatePrinter, onDone }: AdminAddPrinterFormProps) {
   const [name, setName] = useState('');
-  const [role, setRole] = useState<PrinterRole>('active_bw');
+  const [role, setRole] = useState<PrinterRole>('primary');
   const [isColor, setIsColor] = useState(false);
   const [isDuplex, setIsDuplex] = useState(false);
 
@@ -26,8 +26,9 @@ export function AdminAddPrinterForm({ saving, onCreatePrinter, onDone }: AdminAd
     if (!name.trim()) return;
     await onCreatePrinter({
       name: name.trim(),
-      role: !isColor && role === 'active_color' ? 'active_bw' : role,
+      role,
       isColorSupported: isColor,
+      printMode: isColor ? 'both' : 'bw_only',
       duplexSupport: isDuplex ? 'supported' : 'unsupported',
       supportedPaperSizes: ['A4'],
       supportedDuplexSizes: isDuplex ? ['A4'] : [],
@@ -73,11 +74,8 @@ export function AdminAddPrinterForm({ saving, onCreatePrinter, onDone }: AdminAd
           onChange={(e) => setRole(e.target.value as PrinterRole)}
           style={adminPrinterInputStyle}
         >
-          <option value="active_bw">Active B&amp;W</option>
-          <option value="active_color" disabled={!isColor}>
-            Active Color
-          </option>
-          <option value="standby">Standby</option>
+          <option value="primary">Primary</option>
+          <option value="backup">Backup</option>
         </select>
       </div>
       <div>

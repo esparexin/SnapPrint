@@ -72,7 +72,11 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRouteOptions> = async (app
       };
     };
 
-    const eventId = event.id || `evt_${Date.now()}`;
+    const headerEventId =
+      typeof request.headers['x-razorpay-event-id'] === 'string'
+        ? request.headers['x-razorpay-event-id']
+        : undefined;
+    const eventId = event.id || headerEventId || `evt_${Date.now()}`;
     const eventType = event.event || 'unknown';
     const db = getEffectiveDb();
 

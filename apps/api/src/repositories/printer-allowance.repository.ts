@@ -1,9 +1,18 @@
 import { Db } from 'mongodb';
 import { PaperSize, StudioPublicCapabilities } from '@snapprint/contracts';
 import {
+  deriveStudioCapabilitiesFromFleet,
+  doesPrinterAcceptColorMode,
+  doesPrinterSupportDuplexForSize,
+  isPrinterEligible,
+  normalizePrinterRole,
+  resolveEffectivePrintMode,
+} from '@snapprint/domain';
+import {
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
   listStudioPrintersWithLiveness,
+  normalizePrinterDocument,
 } from './printer.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
@@ -30,9 +39,10 @@ export function computeStudioFleetAllowance(
   maxActivePrinters?: number
 ): StudioFleetAllowance {
   const registeredCount = printers.length;
-  const activeCount = printers.filter(
-    (p) => p.isEnabled !== false && (p.role === 'active_bw' || p.role === 'active_color')
-  ).length;
+  const enabledPrimaries = printers.filter(
+    (p) => p.isEnabled !== false && normalizePrinterRole(p.role) === 'primary'
+  );
+  const activeCount = enabledPrimaries.length;
   const remainingActiveCapacity =
     typeof maxActivePrinters === 'number'
       ? Math.max(0, maxActivePrinters - activeCount)
@@ -43,8 +53,14 @@ export function computeStudioFleetAllowance(
     activeCount,
     maxActivePrinters,
     remainingActiveCapacity,
-    activeBwPrinterId: printers.find((p) => p.role === 'active_bw')?.id,
-    activeColorPrinterId: printers.find((p) => p.role === 'active_color')?.id,
+    activeBwPrinterId: enabledPrimaries.find((p) => {
+      const m = resolveEffectivePrintMode(p);
+      return m === 'bw_only' || m === 'both';
+    })?.id,
+    activeColorPrinterId: enabledPrimaries.find((p) => {
+      const m = resolveEffectivePrintMode(p);
+      return p.isColorSupported && (m === 'color_only' || m === 'both');
+    })?.id,
     isLimitReached: typeof maxActivePrinters === 'number' ? remainingActiveCapacity === 0 : false,
   };
 }
@@ -63,53 +79,32 @@ export async function getStudioFleetAllowance(
       .findOne({ id: studioId }, { projection: { _id: 0, 'settings.maxActivePrinters': 1 } }),
     db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .find({ studioId }, { projection: { _id: 0, id: 1, role: 1, isEnabled: 1 } })
+      .find(
+        { studioId },
+        { projection: { _id: 0, id: 1, role: 1, isEnabled: 1, isColorSupported: 1, printMode: 1 } }
+      )
       .toArray(),
   ]);
 
-  return computeStudioFleetAllowance(printers, studio?.settings?.maxActivePrinters);
+  return computeStudioFleetAllowance(
+    printers.map(normalizePrinterDocument),
+    studio?.settings?.maxActivePrinters
+  );
 }
 
 export async function hasActivePrinterAssigned(db: Db, studioId: string): Promise<boolean> {
   const printers = await listStudioPrintersWithLiveness(db, studioId);
-  return printers.some(
-    (p) =>
-      p.isEnabled !== false &&
-      (p.role === 'active_bw' || p.role === 'active_color') &&
-      p.status === 'online'
-  );
+  return printers.some(isPrinterEligible);
 }
 
 export function deriveCapabilitiesFromPrinters(
   activePrinters: readonly StudioPrinterDocument[]
 ): StudioPublicCapabilities {
-  const supportsColor = activePrinters.some((p) => p.isColorSupported);
-  const duplexPrinters = activePrinters.filter((p) => p.duplexSupport === 'supported');
-  const supportsDuplex = duplexPrinters.length > 0;
-  const supportedDuplexSizes = Array.from(
-    new Set(
-      duplexPrinters.flatMap((p) =>
-        p.supportedDuplexSizes && p.supportedDuplexSizes.length > 0
-          ? p.supportedDuplexSizes
-          : p.supportedPaperSizes
-      )
-    )
-  );
-  const supportedPaperSizes = Array.from(
-    new Set(activePrinters.flatMap((p) => p.supportedPaperSizes))
-  );
-
-  return {
-    supportsColor,
-    supportsDuplex,
-    supportedDuplexSizes,
-    supportedPaperSizes: supportedPaperSizes.length > 0 ? supportedPaperSizes : ['A4'],
-    customPaperSizes: [],
-  };
+  return deriveStudioCapabilitiesFromFleet(activePrinters, []).capabilities;
 }
 
 /**
- * Returns public capabilities for active, online studio printers.
+ * Returns public capabilities for eligible (enabled, online/busy) studio printers.
  */
 export async function getStudioPublicCapabilities(
   db: Db,
@@ -120,7 +115,7 @@ export async function getStudioPublicCapabilities(
 }
 
 /**
- * Fetches active online printers and their derived public capabilities in a single database read.
+ * Fetches eligible (enabled, online/busy) printers and their derived public capabilities.
  */
 export async function getStudioActivePrintersAndCapabilities(
   db: Db,
@@ -130,42 +125,19 @@ export async function getStudioActivePrintersAndCapabilities(
     listStudioPrintersWithLiveness(db, studioId),
     listCustomPaperSizes(db, studioId),
   ]);
-  const activePrinters = allPrinters.filter(
-    (p) =>
-      p.isEnabled !== false &&
-      (p.role === 'active_bw' || p.role === 'active_color') &&
-      p.status === 'online'
+  const { eligiblePrinters, capabilities } = deriveStudioCapabilitiesFromFleet(
+    allPrinters,
+    allCustomSizes
   );
-
-  const baseCaps = deriveCapabilitiesFromPrinters(activePrinters);
-  const enabledCustom = allCustomSizes.filter((c) => c.isEnabled);
-  const customPaperSizes = enabledCustom
-    .filter((c) => baseCaps.supportedPaperSizes.includes(c.id) || activePrinters.length === 0)
-    .map((c) => ({
-      id: c.id,
-      name: c.name,
-      width: c.width,
-      height: c.height,
-      unit: c.unit,
-    }));
-
-  const enabledCustomIds = new Set(enabledCustom.map((c) => c.id));
-  const filteredSizes = baseCaps.supportedPaperSizes.filter(
-    (s) => !s.startsWith('cps_') || enabledCustomIds.has(s)
-  );
-
+  const eligibleIds = new Set(eligiblePrinters.map((e) => e.id));
   return {
-    activePrinters,
-    capabilities: {
-      ...baseCaps,
-      supportedPaperSizes: filteredSizes.length > 0 ? filteredSizes : ['A4'],
-      customPaperSizes,
-    },
+    activePrinters: allPrinters.filter((p) => eligibleIds.has(p.id)),
+    capabilities,
   };
 }
 
 /**
- * Validates that requested duplex print options are supported by an online active printer in the shop.
+ * Validates that requested duplex print options are supported by an eligible printer in the shop.
  * Fail-closed: returns allowed: false if any requested duplex item cannot be fulfilled.
  */
 export async function validateOrderDuplexFeasibility(
@@ -177,23 +149,17 @@ export async function validateOrderDuplexFeasibility(
   if (!hasDuplex) return { allowed: true };
 
   const allPrinters = await listStudioPrintersWithLiveness(db, studioId);
-  const printers = allPrinters.filter(
-    (p) =>
-      p.isEnabled !== false &&
-      (p.role === 'active_bw' || p.role === 'active_color') &&
-      p.status === 'online'
-  );
+  const printers = allPrinters.filter(isPrinterEligible);
 
   for (const item of items) {
     if (item.sides === 'double_sided' || item.sides === 'double') {
-      const match = printers.find((p) => {
-        if (p.duplexSupport !== 'supported') return false;
-        if (item.colorMode === 'color' && !p.isColorSupported) return false;
-        if (p.supportedDuplexSizes && p.supportedDuplexSizes.length > 0) {
-          return p.supportedDuplexSizes.includes(item.paperSize as PaperSize);
-        }
-        return p.supportedPaperSizes.includes(item.paperSize as PaperSize);
-      });
+      const mode = item.colorMode === 'color' ? 'color' : 'bw';
+      const match = printers.find(
+        (p) =>
+          p.supportedPaperSizes.includes(item.paperSize as PaperSize) &&
+          doesPrinterAcceptColorMode(p, mode) &&
+          doesPrinterSupportDuplexForSize(p, item.paperSize as PaperSize)
+      );
       if (!match) {
         return {
           allowed: false,
