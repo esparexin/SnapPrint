@@ -2,6 +2,12 @@
 
 This document is the **Single Source of Truth (SSOT)** for all coding agents and contributors working in the SnapPrint repository. All changes must comply with these standards.
 
+## 0. Mandatory Reference-First Workflow (`ARCHITECTURE.md`)
+
+- **Consult `ARCHITECTURE.md` first** at the start of every task—before auditing, investigating, debugging, refactoring, adding, modifying, or deleting code.
+- Use `ARCHITECTURE.md` to locate the affected packages, routes, repositories, contracts, and end-to-end workflows, then verify against the targeted source files instead of re-scanning the entire repository.
+- Update existing sections of `ARCHITECTURE.md` in place only when architectural responsibilities, file paths, contracts, collections, or integrations actually change (never for minor bug fixes, styling tweaks, or historical logs).
+
 ---
 
 ## 1. Core Architectural Model & Package Boundaries

@@ -1,6 +1,7 @@
 # SnapPrint Cursor Rules
 
-# Always follow the root instruction SSOT in AGENTS.md
+# Always follow the root instruction SSOT in AGENTS.md and consult ARCHITECTURE.md first
+- Read ARCHITECTURE.md first on every task to locate affected architecture, files, and workflows before inspecting or editing code.
 - Read AGENTS.md for full architectural and coding guidelines.
 
 # Non-Negotiable Rules
