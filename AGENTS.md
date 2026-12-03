@@ -120,3 +120,164 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
    - Action buttons must use clean, professional B2B typography without casual emojis (`💰`, `🖨️`, `📦`, `🔄`).
    - All form inputs and textareas must be explicitly bound to `<label htmlFor="id">` via `<input id="id">` for WCAG 2.1 AA accessibility.
    - Never wrap in-page tabs or view sections in pseudo-modals with scroll-locking overhead. Reserve true dialogs for blocking confirmations.
+
+### 8.4. Print Dispatch Idempotency & Concurrency Safety
+
+- All applicable payment, webhook, counter settlement and operator Start Print workflows must converge on the authoritative print dispatch implementation.
+- Print dispatch must remain strictly blocked unless the order is fully `PAID`.
+- Enforce one logical print job per `(studioId, orderId, itemId)` through a MongoDB unique compound index.
+- Never rely exclusively on application-level existence checks for concurrency protection.
+- Use atomic database operations and idempotent repository methods for concurrent mutations.
+- Handle expected duplicate-key conflicts explicitly without suppressing unrelated database errors.
+- Failed-job retries and requeues must reuse existing logical print jobs according to the established lifecycle.
+- Dispatch markers such as `jobsDispatchedAt` must not prevent recovery from interrupted or partially completed multi-item dispatch.
+- Never mark dispatch as complete without verifying that all expected order items have corresponding logical print jobs.
+- Every tenant-scoped print job lookup, mutation, retry and claim must include `studioId`.
+
+### 8.5. Native Windows Print Service Safety
+
+- Preserve atomic job claiming, agent ownership, tenant isolation and validated lifecycle transitions.
+- Never automatically reprint a job when its physical printing outcome is uncertain.
+- Distinguish document download failures, spooler submission failures, successful spooler submission and lost completion acknowledgements.
+- Ambiguous physical printing outcomes must follow an explicit reconciliation or operator-confirmation workflow.
+- Native agent communication must remain aligned with `@snapprint/contracts`.
+- Native source or communication contract changes must include compatibility assessment, appropriate versioning, rebuilding, packaging and release validation.
+- Frontend-only or backend-only changes must not trigger unnecessary native agent version increments or rebuilds.
+- Successful compilation or packaging must never be treated as proof of successful release publication.
+
+### 8.6. Real Database Regression Testing
+
+- In-memory database mocks must not be the sole validation mechanism for database-dependent correctness.
+- Changes involving unique indexes, transactions, atomic mutations, concurrency, migrations or tenant isolation must include isolated real MongoDB integration tests.
+- Database integration tests must verify actual MongoDB behavior, including duplicate-key rejection and atomic operation semantics.
+- Historical data fixtures must be included when introducing new database constraints.
+- Regression tests must cover interrupted operations, repeated requests and relevant failure-recovery scenarios.
+- Automated tests must never execute destructive operations against production databases.
+- Never weaken meaningful test assertions merely to satisfy CI.
+
+---
+
+## 9. Permanent Database Migration & Production Deployment Governance
+
+### 9.1. Database Schema and Index Compatibility
+
+- Every database schema, collection, unique index or persisted business invariant change must include an existing-data compatibility assessment.
+- Before introducing a unique index, verify existing records for duplicate combinations, missing fields, null values and incompatible historical data.
+- Incompatible database changes must include a reviewed migration strategy before deployment.
+- Never assume that successful compilation, unit tests or clean test databases establish production data compatibility.
+- Preserve existing database constraints unless a reviewed architectural change explicitly requires modification.
+- All application database queries must remain encapsulated within repositories. Migration and database infrastructure responsibilities must follow the established architecture.
+
+### 9.2. Migration Execution Standards
+
+Database migrations must be:
+
+- Versioned and uniquely identifiable.
+- Deterministic and idempotent.
+- Auditable and recoverable.
+- Dry-run by default for potentially destructive reconciliation.
+- Protected against concurrent execution.
+- Validated before and after execution.
+- Compatible with the approved deployment and rollback strategy.
+
+Additional mandatory requirements:
+
+- Reuse existing migration infrastructure before introducing new implementations.
+- Never perform destructive data reconciliation during normal API startup.
+- Never silently delete, overwrite or discard historical production records.
+- Preserve relevant order, payment, print job and audit history.
+- Require verified backups before potentially destructive production migrations.
+- Revalidate migration assumptions against current authoritative database state immediately before execution.
+- Prevent conflicting writes from older application instances and connected agents during incompatible migrations.
+- Production migration execution requires explicit authorization.
+- Do not introduce unnecessary migration frameworks or runtime dependencies.
+
+### 9.3. Database Initialization and Startup Safety
+
+- Keep database initialization and index declarations strict, deterministic and centralized.
+- Never suppress index creation failures merely to allow API startup.
+- Provide actionable structured diagnostics for incompatible database state.
+- Readiness must accurately reflect whether required database constraints and dependencies are available.
+- Avoid expensive full-collection scans during routine API startup or request processing.
+- Reuse the established pooled MongoDB connection architecture.
+
+### 9.4. Production Deployment Compatibility
+
+Before deploying database-dependent changes, verify:
+
+- Existing production data compatibility.
+- Required migration completion.
+- Database index compatibility.
+- Environment configuration.
+- Frontend and backend API compatibility.
+- Shared/contracts compatibility.
+- Native Windows Print Service compatibility.
+- Safe deployment ordering.
+- Rollback compatibility.
+
+Use deployment preflight checks appropriate to the existing hosting infrastructure.
+
+Never expose production credentials to untrusted CI workflows.
+
+Never disable health checks, security checks, database constraints or migration safeguards merely to obtain a successful deployment.
+
+### 9.5. Deployment and Release Verification
+
+A successful build, passing CI workflow or merged PR does not independently establish production readiness.
+
+Production deployment verification must include, wherever applicable:
+
+- Actual deployed commit verification.
+- Successful API startup.
+- `/health` and `/ready` verification.
+- Database migration and index verification.
+- Frontend-to-backend communication.
+- Authentication and session compatibility.
+- Native agent release metadata and download verification.
+- Published executable version and checksum verification.
+- Relevant end-to-end smoke tests.
+
+Native release versions, assembly metadata, published assets, backend download configuration and frontend download references must remain synchronized.
+
+Live payment and physical printing tests require appropriate authorization.
+
+### 9.6. Production Failure Recovery
+
+When production deployment fails:
+
+- Identify the first actual failure from deployment or runtime logs.
+- Compare the last successful deployment with the first failing commit.
+- Investigate the root cause before retrying deployment.
+- Distinguish build failures, startup failures, migration failures and runtime failures.
+- Implement the smallest architecture-compliant corrective change.
+- Use a dedicated hotfix branch when appropriate.
+- Preserve production data and existing business behavior.
+- Do not blindly redeploy, rollback, reset databases or remove constraints.
+
+### 9.7. Scope Discipline and Approval Boundaries
+
+- One PR must address one problem category.
+- Production hotfixes must not include unrelated architectural refactoring, UI redesign or performance optimization.
+- If preventive improvements exceed the approved PR scope, propose separate follow-up PRs and obtain approval.
+- Do not blindly commit, push, merge, publish releases, execute production migrations or redeploy.
+- Before requesting approval, report actual validation results, affected files, remaining risks, migration requirements and deployment readiness.
+- Audit affected code for dummy, legacy, orphaned, alien, duplicate, disconnected and unnecessary implementations within the approved scope.
+- Do not claim permanent resolution without regression tests and supporting verification.
+- Update `ARCHITECTURE.md` only when authoritative architectural responsibilities, paths, contracts, collections or integrations change.
+
+---
+
+## 9. Database Schema, Unique Index & Migration Governance (Mandatory)
+
+Any change to [apps/api/src/db.ts](file:///C:/Users/Administrator/Desktop/SnapPrint/apps/api/src/db.ts) unique indexes, required compound keys, or persistence invariants must satisfy every gate below **before** merging or rolling out to production:
+
+1. **Historical Compatibility & Non-Destructive Startup**:
+   - `ensureIndexes()` in `apps/api/src/db.ts` must remain purely declarative and non-destructive (zero `deleteMany`, `deleteOne`, `dropIndex`, or automatic data cleanup on API startup, enforced by `pnpm check:governance`).
+   - Assess all target production collections for duplicates or missing/null key fields before introducing a unique index.
+2. **Versioned, Auditable Migration Script**:
+   - Register an idempotent migration in `apps/api/src/migrations/` (`SCHEMA_MIGRATIONS` ledger in `_schema_migrations`, lock in `_migration_locks`) supporting default `--dry-run`, read-only `--check-only` preflight, `--execute --confirm-backup`, archival before removal, active-lease safety guards, and post-migration index verification.
+3. **Real MongoDB Regression Tests**:
+   - Mock DB tests alone are insufficient for index or concurrency changes. Include isolated real MongoDB tests (`*.mongo.test.ts`, strictly guarding against non-test URIs/DBs) proving pre-migration `ensureIndexes()` fails on historical incompatible rows and succeeds cleanly after reconciliation.
+4. **Deployment Sequencing, Rollback & Contracts**:
+   - Verify `@snapprint/contracts` and native `.NET` agent DTO compatibility before rollout.
+   - Because Render has no automated pre-deploy migration hook on this plan, execute verified backup + `pnpm db:migrate:check` / `--dry-run` + approved `--execute --confirm-backup` **prior to** rolling out incompatible API index code, then validate `/health`, `/ready`, and affected endpoints. Keep archive collections/snapshots intact for deterministic rollback.

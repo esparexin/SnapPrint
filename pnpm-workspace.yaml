@@ -3,5 +3,6 @@ packages:
   - 'packages/*'
 allowBuilds:
   esbuild: true
+  mongodb-memory-server: false
 overrides:
   postcss: '^8.5.33'

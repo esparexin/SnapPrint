@@ -25,6 +25,9 @@
     "check:governance": "tsx scripts/check-architecture-boundaries.ts",
     "security:audit": "pnpm audit --audit-level=high --prod",
     "admin:provision": "tsx apps/api/src/cli/provision-platform-admin.ts",
+    "db:migrate": "tsx apps/api/src/cli/migrate-db.ts",
+    "db:migrate:dry-run": "tsx apps/api/src/cli/migrate-db.ts --dry-run",
+    "db:migrate:check": "tsx apps/api/src/cli/migrate-db.ts --check-only",
     "build:service": "pnpm --filter @snapprint/print-service build"
   },
   "devDependencies": {
