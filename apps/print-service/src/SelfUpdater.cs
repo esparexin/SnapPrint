@@ -26,7 +26,7 @@ namespace SnapPrint.Service
                 if (v != null) return string.Format("{0}.{1}.{2}", v.Major, v.Minor, Math.Max(0, v.Build));
             }
             catch { }
-            return "0.2.1";
+            return "0.2.2";
         }
 
         public static bool IsNewerVersion(string latest, string current)
