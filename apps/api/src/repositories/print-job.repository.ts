@@ -65,6 +65,15 @@ export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
   };
 }
 
+function isDuplicateKeyOnlyError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { code?: number; writeErrors?: Array<{ code?: number }> };
+  if (Array.isArray(e.writeErrors) && e.writeErrors.length > 0) {
+    return e.writeErrors.every((we) => we.code === 11000);
+  }
+  return e.code === 11000;
+}
+
 export async function createPrintJobs(
   db: Db,
   jobs: GeneratedPrintJobDescriptor[]
@@ -96,15 +105,12 @@ export async function createPrintJobs(
   });
 
   try {
-    await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).insertMany(docs);
+    await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).insertMany(docs, {
+      ordered: false,
+    });
     return docs;
   } catch (err: unknown) {
-    if (
-      typeof err === 'object' &&
-      err !== null &&
-      'code' in err &&
-      (err as { code: number }).code === 11000
-    ) {
+    if (isDuplicateKeyOnlyError(err)) {
       return findPrintJobsByOrderId(db, jobs[0]!.orderId, jobs[0]!.studioId);
     }
     throw err;
@@ -137,13 +143,11 @@ export async function findPrintJobById(
 export async function findPrintJobsByOrderId(
   db: Db,
   orderId: string,
-  studioId?: string
+  studioId: string
 ): Promise<PrintJobDocument[]> {
-  const filter: Record<string, unknown> = { orderId };
-  if (studioId) filter.studioId = studioId;
   return db
     .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
-    .find(filter, { projection: { _id: 0 } })
+    .find({ studioId, orderId }, { projection: { _id: 0 } })
     .sort({ createdAt: 1 })
     .toArray();
 }
@@ -158,10 +162,15 @@ export async function updatePrintJobStatus(
   progress?: { pagesPrinted?: number; totalPages?: number }
 ): Promise<boolean> {
   const now = new Date();
+  const col = db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION);
   const filter: Record<string, unknown> = { studioId, jobId };
   if (deviceId) {
-    filter.$or = [{ claimedByDeviceId: deviceId }, { claimedByDeviceId: { $exists: false } }];
+    filter.claimedByDeviceId = deviceId;
+    filter.status = { $in: ['processing', 'stalled'] };
+  } else {
+    filter.status = { $ne: 'completed' };
   }
+
   const setPayload: Partial<PrintJobDocument> & Record<string, unknown> = {
     status,
     updatedAt: now,
@@ -171,11 +180,17 @@ export async function updatePrintJobStatus(
   if (progress?.pagesPrinted !== undefined) setPayload.pagesPrinted = progress.pagesPrinted;
   if (progress?.totalPages !== undefined) setPayload.totalPages = progress.totalPages;
 
-  const res = await db
-    .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
-    .updateOne(filter, { $set: setPayload });
+  const res = await col.updateOne(filter, { $set: setPayload });
+  if (res.modifiedCount > 0) return true;
 
-  return res.modifiedCount > 0;
+  if (status === 'completed') {
+    const existingFilter: Record<string, unknown> = { studioId, jobId, status: 'completed' };
+    if (deviceId) existingFilter.claimedByDeviceId = deviceId;
+    const alreadyDone = await col.findOne(existingFilter, { projection: { _id: 0, jobId: 1 } });
+    if (alreadyDone) return true;
+  }
+
+  return false;
 }
 
 export * from './print-job-claim.repository.js';

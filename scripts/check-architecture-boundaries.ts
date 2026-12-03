@@ -125,6 +125,29 @@ for (const file of webComponentFiles) {
   }
 }
 
+// 7. Database startup index & migration safety governance.
+//    apps/api/src/db.ts must never perform destructive cleanup during startup ensureIndexes,
+//    and apps/api/src/migrations/index.ts must maintain an explicit versioned migration registry.
+const dbInitFile = readFileSync(join(ROOT, 'apps/api/src/db.ts'), 'utf8');
+if (/\.(deleteMany|deleteOne|dropIndex|dropDatabase)\(/.test(dbInitFile)) {
+  console.error(
+    'GOVERNANCE VIOLATION: apps/api/src/db.ts performs destructive database operations at startup. Put data reconciliation in apps/api/src/migrations/.'
+  );
+  failed = true;
+}
+try {
+  const migRegistry = readFileSync(join(ROOT, 'apps/api/src/migrations/index.ts'), 'utf8');
+  if (!/export const SCHEMA_MIGRATIONS/.test(migRegistry)) {
+    console.error(
+      'GOVERNANCE VIOLATION: apps/api/src/migrations/index.ts must export SCHEMA_MIGRATIONS.'
+    );
+    failed = true;
+  }
+} catch {
+  console.error('GOVERNANCE VIOLATION: Missing apps/api/src/migrations/index.ts registry.');
+  failed = true;
+}
+
 if (failed) {
   console.error('\nNo Hardcoding & Boundary Check failed. Fix the violations listed above.');
   process.exit(1);

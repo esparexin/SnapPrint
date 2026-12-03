@@ -1,6 +1,6 @@
 import { Db } from 'mongodb';
-import { CustomPaperSize, PrintJobPaperSizeMeta } from '@snapprint/contracts';
-import { createPrintJobsForOrder } from '@snapprint/domain';
+import { CustomPaperSize, OrderRecord, PrintJobPaperSizeMeta } from '@snapprint/contracts';
+import { createPrintJobsForOrder, OrderItemForPrintRouting } from '@snapprint/domain';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import {
   findOrderById,
@@ -16,33 +16,38 @@ import {
   PrintJobDocument,
 } from './print-job.repository.js';
 
-async function claimOrderPrintDispatch(
-  db: Db,
-  studioId: string,
-  orderId: string
-): Promise<boolean> {
+const DISPATCH_LEASE_MS = 30_000;
+
+async function acquireDispatchLease(db: Db, studioId: string, orderId: string): Promise<boolean> {
   const now = new Date();
-  const claimed = await db
-    .collection<OrderDocument>(ORDERS_COLLECTION)
-    .findOneAndUpdate(
-      { studioId, orderId, paymentStatus: 'PAID', jobsDispatchedAt: { $exists: false } },
-      { $set: { jobsDispatchedAt: now, updatedAt: now } },
-      { returnDocument: 'after', projection: { _id: 0, orderId: 1 } }
-    );
+  const leaseUntil = new Date(now.getTime() + DISPATCH_LEASE_MS);
+  const claimed = await db.collection<OrderDocument>(ORDERS_COLLECTION).findOneAndUpdate(
+    {
+      studioId,
+      orderId,
+      paymentStatus: 'PAID',
+      $or: [{ jobsDispatchLockUntil: { $exists: false } }, { jobsDispatchLockUntil: { $lt: now } }],
+    },
+    { $set: { jobsDispatchLockUntil: leaseUntil, updatedAt: now } },
+    { returnDocument: 'after', projection: { _id: 0, orderId: 1 } }
+  );
   return Boolean(claimed);
 }
 
-async function releaseOrderPrintDispatchClaim(
+async function releaseDispatchLease(
   db: Db,
   studioId: string,
-  orderId: string
+  orderId: string,
+  markDispatchedAt?: Date
 ): Promise<void> {
-  await db
-    .collection<OrderDocument>(ORDERS_COLLECTION)
-    .updateOne(
-      { studioId, orderId },
-      { $unset: { jobsDispatchedAt: '' }, $set: { updatedAt: new Date() } }
-    );
+  const updateOps: Record<string, unknown> = {
+    $unset: { jobsDispatchLockUntil: '' },
+    $set: {
+      updatedAt: new Date(),
+      ...(markDispatchedAt ? { jobsDispatchedAt: markDispatchedAt } : {}),
+    },
+  };
+  await db.collection<OrderDocument>(ORDERS_COLLECTION).updateOne({ studioId, orderId }, updateOps);
 }
 
 function toPaperSizeMeta(c: CustomPaperSize): PrintJobPaperSizeMeta {
@@ -54,15 +59,46 @@ function toPaperSizeMeta(c: CustomPaperSize): PrintJobPaperSizeMeta {
   };
 }
 
+function getMissingRoutingItems(
+  items: OrderRecord['items'],
+  existingJobs: readonly PrintJobDocument[],
+  customMetaById: Map<string, PrintJobPaperSizeMeta>
+): OrderItemForPrintRouting[] {
+  const existingItemIds = new Set(existingJobs.map((j) => j.itemId));
+  const missing: OrderItemForPrintRouting[] = [];
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx]!;
+    const itemId = `item_${idx + 1}`;
+    if (existingItemIds.has(itemId)) continue;
+    missing.push({
+      assetId: it.assetId,
+      filename: it.filename,
+      paperSize: it.paperSize,
+      paperSizeMeta: customMetaById.get(it.paperSize),
+      colorMode: it.colorMode,
+      sides: it.sides,
+      copies: it.copies,
+      pageSelection: it.pageSelection,
+      itemId,
+    });
+  }
+  return missing;
+}
+
 async function waitForConcurrentDispatchJobs(
   db: Db,
   studioId: string,
-  orderId: string
+  orderId: string,
+  expectedCount: number
 ): Promise<PrintJobDocument[]> {
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const lockDoc = await db
+      .collection<OrderDocument>(ORDERS_COLLECTION)
+      .findOne({ studioId, orderId }, { projection: { _id: 0, jobsDispatchLockUntil: 1 } });
     const jobs = await findPrintJobsByOrderId(db, orderId, studioId);
-    if (jobs.length > 0) return jobs;
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    if (jobs.length >= expectedCount) return jobs;
+    if (!lockDoc?.jobsDispatchLockUntil && attempt > 0) return jobs;
+    await new Promise((resolve) => setTimeout(resolve, 25));
   }
   return findPrintJobsByOrderId(db, orderId, studioId);
 }
@@ -72,75 +108,86 @@ export async function autoDispatchOrderPrintJobs(
   studioId: string,
   orderId: string
 ): Promise<PrintJobDocument[]> {
-  const existingJobs = await findPrintJobsByOrderId(db, orderId, studioId);
-  if (existingJobs.length > 0) {
-    return existingJobs;
+  const order = await findOrderById(db, studioId, orderId);
+  if (!order || (order.paymentStatus ?? 'UNPAID') !== 'PAID' || !order.items?.length) {
+    return [];
   }
 
-  const claimed = await claimOrderPrintDispatch(db, studioId, orderId);
-  if (!claimed) {
-    return waitForConcurrentDispatchJobs(db, studioId, orderId);
+  const initialJobs = await findPrintJobsByOrderId(db, orderId, studioId);
+  const initialMissing = getMissingRoutingItems(order.items, initialJobs, new Map());
+  if (initialMissing.length === 0) {
+    await db
+      .collection<OrderDocument>(ORDERS_COLLECTION)
+      .updateOne(
+        { studioId, orderId, jobsDispatchedAt: { $exists: false } },
+        { $set: { jobsDispatchedAt: new Date(), updatedAt: new Date() } }
+      );
+    return initialJobs;
   }
 
+  const acquired = await acquireDispatchLease(db, studioId, orderId);
+  if (!acquired) {
+    return waitForConcurrentDispatchJobs(db, studioId, orderId, order.items.length);
+  }
+
+  let markDispatchedAt: Date | undefined;
   try {
-    const order = await findOrderById(db, studioId, orderId);
-    if (!order || (order.paymentStatus ?? 'UNPAID') !== 'PAID' || !order.items?.length) {
-      await releaseOrderPrintDispatchClaim(db, studioId, orderId);
-      return [];
-    }
-
-    const [allPrinters, customSizes] = await Promise.all([
+    const [latestOrder, existingJobs, allPrinters, customSizes] = await Promise.all([
+      findOrderById(db, studioId, orderId),
+      findPrintJobsByOrderId(db, orderId, studioId),
       listStudioPrintersWithLiveness(db, studioId),
       listCustomPaperSizes(db, studioId),
     ]);
-    const printers = allPrinters.filter((p) => p.isEnabled !== false);
-    if (printers.length === 0) {
-      await releaseOrderPrintDispatchClaim(db, studioId, orderId);
-      return [];
+
+    if (
+      !latestOrder ||
+      (latestOrder.paymentStatus ?? 'UNPAID') !== 'PAID' ||
+      !latestOrder.items?.length
+    ) {
+      return existingJobs;
     }
 
     const customMetaById = new Map(
       customSizes.filter((c) => c.isEnabled).map((c) => [c.id, toPaperSizeMeta(c)])
     );
-
-    const routingOrder = {
-      orderId: order.orderId,
-      studioId: order.studioId,
-      items: order.items.map((it, idx) => ({
-        assetId: it.assetId,
-        filename: it.filename,
-        paperSize: it.paperSize,
-        paperSizeMeta: customMetaById.get(it.paperSize),
-        colorMode: it.colorMode,
-        sides: it.sides,
-        copies: it.copies,
-        pageSelection: it.pageSelection,
-        itemId: `item_${idx + 1}`,
-      })),
-    };
-
-    const dispatchResult = createPrintJobsForOrder(routingOrder, printers);
-    if (!dispatchResult.success || dispatchResult.jobs.length === 0) {
-      await releaseOrderPrintDispatchClaim(db, studioId, orderId);
-      return [];
+    const missingItems = getMissingRoutingItems(latestOrder.items, existingJobs, customMetaById);
+    if (missingItems.length === 0) {
+      markDispatchedAt = new Date();
+      return existingJobs;
     }
 
-    const created = await createPrintJobs(db, dispatchResult.jobs);
+    const printers = allPrinters.filter((p) => p.isEnabled !== false);
+    if (printers.length === 0) {
+      return existingJobs;
+    }
 
-    if (order.status === 'submitted') {
+    const dispatchResult = createPrintJobsForOrder(
+      { orderId: latestOrder.orderId, studioId: latestOrder.studioId, items: missingItems },
+      printers
+    );
+    if (dispatchResult.jobs.length > 0) {
+      await createPrintJobs(db, dispatchResult.jobs);
+    }
+
+    const finalJobs = await findPrintJobsByOrderId(db, orderId, studioId);
+    const stillMissing = getMissingRoutingItems(latestOrder.items, finalJobs, customMetaById);
+    if (stillMissing.length === 0) {
+      markDispatchedAt = new Date();
+    }
+
+    if (finalJobs.length > 0 && latestOrder.status === 'submitted') {
       await updateOrderStatus(db, studioId, orderId, 'processing', {
         eventId: `evt_dispatch_${Date.now()}`,
         fromStatus: 'submitted',
         toStatus: 'processing',
         timestamp: new Date().toISOString(),
-        reason: `Auto-dispatched ${created.length} print job(s) to agent spooler queue.`,
+        reason: `Auto-dispatched ${dispatchResult.jobs.length} print job(s) to agent spooler queue.`,
       });
     }
 
-    return created;
-  } catch (err) {
-    await releaseOrderPrintDispatchClaim(db, studioId, orderId).catch(() => {});
-    throw err;
+    return finalJobs;
+  } finally {
+    await releaseDispatchLease(db, studioId, orderId, markDispatchedAt).catch(() => {});
   }
 }
 
@@ -159,7 +206,7 @@ export async function resetFailedPrintJobsForOrder(
   );
 
   let resetCount = updateResult.modifiedCount;
-  let jobs = await findPrintJobsByOrderId(db, orderId);
+  let jobs = await findPrintJobsByOrderId(db, orderId, studioId);
 
   if (
     resetCount === 0 &&
