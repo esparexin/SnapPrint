@@ -5,7 +5,6 @@ export const ARTIFACT_DIRS = [
   'packages/contracts/dist',
   'packages/domain/dist',
   'apps/api/dist',
-  'apps/print-agent/dist',
   'apps/web/.next',
 ] as const;
 

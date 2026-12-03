@@ -35,7 +35,6 @@ import { subscriptionRoutes } from './subscription-routes.js';
 import { initializeStorageService } from './storage/storage-service.js';
 import { registerSecurityAndCacheHeaders } from './security-headers.js';
 import { webhookRoutes } from './webhook-routes.js';
-import { agentDownloadRoutes } from './agent-download-routes.js';
 import { nativeServiceDownloadRoutes } from './native-service-download-routes.js';
 
 const config = loadConfig();
@@ -111,7 +110,6 @@ app.register(platformAdminDeletedUsersRoutes);
 app.register(userProfileRoutes);
 app.register(subscriptionRoutes);
 app.register(webhookRoutes);
-app.register(agentDownloadRoutes);
 app.register(nativeServiceDownloadRoutes);
 
 const signals = ['SIGINT', 'SIGTERM'] as const;

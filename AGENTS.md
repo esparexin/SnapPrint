@@ -18,7 +18,7 @@ SnapPrint is an engineering-first monorepo using `pnpm` workspaces:
 - `packages/domain`: Pure business rules, calculations, permissions, and lifecycle state machines (`@snapprint/domain`). **Must remain 100% framework-independent** (zero imports from `next`, `fastify`, `react`, or application packages).
 - `apps/api`: Fastify HTTP API backend. All direct database queries are encapsulated within `apps/api/src/repositories/`. Every tenant query mandates `studioId`.
 - `apps/web`: Next.js 15 App Router frontend. Imports shared packages by name (`@snapprint/contracts`, `@snapprint/domain`), never via deep relative paths (`../../packages/`).
-- `apps/print-agent`: Local printer daemon client for physical studio hardware spooling.
+- `apps/print-service`: Native `.NET/C#` Windows Print Service (`SnapPrintService.exe`) for physical studio hardware spooling.
 
 ---
 

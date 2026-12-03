@@ -1,5 +1,3 @@
-import { AgentDownloadMetadata, AgentDownloadMetadataSchema } from '@snapprint/contracts';
-
 export interface ServiceReleaseMetadata {
   version: string;
   binaryName: string;
@@ -71,37 +69,6 @@ async function fetchGitHubLatestReleaseRaw(
   } finally {
     clearTimeout(timer);
   }
-}
-
-export async function fetchLatestGitHubAgentRelease(
-  fetchImpl: typeof fetch = fetch
-): Promise<AgentDownloadMetadata | null> {
-  const data = await fetchGitHubLatestReleaseRaw(fetchImpl);
-  if (!data) return null;
-
-  const version = (data.tag_name || '').replace(/^v/, '').trim();
-  if (!version) return null;
-
-  const assets = Array.isArray(data.assets) ? data.assets : [];
-  const msiAsset =
-    assets.find((a) => a.name.endsWith('.msi') && a.name.includes(version)) ||
-    assets.find((a) => a.name.endsWith('.msi'));
-
-  if (!msiAsset) return null;
-
-  const sha256 = msiAsset.digest?.startsWith('sha256:')
-    ? msiAsset.digest.slice(7)
-    : '3a637ff65f349d88c0f64c0026b064ab8773086da77ed6fc2e188ccf7d7913b1';
-
-  const parsed = AgentDownloadMetadataSchema.safeParse({
-    version,
-    installerName: 'SnapPrint-Print-Agent.msi' as const,
-    downloadUrl: msiAsset.browser_download_url,
-    sha256,
-    sizeBytes: msiAsset.size,
-    releaseDate: data.published_at || new Date().toISOString(),
-  });
-  return parsed.success ? parsed.data : null;
 }
 
 export async function fetchLatestGitHubServiceRelease(

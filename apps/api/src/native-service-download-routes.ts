@@ -20,11 +20,11 @@ function resolveBundledServiceVersion(): string {
     join(import.meta.dirname, '..', '..', 'print-service', 'package.json'),
     join(import.meta.dirname, '..', '..', '..', 'print-service', 'package.json'),
   ];
-  for (const p of candidates) {
-    if (!existsSync(p)) continue;
+  for (const pkgPath of candidates) {
+    if (!existsSync(pkgPath)) continue;
     try {
-      const pkg = JSON.parse(readFileSync(p, 'utf8')) as { version?: string };
-      if (pkg.version) return pkg.version.trim();
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version?: string };
+      if (pkg.version?.trim()) return pkg.version.trim();
     } catch {
       // Ignore parse failures and fall through
     }
