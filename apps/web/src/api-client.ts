@@ -1,13 +1,17 @@
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-const API_URL_CONFIG_ERR =
-  'API base URL is not configured for this environment (NEXT_PUBLIC_API_URL).';
+import { StandardApiErrorResponseSchema } from '@snapprint/contracts';
 
-function isLoopbackUrl(url: string): boolean {
+const DISALLOWED_HOST_RE =
+  /^(?:localhost|.+\.localhost|\[::1\]|::1|0\.0\.0\.0|127(?:\.\d{1,3}){3})$/;
+
+function isValidNonLocalApiUrl(url: string): boolean {
   try {
-    return LOOPBACK_HOSTS.has(new URL(url).hostname.trim().toLowerCase());
+    const parsed = new URL(url);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !DISALLOWED_HOST_RE.test(parsed.hostname.trim().toLowerCase())
+    );
   } catch {
-    const match = url.trim().match(/^https?:\/\/([^/:?#]+)/i);
-    return LOOPBACK_HOSTS.has((match?.[1] ?? '').toLowerCase());
+    return false;
   }
 }
 
@@ -20,11 +24,15 @@ export function getApiBaseUrl(): string {
   const configuredUrl = typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
   const isProd = typeof process !== 'undefined' && process.env.NODE_ENV === 'production';
 
-  if (configuredUrl && !((host || isProd) && isLoopbackUrl(configuredUrl))) {
+  if (configuredUrl && (!(host || isProd) || isValidNonLocalApiUrl(configuredUrl))) {
     return configuredUrl;
   }
   if (host || isProd) {
-    throw new ApiClientError(API_URL_CONFIG_ERR, 0, 'API_URL_NOT_CONFIGURED');
+    throw new ApiClientError(
+      'API base URL is not configured for this environment (NEXT_PUBLIC_API_URL).',
+      0,
+      'API_URL_NOT_CONFIGURED'
+    );
   }
   return 'http://127.0.0.1:3001';
 }
@@ -72,20 +80,6 @@ export interface ApiRequestOptions<E extends Error = ApiClientError> {
 
 const defaultErrorFactory: ErrorFactory<ApiClientError> = (message, statusCode, code, errors) =>
   new ApiClientError(message, statusCode, code, errors);
-
-function buildErrorMessage(
-  payloadMessage: unknown,
-  fallbackMessage: string | ((status: number) => string) | undefined,
-  status: number
-): string {
-  if (typeof payloadMessage === 'string' && payloadMessage.length > 0) {
-    return payloadMessage;
-  }
-  if (typeof fallbackMessage === 'function') {
-    return fallbackMessage(status);
-  }
-  return fallbackMessage || `Request failed with status ${status}`;
-}
 
 function buildRequestSpec<E extends Error>(
   endpoint: string,
@@ -172,13 +166,14 @@ function createErrorFromPayload<E extends Error>(
   payload: unknown,
   spec: ReturnType<typeof buildRequestSpec<E>>
 ): Error {
-  const body = payload as { message?: unknown; code?: string; errors?: string[] } | null;
-  return spec.buildError(
-    buildErrorMessage(body?.message, spec.fallbackMessage, status),
-    status,
-    body?.code || spec.defaultErrorCode,
-    body?.errors
-  );
+  const parsed = StandardApiErrorResponseSchema.partial().safeParse(payload);
+  const body = parsed.success ? parsed.data : undefined;
+  const fallback =
+    typeof spec.fallbackMessage === 'function'
+      ? spec.fallbackMessage(status)
+      : spec.fallbackMessage;
+  const msg = body?.message || fallback || `Request failed with status ${status}`;
+  return spec.buildError(msg, status, body?.code || spec.defaultErrorCode, body?.errors);
 }
 
 async function performFetch<E extends Error>(
