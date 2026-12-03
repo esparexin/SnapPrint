@@ -1,12 +1,30 @@
-export function getApiBaseUrl(): string {
-  if (typeof window !== 'undefined' && window.location?.hostname) {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return `http://${host}:3001`;
-    }
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const API_URL_CONFIG_ERR =
+  'API base URL is not configured for this environment (NEXT_PUBLIC_API_URL).';
+
+function isLoopbackUrl(url: string): boolean {
+  try {
+    return LOOPBACK_HOSTS.has(new URL(url).hostname.trim().toLowerCase());
+  } catch {
+    const match = url.trim().match(/^https?:\/\/([^/:?#]+)/i);
+    return LOOPBACK_HOSTS.has((match?.[1] ?? '').toLowerCase());
   }
-  if (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, '');
+}
+
+export function getApiBaseUrl(): string {
+  const host = typeof window !== 'undefined' ? window.location?.hostname : undefined;
+  if (host === 'localhost' || host === '127.0.0.1') {
+    return `http://${host}:3001`;
+  }
+  const raw = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_API_URL : undefined;
+  const configuredUrl = typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
+  const isProd = typeof process !== 'undefined' && process.env.NODE_ENV === 'production';
+
+  if (configuredUrl && !((host || isProd) && isLoopbackUrl(configuredUrl))) {
+    return configuredUrl;
+  }
+  if (host || isProd) {
+    throw new ApiClientError(API_URL_CONFIG_ERR, 0, 'API_URL_NOT_CONFIGURED');
   }
   return 'http://127.0.0.1:3001';
 }
@@ -109,8 +127,18 @@ function buildRequestSpec<E extends Error>(
     requestBody = JSON.stringify(json);
   }
 
+  const buildError = (createError ?? defaultErrorFactory) as ErrorFactory<Error>;
+  let url: string;
+  try {
+    url = resolveUrl(endpoint);
+  } catch (err: unknown) {
+    throw err instanceof ApiClientError
+      ? buildError(err.message, err.statusCode, err.code, err.errors)
+      : err;
+  }
+
   return {
-    url: resolveUrl(endpoint),
+    url,
     init: {
       method,
       headers,
@@ -120,7 +148,7 @@ function buildRequestSpec<E extends Error>(
       ...(signal !== undefined ? { signal } : {}),
     } as RequestInit,
     fetchImpl,
-    buildError: (createError ?? defaultErrorFactory) as ErrorFactory<Error>,
+    buildError,
     fallbackMessage,
     defaultErrorCode,
     networkErrorMessage,
@@ -166,12 +194,10 @@ async function performFetch<E extends Error>(
   } catch (err: unknown) {
     throw normalizeFetchException(err, spec);
   }
-
   if (!res.ok) {
     const payload = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
     throw createErrorFromPayload(res.status, payload, spec);
   }
-
   return res;
 }
 
@@ -179,7 +205,11 @@ export function requestApiResponse<E extends Error = ApiClientError>(
   endpoint: string,
   options: ApiRequestOptions<E> = {}
 ): Promise<Response> {
-  return performFetch(buildRequestSpec(endpoint, options));
+  try {
+    return performFetch(buildRequestSpec(endpoint, options));
+  } catch (err: unknown) {
+    return Promise.reject(err);
+  }
 }
 
 export async function requestApiJson<T, E extends Error = ApiClientError>(
@@ -195,9 +225,7 @@ export async function requestApiJson<T, E extends Error = ApiClientError>(
     throw normalizeFetchException(err, spec);
   }
   const data = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
-  if (!res.ok) {
-    throw createErrorFromPayload(res.status, data, spec);
-  }
+  if (!res.ok) throw createErrorFromPayload(res.status, data, spec);
   return schema ? schema.parse(data) : (data as T);
 }
 

@@ -19,9 +19,32 @@ describe('Shared Frontend API Transport (api-client)', () => {
     vi.stubGlobal('window', { location: { hostname: 'localhost' } });
     expect(getApiBaseUrl()).toBe('http://localhost:3001');
 
+    vi.stubGlobal('window', { location: { hostname: '127.0.0.1' } });
+    expect(getApiBaseUrl()).toBe('http://127.0.0.1:3001');
+
     vi.stubGlobal('window', { location: { hostname: 'app.example.com' } });
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com/');
     expect(getApiBaseUrl()).toBe('https://api.example.com');
+  });
+
+  it('rejects missing or loopback NEXT_PUBLIC_API_URL in non-local browsers and production SSR', () => {
+    vi.stubGlobal('window', { location: { hostname: 'snap.palnadu.dev' } });
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+    expect(() => getApiBaseUrl()).toThrowError(
+      expect.objectContaining({ code: 'API_URL_NOT_CONFIGURED' })
+    );
+
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://localhost:3001');
+    expect(() => getApiBaseUrl()).toThrowError(
+      expect.objectContaining({ code: 'API_URL_NOT_CONFIGURED' })
+    );
+
+    vi.unstubAllGlobals();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://127.0.0.1:3001');
+    expect(() => getApiBaseUrl()).toThrowError(
+      expect.objectContaining({ code: 'API_URL_NOT_CONFIGURED' })
+    );
   });
 
   it('serializes JSON payloads, parses responses with optional Zod schemas, and maps errors via factory', async () => {

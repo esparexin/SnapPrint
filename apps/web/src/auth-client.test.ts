@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AuthResponse,
   CURRENT_PRIVACY_POLICY_VERSION,
@@ -17,6 +17,10 @@ import {
 } from './auth-client.js';
 
 describe('Frontend Authentication API Client', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
   const sampleAuth: AuthResponse = {
     user: {
       id: 'user_operator_1',
@@ -218,5 +222,26 @@ describe('Frontend Authentication API Client', () => {
       fetchVerify as unknown as typeof fetch
     );
     expect(verifyRes.user.id).toBe('user_operator_1');
+  });
+
+  it('fetchCurrentUser throws API_URL_NOT_CONFIGURED without calling fetch when non-local URL is unconfigured', async () => {
+    vi.stubGlobal('window', { location: { hostname: 'snap.palnadu.dev' } });
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+    const mockFetch = vi.fn();
+    await expect(fetchCurrentUser(mockFetch as unknown as typeof fetch)).rejects.toMatchObject({
+      name: 'AuthApiError',
+      statusCode: 0,
+      code: 'API_URL_NOT_CONFIGURED',
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('fetchCurrentUser distinguishes HTTP 500 server failure from network failure', async () => {
+    const mockFetch = async () => new Response(JSON.stringify({}), { status: 500 });
+    await expect(fetchCurrentUser(mockFetch as unknown as typeof fetch)).rejects.toMatchObject({
+      name: 'AuthApiError',
+      statusCode: 500,
+      message: 'Failed to verify session',
+    });
   });
 });
