@@ -14,7 +14,7 @@ import {
   hashOtpVerifier,
   verifyOtp,
 } from '@snapprint/domain';
-import { issueOperatorSessionCookie, validateOrigin } from './auth-utils.js';
+import { checkCsrfOrigin, issueOperatorSessionCookie } from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createEmailService, EmailService } from './email/email-service.js';
@@ -58,13 +58,7 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
     },
     async (request, reply) => {
       const config = getEffectiveConfig();
-      if (!validateOrigin(request.headers.origin, config.corsAllowedOrigins)) {
-        return reply.status(403).send({
-          statusCode: 403,
-          code: 'CSRF_ORIGIN_MISMATCH',
-          message: 'Cross-origin authentication request forbidden',
-        });
-      }
+      if (!checkCsrfOrigin(request.headers.origin, config.corsAllowedOrigins, reply)) return;
 
       const parseResult = RequestOwnerRegistrationOtpRequestSchema.safeParse(request.body);
       if (!parseResult.success) {
@@ -146,13 +140,7 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
   // POST /auth/register/verify - Verifies registration OTP and establishes owner account
   app.post('/auth/register/verify', async (request, reply) => {
     const config = getEffectiveConfig();
-    if (!validateOrigin(request.headers.origin, config.corsAllowedOrigins)) {
-      return reply.status(403).send({
-        statusCode: 403,
-        code: 'CSRF_ORIGIN_MISMATCH',
-        message: 'Cross-origin authentication request forbidden',
-      });
-    }
+    if (!checkCsrfOrigin(request.headers.origin, config.corsAllowedOrigins, reply)) return;
 
     const parseResult = VerifyOwnerRegistrationOtpRequestSchema.safeParse(request.body);
     if (!parseResult.success) {

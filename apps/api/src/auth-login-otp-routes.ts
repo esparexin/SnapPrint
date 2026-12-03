@@ -13,7 +13,7 @@ import {
   hashOtpVerifier,
   verifyOtp,
 } from '@snapprint/domain';
-import { issueOperatorSessionCookie, validateOrigin } from './auth-utils.js';
+import { checkCsrfOrigin, issueOperatorSessionCookie } from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createEmailService, EmailService } from './email/email-service.js';
@@ -57,13 +57,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
     },
     async (request, reply) => {
       const config = getEffectiveConfig();
-      if (!validateOrigin(request.headers.origin, config.corsAllowedOrigins)) {
-        return reply.status(403).send({
-          statusCode: 403,
-          code: 'CSRF_ORIGIN_MISMATCH',
-          message: 'Cross-origin authentication request forbidden',
-        });
-      }
+      if (!checkCsrfOrigin(request.headers.origin, config.corsAllowedOrigins, reply)) return;
 
       const parseResult = RequestOwnerLoginOtpRequestSchema.safeParse(request.body);
       if (!parseResult.success) {
@@ -147,13 +141,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
   // POST /auth/login/otp/verify - Verifies login OTP and issues operator session cookie
   app.post('/auth/login/otp/verify', async (request, reply) => {
     const config = getEffectiveConfig();
-    if (!validateOrigin(request.headers.origin, config.corsAllowedOrigins)) {
-      return reply.status(403).send({
-        statusCode: 403,
-        code: 'CSRF_ORIGIN_MISMATCH',
-        message: 'Cross-origin authentication request forbidden',
-      });
-    }
+    if (!checkCsrfOrigin(request.headers.origin, config.corsAllowedOrigins, reply)) return;
 
     const parseResult = VerifyOwnerLoginOtpRequestSchema.safeParse(request.body);
     if (!parseResult.success) {
