@@ -4,54 +4,40 @@ import {
   SubscriptionPlanDefinitionSchema,
   SubscriptionPlanId,
 } from '@snapprint/contracts';
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, requestApiJson } from './api-client.js';
+export {
+  loadRazorpayCheckoutScript,
+  type RazorpayOptions,
+  type RazorpayResponse,
+} from './razorpay-checkout.js';
 
-export class SubscriptionApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string
-  ) {
-    super(message);
+export class SubscriptionApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string) {
+    super(message, statusCode, code);
     this.name = 'SubscriptionApiError';
   }
 }
+
+const createSubscriptionError: ErrorFactory<SubscriptionApiError> = (message, statusCode, code) =>
+  new SubscriptionApiError(message, statusCode, code);
 
 async function requestJson<T>(
   endpoint: string,
   options: RequestInit = {},
   customFetch: typeof fetch = fetch
 ): Promise<T> {
-  const baseUrl = getApiBaseUrl();
-  let res: Response;
-  try {
-    res = await customFetch(`${baseUrl}${endpoint}`, {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
-      ...options,
-    });
-  } catch (err) {
-    throw new SubscriptionApiError(
-      err instanceof Error ? err.message : 'Network request failed',
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new SubscriptionApiError(
-      data?.message || `Request failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-  return data as T;
+  return requestApiJson<T, SubscriptionApiError>(endpoint, {
+    method: options.method,
+    body: options.body,
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    },
+    fetchImpl: customFetch,
+    createError: createSubscriptionError,
+  });
 }
 
 export interface PlanTierOption {
@@ -152,35 +138,4 @@ export async function verifySubscriptionPayment(
     { method: 'POST', body: JSON.stringify(payload) },
     customFetch
   );
-}
-
-export interface RazorpayResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-
-export interface RazorpayOptions {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  theme?: { color?: string };
-  modal?: { ondismiss?: () => void };
-  handler: (response: RazorpayResponse) => Promise<void>;
-}
-
-export function loadRazorpayCheckoutScript(): Promise<boolean> {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if ((window as unknown as { Razorpay?: unknown }).Razorpay) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
 }

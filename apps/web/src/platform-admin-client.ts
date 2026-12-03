@@ -16,58 +16,40 @@ import {
   UpdatePlatformUserStatusRequest,
 } from '@snapprint/contracts';
 
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 
 export { getApiBaseUrl };
 
-export class PlatformAdminApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string
-  ) {
-    super(message);
+export class PlatformAdminApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string) {
+    super(message, statusCode, code);
     this.name = 'PlatformAdminApiError';
   }
 }
+
+export const createPlatformAdminError: ErrorFactory<PlatformAdminApiError> = (
+  message,
+  statusCode,
+  code
+) => new PlatformAdminApiError(message, statusCode, code);
 
 export async function adminRequestJson<T>(
   endpoint: string,
   options: RequestInit = {},
   customFetch: typeof fetch = fetch
 ): Promise<T> {
-  const baseUrl = getApiBaseUrl();
-  let res: Response;
-  try {
-    res = await customFetch(`${baseUrl}${endpoint}`, {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
-      ...options,
-    });
-  } catch (err) {
-    throw new PlatformAdminApiError(
-      err instanceof Error ? err.message : 'Network request failed',
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new PlatformAdminApiError(
-      data?.message || `Request failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return data as T;
+  return requestApiJson<T, PlatformAdminApiError>(endpoint, {
+    method: options.method,
+    body: options.body,
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    },
+    fetchImpl: customFetch,
+    createError: createPlatformAdminError,
+  });
 }
 
 export async function getPlatformMetrics(

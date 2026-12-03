@@ -9,7 +9,7 @@ import { OperatorStudioHub, SHOP_MENU_TABS } from '../app/components/operator-st
 import { PortalModals } from '../app/components/portal-modals.js';
 import PortalPage from '../app/portal/page.js';
 import { signOutToHome } from './auth-client.js';
-import { DEFAULT_AGENT_INSTALLER_NAME } from './printer-client.js';
+import { DEFAULT_SERVICE_BINARY_NAME } from './printer-client.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -44,8 +44,8 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       })
     );
     expect(modalHeaderHtml).toContain('Sign Out');
-    expect(modalHeaderHtml).toContain(`/downloads/windows-service/${DEFAULT_AGENT_INSTALLER_NAME}`);
-    expect(modalHeaderHtml).toContain(`download="${DEFAULT_AGENT_INSTALLER_NAME}"`);
+    expect(modalHeaderHtml).toContain(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`);
+    expect(modalHeaderHtml).toContain(`download="${DEFAULT_SERVICE_BINARY_NAME}"`);
     expect(modalHeaderHtml).toContain('📥');
     expect(modalHeaderHtml).toContain('Download');
   });

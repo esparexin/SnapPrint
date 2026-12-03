@@ -2,8 +2,8 @@
 
 import React from 'react';
 import {
-  DEFAULT_AGENT_INSTALLER_NAME,
-  getAgentDownloadUrl,
+  DEFAULT_SERVICE_BINARY_NAME,
+  getServiceDownloadUrl,
   StudioFleetAllowance,
 } from '../../src/printer-client';
 import { PrinterStatusBadge } from './printer-status-badge';
@@ -22,7 +22,7 @@ export function PrinterFleetHeader({
   allowance,
   onClose,
 }: PrinterFleetHeaderProps) {
-  const downloadUrl = getAgentDownloadUrl();
+  const downloadUrl = getServiceDownloadUrl();
 
   return (
     <div
@@ -62,7 +62,7 @@ export function PrinterFleetHeader({
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <a
           href={downloadUrl}
-          download={DEFAULT_AGENT_INSTALLER_NAME}
+          download={DEFAULT_SERVICE_BINARY_NAME}
           target="_blank"
           rel="noopener noreferrer"
           style={{

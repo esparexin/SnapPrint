@@ -9,57 +9,36 @@ import {
   UpdateStudioProfileRequest,
 } from '@snapprint/contracts';
 
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 
 export { getApiBaseUrl };
 
-export class WorkspaceApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string
-  ) {
-    super(message);
+export class WorkspaceApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string) {
+    super(message, statusCode, code);
     this.name = 'WorkspaceApiError';
   }
 }
+
+const createWorkspaceError: ErrorFactory<WorkspaceApiError> = (message, statusCode, code) =>
+  new WorkspaceApiError(message, statusCode, code);
 
 async function requestJson<T>(
   endpoint: string,
   options: RequestInit = {},
   customFetch: typeof fetch = fetch
 ): Promise<T> {
-  const baseUrl = getApiBaseUrl();
-  let res: Response;
-  try {
-    res = await customFetch(`${baseUrl}${endpoint}`, {
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
-      ...options,
-    });
-  } catch (err) {
-    throw new WorkspaceApiError(
-      err instanceof Error ? err.message : 'Network request failed',
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new WorkspaceApiError(
-      data?.message || `Request failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return data as T;
+  return requestApiJson<T, WorkspaceApiError>(endpoint, {
+    method: options.method,
+    body: options.body,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    },
+    fetchImpl: customFetch,
+    createError: createWorkspaceError,
+  });
 }
 
 export async function fetchStudioMetrics(

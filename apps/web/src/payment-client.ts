@@ -13,18 +13,17 @@ import {
   PaymentVerifyRequest,
   PaymentVerifyRequestSchema,
 } from '@snapprint/contracts';
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, requestApiJson } from './api-client.js';
 
-export class PaymentApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string
-  ) {
-    super(message);
+export class PaymentApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string) {
+    super(message, statusCode, code);
     this.name = 'PaymentApiError';
   }
 }
+
+const createPaymentError: ErrorFactory<PaymentApiError> = (message, statusCode, code) =>
+  new PaymentApiError(message, statusCode, code);
 
 export async function initiateOnlinePayment(
   slug: string,
@@ -34,26 +33,20 @@ export async function initiateOnlinePayment(
   const payload = { orderId, method: 'razorpay' as const };
   PaymentInitiateRequestSchema.parse(payload);
 
-  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/initiate`;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {};
   if (token) headers['x-session-token'] = token;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PaymentApiError(
-      data?.message || `Payment initiation failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return PaymentInitiateResponseSchema.parse(data);
+  return requestApiJson<PaymentInitiateResponse, PaymentApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/initiate`,
+    {
+      method: 'POST',
+      headers,
+      json: payload,
+      createError: createPaymentError,
+      fallbackMessage: (status) => `Payment initiation failed with status ${status}`,
+      schema: PaymentInitiateResponseSchema,
+    }
+  );
 }
 
 export async function verifyOnlinePayment(
@@ -64,26 +57,20 @@ export async function verifyOnlinePayment(
 ): Promise<PaymentRecord> {
   PaymentVerifyRequestSchema.parse(payload);
 
-  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/verify`;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {};
   if (token) headers['x-session-token'] = token;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PaymentApiError(
-      data?.message || `Payment verification failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return PaymentRecordSchema.parse(data);
+  return requestApiJson<PaymentRecord, PaymentApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/pay/verify`,
+    {
+      method: 'POST',
+      headers,
+      json: payload,
+      createError: createPaymentError,
+      fallbackMessage: (status) => `Payment verification failed with status ${status}`,
+      schema: PaymentRecordSchema,
+    }
+  );
 }
 
 export async function fetchCustomerPaymentHistory(
@@ -91,21 +78,20 @@ export async function fetchCustomerPaymentHistory(
   orderId: string,
   token?: string
 ): Promise<PaymentHistoryResponse> {
-  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/payments`;
   const headers: Record<string, string> = {};
   if (token) headers['x-session-token'] = token;
 
-  const res = await fetch(url, { method: 'GET', headers, cache: 'no-store' });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PaymentApiError(
-      data?.message || `Failed to fetch payment history with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return PaymentHistoryResponseSchema.parse(data);
+  return requestApiJson<PaymentHistoryResponse, PaymentApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/payments`,
+    {
+      method: 'GET',
+      headers,
+      cache: 'no-store',
+      createError: createPaymentError,
+      fallbackMessage: (status) => `Failed to fetch payment history with status ${status}`,
+      schema: PaymentHistoryResponseSchema,
+    }
+  );
 }
 
 export async function recordOperatorCounterPayment(
@@ -115,22 +101,17 @@ export async function recordOperatorCounterPayment(
 ): Promise<{ payment: PaymentRecord; order: OrderRecord }> {
   CounterPaymentRequestSchema.parse(payload);
 
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/payments/counter`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-studio-id': studioId },
-    credentials: 'include',
-    body: JSON.stringify(payload),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PaymentApiError(
-      data?.message || `Failed to record counter payment with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
+  const data = await requestApiJson<{ payment: unknown; order: unknown }, PaymentApiError>(
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/payments/counter`,
+    {
+      method: 'POST',
+      headers: { 'x-studio-id': studioId },
+      credentials: 'include',
+      json: payload,
+      createError: createPaymentError,
+      fallbackMessage: (status) => `Failed to record counter payment with status ${status}`,
+    }
+  );
 
   return {
     payment: PaymentRecordSchema.parse(data.payment),

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { DEFAULT_AGENT_INSTALLER_NAME, getAgentDownloadUrl } from '../../src/printer-client';
+import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
 
 interface AgentPairingCodeCardProps {
   code: string;
@@ -10,7 +10,7 @@ interface AgentPairingCodeCardProps {
 }
 
 export function AgentPairingCodeCard({ code, copied, onCopy }: AgentPairingCodeCardProps) {
-  const downloadUrl = getAgentDownloadUrl();
+  const downloadUrl = getServiceDownloadUrl();
 
   return (
     <>
@@ -75,7 +75,7 @@ export function AgentPairingCodeCard({ code, copied, onCopy }: AgentPairingCodeC
 
       <a
         href={downloadUrl}
-        download={DEFAULT_AGENT_INSTALLER_NAME}
+        download={DEFAULT_SERVICE_BINARY_NAME}
         target="_blank"
         rel="noopener noreferrer"
         style={{
@@ -122,7 +122,7 @@ export function AgentPairingCodeCard({ code, copied, onCopy }: AgentPairingCodeC
             gap: '4px',
           }}
         >
-          <li>Click the button above to download {DEFAULT_AGENT_INSTALLER_NAME}.</li>
+          <li>Click the button above to download {DEFAULT_SERVICE_BINARY_NAME}.</li>
           <li>Launch the service and enter this 15-minute Pairing Code.</li>
           <li>The service connects your local printers automatically.</li>
         </ol>

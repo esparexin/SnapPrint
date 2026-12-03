@@ -7,7 +7,7 @@ import { PrinterFleetHeader } from '../app/components/printer-fleet-header.js';
 import { PrinterStatusBadge } from '../app/components/printer-status-badge.js';
 import { PrinterTroubleshootingPopover } from '../app/components/printer-troubleshooting-popover.js';
 import { AdminTenantFleetSection } from '../app/admin/admin-tenant-fleet-section.js';
-import { computePrinterStatus, DEFAULT_AGENT_INSTALLER_NAME } from './printer-client.js';
+import { computePrinterStatus, DEFAULT_SERVICE_BINARY_NAME } from './printer-client.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -75,8 +75,8 @@ describe('Printer Status Badge & Troubleshooting Help', () => {
 
     // Download Print Service .exe
     expect(html).toContain('Download Print Service (.exe)');
-    expect(html).toContain(`download="${DEFAULT_AGENT_INSTALLER_NAME}"`);
-    expect(html).toContain(`/downloads/windows-service/${DEFAULT_AGENT_INSTALLER_NAME}`);
+    expect(html).toContain(`download="${DEFAULT_SERVICE_BINARY_NAME}"`);
+    expect(html).toContain(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`);
 
     // Support phone
     expect(html).toContain('9030787819');
