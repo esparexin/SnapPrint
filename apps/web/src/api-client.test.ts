@@ -130,4 +130,27 @@ describe('Shared Frontend API Transport (api-client)', () => {
       })
     ).rejects.toMatchObject({ code: 'UPLOAD_ABORTED' });
   });
+
+  it('invokes fetch without binding `this` to the internal spec object (prevents browser Illegal invocation)', async () => {
+    function strictWindowFetch(this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true }),
+      } as Response);
+    }
+
+    await expect(
+      requestApiJson('/auth/me', { fetchImpl: strictWindowFetch as unknown as typeof fetch })
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      requestApiVoid('/auth/logout', {
+        method: 'POST',
+        fetchImpl: strictWindowFetch as unknown as typeof fetch,
+      })
+    ).resolves.toBeUndefined();
+  });
 });
