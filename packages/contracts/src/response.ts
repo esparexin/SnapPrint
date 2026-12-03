@@ -6,6 +6,7 @@ export const StandardApiErrorResponseSchema = z.object({
   code: z.string(),
   message: z.string(),
   issues: z.array(z.unknown()).optional(),
+  errors: z.array(z.string()).optional(),
 });
 export type StandardApiErrorResponse = z.infer<typeof StandardApiErrorResponseSchema>;
 

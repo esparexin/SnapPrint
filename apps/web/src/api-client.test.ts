@@ -47,6 +47,24 @@ describe('Shared Frontend API Transport (api-client)', () => {
     );
   });
 
+  it('rejects malformed URLs, unsupported protocols, and loopback/unspecified IPv4 variants in non-local envs', () => {
+    vi.stubGlobal('window', { location: { hostname: 'snap.palnadu.dev' } });
+    for (const invalid of [
+      '   ',
+      'not-a-url',
+      'ftp://api.example.com',
+      'javascript:alert(1)',
+      'http://127.0.0.2:3001',
+      'http://0.0.0.0:3001',
+      'http://sub.localhost:3001',
+    ]) {
+      vi.stubEnv('NEXT_PUBLIC_API_URL', invalid);
+      expect(() => getApiBaseUrl()).toThrowError(
+        expect.objectContaining({ code: 'API_URL_NOT_CONFIGURED' })
+      );
+    }
+  });
+
   it('serializes JSON payloads, parses responses with optional Zod schemas, and maps errors via factory', async () => {
     const schema = z.object({ id: z.string() });
     const mockFetch = vi.fn().mockResolvedValue({
@@ -152,5 +170,26 @@ describe('Shared Frontend API Transport (api-client)', () => {
         fetchImpl: strictWindowFetch as unknown as typeof fetch,
       })
     ).resolves.toBeUndefined();
+  });
+
+  it('safely falls back when error payload does not match StandardApiErrorResponseSchema', async () => {
+    const malformedErrFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      json: async () => ({ message: 123, code: 456, errors: 'not-an-array' }),
+    });
+
+    await expect(
+      requestApiJson('/auth/me', {
+        fetchImpl: malformedErrFetch as unknown as typeof fetch,
+        fallbackMessage: 'Gateway failure',
+        defaultErrorCode: 'GATEWAY_ERROR',
+      })
+    ).rejects.toMatchObject({
+      message: 'Gateway failure',
+      statusCode: 502,
+      code: 'GATEWAY_ERROR',
+      errors: undefined,
+    });
   });
 });
