@@ -6,7 +6,7 @@ import {
   triggerOnlineCheckout,
 } from '../app/s/[slug]/customer-payment-helpers';
 import * as paymentClient from './payment-client';
-import * as subscriptionClient from './subscription-client';
+import * as razorpayCheckout from './razorpay-checkout';
 
 const mockOrder: OrderRecord = {
   orderId: 'ord_123',
@@ -165,7 +165,7 @@ describe('Storefront triggerOnlineCheckout & Razorpay SDK Lifecycle', () => {
   });
 
   it('falls back to mock payment verification in non-production environments when Razorpay is unavailable', async () => {
-    vi.spyOn(subscriptionClient, 'loadRazorpayCheckoutScript').mockResolvedValue(false);
+    vi.spyOn(razorpayCheckout, 'loadRazorpayCheckoutScript').mockResolvedValue(false);
     vi.spyOn(paymentClient, 'initiateOnlinePayment').mockResolvedValue(mockInitiateResponse);
     const verifySpy = vi
       .spyOn(paymentClient, 'verifyOnlinePayment')
@@ -187,7 +187,7 @@ describe('Storefront triggerOnlineCheckout & Razorpay SDK Lifecycle', () => {
   it('throws an error in production environment when Razorpay is unavailable', async () => {
     vi.stubEnv('NODE_ENV', 'production');
 
-    vi.spyOn(subscriptionClient, 'loadRazorpayCheckoutScript').mockResolvedValue(false);
+    vi.spyOn(razorpayCheckout, 'loadRazorpayCheckoutScript').mockResolvedValue(false);
     vi.spyOn(paymentClient, 'initiateOnlinePayment').mockResolvedValue(mockInitiateResponse);
 
     await expect(

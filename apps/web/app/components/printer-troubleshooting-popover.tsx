@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { DEFAULT_AGENT_INSTALLER_NAME, getAgentDownloadUrl } from '../../src/printer-client';
+import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
 
 interface PrinterTroubleshootingPopoverProps {
   id?: string;
@@ -16,7 +16,7 @@ export function PrinterTroubleshootingPopover({
   onMouseLeave,
   onClose,
 }: PrinterTroubleshootingPopoverProps) {
-  const downloadUrl = getAgentDownloadUrl();
+  const downloadUrl = getServiceDownloadUrl();
 
   return (
     <div
@@ -54,7 +54,7 @@ export function PrinterTroubleshootingPopover({
       <div style={{ margin: '8px 0 10px' }}>
         <a
           href={downloadUrl}
-          download={DEFAULT_AGENT_INSTALLER_NAME}
+          download={DEFAULT_SERVICE_BINARY_NAME}
           target="_blank"
           rel="noopener noreferrer"
           className="portal-troubleshoot-download-btn"

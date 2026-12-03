@@ -6,9 +6,10 @@ import {
   UpdateCustomPaperSizeRequest,
   UpdatePrinterConfigurationRequest,
 } from '@snapprint/contracts';
+import { requestApiJson } from './api-client.js';
 import {
   clearFleetStatusCache,
-  getApiBaseUrl,
+  createPrinterError,
   PrinterApiError,
   StudioPrinter,
 } from './printer-client.js';
@@ -33,22 +34,19 @@ export function clearPaperSizesCache(studioId?: string): void {
 async function requestCapability<T>(
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
-  fallbackMsg: string,
+  fallbackMessage: string,
   fetchImpl: typeof fetch,
   body?: unknown,
   studioIdToInvalidate?: string
 ): Promise<T> {
-  const res = await fetchImpl(`${getApiBaseUrl()}${path}`, {
+  const data = await requestApiJson<T, PrinterApiError>(path, {
     method,
-    ...(body !== undefined
-      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : {}),
     credentials: 'include',
+    ...(body !== undefined ? { json: body } : {}),
+    fetchImpl,
+    createError: createPrinterError,
+    fallbackMessage,
   });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new PrinterApiError(data?.message || fallbackMsg, res.status, data?.code);
-  }
   if (studioIdToInvalidate) clearPaperSizesCache(studioIdToInvalidate);
   if (method !== 'GET') clearFleetStatusCache();
   return data;

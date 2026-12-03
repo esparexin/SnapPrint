@@ -20,60 +20,37 @@ export interface StudioOnboardingProfile extends Studio {
   readiness?: { canActivate: boolean; errors: string[] };
 }
 
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 
 export { getApiBaseUrl };
 
-export class StudioApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string,
-    public errors?: string[]
-  ) {
-    super(message);
+export class StudioApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string, errors?: string[]) {
+    super(message, statusCode, code, errors);
     this.name = 'StudioApiError';
   }
 }
+
+const createStudioError: ErrorFactory<StudioApiError> = (message, statusCode, code, errors) =>
+  new StudioApiError(message, statusCode, code, errors);
 
 async function requestJson<T>(
   endpoint: string,
   options: RequestInit = {},
   customFetch: typeof fetch = fetch
 ): Promise<T> {
-  const baseUrl = getApiBaseUrl();
-  let res: Response;
-  try {
-    res = await customFetch(`${baseUrl}${endpoint}`, {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
-      ...options,
-    });
-  } catch (networkErr) {
-    throw new StudioApiError(
-      networkErr instanceof Error ? networkErr.message : 'Network request failed',
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new StudioApiError(
-      data?.message || `Request failed with status ${res.status}`,
-      res.status,
-      data?.code,
-      data?.errors
-    );
-  }
-
-  return data as T;
+  return requestApiJson<T, StudioApiError>(endpoint, {
+    method: options.method,
+    body: options.body,
+    credentials: 'include',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
+    },
+    fetchImpl: customFetch,
+    createError: createStudioError,
+  });
 }
 
 export async function createStudio(

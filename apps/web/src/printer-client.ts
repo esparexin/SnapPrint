@@ -1,5 +1,5 @@
 import { PrinterRole } from '@snapprint/contracts';
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 import type {
   AgentDevice,
   AgentPairingKeyResponse,
@@ -12,57 +12,40 @@ export { getApiBaseUrl };
 
 export const DEFAULT_SERVICE_VERSION = process.env.NEXT_PUBLIC_SERVICE_VERSION || '0.2.1';
 export const DEFAULT_SERVICE_BINARY_NAME = `SnapPrintService-v${DEFAULT_SERVICE_VERSION}.exe`;
-export const DEFAULT_AGENT_INSTALLER_NAME = DEFAULT_SERVICE_BINARY_NAME;
-export const DEFAULT_AGENT_RELEASE_URL = `https://github.com/esparexin/SnapPrint/releases/download/v${DEFAULT_SERVICE_VERSION}/${DEFAULT_SERVICE_BINARY_NAME}`;
-
-export function getAgentDownloadUrl(): string {
-  const b = getApiBaseUrl();
-  if (
-    b.includes('onrender.com') ||
-    (typeof window !== 'undefined' && window.location?.hostname.includes('palnadu.dev'))
-  ) {
-    return DEFAULT_AGENT_RELEASE_URL;
-  }
-  return `${b}/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`;
-}
 
 export function getServiceDownloadUrl(): string {
-  return getAgentDownloadUrl();
+  return `${getApiBaseUrl()}/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`;
 }
 
-export class PrinterApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string,
-    public errors?: string[]
-  ) {
-    super(message);
+export class PrinterApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string, errors?: string[]) {
+    super(message, statusCode, code, errors);
     this.name = 'PrinterApiError';
   }
 }
 
-async function handleResponse<T>(res: Response, fallbackMsg: string): Promise<T> {
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new PrinterApiError(data?.message || fallbackMsg, res.status, data?.code);
-  return data;
-}
+export const createPrinterError: ErrorFactory<PrinterApiError> = (
+  message,
+  statusCode,
+  code,
+  errors
+) => new PrinterApiError(message, statusCode, code, errors);
 
 async function mutateStudioJson<T>(
   method: 'POST' | 'PATCH' | 'DELETE',
   path: string,
-  fallbackMsg: string,
+  fallbackMessage: string,
   fetchImpl: typeof fetch,
   body?: unknown
 ): Promise<T> {
-  const res = await fetchImpl(`${getApiBaseUrl()}${path}`, {
+  const data = await requestApiJson<T, PrinterApiError>(path, {
     method,
-    ...(body !== undefined
-      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : {}),
     credentials: 'include',
+    ...(body !== undefined ? { json: body } : {}),
+    fetchImpl,
+    createError: createPrinterError,
+    fallbackMessage,
   });
-  const data = await handleResponse<T>(res, fallbackMsg);
   clearFleetStatusCache();
   return data;
 }
@@ -88,9 +71,14 @@ export async function fetchStudioPrinters(
   allowance?: StudioFleetAllowance;
   adminManagedConfig?: boolean;
 }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/printers`;
-  const res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
-  return handleResponse(res, 'Failed to fetch studio printers');
+  return requestApiJson(`/studios/${encodeURIComponent(studioId)}/printers`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    fetchImpl,
+    createError: createPrinterError,
+    fallbackMessage: 'Failed to fetch studio printers',
+  });
 }
 
 export async function updatePrinterRole(
@@ -125,9 +113,14 @@ export async function fetchStudioDevices(
   studioId: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ devices: AgentDevice[] }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/devices`;
-  const res = await fetchImpl(url, { method: 'GET', credentials: 'include', cache: 'no-store' });
-  return handleResponse(res, 'Failed to fetch studio devices');
+  return requestApiJson(`/studios/${encodeURIComponent(studioId)}/devices`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    fetchImpl,
+    createError: createPrinterError,
+    fallbackMessage: 'Failed to fetch studio devices',
+  });
 }
 
 export async function revokeAgentDevice(

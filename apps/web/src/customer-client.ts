@@ -6,18 +6,17 @@ import {
   PublicStudioSchema,
 } from '@snapprint/contracts';
 import { isSessionActive } from '@snapprint/domain';
-import { getApiBaseUrl } from './auth-client.js';
+import { ApiClientError, ErrorFactory, requestApiJson } from './api-client.js';
 
-export class CustomerApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string
-  ) {
-    super(message);
+export class CustomerApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string) {
+    super(message, statusCode, code);
     this.name = 'CustomerApiError';
   }
 }
+
+export const createCustomerError: ErrorFactory<CustomerApiError> = (message, statusCode, code) =>
+  new CustomerApiError(message, statusCode, code);
 
 export function getSessionStorageKey(slug: string): string {
   return `snapprint_customer_session_${slug.trim().toLowerCase()}`;
@@ -34,30 +33,19 @@ export async function fetchPublicStudio(
   slug: string,
   customFetch: typeof fetch = fetch
 ): Promise<PublicStudio> {
-  const baseUrl = getApiBaseUrl();
-  let res: Response;
-
-  try {
-    res = await customFetch(`${baseUrl}/public/studios/${encodeURIComponent(slug)}`, {
+  return requestApiJson<PublicStudio, CustomerApiError>(
+    `/public/studios/${encodeURIComponent(slug)}`,
+    {
       method: 'GET',
-      headers: { Accept: 'application/json' },
       cache: 'no-store',
-    });
-  } catch {
-    throw new CustomerApiError('Unable to connect to studio server', 0, 'NETWORK_ERROR');
-  }
-
-  const payload = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new CustomerApiError(
-      payload?.message || 'Studio could not be resolved',
-      res.status,
-      payload?.code || 'FETCH_FAILED'
-    );
-  }
-
-  return PublicStudioSchema.parse(payload);
+      fetchImpl: customFetch,
+      createError: createCustomerError,
+      fallbackMessage: 'Studio could not be resolved',
+      defaultErrorCode: 'FETCH_FAILED',
+      networkErrorMessage: 'Unable to connect to studio server',
+      schema: PublicStudioSchema,
+    }
+  );
 }
 
 /**
@@ -67,29 +55,18 @@ export async function createCustomerSession(
   slug: string,
   customFetch: typeof fetch = fetch
 ): Promise<CustomerSessionResponse> {
-  const baseUrl = getApiBaseUrl();
-  let res: Response;
-
-  try {
-    res = await customFetch(`${baseUrl}/public/studios/${encodeURIComponent(slug)}/sessions`, {
+  return requestApiJson<CustomerSessionResponse, CustomerApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/sessions`,
+    {
       method: 'POST',
-      headers: { Accept: 'application/json' },
-    });
-  } catch {
-    throw new CustomerApiError('Unable to connect to session service', 0, 'NETWORK_ERROR');
-  }
-
-  const payload = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new CustomerApiError(
-      payload?.message || 'Failed to initialize customer session',
-      res.status,
-      payload?.code || 'SESSION_INIT_FAILED'
-    );
-  }
-
-  return CustomerSessionResponseSchema.parse(payload);
+      fetchImpl: customFetch,
+      createError: createCustomerError,
+      fallbackMessage: 'Failed to initialize customer session',
+      defaultErrorCode: 'SESSION_INIT_FAILED',
+      networkErrorMessage: 'Unable to connect to session service',
+      schema: CustomerSessionResponseSchema,
+    }
+  );
 }
 
 /**
@@ -201,24 +178,27 @@ export async function getValidStoredCustomerActiveOrder(
   }
 
   try {
-    const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(cached.orderId)}`;
-    const res = await fetchImpl(url, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
-    if (!res.ok) {
-      clearStoredCustomerActiveOrder(slug);
-      return null;
-    }
-    const fresh = (await res.json()) as OrderRecord;
+    const fresh = await requestApiJson<OrderRecord, CustomerApiError>(
+      `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(cached.orderId)}`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        fetchImpl,
+        createError: createCustomerError,
+      }
+    );
     if (fresh.status === 'completed' || fresh.status === 'cancelled') {
       clearStoredCustomerActiveOrder(slug);
       return null;
     }
     storeCustomerActiveOrder(slug, fresh);
     return fresh;
-  } catch {
+  } catch (err) {
+    if (err instanceof CustomerApiError && err.statusCode > 0) {
+      clearStoredCustomerActiveOrder(slug);
+      return null;
+    }
     return cached;
   }
 }

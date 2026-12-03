@@ -12,18 +12,23 @@ import {
   QuoteResponse,
   QuoteResponseSchema,
 } from '@snapprint/contracts';
-import { getApiBaseUrl } from './auth-client.js';
+import {
+  ApiClientError,
+  ErrorFactory,
+  getApiBaseUrl,
+  requestApiBlob,
+  requestApiJson,
+} from './api-client.js';
 
-export class OrderApiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-    public code?: string
-  ) {
-    super(message);
+export class OrderApiError extends ApiClientError {
+  constructor(message: string, statusCode: number, code?: string) {
+    super(message, statusCode, code);
     this.name = 'OrderApiError';
   }
 }
+
+const createOrderError: ErrorFactory<OrderApiError> = (message, statusCode, code) =>
+  new OrderApiError(message, statusCode, code);
 
 export async function requestPrintQuote(
   slug: string,
@@ -34,27 +39,19 @@ export async function requestPrintQuote(
 ): Promise<QuoteResponse> {
   QuoteRequestSchema.parse({ items });
 
-  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/quote`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ items }),
-    signal,
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Quote calculation failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return QuoteResponseSchema.parse(data);
+  return requestApiJson<QuoteResponse, OrderApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/quote`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      json: { items },
+      signal,
+      rethrowAbort: true,
+      createError: createOrderError,
+      fallbackMessage: (status) => `Quote calculation failed with status ${status}`,
+      schema: QuoteResponseSchema,
+    }
+  );
 }
 
 export async function submitPrintOrder(
@@ -63,26 +60,17 @@ export async function submitPrintOrder(
   token: string,
   payload: OrderSubmissionRequest
 ): Promise<OrderRecord> {
-  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Order submission failed with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return OrderRecordSchema.parse(data);
+  return requestApiJson<OrderRecord, OrderApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      json: payload,
+      createError: createOrderError,
+      fallbackMessage: (status) => `Order submission failed with status ${status}`,
+      schema: OrderRecordSchema,
+    }
+  );
 }
 
 export async function fetchOrderDetails(
@@ -91,23 +79,17 @@ export async function fetchOrderDetails(
   token: string,
   orderId: string
 ): Promise<OrderRecord> {
-  const url = `${getApiBaseUrl()}/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(orderId)}`;
-  const res = await fetch(url, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    cache: 'no-store',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Failed to fetch order with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return OrderRecordSchema.parse(data);
+  return requestApiJson<OrderRecord, OrderApiError>(
+    `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(orderId)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      createError: createOrderError,
+      fallbackMessage: (status) => `Failed to fetch order with status ${status}`,
+      schema: OrderRecordSchema,
+    }
+  );
 }
 
 export type OrderQueueFilterStatus = OrderStatus | 'open';
@@ -122,23 +104,18 @@ export async function fetchOperatorOrderQueue(
   if (options?.limit !== undefined) params.set('limit', String(options.limit));
   if (options?.skip !== undefined) params.set('skip', String(options.skip));
   const query = params.toString();
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders${query ? `?${query}` : ''}`;
-  const res = await fetch(url, {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-  });
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Failed to load order queue with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return OrderListResponseSchema.parse(data);
+  return requestApiJson<OrderListResponse, OrderApiError>(
+    `/studios/${encodeURIComponent(studioId)}/orders${query ? `?${query}` : ''}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      createError: createOrderError,
+      fallbackMessage: (statusCode) => `Failed to load order queue with status ${statusCode}`,
+      schema: OrderListResponseSchema,
+    }
+  );
 }
 
 export function getOperatorDocumentDownloadUrl(
@@ -155,24 +132,17 @@ export async function fetchOperatorDocumentBlob(
   assetId: string,
   customFetch: typeof fetch = fetch
 ): Promise<{ blob: Blob; mimeType: string }> {
-  const url = getOperatorDocumentDownloadUrl(studioId, orderId, assetId);
-  const res = await customFetch(url, {
-    method: 'GET',
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    throw new OrderApiError(
-      data?.message || `Failed to fetch document preview (HTTP ${res.status})`,
-      res.status,
-      data?.code
-    );
-  }
-
-  const mimeType = res.headers.get('content-type') || 'application/pdf';
-  const blob = await res.blob();
-  return { blob, mimeType };
+  return requestApiBlob<OrderApiError>(
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/download`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      defaultMimeType: 'application/pdf',
+      fetchImpl: customFetch,
+      createError: createOrderError,
+      fallbackMessage: (status) => `Failed to fetch document preview (HTTP ${status})`,
+    }
+  );
 }
 
 export async function updateOperatorOrderStatus(
@@ -182,24 +152,17 @@ export async function updateOperatorOrderStatus(
   notes?: string,
   confirmedHandover?: boolean
 ): Promise<OrderRecord> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/status`;
-  const res = await fetch(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ status, notes, confirmedHandover }),
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Failed to update order status with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return OrderRecordSchema.parse(data);
+  return requestApiJson<OrderRecord, OrderApiError>(
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/status`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      json: { status, notes, confirmedHandover },
+      createError: createOrderError,
+      fallbackMessage: (statusCode) => `Failed to update order status with status ${statusCode}`,
+      schema: OrderRecordSchema,
+    }
+  );
 }
 
 export async function deleteOperatorOrderDocument(
@@ -207,42 +170,29 @@ export async function deleteOperatorOrderDocument(
   orderId: string,
   assetId: string
 ): Promise<{ success: boolean; orderId: string; assetId: string; deletedAt: string }> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}`;
-  const res = await fetch(url, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Failed to delete document with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return data;
+  return requestApiJson(
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}`,
+    {
+      method: 'DELETE',
+      credentials: 'include',
+      createError: createOrderError,
+      fallbackMessage: (status) => `Failed to delete document with status ${status}`,
+    }
+  );
 }
 
 export async function retryOperatorOrderPrint(
   studioId: string,
   orderId: string
 ): Promise<OrderPrintRetryResponse> {
-  const url = `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/retry-print`;
-  const res = await fetch(url, {
-    method: 'POST',
-    credentials: 'include',
-  });
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new OrderApiError(
-      data?.message || `Failed to retry print jobs with status ${res.status}`,
-      res.status,
-      data?.code
-    );
-  }
-
-  return OrderPrintRetryResponseSchema.parse(data);
+  return requestApiJson<OrderPrintRetryResponse, OrderApiError>(
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/retry-print`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      createError: createOrderError,
+      fallbackMessage: (status) => `Failed to retry print jobs with status ${status}`,
+      schema: OrderPrintRetryResponseSchema,
+    }
+  );
 }

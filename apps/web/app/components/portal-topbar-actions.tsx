@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { DEFAULT_AGENT_INSTALLER_NAME, getAgentDownloadUrl } from '../../src/printer-client';
+import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
 
 interface PortalTopbarActionsProps {
   canPair?: boolean;
@@ -29,8 +29,8 @@ export function PortalTopbarActions({
   return (
     <>
       <a
-        href={getAgentDownloadUrl()}
-        download={DEFAULT_AGENT_INSTALLER_NAME}
+        href={getServiceDownloadUrl()}
+        download={DEFAULT_SERVICE_BINARY_NAME}
         target="_blank"
         rel="noopener noreferrer"
         className="portal-download-btn"

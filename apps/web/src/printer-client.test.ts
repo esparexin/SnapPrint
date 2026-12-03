@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   computePrinterStatus,
   DEFAULT_SERVICE_BINARY_NAME,
@@ -6,7 +6,7 @@ import {
   fetchStudioFleetStatus,
   fetchStudioPrinters,
   generateAgentPairingKey,
-  getAgentDownloadUrl,
+  getServiceDownloadUrl,
   PrinterApiError,
   resetFleetStatusCacheForTests,
   revokeAgentDevice,
@@ -16,6 +16,11 @@ import {
 describe('Printer Client (apps/web)', () => {
   beforeEach(() => {
     resetFleetStatusCacheForTests();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
   it('generateAgentPairingKey issues POST /studios/:id/agent/pairing-keys', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
@@ -96,32 +101,31 @@ describe('Printer Client (apps/web)', () => {
     ).rejects.toThrow(PrinterApiError);
   });
 
-  it('getAgentDownloadUrl returns valid service download endpoint', () => {
-    const url = getAgentDownloadUrl();
-    expect(url).toContain(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`);
+  it('getServiceDownloadUrl uses authoritative API base URL without host overrides', () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+    vi.stubGlobal('window', { location: { hostname: 'portal.example.com' } });
+    const url = getServiceDownloadUrl();
+    expect(url).toBe(
+      `https://api.example.com/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`
+    );
     expect(DEFAULT_SERVICE_BINARY_NAME).toMatch(/^SnapPrintService-v\d+\.\d+\.\d+\.exe$/);
   });
 
   it('fetchStudioDevices issues GET /studios/:id/devices', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        devices: [
-          {
-            deviceId: 'dev_1',
-            studioId: 'std_1',
-            hostname: 'COUNTER-PC',
-            osPlatform: 'win32',
-            agentVersion: '1.0.0',
-            status: 'active',
-            isOnline: true,
-            lastHeartbeatAt: '2026-11-24T12:00:00.000Z',
-            createdAt: '2026-11-24T10:00:00.000Z',
-          },
-        ],
-      }),
-    });
-
+    const mockDevice = {
+      deviceId: 'dev_1',
+      studioId: 'std_1',
+      hostname: 'COUNTER-PC',
+      osPlatform: 'win32',
+      agentVersion: '1.0.0',
+      status: 'active',
+      isOnline: true,
+      lastHeartbeatAt: '2026-11-24T12:00:00.000Z',
+      createdAt: '2026-11-24T10:00:00.000Z',
+    };
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ devices: [mockDevice] }) });
     const res = await fetchStudioDevices('std_1', mockFetch as unknown as typeof fetch);
     expect(res.devices).toHaveLength(1);
     expect(res.devices[0].hostname).toBe('COUNTER-PC');
