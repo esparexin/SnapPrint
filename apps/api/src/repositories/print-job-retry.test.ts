@@ -66,7 +66,7 @@ describe('resetFailedPrintJobsForOrder', () => {
     const result = await resetFailedPrintJobsForOrder(db, studioId, orderId);
     expect(result.resetCount).toBe(1);
 
-    const jobs = await findPrintJobsByOrderId(db, orderId);
+    const jobs = await findPrintJobsByOrderId(db, orderId, studioId);
     const job1 = jobs.find((j) => j.jobId === 'job_1');
     expect(job1?.status).toBe('pending');
     expect(job1?.errorMessage).toBeUndefined();
