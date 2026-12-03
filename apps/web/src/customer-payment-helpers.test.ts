@@ -69,7 +69,7 @@ describe('Storefront triggerOnlineCheckout & Razorpay SDK Lifecycle', () => {
 
   it('attempts to load the Razorpay checkout script if not present on window', async () => {
     const loadScriptSpy = vi
-      .spyOn(subscriptionClient, 'loadRazorpayCheckoutScript')
+      .spyOn(razorpayCheckout, 'loadRazorpayCheckoutScript')
       .mockImplementation(async () => {
         mockWindow.Razorpay = vi.fn().mockImplementation(() => ({
           open: vi.fn(),
