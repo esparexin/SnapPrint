@@ -73,13 +73,6 @@ export interface ApiRequestOptions<E extends Error = ApiClientError> {
 const defaultErrorFactory: ErrorFactory<ApiClientError> = (message, statusCode, code, errors) =>
   new ApiClientError(message, statusCode, code, errors);
 
-function resolveUrl(endpoint: string): string {
-  if (/^https?:\/\//i.test(endpoint)) {
-    return endpoint;
-  }
-  return `${getApiBaseUrl()}${endpoint}`;
-}
-
 function buildErrorMessage(
   payloadMessage: unknown,
   fallbackMessage: string | ((status: number) => string) | undefined,
@@ -130,7 +123,7 @@ function buildRequestSpec<E extends Error>(
   const buildError = (createError ?? defaultErrorFactory) as ErrorFactory<Error>;
   let url: string;
   try {
-    url = resolveUrl(endpoint);
+    url = /^https?:\/\//i.test(endpoint) ? endpoint : `${getApiBaseUrl()}${endpoint}`;
   } catch (err: unknown) {
     throw err instanceof ApiClientError
       ? buildError(err.message, err.statusCode, err.code, err.errors)
@@ -147,7 +140,10 @@ function buildRequestSpec<E extends Error>(
       ...(cache !== undefined ? { cache } : {}),
       ...(signal !== undefined ? { signal } : {}),
     } as RequestInit,
-    fetchImpl,
+    fetchImpl:
+      typeof globalThis !== 'undefined' && fetchImpl === globalThis.fetch
+        ? fetchImpl.bind(globalThis)
+        : fetchImpl,
     buildError,
     fallbackMessage,
     defaultErrorCode,
@@ -190,7 +186,7 @@ async function performFetch<E extends Error>(
 ): Promise<Response> {
   let res: Response;
   try {
-    res = await spec.fetchImpl(spec.url, spec.init);
+    res = await (0, spec.fetchImpl)(spec.url, spec.init);
   } catch (err: unknown) {
     throw normalizeFetchException(err, spec);
   }
@@ -220,7 +216,7 @@ export async function requestApiJson<T, E extends Error = ApiClientError>(
   const spec = buildRequestSpec(endpoint, rest, 'application/json');
   let res: Response;
   try {
-    res = await spec.fetchImpl(spec.url, spec.init);
+    res = await (0, spec.fetchImpl)(spec.url, spec.init);
   } catch (err: unknown) {
     throw normalizeFetchException(err, spec);
   }
