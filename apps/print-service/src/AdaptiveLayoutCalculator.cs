@@ -96,8 +96,10 @@ namespace SnapPrint.Service
         {
             if (regNatural + availNatural <= budget)
             {
-                regHeight = regNatural;
-                availHeight = availNatural;
+                int extra = budget - (regNatural + availNatural);
+                int extraReg = extra / 2;
+                regHeight = regNatural + extraReg;
+                availHeight = availNatural + (extra - extraReg);
                 return;
             }
 

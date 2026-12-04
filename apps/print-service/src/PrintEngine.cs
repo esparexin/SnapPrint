@@ -10,6 +10,7 @@ namespace SnapPrint.Service
         private readonly FastifyClient client;
         private Thread workerThread;
         private volatile bool isRunning;
+        private volatile bool deferInitialSync;
 
         public FastifyClient Client { get { return client; } }
         public bool IsRunning { get { return isRunning; } }
@@ -22,7 +23,13 @@ namespace SnapPrint.Service
 
         public void Start()
         {
+            Start(false);
+        }
+
+        public void Start(bool deferInitialPrinterSync)
+        {
             if (isRunning) return;
+            deferInitialSync = deferInitialPrinterSync;
             isRunning = true;
             workerThread = new Thread(WorkerLoop) { IsBackground = true };
             workerThread.Start();
@@ -46,9 +53,12 @@ namespace SnapPrint.Service
                         if (tick % 10 == 0)
                         {
                             client.SendHeartbeat();
-                            SyncRegisteredPrintersStatus();
-                            var handler = OnStateSynced;
-                            if (handler != null) handler();
+                            if (!(tick == 0 && deferInitialSync))
+                            {
+                                SyncRegisteredPrintersStatus();
+                                var handler = OnStateSynced;
+                                if (handler != null) handler();
+                            }
                         }
 
                         var jobs = client.FetchPendingJobs();
