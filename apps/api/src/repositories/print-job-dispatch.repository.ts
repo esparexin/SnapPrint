@@ -1,6 +1,10 @@
 import { Db } from 'mongodb';
 import { CustomPaperSize, OrderRecord, PrintJobPaperSizeMeta } from '@snapprint/contracts';
-import { createPrintJobsForOrder, OrderItemForPrintRouting } from '@snapprint/domain';
+import {
+  createPrintJobsForOrder,
+  isOrderPaymentDispatchable,
+  OrderItemForPrintRouting,
+} from '@snapprint/domain';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import {
   findOrderById,
@@ -18,14 +22,22 @@ import {
 
 const DISPATCH_LEASE_MS = 30_000;
 
-async function acquireDispatchLease(db: Db, studioId: string, orderId: string): Promise<boolean> {
+async function acquireDispatchLease(
+  db: Db,
+  studioId: string,
+  orderId: string,
+  allowUnpaidOverride?: boolean
+): Promise<boolean> {
   const now = new Date();
   const leaseUntil = new Date(now.getTime() + DISPATCH_LEASE_MS);
+  const paymentFilter = allowUnpaidOverride
+    ? { $in: ['PAID', 'UNPAID', 'PARTIALLY_PAID'] as NonNullable<OrderDocument['paymentStatus']>[] }
+    : 'PAID';
   const claimed = await db.collection<OrderDocument>(ORDERS_COLLECTION).findOneAndUpdate(
     {
       studioId,
       orderId,
-      paymentStatus: 'PAID',
+      paymentStatus: paymentFilter,
       $or: [{ jobsDispatchLockUntil: { $exists: false } }, { jobsDispatchLockUntil: { $lt: now } }],
     },
     { $set: { jobsDispatchLockUntil: leaseUntil, updatedAt: now } },
@@ -40,14 +52,16 @@ async function releaseDispatchLease(
   orderId: string,
   markDispatchedAt?: Date
 ): Promise<void> {
-  const updateOps: Record<string, unknown> = {
-    $unset: { jobsDispatchLockUntil: '' },
-    $set: {
-      updatedAt: new Date(),
-      ...(markDispatchedAt ? { jobsDispatchedAt: markDispatchedAt } : {}),
-    },
-  };
-  await db.collection<OrderDocument>(ORDERS_COLLECTION).updateOne({ studioId, orderId }, updateOps);
+  await db.collection<OrderDocument>(ORDERS_COLLECTION).updateOne(
+    { studioId, orderId },
+    {
+      $unset: { jobsDispatchLockUntil: '' },
+      $set: {
+        updatedAt: new Date(),
+        ...(markDispatchedAt ? { jobsDispatchedAt: markDispatchedAt } : {}),
+      },
+    }
+  );
 }
 
 function toPaperSizeMeta(c: CustomPaperSize): PrintJobPaperSizeMeta {
@@ -103,13 +117,23 @@ async function waitForConcurrentDispatchJobs(
   return findPrintJobsByOrderId(db, orderId, studioId);
 }
 
+export interface AutoDispatchOptions {
+  allowUnpaidOverride?: boolean;
+}
+
 export async function autoDispatchOrderPrintJobs(
   db: Db,
   studioId: string,
-  orderId: string
+  orderId: string,
+  options?: AutoDispatchOptions
 ): Promise<PrintJobDocument[]> {
   const order = await findOrderById(db, studioId, orderId);
-  if (!order || (order.paymentStatus ?? 'UNPAID') !== 'PAID' || !order.items?.length) {
+  const allowUnpaid = options?.allowUnpaidOverride;
+  if (
+    !order ||
+    !isOrderPaymentDispatchable(order.paymentStatus, allowUnpaid) ||
+    !order.items?.length
+  ) {
     return [];
   }
 
@@ -125,7 +149,7 @@ export async function autoDispatchOrderPrintJobs(
     return initialJobs;
   }
 
-  const acquired = await acquireDispatchLease(db, studioId, orderId);
+  const acquired = await acquireDispatchLease(db, studioId, orderId, allowUnpaid);
   if (!acquired) {
     return waitForConcurrentDispatchJobs(db, studioId, orderId, order.items.length);
   }
@@ -141,7 +165,7 @@ export async function autoDispatchOrderPrintJobs(
 
     if (
       !latestOrder ||
-      (latestOrder.paymentStatus ?? 'UNPAID') !== 'PAID' ||
+      !isOrderPaymentDispatchable(latestOrder.paymentStatus, allowUnpaid) ||
       !latestOrder.items?.length
     ) {
       return existingJobs;
@@ -157,21 +181,16 @@ export async function autoDispatchOrderPrintJobs(
     }
 
     const printers = allPrinters.filter((p) => p.isEnabled !== false);
-    if (printers.length === 0) {
-      return existingJobs;
-    }
+    if (printers.length === 0) return existingJobs;
 
     const dispatchResult = createPrintJobsForOrder(
       { orderId: latestOrder.orderId, studioId: latestOrder.studioId, items: missingItems },
       printers
     );
-    if (dispatchResult.jobs.length > 0) {
-      await createPrintJobs(db, dispatchResult.jobs);
-    }
+    if (dispatchResult.jobs.length > 0) await createPrintJobs(db, dispatchResult.jobs);
 
     const finalJobs = await findPrintJobsByOrderId(db, orderId, studioId);
-    const stillMissing = getMissingRoutingItems(latestOrder.items, finalJobs, customMetaById);
-    if (stillMissing.length === 0) {
+    if (getMissingRoutingItems(latestOrder.items, finalJobs, customMetaById).length === 0) {
       markDispatchedAt = new Date();
     }
 
@@ -194,13 +213,13 @@ export async function autoDispatchOrderPrintJobs(
 export async function resetFailedPrintJobsForOrder(
   db: Db,
   studioId: string,
-  orderId: string
+  orderId: string,
+  options?: AutoDispatchOptions
 ): Promise<{ resetCount: number; jobs: PrintJobDocument[] }> {
-  const now = new Date();
   const updateResult = await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).updateMany(
     { studioId, orderId, status: { $in: ['failed', 'stalled'] } },
     {
-      $set: { status: 'pending', updatedAt: now },
+      $set: { status: 'pending', updatedAt: new Date() },
       $unset: { claimedByDeviceId: '', claimedAt: '', leaseExpiresAt: '', errorMessage: '' },
     }
   );
@@ -213,8 +232,8 @@ export async function resetFailedPrintJobsForOrder(
     (!jobs.length || jobs.every((j) => j.status === 'failed' || j.status === 'stalled'))
   ) {
     const order = await findOrderById(db, studioId, orderId);
-    if (order && (order.paymentStatus ?? 'UNPAID') === 'PAID') {
-      const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId);
+    if (order && isOrderPaymentDispatchable(order.paymentStatus, options?.allowUnpaidOverride)) {
+      const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId, options);
       resetCount = dispatched.length;
       jobs = dispatched;
     }

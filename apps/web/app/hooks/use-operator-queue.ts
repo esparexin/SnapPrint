@@ -26,12 +26,16 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
 
   useAutoDismiss(successMessage, () => setSuccessMessage(null));
 
+  const clearFeedback = useCallback(() => {
+    setError(null);
+    setSuccessMessage(null);
+  }, []);
+
   const loadOrders = useCallback(
     async (silent = false) => {
       if (!silent) {
         setLoading(true);
-        setError(null);
-        setSuccessMessage(null);
+        clearFeedback();
       }
       try {
         const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
@@ -48,7 +52,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
         if (!silent) setLoading(false);
       }
     },
-    [studioId, statusFilter, page]
+    [studioId, statusFilter, page, clearFeedback]
   );
 
   useEffect(() => {
@@ -63,18 +67,19 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
   async function handleStatusChange(
     orderId: string,
     newStatus: OrderStatus,
-    confirmedHandover?: boolean
+    confirmedHandover?: boolean,
+    confirmUnpaidPrint?: boolean
   ): Promise<boolean> {
     setUpdatingId(orderId);
-    setError(null);
-    setSuccessMessage(null);
+    clearFeedback();
     try {
       const updated = await updateOperatorOrderStatus(
         studioId,
         orderId,
         newStatus,
         undefined,
-        confirmedHandover
+        confirmedHandover,
+        confirmUnpaidPrint
       );
       void loadOrders(true);
       const feedback = resolveStatusFeedback(updated, newStatus);
@@ -112,8 +117,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
 
   async function handleRetryPrint(order: OrderRecord) {
     setUpdatingId(order.orderId);
-    setError(null);
-    setSuccessMessage(null);
+    clearFeedback();
     try {
       const res = await retryOperatorOrderPrint(studioId, order.orderId);
       void loadOrders(true);
@@ -140,9 +144,6 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
     handleDeleteDocument,
     handlePaymentSuccess,
     handleRetryPrint,
-    clearFeedback: () => {
-      setError(null);
-      setSuccessMessage(null);
-    },
+    clearFeedback,
   };
 }

@@ -1372,7 +1372,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 
 /* Shop Portal Shell, Persistent Summary & Single-Row Menu */
 .portal-container {
-  max-width: 1040px;
+  max-width: 1280px;
   margin-inline: auto;
   padding-inline: clamp(0.75rem, 2.5vw, 1.5rem);
   width: 100%;
@@ -2071,6 +2071,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 
 .order-queue-scroll {
   scrollbar-width: thin;
+  overscroll-behavior-x: contain;
 }
 
 .order-queue-table thead th {

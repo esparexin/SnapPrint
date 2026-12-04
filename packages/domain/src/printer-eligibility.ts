@@ -124,10 +124,20 @@ export function deriveStudioCapabilitiesFromFleet(
   const paperSizeCapabilities: Record<string, PaperSizeCapabilityMatrix> = {};
   for (const size of rawSizes) {
     const printersForSize = eligiblePrinters.filter((p) => p.supportedPaperSizes.includes(size));
+    const supportsBw = printersForSize.some((p) => doesPrinterAcceptColorMode(p, 'bw'));
+    const supportsColor = printersForSize.some((p) => doesPrinterAcceptColorMode(p, 'color'));
+    const supportsBwDuplex = printersForSize.some(
+      (p) => doesPrinterAcceptColorMode(p, 'bw') && doesPrinterSupportDuplexForSize(p, size)
+    );
+    const supportsColorDuplex = printersForSize.some(
+      (p) => doesPrinterAcceptColorMode(p, 'color') && doesPrinterSupportDuplexForSize(p, size)
+    );
     paperSizeCapabilities[size] = {
-      supportsBw: printersForSize.some((p) => doesPrinterAcceptColorMode(p, 'bw')),
-      supportsColor: printersForSize.some((p) => doesPrinterAcceptColorMode(p, 'color')),
-      supportsDuplex: printersForSize.some((p) => doesPrinterSupportDuplexForSize(p, size)),
+      supportsBw,
+      supportsColor,
+      supportsDuplex: supportsBwDuplex || supportsColorDuplex,
+      supportsBwDuplex,
+      supportsColorDuplex,
     };
   }
 

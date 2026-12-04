@@ -215,6 +215,7 @@ export const OrderStatusUpdateRequestSchema = z.object({
   status: OrderStatusSchema,
   notes: z.string().max(500).optional(),
   confirmedHandover: z.boolean().optional(),
+  confirmUnpaidPrint: z.boolean().optional(),
 });
 export type OrderStatusUpdateRequest = z.infer<typeof OrderStatusUpdateRequestSchema>;
 

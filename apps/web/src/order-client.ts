@@ -150,14 +150,15 @@ export async function updateOperatorOrderStatus(
   orderId: string,
   status: OrderStatus,
   notes?: string,
-  confirmedHandover?: boolean
+  confirmedHandover?: boolean,
+  confirmUnpaidPrint?: boolean
 ): Promise<OrderRecord> {
   return requestApiJson<OrderRecord, OrderApiError>(
     `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/status`,
     {
       method: 'PATCH',
       credentials: 'include',
-      json: { status, notes, confirmedHandover },
+      json: { status, notes, confirmedHandover, confirmUnpaidPrint },
       createError: createOrderError,
       fallbackMessage: (statusCode) => `Failed to update order status with status ${statusCode}`,
       schema: OrderRecordSchema,

@@ -169,4 +169,77 @@ describe('Operator Start Printing Auto-Dispatch Lifecycle', () => {
     expect(jobsSecond).toHaveLength(1);
     expect(jobsSecond[0].jobId).toBe(jobsFirst[0].jobId);
   });
+
+  it('skips print job dispatch for UNPAID order when confirmUnpaidPrint is not set', async () => {
+    const { ctx, studioId, cookie } = await seedTestEnvironment();
+    const orderId = 'ord_unpaid_skip_103';
+
+    await ctx.db.collection('orders').insertOne({
+      orderId,
+      orderNumber: 'DSP-103',
+      studioId,
+      sessionId: 'sess_dispatch_123',
+      idempotencyKey: 'idem_dsp_103',
+      items: [mockItem],
+      totalSheets: 3,
+      totalAmountMinor: 600,
+      paidAmountMinor: 0,
+      currency: 'INR',
+      status: 'submitted',
+      paymentStatus: 'UNPAID',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/orders/${orderId}/status`,
+      cookies: { [cookie.name]: cookie.value },
+      payload: { status: 'processing' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.payload).status).toBe('processing');
+    const jobs = await ctx.db.collection('print_jobs').find({ orderId }).toArray();
+    expect(jobs).toHaveLength(0);
+  });
+
+  it('dispatches print jobs for UNPAID order when operator confirms confirmUnpaidPrint: true', async () => {
+    const { ctx, studioId, cookie } = await seedTestEnvironment();
+    const orderId = 'ord_unpaid_override_104';
+
+    await ctx.db.collection('orders').insertOne({
+      orderId,
+      orderNumber: 'DSP-104',
+      studioId,
+      sessionId: 'sess_dispatch_123',
+      idempotencyKey: 'idem_dsp_104',
+      items: [mockItem],
+      totalSheets: 3,
+      totalAmountMinor: 600,
+      paidAmountMinor: 200,
+      currency: 'INR',
+      status: 'submitted',
+      paymentStatus: 'PARTIALLY_PAID',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const res = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/orders/${orderId}/status`,
+      cookies: { [cookie.name]: cookie.value },
+      payload: { status: 'processing', confirmUnpaidPrint: true },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.payload);
+    expect(body.status).toBe('processing');
+    expect(body.events[0].action).toBe('unpaid_print_override');
+
+    const jobs = await ctx.db.collection('print_jobs').find({ orderId }).toArray();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].status).toBe('pending');
+    expect(jobs[0].targetPrinterId).toBe('prn_test_laser');
+  });
 });

@@ -24,7 +24,7 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     width: '100%',
     maxHeight: 'clamp(320px, 56dvh, 520px)',
     overflowY: 'auto',
-    overflowX: 'hidden',
+    overflowX: 'auto',
   },
   table: {
     width: '100%',

@@ -1,8 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
-  OrderAuditEvent,
   OrderListResponseSchema,
   OrderRecordSchema,
   OrderStatusUpdateRequestSchema,
@@ -24,7 +22,10 @@ import {
   updateOrderStatus,
 } from './repositories/order.repository.js';
 import { findStudioById } from './repositories/studio.repository.js';
-import { dispatchPaidOrderPrintJobsWithDiagnostic } from './order-dispatch-helper.js';
+import {
+  buildOrderStatusAuditEvent,
+  dispatchPaidOrderPrintJobsWithDiagnostic,
+} from './order-dispatch-helper.js';
 import { processOrderCancellationRefund } from './order-refund-helper.js';
 import { PaymentGatewayService } from './payment/gateway-service.js';
 import { StorageService } from './storage/storage-service.js';
@@ -132,16 +133,17 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
         }
       }
 
-      const event: OrderAuditEvent = {
-        eventId: `evt_${Date.now()}_${randomBytes(4).toString('hex')}`,
+      const event = buildOrderStatusAuditEvent({
         fromStatus: existingOrder.status,
         toStatus: bodyResult.data.status,
         operatorUserId: request.operator?.user.id,
         operatorName: request.operator?.user.name,
-        timestamp: new Date().toISOString(),
-        reason: bodyResult.data.notes,
-        action: bodyResult.data.status === 'completed' ? 'handover_confirmed' : undefined,
-      };
+        notes: bodyResult.data.notes,
+        isUnpaidOverride:
+          bodyResult.data.status === 'processing' &&
+          bodyResult.data.confirmUnpaidPrint === true &&
+          (existingOrder.paymentStatus ?? 'UNPAID') !== 'PAID',
+      });
 
       if (bodyResult.data.status === 'cancelled') {
         const refundRes = await processOrderCancellationRefund(
@@ -167,11 +169,9 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
         event
       );
       if (!updated) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ORDER_NOT_FOUND',
-          message: 'Order was not found.',
-        });
+        return reply
+          .status(404)
+          .send({ statusCode: 404, code: 'ORDER_NOT_FOUND', message: 'Order was not found.' });
       }
 
       const finalOrder =
@@ -181,7 +181,8 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
               request.studioId!,
               request.params.orderId,
               updated,
-              request.log
+              request.log,
+              { allowUnpaidOverride: bodyResult.data.confirmUnpaidPrint === true }
             )
           : updated;
       emitStudioEvent({

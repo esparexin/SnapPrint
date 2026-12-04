@@ -1,39 +1,35 @@
 import React from 'react';
 import {
+  DocumentPrintConfig,
   PaperSize,
   PaperSizeSchema,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { reconcileDocumentOptionModes } from '@snapprint/domain';
 
 export const parseSizes = (s: string[]) =>
   s.filter((k) => PaperSizeSchema.safeParse(k).success) as PaperSize[];
 
-export function resolveSizeModeSupport(
-  paperSize: PaperSize | undefined,
+export const reconcileOptionModes = reconcileDocumentOptionModes;
+
+export function applyPaperSizeSelection(
+  config: DocumentPrintConfig,
+  size: PaperSize,
+  isSinglePage: boolean,
   capabilities?: StudioPublicCapabilities,
   printRates?: StudioPrintRatesContract
-): { isBwSupported: boolean; isColorSupported: boolean } {
-  const sizeCaps = paperSize ? capabilities?.paperSizeCapabilities?.[paperSize] : undefined;
-  const hasBwRate = Boolean(
-    paperSize && printRates?.[paperSize]
-      ? printRates[paperSize].black_and_white
-      : printRates?.A4?.black_and_white
-  );
-  const hasColorRate = Boolean(
-    paperSize && printRates?.[paperSize] ? printRates[paperSize].color : printRates?.A4?.color
-  );
-  const isBwSupported = sizeCaps
-    ? sizeCaps.supportsBw
-    : capabilities
-      ? capabilities.supportsBlackAndWhite !== false
-      : !printRates || hasBwRate;
-  const isColorSupported = sizeCaps
-    ? sizeCaps.supportsColor
-    : Boolean(
-        capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
-      );
-  return { isBwSupported, isColorSupported };
+): DocumentPrintConfig {
+  const next = { ...config, paperSize: size };
+  return reconcileOptionModes(next, size, isSinglePage, capabilities, printRates) ?? next;
+}
+
+export function resolveAvailablePaperSizes(
+  capabilities?: StudioPublicCapabilities,
+  printRates?: StudioPrintRatesContract
+): PaperSize[] {
+  const caps = parseSizes(capabilities?.supportedPaperSizes ?? []);
+  return caps.length > 0 ? caps : parseSizes(Object.keys(printRates || {}));
 }
 
 export const GRID_STYLE: React.CSSProperties = {

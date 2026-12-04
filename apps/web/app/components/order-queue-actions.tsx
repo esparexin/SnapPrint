@@ -3,9 +3,8 @@
 import React, { useState } from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
 import { isOrderEligibleForPayment } from '@snapprint/domain';
-import { OrderCancelModal } from './order-cancel-modal';
-import { OrderDocumentPurgeModal } from './order-document-purge-modal';
 import { CheckIcon } from './order-queue-icons';
+import { OrderQueueActionModals, OrderQueueConfirmAction } from './order-queue-action-modals';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
 import { getOrderQueueBtnStyle, orderQueueActionBtn, orderTableStyles } from './order-queue-styles';
 
@@ -13,7 +12,12 @@ interface OrderQueueActionsProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
-  onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
+  onStatusChange: (
+    orderId: string,
+    newStatus: OrderStatus,
+    confirmedHandover?: boolean,
+    confirmUnpaidPrint?: boolean
+  ) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
   onSyncPayment?: (orderId: string) => void;
@@ -36,7 +40,7 @@ export function OrderQueueActions({
   onPreviewItem,
   onDeleteDocument,
 }: OrderQueueActionsProps) {
-  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<OrderQueueConfirmAction>(null);
   const [purgeTarget, setPurgeTarget] = useState<QuoteItemBreakdown | null>(null);
   const [purging, setPurging] = useState(false);
   const handlePayment = onCollectPayment || onRecordPayment;
@@ -83,7 +87,11 @@ export function OrderQueueActions({
       {order.status === 'submitted' && (
         <button
           type="button"
-          onClick={() => onStatusChange(order.orderId, 'processing')}
+          onClick={() =>
+            (order.paymentStatus ?? 'UNPAID') === 'PAID'
+              ? onStatusChange(order.orderId, 'processing')
+              : setConfirmAction('unpaid_print')
+          }
           disabled={updating}
           style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
         >
@@ -116,28 +124,18 @@ export function OrderQueueActions({
         onPreviewItem={onPreviewItem}
         canPurgeDocument={Boolean(onDeleteDocument)}
         onRequestPurge={setPurgeTarget}
-        onOpenCancelModal={() => setShowCancelModal(true)}
+        onOpenCancelModal={() => setConfirmAction('cancel')}
       />
-
-      {showCancelModal && (
-        <OrderCancelModal
-          orderNumber={order.orderNumber}
-          onConfirm={() => {
-            setShowCancelModal(false);
-            onStatusChange(order.orderId, 'cancelled');
-          }}
-          onClose={() => setShowCancelModal(false)}
-        />
-      )}
-
-      {purgeTarget && (
-        <OrderDocumentPurgeModal
-          filename={purgeTarget.filename}
-          purging={purging}
-          onConfirm={handleConfirmPurge}
-          onClose={() => !purging && setPurgeTarget(null)}
-        />
-      )}
+      <OrderQueueActionModals
+        order={order}
+        confirmAction={confirmAction}
+        purgeTarget={purgeTarget}
+        purging={purging}
+        onCloseConfirm={() => setConfirmAction(null)}
+        onStatusChange={onStatusChange}
+        onConfirmPurge={handleConfirmPurge}
+        onClosePurge={() => !purging && setPurgeTarget(null)}
+      />
     </div>
   );
 }

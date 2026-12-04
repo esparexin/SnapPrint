@@ -24,7 +24,7 @@ export const getNoticeBoxStyle = (kind: 'error' | 'saved'): CSSProperties => ({
 export const portalStyles: Record<string, CSSProperties> = {
   wrapper: {
     width: '100%',
-    maxWidth: '1040px',
+    maxWidth: '1280px',
     margin: '0 auto',
     fontFamily: 'var(--font-family)',
   },
