@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { fetchStudioFleetStatus, ShopPrinterStatus } from '../../src/printer-client';
+import { ShopPrinterStatus } from '../../src/printer-client';
+import { subscribeStudioFleetStatus } from '../../src/studio-fleet-store';
 import { PrinterTroubleshootingPopover } from './printer-troubleshooting-popover';
 
 export interface PrinterStatusBadgeProps {
   studioId: string;
   initialStatus?: ShopPrinterStatus;
+  status?: ShopPrinterStatus;
 }
 
 const STATUS_CONFIG: Record<
@@ -30,28 +32,25 @@ const STATUS_CONFIG: Record<
   },
 };
 
-export function PrinterStatusBadge({ studioId, initialStatus }: PrinterStatusBadgeProps) {
-  const [status, setStatus] = useState<ShopPrinterStatus>(initialStatus || 'offline');
+export function PrinterStatusBadge({
+  studioId,
+  initialStatus,
+  status: controlledStatus,
+}: PrinterStatusBadgeProps) {
+  const [subscribedStatus, setSubscribedStatus] = useState<ShopPrinterStatus>(
+    initialStatus || 'offline'
+  );
+  const status = controlledStatus ?? subscribedStatus;
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    let mounted = true;
-    const updateFleet = () => {
-      fetchStudioFleetStatus(studioId)
-        .then((res) => {
-          if (mounted) setStatus(res.status);
-        })
-        .catch(() => {});
-    };
-    updateFleet();
-    const interval = setInterval(updateFleet, 20_000);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, [studioId]);
+    if (controlledStatus !== undefined || !studioId) return;
+    return subscribeStudioFleetStatus(studioId, (state) => {
+      setSubscribedStatus(state.status);
+    });
+  }, [studioId, controlledStatus]);
 
   useEffect(() => {
     if (!isOpen) return;

@@ -9,6 +9,7 @@ import {
   getCachedFleetSnapshot,
   loadFleetSnapshot,
 } from '../../src/printer-fleet-bundle';
+import { STUDIO_FLEET_POLL_INTERVAL_MS } from '../../src/studio-fleet-store';
 
 export interface PrinterConfigPatch {
   isEnabled?: boolean;
@@ -67,7 +68,7 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       loadAll(true, false);
-    }, 20_000);
+    }, STUDIO_FLEET_POLL_INTERVAL_MS);
     return () => {
       mountedRef.current = false;
       clearInterval(timer);
