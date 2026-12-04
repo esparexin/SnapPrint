@@ -6,10 +6,42 @@ describe('SnapPrint Native C# Windows Print Service Build Verification', () => {
   const exePath = join(__dirname, '..', 'dist', 'SnapPrintService.exe');
   const icoPath = join(__dirname, '..', 'assets', 'SnapPrint.ico');
 
-  it('embeds verified SnapPrint brand icon in assets', () => {
+  it('embeds verified SnapPrint brand icon in assets with DIB entries and transparent corners', () => {
     expect(existsSync(icoPath)).toBe(true);
     const stats = statSync(icoPath);
     expect(stats.size).toBeGreaterThan(1024);
+
+    const ico = readFileSync(icoPath);
+    const count = ico.readUInt16LE(4);
+    expect(count).toBeGreaterThanOrEqual(4);
+
+    const sizes: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const off = 6 + i * 16;
+      const w = ico[off] === 0 ? 256 : ico[off];
+      const dataOff = ico.readUInt32LE(off + 12);
+      sizes.push(w);
+
+      if (w < 256) {
+        // Windows / .NET WinForms requires uncompressed BITMAPINFOHEADER (size 40), not raw PNG
+        expect(ico.readUInt32LE(dataOff)).toBe(40);
+        expect(ico.readUInt16LE(dataOff + 14)).toBe(32);
+        // Verify bottom-up 32bpp DIB top-left corner is transparent (alpha=0) and center is opaque
+        const topLeftAlpha = ico[dataOff + 40 + (w - 1) * w * 4 + 3];
+        const centerAlpha = ico[dataOff + 40 + (Math.floor(w / 2) * w + Math.floor(w / 2)) * 4 + 3];
+        expect(topLeftAlpha).toBe(0);
+        expect(centerAlpha).toBe(255);
+      }
+    }
+    expect(sizes).toContain(16);
+    expect(sizes).toContain(32);
+    expect(sizes).toContain(48);
+    expect(sizes).toContain(256);
+
+    for (const sz of [16, 20, 24, 32, 48]) {
+      const pngPath = join(__dirname, '..', 'assets', `tray-icon-${sz}.png`);
+      expect(existsSync(pngPath)).toBe(true);
+    }
   });
 
   it('builds a lightweight standalone Windows executable under 1 megabyte', () => {
