@@ -33,13 +33,8 @@ namespace SnapPrint.Service
                     SizeMode = PictureBoxSizeMode.Zoom,
                     Width = logoSize,
                     Height = logoSize,
-                    BackColor = Color.White
+                    BackColor = BrandTheme.HeaderBg
                 };
-                int inset = metrics.Px(3);
-                using (var path = BrandTheme.CreateRoundRect(new Rectangle(inset, inset, logoSize - (inset * 2), logoSize - (inset * 2)), metrics.Px(6)))
-                {
-                    picHeaderLogo.Region = new Region(path);
-                }
                 pnlHeader.Controls.Add(picHeaderLogo);
             }
 

@@ -48,6 +48,20 @@ namespace SnapPrint.Service
             return null;
         }
 
+        public static Icon LoadEmbeddedIcon()
+        {
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                using (Stream s = asm.GetManifestResourceStream("SnapPrint.AppIcon.ico"))
+                {
+                    if (s != null) return new Icon(s);
+                }
+            }
+            catch { }
+            return null;
+        }
+
         public static GraphicsPath CreateRoundRect(Rectangle rect, int radius)
         {
             var path = new GraphicsPath();

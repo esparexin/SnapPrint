@@ -11,6 +11,7 @@ namespace SnapPrint.Service
     {
         private readonly PrintEngine engine;
         private readonly NotifyIcon notifyIcon;
+        private readonly Icon trayIcon;
         private readonly UiLayoutMetrics metrics;
         private readonly List<PrinterTelemetryInfo> latestOsPrinters = new List<PrinterTelemetryInfo>();
         private readonly List<RegisteredPrinterInfo> latestRegPrinters = new List<RegisteredPrinterInfo>();
@@ -77,7 +78,8 @@ namespace SnapPrint.Service
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Exit SnapPrint", null, (s, e) => ExitApplication());
 
-            notifyIcon = new NotifyIcon { Icon = Icon, ContextMenuStrip = menu, Text = "SnapPrint By Palnadu.dev", Visible = true };
+            try { trayIcon = new Icon(Icon, SystemInformation.SmallIconSize); } catch { trayIcon = Icon; }
+            notifyIcon = new NotifyIcon { Icon = trayIcon, ContextMenuStrip = menu, Text = "SnapPrint By Palnadu.dev", Visible = true };
             notifyIcon.DoubleClick += (s, e) => RestoreWindow();
 
             InitControls();

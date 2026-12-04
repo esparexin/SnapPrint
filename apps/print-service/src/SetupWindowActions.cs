@@ -140,7 +140,11 @@ namespace SnapPrint.Service
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) metrics.DisposeFonts();
+            if (disposing)
+            {
+                metrics.DisposeFonts();
+                if (trayIcon != null && trayIcon != Icon) { try { trayIcon.Dispose(); } catch { } }
+            }
             base.Dispose(disposing);
         }
 
@@ -154,6 +158,7 @@ namespace SnapPrint.Service
 
         private Icon LoadAppIcon()
         {
+            try { Icon embedded = BrandTheme.LoadEmbeddedIcon(); if (embedded != null) return embedded; } catch { }
             try { Icon ico = Icon.ExtractAssociatedIcon(Application.ExecutablePath); if (ico != null) return ico; } catch { }
             return SystemIcons.Application;
         }
