@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_PENDING_JOBS_MAX_WAIT_MS,
   AgentJobStatusUpdateRequestSchema,
+  AgentPendingJobsQuerySchema,
   AgentPendingJobsResponseSchema,
   AgentRegisteredPrintersResponseSchema,
   PrintJobRecordSchema,
@@ -102,5 +104,15 @@ describe('PrintJob Contracts', () => {
       ],
     });
     expect(res.printers[0].isOwnedByCurrentDevice).toBe(true);
+  });
+
+  it('parses and clamps agent pending jobs long-poll query parameters', () => {
+    expect(AgentPendingJobsQuerySchema.parse({}).waitMs).toBe(0);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: '-50' }).waitMs).toBe(0);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: 'invalid' }).waitMs).toBe(0);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: '15000' }).waitMs).toBe(15000);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: '999999' }).waitMs).toBe(
+      AGENT_PENDING_JOBS_MAX_WAIT_MS
+    );
   });
 });

@@ -4,6 +4,7 @@ import { deriveOrderPaymentStatus } from '@snapprint/domain';
 import { findOrderById, updateOrderPaymentSummary } from './repositories/order.repository.js';
 import { listPaymentsByOrder } from './repositories/payment.repository.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
+import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
 
 export async function syncPayment(
   db: Db,
@@ -41,7 +42,8 @@ export async function reconcileOrderPaymentAndDispatch(
   );
 
   if (options.dispatchIfPaid !== false && summary.paymentStatus === 'PAID') {
-    await autoDispatchOrderPrintJobs(db, studioId, orderId);
+    const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId);
+    if (dispatched.some((j) => j.status === 'pending')) notifyStudioPendingJobs(studioId);
     order = (await findOrderById(db, studioId, orderId)) ?? order;
   }
 

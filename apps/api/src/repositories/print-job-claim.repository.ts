@@ -4,17 +4,16 @@ import { PRINT_JOBS_COLLECTION, PrintJobDocument } from './print-job.repository.
 
 export const JOB_LEASE_DURATION_MS = 600_000; // 10 minutes lease
 
-export async function atomicClaimNextPendingJobs(
-  db: Db,
-  studioId: string,
-  deviceId: string,
-  limit: number = 5
-): Promise<PrintJobDocument[]> {
-  const now = new Date();
-  const leaseExpiry = new Date(now.getTime() + JOB_LEASE_DURATION_MS);
-  const staleCutoff = new Date(now.getTime() - JOB_LEASE_DURATION_MS);
+export async function hasPendingPrintJobs(db: Db, studioId: string): Promise<boolean> {
+  const doc = await db
+    .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
+    .findOne({ studioId, status: 'pending' }, { projection: { _id: 1 } });
+  return Boolean(doc);
+}
 
-  // Transition expired processing jobs to stalled state to prevent infinite locks
+export async function sweepStalledPrintJobs(db: Db, studioId: string): Promise<void> {
+  const now = new Date();
+  const staleCutoff = new Date(now.getTime() - JOB_LEASE_DURATION_MS);
   await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).updateMany(
     {
       studioId,
@@ -29,6 +28,21 @@ export async function atomicClaimNextPendingJobs(
       },
     }
   );
+}
+
+export async function atomicClaimNextPendingJobs(
+  db: Db,
+  studioId: string,
+  deviceId: string,
+  limit: number = 5,
+  options?: { skipStalledSweep?: boolean }
+): Promise<PrintJobDocument[]> {
+  const now = new Date();
+  const leaseExpiry = new Date(now.getTime() + JOB_LEASE_DURATION_MS);
+
+  if (!options?.skipStalledSweep) {
+    await sweepStalledPrintJobs(db, studioId);
+  }
 
   // Find printers that belong to other workstations in this studio to prevent rogue claiming
   const otherPrinters = await db
