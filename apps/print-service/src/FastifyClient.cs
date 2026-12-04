@@ -72,6 +72,7 @@ namespace SnapPrint.Service
                         config.StudioId = dict["studioId"].ToString();
                         config.StudioName = dict.ContainsKey("studioName") ? dict["studioName"].ToString() : config.StudioId;
                         config.DeviceId = dict.ContainsKey("deviceId") ? dict["deviceId"].ToString() : string.Empty;
+                        config.WorkstationLabel = Environment.MachineName;
                         config.DeviceTokenEncrypted = ConfigStore.Protect(dict["deviceToken"].ToString());
                         SaveConfig();
                         return true;
@@ -573,7 +574,7 @@ namespace SnapPrint.Service
             return false;
         }
 
-        private void CheckIfUnbound(WebException ex)
+        internal void CheckIfUnbound(WebException ex)
         {
             if (ex.Response is HttpWebResponse && ((HttpWebResponse)ex.Response).StatusCode == HttpStatusCode.Unauthorized)
             {

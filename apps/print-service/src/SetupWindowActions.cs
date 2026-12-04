@@ -68,8 +68,36 @@ namespace SnapPrint.Service
         {
             lblFeedback.Text = message;
             lblFeedback.ForeColor = foreColor;
-            pnlFeedback.SurfaceColor = backColor;
+            pnlFeedback.BackColor = backColor == BrandTheme.CardBg ? BrandTheme.CardHoverBg : backColor;
             pnlFeedback.Invalidate();
+        }
+
+        private void ExecutePasteAndPair()
+        {
+            string existing = txtPairCode.Text != null ? txtPairCode.Text.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(existing))
+            {
+                try
+                {
+                    if (Clipboard.ContainsText())
+                    {
+                        string clip = (Clipboard.GetText() ?? string.Empty).Trim().ToUpperInvariant();
+                        if (!string.IsNullOrEmpty(clip))
+                        {
+                            txtPairCode.Text = clip;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrEmpty((txtPairCode.Text ?? string.Empty).Trim()))
+            {
+                SetFeedback("Copy your studio pairing key first, then click 'Paste & Pair'.", BrandTheme.WarningFg, BrandTheme.WarningBg);
+                txtPairCode.Focus();
+                return;
+            }
+            ExecutePairing();
         }
 
         private void ExecutePairing()
@@ -78,18 +106,28 @@ namespace SnapPrint.Service
             if (string.IsNullOrEmpty(code)) { MessageBox.Show("Please enter the pairing key.", "Pairing", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             try
             {
-                if (engine.Client.Enroll(code)) { RefreshState(false); SetFeedback("Workstation paired! Click 'Connect' on any printer.", BrandTheme.SuccessFg, BrandTheme.SuccessBg); }
+                if (engine.Client.Enroll(code))
+                {
+                    engine.ResetOrderAlertBaseline();
+                    RefreshState(false);
+                    RenderPrintQueue();
+                    SetFeedback("Workstation paired! Click 'Connect' on any printer.", BrandTheme.SuccessFg, BrandTheme.SuccessBg);
+                }
             }
             catch (Exception ex) { MessageBox.Show("Pairing failed: " + ex.Message, "Pairing Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void ExecuteUnbind()
         {
-            if (MessageBox.Show("Unbind this workstation?", "Unbind", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (MessageBox.Show("Unbind this workstation from the studio?", "Unbind PC", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
-                engine.Client.ClearCredentials();
+                AgentQueueClient.UnbindDevice(engine.Client);
+                engine.ResetOrderAlertBaseline();
+                latestQueueSnapshot = null;
                 displayedDeviceId = null; pairingExpired = false; lastPrinterSyncUtc = null; lastRegError = string.Empty; latestRegPrinters.Clear();
                 RefreshState(false);
+                RenderPrintQueue();
+                SetFeedback("Workstation unbound.", BrandTheme.TextSecondary, BrandTheme.CardHoverBg);
             }
         }
 

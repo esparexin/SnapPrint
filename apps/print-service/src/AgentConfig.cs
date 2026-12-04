@@ -14,6 +14,8 @@ namespace SnapPrint.Service
         public string StudioName { get; set; }
         public string DeviceId { get; set; }
         public string DeviceTokenEncrypted { get; set; }
+        public bool MuteBeeps { get; set; }
+        public string WorkstationLabel { get; set; }
     }
 
     public class PaperSizeMetaInfo

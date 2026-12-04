@@ -1,5 +1,11 @@
 import { verifyRazorpayPaymentSignature, verifyRazorpayWebhookSignature } from '@snapprint/domain';
 import type { AppConfig } from '../config.js';
+import {
+  fetchRazorpayOrderPayments,
+  type GatewayOrderPaymentStatus,
+} from './razorpay-order-lookup.js';
+
+export type { GatewayOrderPaymentStatus };
 
 export interface CreateGatewayOrderParams {
   orderId: string;
@@ -34,6 +40,7 @@ export interface PaymentGatewayService {
   verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean;
   verifyWebhookSignature(rawBody: string | Buffer, signature: string): boolean;
   refundPayment(params: RefundGatewayPaymentParams): Promise<GatewayRefundResult>;
+  fetchGatewayOrderPayments?(gatewayOrderId: string): Promise<GatewayOrderPaymentStatus>;
 }
 
 export class RazorpayGatewayService implements PaymentGatewayService {
@@ -138,6 +145,10 @@ export class RazorpayGatewayService implements PaymentGatewayService {
       status: 'processed',
     };
   }
+
+  async fetchGatewayOrderPayments(gatewayOrderId: string): Promise<GatewayOrderPaymentStatus> {
+    return fetchRazorpayOrderPayments(gatewayOrderId, this.getAuthHeader());
+  }
 }
 
 export class MockPaymentGatewayService implements PaymentGatewayService {
@@ -176,6 +187,17 @@ export class MockPaymentGatewayService implements PaymentGatewayService {
       amountMinor: params.amountMinor,
       status: 'processed',
     };
+  }
+
+  async fetchGatewayOrderPayments(gatewayOrderId: string): Promise<GatewayOrderPaymentStatus> {
+    if (gatewayOrderId.startsWith('order_mock_captured_')) {
+      return {
+        captured: true,
+        gatewayPaymentId: `pay_mock_${gatewayOrderId.slice(-6)}`,
+        capturedAt: new Date().toISOString(),
+      };
+    }
+    return { captured: false };
   }
 }
 

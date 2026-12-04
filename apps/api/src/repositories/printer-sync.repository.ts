@@ -7,6 +7,7 @@ import {
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer.repository.js';
+import { dispatchWaitingPaidOrders } from './print-job-queue.repository.js';
 
 async function upsertStudioPrinter(
   db: Db,
@@ -169,10 +170,13 @@ export async function syncDiscoveredPrinters(
       .toArray();
     const byId = new Map(printers.map((p) => [p.printerId, p]));
     let syncedCount = 0;
+    let recoveredOnline = false;
     for (const reg of registered) {
       const match = byId.get(reg.id);
       if (match) {
+        const wasOffline = reg.status !== 'online';
         await upsertStudioPrinter(db, studioId, { ...match, isOsInstalled: true }, deviceId, now);
+        if (wasOffline && match.status === 'online') recoveredOnline = true;
         syncedCount += 1;
       } else {
         await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
@@ -192,6 +196,9 @@ export async function syncDiscoveredPrinters(
           }
         );
       }
+    }
+    if (recoveredOnline) {
+      await dispatchWaitingPaidOrders(db, studioId).catch(() => 0);
     }
     return syncedCount;
   }
@@ -234,5 +241,8 @@ export async function syncDiscoveredPrinters(
     await upsertStudioPrinter(db, studioId, { ...p, isOsInstalled: true }, deviceId, now);
   }
   await ensureStudioHasActivePrinter(db, studioId, eligiblePrinters, now);
+  if (eligiblePrinters.some((p) => p.status === 'online')) {
+    await dispatchWaitingPaidOrders(db, studioId).catch(() => 0);
+  }
   return printers.length;
 }

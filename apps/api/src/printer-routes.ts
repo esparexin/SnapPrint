@@ -11,6 +11,8 @@ import { registerPrinterCapabilityRoutes } from './printer-capability-routes.js'
 import { registerPrinterConfigRoutes } from './printer-config-routes.js';
 import { registerPrinterDeviceRoutes } from './printer-device-routes.js';
 import { registerPrinterJobRoutes } from './printer-job-routes.js';
+import { registerPrinterQueueRoutes } from './printer-queue-routes.js';
+import { emitStudioEvent } from './studio-events.js';
 import { requeuePrintJob } from './repositories/print-job-claim.repository.js';
 import { computeStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
@@ -173,6 +175,13 @@ export async function printerRoutes(
         });
       }
       notifyStudioPendingJobs(studioId);
+      emitStudioEvent({
+        type: 'print_job.updated',
+        studioId,
+        orderId: requeued.orderId,
+        jobId,
+        jobStatus: requeued.status,
+      });
       return reply.send({ success: true, jobId, status: requeued.status });
     }
   );
@@ -183,4 +192,5 @@ export async function printerRoutes(
   await registerPrinterCapabilityRoutes(app, opts);
   await registerPrinterConfigRoutes(app, opts);
   await registerPrinterJobRoutes(app, opts);
+  await registerPrinterQueueRoutes(app, opts);
 }

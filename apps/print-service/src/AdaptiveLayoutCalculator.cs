@@ -9,10 +9,13 @@ namespace SnapPrint.Service
         public int ClientHeight { get; set; }
         public int TargetWindowWidth { get; set; }
         public int TargetWindowHeight { get; set; }
+        public bool IsTwoColumn { get; set; }
         public int RegContainerHeight { get; set; }
         public int AvailContainerHeight { get; set; }
+        public int QueueContainerHeight { get; set; }
         public bool NeedRegScroll { get; set; }
         public bool NeedAvailScroll { get; set; }
+        public bool NeedQueueScroll { get; set; }
     }
 
     public static class AdaptiveLayoutCalculator
@@ -21,45 +24,61 @@ namespace SnapPrint.Service
             UiLayoutMetrics m,
             int regCount,
             int availCount,
+            int queueCount,
+            bool regCollapsed,
+            bool availCollapsed,
+            bool queueCollapsed,
             Size currentClientSize,
             Size chromeSizeDelta,
             Rectangle workingArea,
             bool preserveManualWindowSize)
         {
-            int regNatural = ComputeSectionNaturalHeight(m, regCount);
-            int availNatural = ComputeSectionNaturalHeight(m, availCount);
+            int regNatural = regCollapsed ? 0 : ComputeSectionNaturalHeight(m, regCount);
+            int availNatural = availCollapsed ? 0 : ComputeSectionNaturalHeight(m, availCount);
+            int queueNatural = queueCollapsed ? 0 : ComputeQueueNaturalHeight(m, queueCount);
 
-            int fixedChromeHeight = m.HeaderHeight + m.SectionGap +
-                m.StudioHeight + m.SectionGap +
-                m.SectionHeaderHeight +
-                m.SectionGap + m.SectionHeaderHeight +
-                m.SectionGap + m.FeedbackHeight +
-                m.SectionGap + m.FooterHeight +
-                m.Px(12);
-
-            int maxWinH = Math.Max(m.MinWindowHeight, (int)(workingArea.Height * 0.86));
+            int maxWinH = Math.Max(m.MinWindowHeight, (int)(workingArea.Height * 0.88));
             int maxWinW = Math.Max(m.MinWindowWidth, workingArea.Width - m.Px(24));
 
             int targetClientW = preserveManualWindowSize
                 ? Math.Max(m.MinWindowWidth - chromeSizeDelta.Width, currentClientSize.Width)
                 : Math.Min(m.DefaultWindowWidth, maxWinW) - chromeSizeDelta.Width;
 
-            int targetClientH;
-            if (preserveManualWindowSize)
+            bool twoCol = targetClientW >= m.TwoColumnThreshold;
+            int headerAndStudioH = m.HeaderHeight + m.Px(4) + m.StudioHeight + m.Px(6);
+            int footerChromeH = m.Px(10) + m.FeedbackHeight + m.SectionGap + m.FooterHeight + m.MarginX;
+            int leftSectionChromeH = (m.SectionHeaderHeight * 2) + m.Px(10);
+            int queueHeaderH = m.SectionHeaderHeight + m.Px(18);
+
+            int leftFixedH = headerAndStudioH + leftSectionChromeH + footerChromeH;
+            int stackedFixedH = leftFixedH + m.Px(10) + queueHeaderH;
+
+            int idealClientH = twoCol
+                ? leftFixedH + Math.Max(regNatural + availNatural, queueNatural + Math.Max(0, queueHeaderH - leftSectionChromeH))
+                : stackedFixedH + regNatural + availNatural + queueNatural;
+
+            int minClientH = m.MinWindowHeight - chromeSizeDelta.Height;
+            int maxClientH = maxWinH - chromeSizeDelta.Height;
+            int targetClientH = preserveManualWindowSize
+                ? Math.Max(minClientH, currentClientSize.Height)
+                : Math.Max(minClientH, Math.Min(maxClientH, idealClientH));
+
+            int regH = 0, availH = 0, queueH = 0;
+            if (twoCol)
             {
-                targetClientH = Math.Max(m.MinWindowHeight - chromeSizeDelta.Height, currentClientSize.Height);
+                int leftBudget = Math.Max(0, targetClientH - leftFixedH);
+                AllocateTwoHeights(m, regNatural, availNatural, regCollapsed, availCollapsed, leftBudget, out regH, out availH);
+                int rightFixedH = headerAndStudioH + queueHeaderH + footerChromeH;
+                int rightBudget = Math.Max(m.EmptySectionHeight, targetClientH - rightFixedH);
+                queueH = queueCollapsed ? 0 : rightBudget;
             }
             else
             {
-                int idealClientH = fixedChromeHeight + regNatural + availNatural;
-                int minClientH = m.MinWindowHeight - chromeSizeDelta.Height;
-                int maxClientH = maxWinH - chromeSizeDelta.Height;
-                targetClientH = Math.Max(minClientH, Math.Min(maxClientH, idealClientH));
+                int totalBudget = Math.Max(m.EmptySectionHeight, targetClientH - stackedFixedH);
+                int leftShare = queueCollapsed ? totalBudget : (int)(totalBudget * 0.62);
+                AllocateTwoHeights(m, regNatural, availNatural, regCollapsed, availCollapsed, leftShare, out regH, out availH);
+                queueH = queueCollapsed ? 0 : Math.Max(m.EmptySectionHeight, totalBudget - (regH + availH));
             }
-
-            int listBudget = Math.Max(m.EmptySectionHeight * 2, targetClientH - fixedChromeHeight);
-            int regH, availH;
-            AllocateSectionHeights(m, regNatural, availNatural, listBudget, out regH, out availH);
 
             return new AdaptiveLayoutPlan
             {
@@ -67,17 +86,26 @@ namespace SnapPrint.Service
                 ClientHeight = targetClientH,
                 TargetWindowWidth = Math.Min(maxWinW, targetClientW + chromeSizeDelta.Width),
                 TargetWindowHeight = Math.Min(maxWinH, targetClientH + chromeSizeDelta.Height),
+                IsTwoColumn = twoCol,
                 RegContainerHeight = regH,
                 AvailContainerHeight = availH,
-                NeedRegScroll = regCount > 0 && regNatural > regH,
-                NeedAvailScroll = availCount > 0 && availNatural > availH
+                QueueContainerHeight = queueH,
+                NeedRegScroll = !regCollapsed && regCount > 0 && regNatural > regH,
+                NeedAvailScroll = !availCollapsed && availCount > 0 && availNatural > availH,
+                NeedQueueScroll = !queueCollapsed && queueCount > 0 && queueNatural > queueH
             };
         }
 
         public static int ComputeSectionNaturalHeight(UiLayoutMetrics m, int count)
         {
             if (count <= 0) return m.EmptySectionHeight;
-            return (m.CardPad * 2) + m.Px(2) + ComputeContentHeight(m, count);
+            return (m.CardPad * 2) + ComputeContentHeight(m, count);
+        }
+
+        public static int ComputeQueueNaturalHeight(UiLayoutMetrics m, int count)
+        {
+            if (count <= 0) return m.EmptySectionHeight;
+            return (count * m.QueueRowHeight) + m.Px(4);
         }
 
         public static int ComputeContentHeight(UiLayoutMetrics m, int count)
@@ -86,37 +114,24 @@ namespace SnapPrint.Service
             return (count * m.CardHeight) + ((count - 1) * m.CardGap);
         }
 
-        private static void AllocateSectionHeights(
-            UiLayoutMetrics m,
-            int regNatural,
-            int availNatural,
-            int budget,
-            out int regHeight,
-            out int availHeight)
+        private static void AllocateTwoHeights(
+            UiLayoutMetrics m, int regNatural, int availNatural, bool regCol, bool availCol,
+            int budget, out int regHeight, out int availHeight)
         {
+            if (regCol && availCol) { regHeight = 0; availHeight = 0; return; }
+            if (regCol) { regHeight = 0; availHeight = Math.Max(m.EmptySectionHeight, budget); return; }
+            if (availCol) { availHeight = 0; regHeight = Math.Max(m.EmptySectionHeight, budget); return; }
+
             if (regNatural + availNatural <= budget)
             {
                 int extra = budget - (regNatural + availNatural);
-                int extraReg = extra / 2;
-                regHeight = regNatural + extraReg;
-                availHeight = availNatural + (extra - extraReg);
+                regHeight = regNatural + (extra / 2);
+                availHeight = availNatural + (extra - (extra / 2));
                 return;
             }
-
             int half = budget / 2;
-            if (regNatural <= half)
-            {
-                regHeight = regNatural;
-                availHeight = Math.Max(m.EmptySectionHeight, budget - regHeight);
-                return;
-            }
-            if (availNatural <= half)
-            {
-                availHeight = availNatural;
-                regHeight = Math.Max(m.EmptySectionHeight, budget - availHeight);
-                return;
-            }
-
+            if (regNatural <= half) { regHeight = regNatural; availHeight = Math.Max(m.EmptySectionHeight, budget - regHeight); return; }
+            if (availNatural <= half) { availHeight = availNatural; regHeight = Math.Max(m.EmptySectionHeight, budget - availHeight); return; }
             regHeight = half;
             availHeight = budget - half;
         }

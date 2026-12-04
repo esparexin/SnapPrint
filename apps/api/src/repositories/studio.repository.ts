@@ -96,11 +96,14 @@ export async function createStudio(db: Db, input: CreateStudioInput): Promise<St
   return toStudioContract(doc);
 }
 
-export async function findStudioById(db: Db, id: string): Promise<Studio | null> {
-  const doc = await db
+export async function findStudioDocumentById(db: Db, id: string): Promise<StudioDocument | null> {
+  return db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
     .findOne({ id }, { projection: { _id: 0 } });
+}
 
+export async function findStudioById(db: Db, id: string): Promise<Studio | null> {
+  const doc = await findStudioDocumentById(db, id);
   return doc ? toStudioContract(doc) : null;
 }
 

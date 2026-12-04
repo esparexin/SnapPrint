@@ -12,6 +12,8 @@ import { authenticateCustomerSession, verifyStudioSessionOwnership } from './ass
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { operatorOrderRoutes } from './order-routes-operator.js';
+import { resolveCustomerOrderStatusView } from './order-status-sync-helper.js';
+import type { PaymentGatewayService } from './payment/gateway-service.js';
 import {
   createOrderRecord,
   findOrderBySessionAndId,
@@ -20,11 +22,13 @@ import {
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 import { prepareOrderAdmission } from './repositories/printer-allowance.repository.js';
 import { StorageService } from './storage/storage-service.js';
+import { emitOrderCreatedEvent } from './studio-events.js';
 
 export interface OrderRouteOptions {
   db?: Db;
   config?: AppConfig;
   storage?: StorageService;
+  gateway?: PaymentGatewayService;
 }
 
 const sendError = (reply: FastifyReply, status: number, code: string, message: string) =>
@@ -54,11 +58,12 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         return sendError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
       }
 
+      const { items: rawItems } = bodyResult.data;
       const admission = await prepareOrderAdmission(
         db,
         studio.id,
         session.sessionId,
-        bodyResult.data.items,
+        rawItems,
         studio.settings.printRates
       );
       if (admission.error) {
@@ -69,21 +74,14 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
           admission.error.message
         );
       }
-      const itemsWithMeta = admission.items!;
 
       try {
-        const quote = calculateOrderQuote({
-          items: itemsWithMeta,
-          rates: (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined,
-        });
+        const rates = (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined;
+        const quote = calculateOrderQuote({ items: admission.items!, rates });
         return reply.status(200).send(QuoteResponseSchema.parse(quote));
       } catch (err) {
-        return sendError(
-          reply,
-          400,
-          'PRICING_CALCULATION_ERROR',
-          err instanceof Error ? err.message : 'Failed to calculate quotation.'
-        );
+        const msg = err instanceof Error ? err.message : 'Failed to calculate quotation.';
+        return sendError(reply, 400, 'PRICING_CALCULATION_ERROR', msg);
       }
     }
   );
@@ -162,6 +160,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         updatedAt: nowIso,
       });
 
+      emitOrderCreatedEvent(created);
+
       return reply.status(201).send(OrderRecordSchema.parse(created));
     }
   );
@@ -180,11 +180,16 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         session.sessionId,
         request.params.orderId
       );
-      if (!order) {
-        return sendError(reply, 404, 'ORDER_NOT_FOUND', 'Order was not found.');
-      }
+      if (!order) return sendError(reply, 404, 'ORDER_NOT_FOUND', 'Order was not found.');
 
-      return reply.status(200).send(OrderRecordSchema.parse(order));
+      const view = await resolveCustomerOrderStatusView(
+        db,
+        session.studioId,
+        order,
+        config,
+        opts?.gateway
+      );
+      return reply.status(200).send(OrderRecordSchema.parse(view));
     }
   );
 };

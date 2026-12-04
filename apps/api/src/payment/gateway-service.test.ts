@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../config.js';
 import {
   createPaymentGatewayService,
@@ -60,5 +60,39 @@ describe('Payment Gateway Service Factory & Implementation', () => {
     });
     expect(refund.refundId).toBeDefined();
     expect(refund.amountMinor).toBe(2500);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('RazorpayGatewayService.fetchGatewayOrderPayments detects captured payments', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        items: [
+          { id: 'pay_captured_999', status: 'captured', captured: true, created_at: 1700000000 },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const rzp = new RazorpayGatewayService('rzp_live_key', 'live_secret');
+    const result = await rzp.fetchGatewayOrderPayments('order_live_123');
+    expect(result.captured).toBe(true);
+    expect(result.gatewayPaymentId).toBe('pay_captured_999');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.razorpay.com/v1/orders/order_live_123/payments',
+      expect.objectContaining({ method: 'GET' })
+    );
+  });
+
+  it('MockPaymentGatewayService.fetchGatewayOrderPayments returns non-captured by default', async () => {
+    const mock = new MockPaymentGatewayService();
+    const pending = await mock.fetchGatewayOrderPayments('order_mock_abc');
+    expect(pending.captured).toBe(false);
+    const captured = await mock.fetchGatewayOrderPayments('order_mock_captured_xyz123');
+    expect(captured.captured).toBe(true);
+    expect(captured.gatewayPaymentId).toBe('pay_mock_xyz123');
   });
 });

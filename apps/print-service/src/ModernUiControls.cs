@@ -119,6 +119,7 @@ namespace SnapPrint.Service
 
         public RoundedCardPanel()
         {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             SurfaceColor = BrandTheme.CardBg;
             BorderColor = BrandTheme.CardBorder;
             CornerRadius = 8;
@@ -216,6 +217,95 @@ namespace SnapPrint.Service
             BrandTheme.DrawRoundedBox(g, r, Math.Max(4, Height / 2), PillBg, PillBg);
             TextRenderer.DrawText(g, Text, Font, r, PillFg,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    public class FlatDivider : Control
+    {
+        public FlatDivider()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = BrandTheme.CardBorder;
+            TabStop = false;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using (var b = new SolidBrush(BrandTheme.CardBorder))
+            {
+                e.Graphics.FillRectangle(b, ClientRectangle);
+            }
+        }
+    }
+
+    public class SoundTogglePill : Control
+    {
+        private bool isMuted;
+        private bool isHovered;
+
+        public bool IsMuted
+        {
+            get { return isMuted; }
+            set { isMuted = value; Invalidate(); }
+        }
+
+        public SoundTogglePill()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { isHovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { isHovered = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            Color bg = isHovered ? Color.FromArgb(51, 65, 85) : BrandTheme.HeaderBadgeBg;
+            Color border = isMuted ? Color.FromArgb(71, 85, 105) : BrandTheme.BrandCyan;
+            Color fg = isMuted ? Color.FromArgb(148, 163, 184) : Color.White;
+            Rectangle r = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+            BrandTheme.DrawRoundedBox(g, r, Math.Max(4, Height / 2), bg, border);
+
+            string label = isMuted ? "Sound: OFF" : "Sound: ON";
+            Size textSz = TextRenderer.MeasureText(g, label, Font, new Size(200, 50), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            int iconW = Math.Max(12, (int)Math.Round(Height * 0.56f));
+            int gap = Math.Max(5, (int)Math.Round(Height * 0.2f));
+            int totalW = iconW + gap + textSz.Width;
+            int sx = Math.Max(8, (Width - totalW) / 2);
+            int cy = Height / 2;
+            int bodyH = Math.Max(2, iconW / 5);
+            int coneH = Math.Max(4, (int)Math.Round(iconW * 0.36f));
+
+            using (var b = new SolidBrush(fg))
+            {
+                Point[] horn = new Point[] {
+                    new Point(sx, cy - bodyH), new Point(sx + iconW / 4, cy - bodyH), new Point(sx + (iconW * 7) / 12, cy - coneH),
+                    new Point(sx + (iconW * 7) / 12, cy + coneH), new Point(sx + iconW / 4, cy + bodyH), new Point(sx, cy + bodyH)
+                };
+                g.FillPolygon(b, horn);
+            }
+            using (var pen = new Pen(isMuted ? BrandTheme.DangerSolid : BrandTheme.BrandCyan, Math.Max(1.5f, Height / 16f)))
+            {
+                int wx = sx + (iconW * 2) / 3;
+                if (isMuted)
+                {
+                    int xs = Math.Max(3, coneH - 1);
+                    g.DrawLine(pen, wx, cy - xs, wx + xs * 2, cy + xs);
+                    g.DrawLine(pen, wx + xs * 2, cy - xs, wx, cy + xs);
+                }
+                else
+                {
+                    int arcH = Math.Max(6, coneH * 2);
+                    g.DrawArc(pen, wx - 2, cy - (arcH / 2), Math.Max(5, arcH / 2), arcH, -55, 110);
+                }
+            }
+            Rectangle textRect = new Rectangle(sx + iconW + gap, 0, textSz.Width + 4, Height);
+            TextRenderer.DrawText(g, label, Font, textRect, fg,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 }
