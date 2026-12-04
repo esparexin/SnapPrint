@@ -1,4 +1,4 @@
-import type { OrderPaymentStatus } from '@snapprint/contracts';
+import { ORDER_AUDIT_ACTIONS, type OrderPaymentStatus } from '@snapprint/contracts';
 
 export interface PrintAuthorizationContext {
   orderPaymentStatus: OrderPaymentStatus;
@@ -29,4 +29,17 @@ export function canAuthorizePrint(context: PrintAuthorizationContext): PrintAuth
     allowed: false,
     reason: 'PAYMENT_REQUIRED_BEFORE_PRINT',
   };
+}
+
+export function isOrderPaymentDispatchable(
+  paymentStatus: OrderPaymentStatus | undefined,
+  allowUnpaidOverride?: boolean
+): boolean {
+  const effective = paymentStatus ?? 'UNPAID';
+  if (effective === 'PAID') return true;
+  return Boolean(allowUnpaidOverride) && (effective === 'UNPAID' || effective === 'PARTIALLY_PAID');
+}
+
+export function hasOrderUnpaidPrintOverride(events?: ReadonlyArray<{ action?: string }>): boolean {
+  return Boolean(events?.some((e) => e.action === ORDER_AUDIT_ACTIONS.UNPAID_PRINT_OVERRIDE));
 }

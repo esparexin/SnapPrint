@@ -128,6 +128,8 @@ describe('Multi-Printer Capability Matrix, Pricing & Custom Paper Meta E2E', () 
       supportsBw: false,
       supportsColor: true,
       supportsDuplex: false,
+      supportsBwDuplex: false,
+      supportsColorDuplex: false,
     });
 
     const token = signSessionToken({ sessionId, studioId, expiresAt }, secret);

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { StudioPublicCapabilities } from '@snapprint/contracts';
 import { DocumentOptionsGrid } from '../app/s/[slug]/document-options-grid.js';
+import { reconcileOptionModes } from '../app/s/[slug]/document-options-helpers.js';
 import { DocumentRateSelector } from '../app/s/[slug]/document-rate-selector.js';
 import { createDefaultConfig } from '../app/s/[slug]/document-print-workflow-helpers.js';
 
@@ -107,5 +108,60 @@ describe('Storefront Print Type Conditional Rendering', () => {
     );
     expect(htmlA3).toContain('Colour');
     expect(htmlA3).not.toContain('Black &amp; White');
+  });
+
+  it('shows Back-to-Back only for modes with duplex support and resets sides on mismatch', () => {
+    const caps: StudioPublicCapabilities = {
+      supportsBlackAndWhite: true,
+      supportsColor: true,
+      supportsDuplex: true,
+      supportedDuplexSizes: ['A4'],
+      supportedPaperSizes: ['A4', '4x6'],
+      paperSizeCapabilities: {
+        A4: {
+          supportsBw: true,
+          supportsColor: true,
+          supportsDuplex: true,
+          supportsBwDuplex: true,
+          supportsColorDuplex: false,
+        },
+        '4x6': {
+          supportsBw: false,
+          supportsColor: true,
+          supportsDuplex: false,
+          supportsBwDuplex: false,
+          supportsColorDuplex: false,
+        },
+      },
+    };
+
+    const bwHtml = renderToStaticMarkup(
+      React.createElement(DocumentRateSelector, {
+        colorMode: 'black_and_white',
+        sides: 'single_sided',
+        paperSize: 'A4',
+        capabilities: caps,
+        isSinglePage: false,
+        onSelect: vi.fn(),
+      })
+    );
+    expect(bwHtml.match(/Back-to-Back/g)?.length).toBe(1);
+
+    const reconciled = reconcileOptionModes(
+      {
+        assetId: 'ast_1234567890abcdef',
+        paperSize: 'A4',
+        colorMode: 'color',
+        sides: 'double_sided',
+        orientation: 'portrait',
+        scaling: 'fit_to_page',
+        pageSelection: 'all',
+        copies: 1,
+      },
+      'A4',
+      false,
+      caps
+    );
+    expect(reconciled?.sides).toBe('single_sided');
   });
 });

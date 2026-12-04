@@ -13,8 +13,9 @@ import { getPaperSizeButtonLabel } from './format-size-label';
 import {
   GRID_STYLE,
   SELECT_STYLE,
-  parseSizes,
-  resolveSizeModeSupport,
+  applyPaperSizeSelection,
+  reconcileOptionModes,
+  resolveAvailablePaperSizes,
 } from './document-options-helpers';
 
 interface DocumentOptionsGridProps {
@@ -35,10 +36,10 @@ export function DocumentOptionsGrid({
   const orientationId = useId();
   const isSinglePage = pageCount === 1;
 
-  const availableSizes = useMemo(() => {
-    const caps = parseSizes(capabilities?.supportedPaperSizes ?? []);
-    return caps.length > 0 ? caps : parseSizes(Object.keys(printRates || {}));
-  }, [printRates, capabilities]);
+  const availableSizes = useMemo(
+    () => resolveAvailablePaperSizes(capabilities, printRates),
+    [printRates, capabilities]
+  );
 
   const customMap = useMemo(
     () => new Map(capabilities?.customPaperSizes?.map((c) => [c.id, c.name])),
@@ -49,27 +50,18 @@ export function DocumentOptionsGrid({
     ? config.paperSize
     : availableSizes[0];
 
-  const { isBwSupported, isColorSupported } = resolveSizeModeSupport(
-    effectivePaperSize,
-    capabilities,
-    printRates
-  );
-
   React.useEffect(() => {
-    if (effectivePaperSize && !availableSizes.includes(config.paperSize)) {
-      onUpdate({ ...config, paperSize: effectivePaperSize });
-    }
-  }, [availableSizes, config.paperSize, effectivePaperSize]);
+    const patched = reconcileOptionModes(
+      config,
+      effectivePaperSize,
+      isSinglePage,
+      capabilities,
+      printRates
+    );
+    if (patched) onUpdate(patched);
+  }, [effectivePaperSize, isSinglePage, capabilities, printRates, config]);
 
-  React.useEffect(() => {
-    if (!isColorSupported && config.colorMode === 'color' && isBwSupported) {
-      onUpdate({ ...config, colorMode: 'black_and_white' });
-    } else if (!isBwSupported && config.colorMode === 'black_and_white' && isColorSupported) {
-      onUpdate({ ...config, colorMode: 'color' });
-    }
-  }, [isBwSupported, isColorSupported, config.colorMode]);
-
-  function handleRateSelect(colorMode: ColorMode, sides: PrintSides) {
+  const handleRateSelect = (colorMode: ColorMode, sides: PrintSides) => {
     if (!effectivePaperSize) return;
     onUpdate({
       ...config,
@@ -77,7 +69,7 @@ export function DocumentOptionsGrid({
       colorMode,
       sides: isSinglePage ? 'single_sided' : sides,
     });
-  }
+  };
 
   if (availableSizes.length === 0) {
     return (
@@ -111,7 +103,11 @@ export function DocumentOptionsGrid({
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => onUpdate({ ...config, paperSize: size })}
+                  onClick={() =>
+                    onUpdate(
+                      applyPaperSizeSelection(config, size, isSinglePage, capabilities, printRates)
+                    )
+                  }
                   className={active ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'}
                 >
                   {label}

@@ -108,6 +108,8 @@ export const PaperSizeCapabilityMatrixSchema = z.object({
   supportsBw: z.boolean(),
   supportsColor: z.boolean(),
   supportsDuplex: z.boolean(),
+  supportsBwDuplex: z.boolean().optional(),
+  supportsColorDuplex: z.boolean().optional(),
 });
 export type PaperSizeCapabilityMatrix = z.infer<typeof PaperSizeCapabilityMatrixSchema>;
 

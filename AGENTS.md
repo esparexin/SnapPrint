@@ -37,6 +37,24 @@ SnapPrint is an engineering-first monorepo using `pnpm` workspaces:
    - All dynamic identifiers (e.g. custom paper sizes `cps_*`, studio IDs `std_*`) rendered in customer or operator UIs must resolve to friendly labels via designated resolver helpers (`resolveFormatLabel`, `formatStudioOptionLabel`).
    - Hardcoded localhost endpoints or developer URLs must never be embedded in production source code.
    - Enforced automatically via `pnpm check:governance` and `pnpm check:architecture`.
+9. **Strict Requirement-Driven Development & Zero Unauthorized Additions**:
+   - The project owner defines and approves business requirements; the AI implements only explicitly requested functionality, approved business requirements, and technical changes necessary to fulfill the approved scope.
+   - Never invent, expand, reinterpret, or silently modify business requirements based on assumptions, personal judgment, conventions, perceived improvements, or speculative future needs.
+   - Prohibit unauthorized additions across UI/UX, frontend, backend, APIs, methods, hooks, routes, services, database schemas/indexes/defaults/migrations, permissions/roles/fallbacks, shared contracts, integrations, Windows Print Agent behavior, dependencies, scripts, documentation, or governance layers.
+   - Prevent the introduction of dummy, legacy, orphaned, alien, duplicate, disconnected, speculative, dead, or unnecessary implementations (see Rule 8 for hardcoding bans).
+   - Do not create tests that establish unauthorized business behavior as expected functionality.
+   - Existing code alone is not proof that questionable business behavior is correct. When material requirements are missing, ambiguous, or contradictory, do not guess—ask a focused clarification question and continue unambiguous work within scope where possible.
+   - Do not modify or remove pre-existing functionality outside the approved scope without authorization; report unrelated or pre-existing findings separately without automatically fixing them.
+10. **Technical Implementation Freedom & Reuse**:
+    - Routine technical implementation decisions necessary to fulfill approved requirements are permitted without repeated approval, provided they preserve approved business behavior, existing functionality, security, data integrity, canonical shared contracts, architecture and coding standards, performance, reliability, maintainability, and compatibility across frontend, backend, database, integrations, and Windows Print Agent.
+    - Never use technical freedom to introduce new business requirements.
+    - Reuse existing centralized implementations before introducing new ones.
+11. **Finite Execution Lifecycle**:
+    - Follow: `Understand requirements -> Establish scope -> Implement -> Verify -> Report -> Stop.`
+    - Before completion, inspect the actual Git diff and remove any unauthorized additions introduced by the current task.
+    - Do not repeatedly audit unchanged scope, re-request approval for already authorized work, restart completed phases without new evidence or material change, or automatically initiate additional audits, refactoring, improvements, planning, or architecture initiatives.
+    - Perform additional verification only when changes, failed checks, or new evidence justify it. If a material blocker cannot be resolved within scope, report it and request clarification instead of attempting speculative fixes.
+    - Stop once approved requirements and applicable verification checks are satisfied.
 
 ---
 
@@ -111,7 +129,7 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
 1. **Payment Reconciliation & Auto-Dispatch Safety**:
    - Never evaluate payment completion using `payment.amountMinor` alone. Always reconcile against `order.totalAmountMinor`.
    - Orders with `amount < order.totalAmountMinor` must remain in `PARTIALLY_PAID` status.
-   - `autoDispatchOrderPrintJobs` must **strictly** be blocked unless the order is completely `PAID`.
+   - `autoDispatchOrderPrintJobs` must **strictly** be blocked unless the order is completely `PAID`, except when an authorized operator explicitly confirms an unpaid print override (`confirmUnpaidPrint: true` via `canAuthorizePrint`, logged as `unpaid_print_override`).
 2. **MongoDB Performance & Aggregation Over In-Memory Reductions**:
    - Never load unbounded collections into Node.js heap memory to calculate totals or metrics via `.toArray().reduce(...)`. Always execute server-side MongoDB aggregations (`$match`, `$group`, `$sum`).
    - Every collection read must declare explicit field projections (e.g. `{ projection: { _id: 0 } }`).
@@ -124,7 +142,7 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
 ### 8.4. Print Dispatch Idempotency & Concurrency Safety
 
 - All applicable payment, webhook, counter settlement and operator Start Print workflows must converge on the authoritative print dispatch implementation.
-- Print dispatch must remain strictly blocked unless the order is fully `PAID`.
+- Print dispatch must remain strictly blocked unless the order is fully `PAID` or explicitly overridden by an authorized operator (`confirmUnpaidPrint: true` with `unpaid_print_override` audit event).
 - Enforce one logical print job per `(studioId, orderId, itemId)` through a MongoDB unique compound index.
 - Never rely exclusively on application-level existence checks for concurrency protection.
 - Use atomic database operations and idempotent repository methods for concurrent mutations.
@@ -148,9 +166,9 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
 ### 8.6. Real Database Regression Testing
 
 - In-memory database mocks must not be the sole validation mechanism for database-dependent correctness.
-- Changes involving unique indexes, transactions, atomic mutations, concurrency, migrations or tenant isolation must include isolated real MongoDB integration tests.
+- Changes involving unique indexes, transactions, atomic mutations, concurrency, migrations or tenant isolation must include isolated real MongoDB integration tests (`*.mongo.test.ts`, strictly guarding against non-test URIs/DBs).
 - Database integration tests must verify actual MongoDB behavior, including duplicate-key rejection and atomic operation semantics.
-- Historical data fixtures must be included when introducing new database constraints.
+- Historical data fixtures must be included when introducing new database constraints, proving pre-migration `ensureIndexes()` fails on historical incompatible rows and succeeds cleanly after reconciliation.
 - Regression tests must cover interrupted operations, repeated requests and relevant failure-recovery scenarios.
 - Automated tests must never execute destructive operations against production databases.
 - Never weaken meaningful test assertions merely to satisfy CI.
@@ -161,7 +179,7 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
 
 ### 9.1. Database Schema and Index Compatibility
 
-- Every database schema, collection, unique index or persisted business invariant change must include an existing-data compatibility assessment.
+- Every change to [apps/api/src/db.ts](file:///C:/Users/Administrator/Desktop/SnapPrint/apps/api/src/db.ts) unique indexes, required compound keys, schemas, collections, or persisted business invariants must include an existing-data compatibility assessment.
 - Before introducing a unique index, verify existing records for duplicate combinations, missing fields, null values and incompatible historical data.
 - Incompatible database changes must include a reviewed migration strategy before deployment.
 - Never assume that successful compilation, unit tests or clean test databases establish production data compatibility.
@@ -182,24 +200,20 @@ Database migrations must be:
 
 Additional mandatory requirements:
 
-- Reuse existing migration infrastructure before introducing new implementations.
-- Never perform destructive data reconciliation during normal API startup.
-- Never silently delete, overwrite or discard historical production records.
-- Preserve relevant order, payment, print job and audit history.
+- Reuse existing migration infrastructure in `apps/api/src/migrations/` (`SCHEMA_MIGRATIONS` ledger in `_schema_migrations`, lock in `_migration_locks`) supporting default `--dry-run`, read-only `--check-only` preflight, `--execute --confirm-backup`, archival before removal, active-lease safety guards, and post-migration index verification; do not introduce unnecessary migration frameworks or runtime dependencies.
+- Never silently delete, overwrite, or discard historical production records; preserve relevant order, payment, print job, and audit history.
 - Require verified backups before potentially destructive production migrations.
 - Revalidate migration assumptions against current authoritative database state immediately before execution.
 - Prevent conflicting writes from older application instances and connected agents during incompatible migrations.
 - Production migration execution requires explicit authorization.
-- Do not introduce unnecessary migration frameworks or runtime dependencies.
 
 ### 9.3. Database Initialization and Startup Safety
 
-- Keep database initialization and index declarations strict, deterministic and centralized.
+- Keep database initialization and index declarations strict, deterministic, and centralized; `ensureIndexes()` in [apps/api/src/db.ts](file:///C:/Users/Administrator/Desktop/SnapPrint/apps/api/src/db.ts) must remain purely declarative and non-destructive (zero `deleteMany`, `deleteOne`, `dropIndex`, or automatic data cleanup on API startup, enforced by `pnpm check:governance`).
 - Never suppress index creation failures merely to allow API startup.
 - Provide actionable structured diagnostics for incompatible database state.
 - Readiness must accurately reflect whether required database constraints and dependencies are available.
 - Avoid expensive full-collection scans during routine API startup or request processing.
-- Reuse the established pooled MongoDB connection architecture.
 
 ### 9.4. Production Deployment Compatibility
 
@@ -215,7 +229,7 @@ Before deploying database-dependent changes, verify:
 - Safe deployment ordering.
 - Rollback compatibility.
 
-Use deployment preflight checks appropriate to the existing hosting infrastructure.
+Use deployment preflight checks appropriate to the existing hosting infrastructure. Because Render has no automated pre-deploy migration hook on this plan, execute verified backup + `pnpm db:migrate:check` / `--dry-run` + approved `--execute --confirm-backup` prior to rolling out incompatible API index code, and keep archive collections/snapshots intact for deterministic rollback.
 
 Never expose production credentials to untrusted CI workflows.
 
@@ -254,30 +268,9 @@ When production deployment fails:
 - Preserve production data and existing business behavior.
 - Do not blindly redeploy, rollback, reset databases or remove constraints.
 
-### 9.7. Scope Discipline and Approval Boundaries
+### 9.7. Release & Deployment Approval Boundaries
 
-- One PR must address one problem category.
-- Production hotfixes must not include unrelated architectural refactoring, UI redesign or performance optimization.
 - If preventive improvements exceed the approved PR scope, propose separate follow-up PRs and obtain approval.
 - Do not blindly commit, push, merge, publish releases, execute production migrations or redeploy.
 - Before requesting approval, report actual validation results, affected files, remaining risks, migration requirements and deployment readiness.
-- Audit affected code for dummy, legacy, orphaned, alien, duplicate, disconnected and unnecessary implementations within the approved scope.
 - Do not claim permanent resolution without regression tests and supporting verification.
-- Update `ARCHITECTURE.md` only when authoritative architectural responsibilities, paths, contracts, collections or integrations change.
-
----
-
-## 9. Database Schema, Unique Index & Migration Governance (Mandatory)
-
-Any change to [apps/api/src/db.ts](file:///C:/Users/Administrator/Desktop/SnapPrint/apps/api/src/db.ts) unique indexes, required compound keys, or persistence invariants must satisfy every gate below **before** merging or rolling out to production:
-
-1. **Historical Compatibility & Non-Destructive Startup**:
-   - `ensureIndexes()` in `apps/api/src/db.ts` must remain purely declarative and non-destructive (zero `deleteMany`, `deleteOne`, `dropIndex`, or automatic data cleanup on API startup, enforced by `pnpm check:governance`).
-   - Assess all target production collections for duplicates or missing/null key fields before introducing a unique index.
-2. **Versioned, Auditable Migration Script**:
-   - Register an idempotent migration in `apps/api/src/migrations/` (`SCHEMA_MIGRATIONS` ledger in `_schema_migrations`, lock in `_migration_locks`) supporting default `--dry-run`, read-only `--check-only` preflight, `--execute --confirm-backup`, archival before removal, active-lease safety guards, and post-migration index verification.
-3. **Real MongoDB Regression Tests**:
-   - Mock DB tests alone are insufficient for index or concurrency changes. Include isolated real MongoDB tests (`*.mongo.test.ts`, strictly guarding against non-test URIs/DBs) proving pre-migration `ensureIndexes()` fails on historical incompatible rows and succeeds cleanly after reconciliation.
-4. **Deployment Sequencing, Rollback & Contracts**:
-   - Verify `@snapprint/contracts` and native `.NET` agent DTO compatibility before rollout.
-   - Because Render has no automated pre-deploy migration hook on this plan, execute verified backup + `pnpm db:migrate:check` / `--dry-run` + approved `--execute --confirm-backup` **prior to** rolling out incompatible API index code, then validate `/health`, `/ready`, and affected endpoints. Keep archive collections/snapshots intact for deterministic rollback.

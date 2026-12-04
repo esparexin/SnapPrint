@@ -8,6 +8,7 @@ import {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { resolvePaperSizeCapabilityFlags } from '@snapprint/domain';
 import { DocumentRateOptionButton, ModeHeader } from './document-rate-button';
 import { DEFAULT_RATES, formatRupees } from './print-rate-card';
 
@@ -34,36 +35,8 @@ export function DocumentRateSelector({
   const bw = paperRates?.black_and_white || DEFAULT_RATES.A4.black_and_white;
   const color = paperRates?.color || DEFAULT_RATES.A4.color;
 
-  const sizeCaps = capabilities?.paperSizeCapabilities?.[paperSize];
-  const hasBwRate = Boolean(
-    printRates?.[paperSize]
-      ? printRates[paperSize].black_and_white
-      : printRates?.A4?.black_and_white
-  );
-  const hasColorRate = Boolean(
-    printRates?.[paperSize] ? printRates[paperSize].color : printRates?.A4?.color
-  );
-
-  const isBwSupported = sizeCaps
-    ? sizeCaps.supportsBw
-    : capabilities
-      ? capabilities.supportsBlackAndWhite !== false
-      : !printRates || hasBwRate;
-  const isColorSupported = sizeCaps
-    ? sizeCaps.supportsColor
-    : Boolean(
-        capabilities ? capabilities.supportsColor && (hasColorRate || !printRates) : hasColorRate
-      );
-
-  const isDuplexSupported = sizeCaps
-    ? sizeCaps.supportsDuplex
-    : Boolean(
-        capabilities?.supportsDuplex &&
-          (capabilities.supportedDuplexSizes?.length === 0 ||
-            capabilities.supportedDuplexSizes?.includes(paperSize))
-      );
-
-  const canShowDuplex = !isSinglePage && isDuplexSupported;
+  const { isBwSupported, isColorSupported, isBwDuplexSupported, isColorDuplexSupported } =
+    resolvePaperSizeCapabilityFlags(paperSize, capabilities, printRates);
   const bothModes = isBwSupported && isColorSupported;
 
   const singleSublabel = (minor: number) => (
@@ -84,16 +57,18 @@ export function DocumentRateSelector({
     bg: string,
     rates: { singleSidedMinor: number; doubleSidedMinor: number }
   ) => {
-    const isSingle = colorMode === mode && (sides === 'single_sided' || isSinglePage);
-    const isDouble = colorMode === mode && sides === 'double_sided' && canShowDuplex;
     const isColorMode = mode === 'color';
+    const modeDuplexSupported =
+      !isSinglePage && (isColorMode ? isColorDuplexSupported : isBwDuplexSupported);
+    const isSingle = colorMode === mode && (sides === 'single_sided' || !modeDuplexSupported);
+    const isDouble = colorMode === mode && sides === 'double_sided' && modeDuplexSupported;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
         <ModeHeader label={label} bg={bg} />
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: bothModes || !canShowDuplex ? '1fr' : '1fr 1fr',
+            gridTemplateColumns: bothModes || !modeDuplexSupported ? '1fr' : '1fr 1fr',
             gap: '6px',
           }}
         >
@@ -104,7 +79,7 @@ export function DocumentRateSelector({
             isColor={isColorMode}
             onClick={() => onSelect(mode, 'single_sided')}
           />
-          {canShowDuplex && (
+          {modeDuplexSupported && (
             <DocumentRateOptionButton
               label="Back-to-Back"
               sublabel={duplexSublabel(rates.doubleSidedMinor)}

@@ -8,6 +8,7 @@ import { OrderFulfillmentList } from '../app/components/order-fulfillment-list.j
 import { OrderQueueActions } from '../app/components/order-queue-actions.js';
 import { OrderQueueDocumentRow } from '../app/components/order-queue-document-row.js';
 import { OrderQueuePagination } from '../app/components/order-queue-pagination.js';
+import { portalStyles } from '../app/components/operator-portal-styles.js';
 import { formatOrderDateTime } from '../app/components/order-queue-styles.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
@@ -120,7 +121,7 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     expect(html).toContain('Collect Payment');
   });
 
-  it('consolidates preview into Actions 3-dots menu without duplicate document 3-dots or horizontal scroll box', () => {
+  it('consolidates preview into Actions 3-dots menu and enables horizontal scroll for narrow viewports', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderFulfillmentList, {
         orders: [sampleOrder],
@@ -135,10 +136,11 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     );
 
     expect(html).not.toContain('aria-label="Options for IMG_3836.jpeg"');
-    expect(html).not.toContain('overflow-x:auto');
+    expect(html).toContain('overflow-x:auto');
     expect(html).toContain('class="order-queue-scroll"');
     expect(html).toContain('overflow-y:auto');
     expect(html).toContain('class="order-queue-table"');
+    expect(portalStyles.wrapper.maxWidth).toBe('1280px');
     expect(html).toContain('aria-label="More options"');
     expect(html).toContain('role="menu"');
     expect(html).toContain('role="menuitem"');

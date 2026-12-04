@@ -7,7 +7,8 @@ import {
   normalizePrinterRole,
   resolveEffectivePrintMode,
   resolveEffectiveRatesFromFleet,
-} from './printer-eligibility.js';
+  resolvePaperSizeCapabilityFlags,
+} from './index.js';
 import { resolvePrinterForJob } from './printer-routing.js';
 
 describe('Centralized Printer Eligibility & Multi-Printer Capability Matrix', () => {
@@ -136,11 +137,15 @@ describe('Centralized Printer Eligibility & Multi-Printer Capability Matrix', ()
       supportsBw: true,
       supportsColor: false,
       supportsDuplex: false,
+      supportsBwDuplex: false,
+      supportsColorDuplex: false,
     });
     expect(capabilities.paperSizeCapabilities?.A3).toEqual({
       supportsBw: false,
       supportsColor: true,
       supportsDuplex: false,
+      supportsBwDuplex: false,
+      supportsColorDuplex: false,
     });
 
     const rates = resolveEffectiveRatesFromFleet(undefined, [monoPrimary, colorOnlyPrimary]);
@@ -148,5 +153,32 @@ describe('Centralized Printer Eligibility & Multi-Printer Capability Matrix', ()
     expect(rates.A4?.color).toBeUndefined();
     expect(rates.A3?.color?.singleSidedMinor).toBe(2500);
     expect(rates.A3?.black_and_white).toBeUndefined();
+  });
+
+  it('tracks per-color-mode duplex support accurately on shared paper sizes', () => {
+    const bwDuplex: EligiblePrinterLike = {
+      ...monoPrimary,
+      duplexSupport: 'supported',
+      supportedDuplexSizes: ['A4'],
+    };
+    const colorSimplex: EligiblePrinterLike = {
+      ...colorOnlyPrimary,
+      supportedPaperSizes: ['A4'],
+      duplexSupport: 'unsupported',
+    };
+    const { capabilities } = deriveStudioCapabilitiesFromFleet([bwDuplex, colorSimplex]);
+    expect(capabilities.paperSizeCapabilities?.A4).toEqual({
+      supportsBw: true,
+      supportsColor: true,
+      supportsDuplex: true,
+      supportsBwDuplex: true,
+      supportsColorDuplex: false,
+    });
+    expect(resolvePaperSizeCapabilityFlags('A4', capabilities)).toEqual({
+      isBwSupported: true,
+      isColorSupported: true,
+      isBwDuplexSupported: true,
+      isColorDuplexSupported: false,
+    });
   });
 });
