@@ -7,8 +7,11 @@ namespace SnapPrint.Service
 {
     public class PrintEngine
     {
+        private const int LongPollWaitMs = 25000;
+        private const int HeartbeatIntervalMs = 30000;
         private readonly FastifyClient client;
         private Thread workerThread;
+        private Thread heartbeatThread;
         private volatile bool isRunning;
         private volatile bool deferInitialSync;
 
@@ -32,17 +35,20 @@ namespace SnapPrint.Service
             deferInitialSync = deferInitialPrinterSync;
             isRunning = true;
             workerThread = new Thread(WorkerLoop) { IsBackground = true };
+            heartbeatThread = new Thread(HeartbeatLoop) { IsBackground = true };
             workerThread.Start();
+            heartbeatThread.Start();
         }
 
         public void Stop()
         {
             isRunning = false;
+            client.AbortPendingFetch();
         }
 
-        private void WorkerLoop()
+        private void HeartbeatLoop()
         {
-            int tick = 0;
+            bool firstTick = true;
             while (isRunning)
             {
                 try
@@ -50,28 +56,51 @@ namespace SnapPrint.Service
                     string token = client.GetDeviceToken();
                     if (!string.IsNullOrEmpty(token))
                     {
-                        if (tick % 10 == 0)
+                        client.SendHeartbeat();
+                        if (!(firstTick && deferInitialSync))
                         {
-                            client.SendHeartbeat();
-                            if (!(tick == 0 && deferInitialSync))
-                            {
-                                SyncRegisteredPrintersStatus();
-                                var handler = OnStateSynced;
-                                if (handler != null) handler();
-                            }
-                        }
-
-                        var jobs = client.FetchPendingJobs();
-                        foreach (var job in jobs)
-                        {
-                            ExecuteJob(job);
+                            SyncRegisteredPrintersStatus();
+                            var handler = OnStateSynced;
+                            if (handler != null) handler();
                         }
                     }
                 }
                 catch { }
 
-                tick++;
-                Thread.Sleep(3000);
+                firstTick = false;
+                for (int elapsed = 0; isRunning && elapsed < HeartbeatIntervalMs; elapsed += 1000)
+                {
+                    Thread.Sleep(1000);
+                }
+            }
+        }
+
+        private void WorkerLoop()
+        {
+            while (isRunning)
+            {
+                bool sleepBeforeNext = true;
+                try
+                {
+                    string token = client.GetDeviceToken();
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        bool ok;
+                        var jobs = client.FetchPendingJobs(LongPollWaitMs, out ok);
+                        foreach (var job in jobs)
+                        {
+                            if (!isRunning) break;
+                            ExecuteJob(job);
+                        }
+                        if (ok) sleepBeforeNext = false;
+                    }
+                }
+                catch { }
+
+                if (isRunning && sleepBeforeNext)
+                {
+                    Thread.Sleep(3000);
+                }
             }
         }
 
