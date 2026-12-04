@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CustomPaperSizeSummary, OrderRecord, PublicPaymentSettings } from '@snapprint/contracts';
 import { fetchOrderDetails } from '../../../src/order-client';
 import { CustomerPaymentCard } from './customer-payment-card';
+import { DirectPrintProgress } from './direct-print-progress';
 import { getOrderStatusLabel } from './order-confirmation-styles';
 import { OrderPrintDetailsSection } from './order-print-details-section';
 import { CheckCircleIcon, RefreshIcon } from './storefront-icons';
@@ -47,9 +48,12 @@ export function OrderConfirmationView({
   useEffect(() => {
     const isTerminal = order.status === 'completed' || order.status === 'cancelled';
     if (!slug || !sessionToken || isTerminal) return;
-    const timer = setInterval(() => void refreshOrder(), 10000);
+    const timer = setInterval(
+      () => void refreshOrder(),
+      order.paymentStatus === 'PAID' && order.status !== 'ready' ? 4000 : 10000
+    );
     return () => clearInterval(timer);
-  }, [slug, sessionToken, order.status, refreshOrder]);
+  }, [slug, sessionToken, order.status, order.paymentStatus, refreshOrder]);
 
   const handlePaymentSuccess = useCallback(() => {
     setOrder((prev) => ({
@@ -94,8 +98,7 @@ export function OrderConfirmationView({
               className="sf-confirm-refresh-btn"
               style={{ cursor: refreshing ? 'wait' : 'pointer' }}
             >
-              <RefreshIcon size={12} />
-              {refreshing ? 'Refreshing...' : 'Refresh Status'}
+              <RefreshIcon size={12} /> {refreshing ? 'Refreshing...' : 'Refresh Status'}
             </button>
           )}
         </div>
@@ -120,10 +123,7 @@ export function OrderConfirmationView({
           customPaperSizes={customPaperSizes}
         />
 
-        <div className="sf-confirm-pickup-note">
-          <strong>Counter Pickup:</strong> Show this receipt at the shop counter. The operator will
-          print and package your documents.
-        </div>
+        <DirectPrintProgress order={order} />
 
         <button type="button" onClick={onNewOrder} className="sf-confirm-cta-desktop">
           Print Another Document

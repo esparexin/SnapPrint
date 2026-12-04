@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { StudioIdSchema } from './tenant.js';
 import { OrderPaymentStatusSchema } from './payment.js';
+import { OrderPrintJobSummarySchema } from './order-print-summary.js';
 
 export const StandardPaperSizes = [
   'A4',
@@ -202,6 +203,7 @@ export const OrderRecordSchema = z.object({
   status: OrderStatusSchema,
   paidAmountMinor: z.number().int().nonnegative().default(0).optional(),
   paymentStatus: OrderPaymentStatusSchema.default('UNPAID').optional(),
+  printJobSummary: OrderPrintJobSummarySchema.optional(),
   events: z.array(OrderAuditEventSchema).default([]),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

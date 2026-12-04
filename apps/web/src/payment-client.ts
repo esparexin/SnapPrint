@@ -118,3 +118,24 @@ export async function recordOperatorCounterPayment(
     order: OrderRecordSchema.parse(data.order),
   };
 }
+
+export async function syncOperatorOrderPayment(
+  studioId: string,
+  orderId: string
+): Promise<{ synced: boolean; order: OrderRecord }> {
+  const data = await requestApiJson<{ synced: boolean; order: unknown }, PaymentApiError>(
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/payments/sync`,
+    {
+      method: 'POST',
+      headers: { 'x-studio-id': studioId },
+      credentials: 'include',
+      createError: createPaymentError,
+      fallbackMessage: (status) => `Failed to verify online payment with status ${status}`,
+    }
+  );
+
+  return {
+    synced: Boolean(data.synced),
+    order: OrderRecordSchema.parse(data.order),
+  };
+}

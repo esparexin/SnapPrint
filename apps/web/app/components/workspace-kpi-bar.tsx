@@ -1,57 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { StudioMetricsResponse } from '@snapprint/contracts';
-import { fetchStudioMetrics } from '../../src/workspace-client';
+import React from 'react';
+import { useStudioKpis } from '../hooks/use-studio-kpis';
 
 interface WorkspaceKpiBarProps {
   studioId: string;
 }
 
 export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
-  const [metrics, setMetrics] = useState<StudioMetricsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    let inFlight = false;
-    let lastFetchedAt = 0;
-    const KPI_POLL_INTERVAL_MS = 30_000;
-    async function load() {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const data = await fetchStudioMetrics(studioId);
-        if (mounted) {
-          setMetrics(data);
-          lastFetchedAt = Date.now();
-        }
-      } catch {
-        // Fallback silently if offline or unauthorized
-      } finally {
-        inFlight = false;
-        if (mounted) setLoading(false);
-      }
-    }
-    load();
-    const interval = setInterval(load, KPI_POLL_INTERVAL_MS);
-
-    const handleVisibilityChange = () => {
-      if (
-        document.visibilityState === 'visible' &&
-        Date.now() - lastFetchedAt >= KPI_POLL_INTERVAL_MS
-      )
-        load();
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [studioId]);
+  const { metrics, loading } = useStudioKpis(studioId);
 
   const ordersCount = metrics?.todayOrdersCount ?? 0;
   const cashTotal = ((metrics?.todayPaidCollectionsMinor ?? 0) / 100).toFixed(0);
@@ -131,14 +88,7 @@ export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
           >
             {kpi.label}
           </span>
-          <span
-            style={{
-              fontSize: '18px',
-              fontWeight: 800,
-              color: kpi.color,
-              lineHeight: 1.2,
-            }}
-          >
+          <span style={{ fontSize: '18px', fontWeight: 800, color: kpi.color, lineHeight: 1.2 }}>
             {kpi.val}
           </span>
         </div>

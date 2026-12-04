@@ -17,8 +17,8 @@ namespace SnapPrint.Service
         private readonly List<RegisteredPrinterInfo> latestRegPrinters = new List<RegisteredPrinterInfo>();
 
         private StatusPillLabel pillStatus;
-        private RoundedCardPanel pnlPairing;
-        private RoundedCardPanel pnlPaired;
+        private Panel pnlPairing;
+        private Panel pnlPaired;
         private TextBox txtPairCode;
         private Label lblStudioInfo;
         private Label lblLastPrinterSync;
@@ -29,7 +29,7 @@ namespace SnapPrint.Service
         private CheckBox chkShowVirtual;
         private ModernButton btnRefresh;
         private ModernButton btnUpdate;
-        private RoundedCardPanel pnlFeedback;
+        private Panel pnlFeedback;
         private Label lblFeedback;
 
         private string selectedCardId;
@@ -68,13 +68,15 @@ namespace SnapPrint.Service
             MinimumSize = new Size(metrics.MinWindowWidth, metrics.MinWindowHeight);
             Width = metrics.DefaultWindowWidth;
             Height = metrics.MinWindowHeight;
-            BackColor = BrandTheme.CanvasBg;
+            BackColor = BrandTheme.CardBg;
             Font = metrics.BaseFont;
             Icon = LoadAppIcon();
 
             var menu = new ContextMenuStrip();
             menu.Items.Add("Open Setup Window", null, (s, e) => RestoreWindow());
             menu.Items.Add("Open Operator Dashboard", null, (s, e) => OpenDashboard());
+            menuSoundItem = new ToolStripMenuItem("Sound Alerts: ON", null, (s, e) => ToggleSoundMuted());
+            menu.Items.Add(menuSoundItem);
             menu.Items.Add("Check for Updates", null, (s, e) => CheckForUpdates());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Exit SnapPrint", null, (s, e) => ExitApplication());
@@ -84,6 +86,7 @@ namespace SnapPrint.Service
             notifyIcon.DoubleClick += (s, e) => RestoreWindow();
 
             InitControls();
+            SyncSoundUi();
             ResizeBegin += (s, e) => { isUserDraggingResize = true; };
             ResizeEnd += (s, e) => { isUserDraggingResize = false; };
             SizeChanged += (s, e) =>
@@ -97,9 +100,10 @@ namespace SnapPrint.Service
 
             RefreshState(false);
             RenderAllCards(false);
+            RenderPrintQueue();
             ApplyResponsiveLayout(true);
 
-            engine.OnStateSynced += HandleEngineSynced;
+            WireEngineEvents();
             refreshTimer = new System.Windows.Forms.Timer { Interval = 10000 };
             refreshTimer.Tick += (s, e) => RefreshState(false);
             Shown += (s, e) => RefreshState(false);
@@ -147,7 +151,11 @@ namespace SnapPrint.Service
             bool paired = deviceId != null;
             pnlPairing.Visible = !paired;
             pnlPaired.Visible = paired;
-            lblStudioInfo.Text = engine.Client.Config.StudioName ?? engine.Client.Config.StudioId;
+            string studio = engine.Client.Config.StudioName ?? engine.Client.Config.StudioId ?? "Studio";
+            string ws = string.IsNullOrEmpty(engine.Client.Config.WorkstationLabel)
+                ? Environment.MachineName
+                : engine.Client.Config.WorkstationLabel;
+            lblStudioInfo.Text = string.IsNullOrEmpty(ws) ? studio : string.Format("{0} \u00B7 {1}", studio, ws);
             lblLastPrinterSync.Text = lastPrinterSyncUtc.HasValue
                 ? "Synced " + lastPrinterSyncUtc.Value.ToLocalTime().ToString("g")
                 : "Checking printers...";
@@ -188,6 +196,7 @@ namespace SnapPrint.Service
                 {
                     try { regPrinters = engine.Client.GetRegisteredPrinters(out regErr); }
                     catch { regErr = "Check connection and refresh."; }
+                    try { engine.SyncQueueNow(); } catch { }
                 }
                 if (IsDisposed || !IsHandleCreated) return;
                 try

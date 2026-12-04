@@ -37,6 +37,7 @@ import { initializeStorageService } from './storage/storage-service.js';
 import { registerSecurityAndCacheHeaders } from './security-headers.js';
 import { webhookRoutes } from './webhook-routes.js';
 import { nativeServiceDownloadRoutes } from './native-service-download-routes.js';
+import { operatorEventsRoutes } from './operator-events-routes.js';
 
 const config = loadConfig();
 const emailService = createEmailService(config);
@@ -66,7 +67,8 @@ app.register(rateLimit, {
   timeWindow: config.rateLimitTimeWindow,
   keyGenerator: buildRateLimitKey,
   allowList: (req) => {
-    return req.url === '/health' || req.url === '/ready';
+    const path = req.url.split('?')[0] ?? req.url;
+    return path === '/health' || path === '/ready' || /^\/studios\/[^/]+\/events$/.test(path);
   },
   errorResponseBuilder: (_req, context) => ({
     statusCode: 429,
@@ -113,6 +115,7 @@ app.register(userProfileRoutes);
 app.register(subscriptionRoutes);
 app.register(webhookRoutes);
 app.register(nativeServiceDownloadRoutes);
+app.register(operatorEventsRoutes);
 
 const signals = ['SIGINT', 'SIGTERM'] as const;
 

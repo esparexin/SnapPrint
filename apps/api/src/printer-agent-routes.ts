@@ -10,9 +10,11 @@ import {
   findPairingKey,
   registerAgentDevice,
   syncDiscoveredPrinters,
+  unbindAgentDevice,
   updateDeviceHeartbeat,
 } from './repositories/printer.repository.js';
 import { findStudioById } from './repositories/studio.repository.js';
+import { emitStudioEvent } from './studio-events.js';
 
 export interface PrinterAgentRoutesOptions {
   db?: Db;
@@ -99,6 +101,7 @@ export async function registerPrinterAgentRoutes(
     });
 
     const studio = await findStudioById(db, key.studioId);
+    emitStudioEvent({ type: 'printer.status_changed', studioId: key.studioId });
     return reply.status(201).send({
       success: true,
       deviceId,
@@ -131,6 +134,7 @@ export async function registerPrinterAgentRoutes(
       body.data.syncMode ?? 'full'
     );
     await updateDeviceHeartbeat(db, device.deviceId);
+    emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
 
     return reply.send({
       success: true,
@@ -146,5 +150,23 @@ export async function registerPrinterAgentRoutes(
 
     await updateDeviceHeartbeat(db, device.deviceId);
     return reply.send({ success: true, timestamp: new Date().toISOString() });
+  });
+
+  // 4. Device Agent: Self-Unbind Workstation
+  app.post('/agent/unbind', async (request, reply) => {
+    const db = getEffectiveDb();
+    const device = await authenticateAgentDevice(request, reply, db);
+    if (!device) return;
+
+    const unbound = await unbindAgentDevice(db, device.studioId, device.deviceId);
+    if (!unbound) {
+      return reply.status(404).send({
+        statusCode: 404,
+        code: 'DEVICE_NOT_FOUND',
+        message: 'Device is already unbound or not found.',
+      });
+    }
+    emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
+    return reply.send({ success: true, deviceId: device.deviceId, status: 'unbound' });
   });
 }

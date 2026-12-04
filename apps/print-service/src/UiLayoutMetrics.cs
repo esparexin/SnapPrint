@@ -27,6 +27,7 @@ namespace SnapPrint.Service
         public int CardPad { get; private set; }
         public int CardGap { get; private set; }
         public int CardHeight { get; private set; }
+        public int QueueRowHeight { get; private set; }
         public int EmptySectionHeight { get; private set; }
         public int FeedbackHeight { get; private set; }
         public int FooterHeight { get; private set; }
@@ -34,6 +35,7 @@ namespace SnapPrint.Service
         public int ActionButtonWidth { get; private set; }
         public int ActionButtonHeight { get; private set; }
         public int ScrollbarReserve { get; private set; }
+        public int TwoColumnThreshold { get; private set; }
         public int DefaultWindowWidth { get; private set; }
         public int MinWindowWidth { get; private set; }
         public int MinWindowHeight { get; private set; }
@@ -66,15 +68,17 @@ namespace SnapPrint.Service
             CardGap = Px(4);
             PillHeight = Math.Max(Px(17), pillTextH + Px(4));
             CardHeight = Math.Max(Px(50), titleH + subH + Px(18));
+            QueueRowHeight = Math.Max(Px(48), titleH + subH + Px(16));
             EmptySectionHeight = Math.Max(Px(36), subH + Px(20));
             FeedbackHeight = Math.Max(Px(30), subH + Px(14));
             FooterHeight = Math.Max(Px(32), MeasureLineHeight(ButtonFont) + Px(14));
             ActionButtonWidth = Math.Max(Px(86), TextRenderer.MeasureText("Disconnect", ActionButtonFont).Width + Px(18));
             ActionButtonHeight = Math.Max(Px(26), MeasureLineHeight(ActionButtonFont) + Px(10));
             ScrollbarReserve = SystemInformation.VerticalScrollBarWidth + Px(2);
-            DefaultWindowWidth = Px(560);
-            MinWindowWidth = Px(490);
-            MinWindowHeight = Px(380);
+            TwoColumnThreshold = Px(740);
+            DefaultWindowWidth = Px(860);
+            MinWindowWidth = Px(520);
+            MinWindowHeight = Px(440);
         }
 
         public static UiLayoutMetrics FromControl(Control control)

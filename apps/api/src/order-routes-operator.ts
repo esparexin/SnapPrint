@@ -28,6 +28,7 @@ import { dispatchPaidOrderPrintJobsWithDiagnostic } from './order-dispatch-helpe
 import { processOrderCancellationRefund } from './order-refund-helper.js';
 import { PaymentGatewayService } from './payment/gateway-service.js';
 import { StorageService } from './storage/storage-service.js';
+import { emitStudioEvent } from './studio-events.js';
 
 export interface OperatorOrderRouteOptions {
   db?: Db;
@@ -183,7 +184,14 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
               request.log
             )
           : updated;
-
+      emitStudioEvent({
+        type: 'order.status_changed',
+        studioId: request.studioId!,
+        orderId: finalOrder.orderId,
+        orderNumber: finalOrder.orderNumber,
+        paymentStatus: finalOrder.paymentStatus,
+        orderStatus: finalOrder.status,
+      });
       return reply.status(200).send(OrderRecordSchema.parse(finalOrder));
     }
   );

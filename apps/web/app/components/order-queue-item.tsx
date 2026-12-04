@@ -19,6 +19,7 @@ interface OrderQueueItemProps {
   onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
+  onSyncPayment?: (orderId: string) => void;
   onRequestHandover?: (order: OrderRecord) => void;
   onPreviewItem: (order: OrderRecord, item: QuoteItemBreakdown) => void;
   onDeleteDocument?: (orderId: string, assetId: string) => Promise<void>;
@@ -32,6 +33,7 @@ export function OrderQueueItem({
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
+  onSyncPayment,
   onRequestHandover,
   onPreviewItem,
   onDeleteDocument,
@@ -120,6 +122,7 @@ export function OrderQueueItem({
           onStatusChange={onStatusChange}
           onCollectPayment={onCollectPayment}
           onRecordPayment={onRecordPayment}
+          onSyncPayment={onSyncPayment}
           onRequestHandover={onRequestHandover}
           onRetryPrint={onRetryPrint}
           onPreviewItem={onPreviewItem}

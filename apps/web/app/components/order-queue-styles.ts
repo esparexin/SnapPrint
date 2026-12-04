@@ -48,6 +48,13 @@ export const orderTableStyles: Record<string, CSSProperties> = {
   row: {
     borderBottom: '1px solid #f1f5f9',
   },
+  actionsRow: {
+    display: 'flex',
+    gap: '6px',
+    flexWrap: 'nowrap',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
   td: {
     padding: '8px 10px',
     verticalAlign: 'middle',

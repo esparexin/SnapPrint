@@ -9,15 +9,24 @@ namespace SnapPrint.Service
     {
         private const int LongPollWaitMs = 25000;
         private const int HeartbeatIntervalMs = 30000;
+        private const int QueuePollIntervalMs = 4000;
         private readonly FastifyClient client;
+        private readonly object queueSyncLock = new object();
+        private readonly HashSet<string> seenOrderIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private bool hasSeededOrders;
         private Thread workerThread;
         private Thread heartbeatThread;
+        private Thread queuePollThread;
         private volatile bool isRunning;
         private volatile bool deferInitialSync;
 
         public FastifyClient Client { get { return client; } }
         public bool IsRunning { get { return isRunning; } }
         public event Action OnStateSynced;
+        public event Action<AgentQueueSnapshotDto> OnQueueUpdated;
+        public event Action<AgentQueueOrderAlertDto> OnNewOrderArrived;
+        public event Action<PrintJobItem> OnPrintCommandExecuted;
+        public event Action<PrintJobItem, string> OnPrintCommandFailed;
 
         public PrintEngine(FastifyClient client)
         {
@@ -36,8 +45,75 @@ namespace SnapPrint.Service
             isRunning = true;
             workerThread = new Thread(WorkerLoop) { IsBackground = true };
             heartbeatThread = new Thread(HeartbeatLoop) { IsBackground = true };
+            queuePollThread = new Thread(QueuePollLoop) { IsBackground = true };
             workerThread.Start();
             heartbeatThread.Start();
+            queuePollThread.Start();
+        }
+
+        public void ResetOrderAlertBaseline()
+        {
+            lock (queueSyncLock)
+            {
+                seenOrderIds.Clear();
+                hasSeededOrders = false;
+            }
+        }
+
+        public AgentQueueSnapshotDto SyncQueueNow()
+        {
+            string token = client.GetDeviceToken();
+            if (string.IsNullOrEmpty(token)) return null;
+
+            var snap = AgentQueueClient.FetchQueue(client);
+            if (snap == null) return null;
+
+            var newAlerts = new List<AgentQueueOrderAlertDto>();
+            lock (queueSyncLock)
+            {
+                if (snap.recentOrders != null)
+                {
+                    foreach (var ord in snap.recentOrders)
+                    {
+                        if (string.IsNullOrEmpty(ord.orderId)) continue;
+                        if (seenOrderIds.Add(ord.orderId) && hasSeededOrders)
+                        {
+                            newAlerts.Add(ord);
+                        }
+                    }
+                }
+                hasSeededOrders = true;
+            }
+
+            foreach (var alert in newAlerts)
+            {
+                var orderHandler = OnNewOrderArrived;
+                if (orderHandler != null) orderHandler(alert);
+            }
+
+            var queueHandler = OnQueueUpdated;
+            if (queueHandler != null) queueHandler(snap);
+            return snap;
+        }
+
+        private void QueuePollLoop()
+        {
+            while (isRunning)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(client.GetDeviceToken()))
+                    {
+                        SyncQueueNow();
+                    }
+                }
+                catch { }
+
+                for (int elapsed = 0; isRunning && elapsed < QueuePollIntervalMs; elapsed += 500)
+                {
+                    Thread.Sleep(500);
+                }
+            }
         }
 
         public void Stop()
@@ -136,6 +212,7 @@ namespace SnapPrint.Service
         private void ExecuteJob(PrintJobItem job)
         {
             client.UpdateJobStatus(job.jobId, "processing");
+            SyncQueueNow();
 
             string tempFile = null;
             // Leave an uncertain submission in processing for server-side stall detection.
@@ -178,10 +255,16 @@ namespace SnapPrint.Service
                     }
 
                     client.UpdateJobStatus(job.jobId, "completed");
+                    var execHandler = OnPrintCommandExecuted;
+                    if (execHandler != null) execHandler(job);
+                    SyncQueueNow();
                 }
                 else
                 {
                     client.UpdateJobStatus(job.jobId, "failed", "Failed to download document from server.");
+                    var failHandler = OnPrintCommandFailed;
+                    if (failHandler != null) failHandler(job, "Download failed");
+                    SyncQueueNow();
                 }
             }
             catch (Exception ex)
@@ -190,6 +273,9 @@ namespace SnapPrint.Service
                 if (errMsg.Length > 450) errMsg = errMsg.Substring(0, 450);
                 client.UpdateJobStatus(job.jobId, "failed",
                     submissionAttempted ? "Printer spool error: " + errMsg : "Print preparation failed: " + errMsg);
+                var failHandler = OnPrintCommandFailed;
+                if (failHandler != null) failHandler(job, errMsg);
+                SyncQueueNow();
             }
             finally
             {

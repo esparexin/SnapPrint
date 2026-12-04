@@ -7,7 +7,7 @@ import { OrderCancelModal } from './order-cancel-modal';
 import { OrderDocumentPurgeModal } from './order-document-purge-modal';
 import { CheckIcon } from './order-queue-icons';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
-import { getOrderQueueBtnStyle, orderQueueActionBtn } from './order-queue-styles';
+import { getOrderQueueBtnStyle, orderQueueActionBtn, orderTableStyles } from './order-queue-styles';
 
 interface OrderQueueActionsProps {
   order: OrderRecord;
@@ -16,6 +16,7 @@ interface OrderQueueActionsProps {
   onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
+  onSyncPayment?: (orderId: string) => void;
   onRequestHandover?: (order: OrderRecord) => void;
   onRetryPrint?: (order: OrderRecord) => void;
   onPreviewItem?: (order: OrderRecord, item: QuoteItemBreakdown) => void;
@@ -29,6 +30,7 @@ export function OrderQueueActions({
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
+  onSyncPayment,
   onRequestHandover,
   onRetryPrint,
   onPreviewItem,
@@ -52,26 +54,30 @@ export function OrderQueueActions({
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: '6px',
-        flexWrap: 'nowrap',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-      }}
-    >
+    <div style={orderTableStyles.actionsRow}>
       {canCollect && (
-        <button
-          type="button"
-          onClick={() => handlePayment?.(order)}
-          disabled={updating}
-          title="Collect counter payment"
-          style={{ ...orderQueueActionBtn, backgroundColor: '#16a34a' }}
-        >
-          <span style={{ fontWeight: 800, marginRight: '3px' }}>₹</span>
-          Collect Payment
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => handlePayment?.(order)}
+            disabled={updating}
+            title="Collect counter payment"
+            style={{ ...orderQueueActionBtn, backgroundColor: '#16a34a' }}
+          >
+            ₹ Collect Payment
+          </button>
+          {onSyncPayment && (
+            <button
+              type="button"
+              onClick={() => onSyncPayment(order.orderId)}
+              disabled={updating}
+              title="Verify Razorpay payment status"
+              style={getOrderQueueBtnStyle('#475569', '#334155', updating)}
+            >
+              {updating ? 'Checking...' : 'Verify Pay'}
+            </button>
+          )}
+        </>
       )}
 
       {order.status === 'submitted' && (

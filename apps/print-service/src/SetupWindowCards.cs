@@ -43,8 +43,8 @@ namespace SnapPrint.Service
             lastRegCount = regModels.Count;
             lastAvailCount = availModels.Count;
 
-            lblRegHeader.Text = string.Format("Registered Printers ({0})", regModels.Count);
-            lblAvailHeader.Text = string.Format("Available Printers ({0})", availModels.Count);
+            lblRegHeader.Text = string.Format("{0} Connected Printers ({1})", regCollapsed ? "\u25B8" : "\u25BE", regModels.Count);
+            lblAvailHeader.Text = string.Format("{0} Other Printers ({1})", availCollapsed ? "\u25B8" : "\u25BE", availModels.Count);
 
             string regEmpty = !isPaired
                 ? "Pair this workstation with your studio key to view registered printers."
@@ -131,7 +131,7 @@ namespace SnapPrint.Service
             {
                 container.AutoScroll = needScroll;
             }
-            int innerW = Math.Max(metrics.Px(240), sectionWidth - (metrics.CardPad * 2) - (needScroll ? metrics.ScrollbarReserve : metrics.Px(2)));
+            int innerW = Math.Max(metrics.Px(220), sectionWidth - (needScroll ? metrics.ScrollbarReserve : metrics.Px(2)));
             int y = 0;
             foreach (Control control in container.Controls)
             {

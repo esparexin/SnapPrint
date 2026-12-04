@@ -3,11 +3,14 @@
 import React, { useState } from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
+import { useOrderPaymentSync } from '../hooks/use-order-payment-sync';
+import { useStudioLiveSync } from '../hooks/use-studio-live-sync';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
 import { OrderFulfillmentOverlays } from './order-fulfillment-overlays';
 import { OrderQueueFilterBar, OrderQueueFilterTab } from './order-queue-filter-bar';
 import { OrderQueuePagination } from './order-queue-pagination';
+import { PrintQueuePanel } from './print-queue-panel';
 
 export interface OrderFulfillmentViewProps {
   studioId: string;
@@ -16,6 +19,7 @@ export interface OrderFulfillmentViewProps {
 }
 
 export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFulfillmentViewProps) {
+  const [activeTab, setActiveTab] = useState<'orders' | 'print_queue'>('orders');
   const [statusFilter, setStatusFilter] = useState<OrderQueueFilterTab>('open');
   const [page, setPage] = useState(1);
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
@@ -41,6 +45,15 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     clearFeedback,
   } = useOperatorQueue(studioId, statusFilter, page);
 
+  const { isLiveConnected, muted, toggleMute, queueRefreshKey, bumpQueueRefresh } =
+    useStudioLiveSync(studioId, loadOrders);
+  const { syncingOrderId, syncMessage, syncError, handleSyncPayment, clearSyncFeedback } =
+    useOrderPaymentSync(studioId, loadOrders);
+
+  const clearAllFeedback = () => {
+    clearFeedback();
+    clearSyncFeedback();
+  };
   async function handleConfirmHandover() {
     if (!handoverOrder) return;
     const ok = await handleStatusChange(handoverOrder.orderId, 'completed', true);
@@ -67,40 +80,55 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         studioName={studioName}
         orderCount={totalCount}
         loading={loading}
-        onRefresh={loadOrders}
+        activeTab={activeTab}
+        isLiveConnected={isLiveConnected}
+        soundMuted={muted}
+        onSelectTab={setActiveTab}
+        onToggleSound={toggleMute}
+        onRefresh={() => {
+          void loadOrders();
+          bumpQueueRefresh();
+        }}
         onClose={onClose}
       />
-      <OrderQueueFilterBar
-        statusFilter={statusFilter}
-        onSelectStatus={(st) => {
-          setStatusFilter(st);
-          setPage(1);
-        }}
-      />
-      <OrderFulfillmentList
-        orders={orders}
-        loading={loading}
-        error={error}
-        successMessage={successMessage}
-        updatingId={updatingId}
-        unavailableAssetIds={unavailableAssetIds}
-        onStatusChange={handleStatusChange}
-        onCollectPayment={setPaymentOrder}
-        onRecordPayment={setPaymentOrder}
-        onRequestHandover={setHandoverOrder}
-        onPreviewItem={(ord, it) => setPreviewTarget({ order: ord, item: it })}
-        onDeleteDocument={onDeleteDocument}
-        onRetryPrint={handleRetryPrint}
-        onDismissError={clearFeedback}
-        onDismissSuccess={clearFeedback}
-      />
-      <OrderQueuePagination
-        page={page}
-        pageSize={ORDERS_PAGE_SIZE}
-        totalCount={totalCount}
-        loading={loading}
-        onPageChange={setPage}
-      />
+      {activeTab === 'print_queue' ? (
+        <PrintQueuePanel studioId={studioId} refreshSignal={queueRefreshKey} />
+      ) : (
+        <>
+          <OrderQueueFilterBar
+            statusFilter={statusFilter}
+            onSelectStatus={(st) => {
+              setStatusFilter(st);
+              setPage(1);
+            }}
+          />
+          <OrderFulfillmentList
+            orders={orders}
+            loading={loading}
+            error={error || syncError}
+            successMessage={successMessage || syncMessage}
+            updatingId={updatingId || syncingOrderId}
+            unavailableAssetIds={unavailableAssetIds}
+            onStatusChange={handleStatusChange}
+            onCollectPayment={setPaymentOrder}
+            onRecordPayment={setPaymentOrder}
+            onSyncPayment={handleSyncPayment}
+            onRequestHandover={setHandoverOrder}
+            onPreviewItem={(ord, it) => setPreviewTarget({ order: ord, item: it })}
+            onDeleteDocument={onDeleteDocument}
+            onRetryPrint={handleRetryPrint}
+            onDismissError={clearAllFeedback}
+            onDismissSuccess={clearAllFeedback}
+          />
+          <OrderQueuePagination
+            page={page}
+            pageSize={ORDERS_PAGE_SIZE}
+            totalCount={totalCount}
+            loading={loading}
+            onPageChange={setPage}
+          />
+        </>
+      )}
       <OrderFulfillmentOverlays
         studioId={studioId}
         paymentOrder={paymentOrder}

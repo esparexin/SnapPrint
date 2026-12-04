@@ -25,6 +25,7 @@ import {
   getStudioWakeupGeneration,
   waitForStudioPendingJobs,
 } from './studio-job-wakeup.js';
+import { emitClaimedJobEvents, emitJobStatusUpdateEvents } from './studio-events.js';
 
 export interface PrinterJobRoutesOptions {
   db?: Db;
@@ -38,9 +39,7 @@ export async function registerPrinterJobRoutes(
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const getEffectiveStorage = (): StorageService => opts?.storage ?? getStorageService();
 
-  app.addHook('onClose', async () => {
-    closeAllJobWaiters();
-  });
+  app.addHook('onClose', async () => closeAllJobWaiters());
 
   // 1. Device Agent: Fetch & Claim Pending Jobs (supports optional ?waitMs= long-polling)
   app.get('/agent/jobs/pending', async (request, reply) => {
@@ -55,6 +54,7 @@ export async function registerPrinterJobRoutes(
     const wakeupGen = getStudioWakeupGeneration(device.studioId);
     const immediateJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
     if (immediateJobs.length > 0 || waitMs <= 0) {
+      emitClaimedJobEvents(device.studioId, immediateJobs);
       return reply.send({ jobs: immediateJobs.map(toPrintJobRecord) });
     }
 
@@ -70,6 +70,7 @@ export async function registerPrinterJobRoutes(
     }
 
     const wokeJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    emitClaimedJobEvents(device.studioId, wokeJobs);
     return reply.send({ jobs: wokeJobs.map(toPrintJobRecord) });
   });
 
@@ -167,6 +168,7 @@ export async function registerPrinterJobRoutes(
       });
     }
 
+    let orderReady = false;
     if (body.data.status === 'completed') {
       const siblingJobs = await findPrintJobsByOrderId(db, job.orderId, device.studioId);
       const allDone =
@@ -180,9 +182,17 @@ export async function registerPrinterJobRoutes(
           timestamp: new Date().toISOString(),
           reason: 'All print jobs physically printed by agent spooler.',
         });
+        orderReady = true;
       }
     }
 
+    emitJobStatusUpdateEvents(
+      device.studioId,
+      job.orderId,
+      job.jobId,
+      body.data.status,
+      orderReady
+    );
     return reply.send({ success: true, jobId: job.jobId, status: body.data.status });
   });
 }
