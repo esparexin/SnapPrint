@@ -86,6 +86,18 @@ export const PrintJobRecordSchema = z.object({
 });
 export type PrintJobRecord = z.infer<typeof PrintJobRecordSchema>;
 
+export const AGENT_PENDING_JOBS_MAX_WAIT_MS = 25_000;
+
+export const AgentPendingJobsQuerySchema = z.object({
+  waitMs: z.preprocess((raw) => {
+    if (raw === undefined || raw === null || raw === '') return 0;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(Math.floor(n), AGENT_PENDING_JOBS_MAX_WAIT_MS);
+  }, z.number().int().min(0).max(AGENT_PENDING_JOBS_MAX_WAIT_MS)),
+});
+export type AgentPendingJobsQuery = z.infer<typeof AgentPendingJobsQuerySchema>;
+
 export const AgentPendingJobsResponseSchema = z.object({
   jobs: z.array(PrintJobRecordSchema),
 });

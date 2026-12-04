@@ -11,6 +11,8 @@ namespace SnapPrint.Service
     public class FastifyClient
     {
         private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
+        private readonly object pendingReqLock = new object();
+        private HttpWebRequest activePendingRequest;
         private AgentConfig config;
 
         public AgentConfig Config { get { return config; } }
@@ -191,8 +193,9 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try
                 {
+                    var js = new JavaScriptSerializer();
                     string json = wc.DownloadString(url);
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    var dict = js.Deserialize<Dictionary<string, object>>(json);
                     if (dict != null && dict.ContainsKey("printers") && dict["printers"] is System.Collections.ArrayList)
                     {
                         foreach (var obj in (System.Collections.ArrayList)dict["printers"])
@@ -336,7 +339,8 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try
                 {
-                    wc.UploadString(url, "POST", serializer.Serialize(new Dictionary<string, object> { { "timestamp", now }, { "syncMode", syncMode }, { "printers", dtoList } }));
+                    var js = new JavaScriptSerializer();
+                    wc.UploadString(url, "POST", js.Serialize(new Dictionary<string, object> { { "timestamp", now }, { "syncMode", syncMode }, { "printers", dtoList } }));
                     return true;
                 }
                 catch (WebException ex) { CheckIfUnbound(ex); return false; }
@@ -365,33 +369,71 @@ namespace SnapPrint.Service
             return int.TryParse(val.ToString(), out parsed) ? Math.Max(0, parsed) : 0;
         }
 
+        public void AbortPendingFetch()
+        {
+            HttpWebRequest req;
+            lock (pendingReqLock)
+            {
+                req = activePendingRequest;
+            }
+            if (req != null)
+            {
+                try { req.Abort(); } catch { }
+            }
+        }
+
         public List<PrintJobItem> FetchPendingJobs()
         {
+            bool ignored;
+            return FetchPendingJobs(25000, out ignored);
+        }
+
+        public List<PrintJobItem> FetchPendingJobs(int waitMs, out bool requestSucceeded)
+        {
+            requestSucceeded = false;
             string token = GetDeviceToken();
             if (string.IsNullOrEmpty(token)) return new List<PrintJobItem>();
 
-            string url = config.ApiUrl.TrimEnd('/') + "/agent/jobs/pending";
-            using (var wc = new WebClient())
+            int clampedWait = Math.Max(0, Math.Min(25000, waitMs));
+            string url = string.Format("{0}/agent/jobs/pending?waitMs={1}", config.ApiUrl.TrimEnd('/'), clampedWait);
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.Headers["x-device-token"] = token;
+            int timeoutMs = clampedWait > 0 ? clampedWait + 10000 : 15000;
+            req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = timeoutMs;
+
+            lock (pendingReqLock) { activePendingRequest = req; }
+            try
             {
-                wc.Headers["x-device-token"] = token;
-                wc.Encoding = Encoding.UTF8;
-                try
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                using (var stream = resp.GetResponseStream())
+                using (var reader = new StreamReader(stream, Encoding.UTF8))
                 {
-                    string json = wc.DownloadString(url);
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    string json = reader.ReadToEnd();
+                    requestSucceeded = true;
+                    var js = new JavaScriptSerializer();
+                    var dict = js.Deserialize<Dictionary<string, object>>(json);
                     var list = new List<PrintJobItem>();
                     if (dict != null && dict.ContainsKey("jobs") && dict["jobs"] is System.Collections.ArrayList)
                     {
                         var arr = (System.Collections.ArrayList)dict["jobs"];
                         foreach (var item in arr)
                         {
-                            list.Add(serializer.Deserialize<PrintJobItem>(serializer.Serialize(item)));
+                            list.Add(js.Deserialize<PrintJobItem>(js.Serialize(item)));
                         }
                     }
                     return list;
                 }
-                catch (WebException ex) { CheckIfUnbound(ex); return new List<PrintJobItem>(); }
-                catch { return new List<PrintJobItem>(); }
+            }
+            catch (WebException ex) { CheckIfUnbound(ex); return new List<PrintJobItem>(); }
+            catch { return new List<PrintJobItem>(); }
+            finally
+            {
+                lock (pendingReqLock)
+                {
+                    if (activePendingRequest == req) activePendingRequest = null;
+                }
             }
         }
 
@@ -470,8 +512,9 @@ namespace SnapPrint.Service
                 using (var wc = new WebClient())
                 {
                     wc.Encoding = Encoding.UTF8;
+                    var js = new JavaScriptSerializer();
                     string json = wc.DownloadString(url);
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    var dict = js.Deserialize<Dictionary<string, object>>(json);
                     if (dict == null) return false;
                     if (dict.ContainsKey("version") && dict["version"] != null) ver = dict["version"].ToString();
                     if (dict.ContainsKey("downloadUrl") && dict["downloadUrl"] != null) dlUrl = dict["downloadUrl"].ToString();

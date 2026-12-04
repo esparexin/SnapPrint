@@ -48,8 +48,12 @@ namespace SnapPrint.Service
 
             string regEmpty = !isPaired
                 ? "Pair this workstation with your studio key to view registered printers."
-                : (!string.IsNullOrEmpty(lastRegError) ? "Unable to load printers: " + lastRegError : "No printers connected yet. Click 'Connect' below.");
-            string availEmpty = showVirtual ? "All discovered printers are already connected to SnapPrint." : "No new physical printers detected on this PC.";
+                : (!hasCompletedInitialDiscovery
+                    ? "Checking registered printers..."
+                    : (!string.IsNullOrEmpty(lastRegError) ? "Unable to load printers: " + lastRegError : "No printers connected yet. Click 'Connect' below."));
+            string availEmpty = !hasCompletedInitialDiscovery
+                ? "Scanning Windows printers..."
+                : (showVirtual ? "All discovered printers are already connected to SnapPrint." : "No new physical printers detected on this PC.");
 
             bool regRebuilt = RenderCardList(pnlRegList, ref regFingerprint, regModels, regEmpty, ExecuteDisconnectCard);
             bool availRebuilt = RenderCardList(pnlAvailList, ref availFingerprint, availModels, availEmpty, ExecuteConnectCard);

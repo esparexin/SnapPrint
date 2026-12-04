@@ -11,6 +11,7 @@ namespace SnapPrint.Service
     {
         private readonly PrintEngine engine;
         private readonly NotifyIcon notifyIcon;
+        private readonly Icon trayIcon;
         private readonly UiLayoutMetrics metrics;
         private readonly List<PrinterTelemetryInfo> latestOsPrinters = new List<PrinterTelemetryInfo>();
         private readonly List<RegisteredPrinterInfo> latestRegPrinters = new List<RegisteredPrinterInfo>();
@@ -44,6 +45,7 @@ namespace SnapPrint.Service
         private bool isApplyingLayout;
         private bool isUserDraggingResize;
         private bool userModifiedWindowBounds;
+        private bool hasCompletedInitialDiscovery;
         private volatile bool isUpdating;
         private bool isRefreshing;
         private System.Windows.Forms.Timer refreshTimer;
@@ -77,7 +79,8 @@ namespace SnapPrint.Service
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Exit SnapPrint", null, (s, e) => ExitApplication());
 
-            notifyIcon = new NotifyIcon { Icon = Icon, ContextMenuStrip = menu, Text = "SnapPrint By Palnadu.dev", Visible = true };
+            try { trayIcon = new Icon(Icon, SystemInformation.SmallIconSize); } catch { trayIcon = Icon; }
+            notifyIcon = new NotifyIcon { Icon = trayIcon, ContextMenuStrip = menu, Text = "SnapPrint By Palnadu.dev", Visible = true };
             notifyIcon.DoubleClick += (s, e) => RestoreWindow();
 
             InitControls();
@@ -93,13 +96,22 @@ namespace SnapPrint.Service
             };
 
             RefreshState(false);
+            RenderAllCards(false);
+            ApplyResponsiveLayout(true);
 
             engine.OnStateSynced += HandleEngineSynced;
             refreshTimer = new System.Windows.Forms.Timer { Interval = 10000 };
             refreshTimer.Tick += (s, e) => RefreshState(false);
             Shown += (s, e) => RefreshState(false);
             refreshTimer.Start();
-            engine.Start();
+            engine.Start(true);
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            RenderAllCards(false);
+            ApplyResponsiveLayout(true);
         }
 
         private void HandleEngineSynced()
@@ -129,6 +141,7 @@ namespace SnapPrint.Service
                 lastPrinterSyncUtc = null;
                 lastRegError = string.Empty;
                 latestRegPrinters.Clear();
+                hasCompletedInitialDiscovery = false;
             }
 
             bool paired = deviceId != null;
@@ -194,11 +207,16 @@ namespace SnapPrint.Service
                             latestRegPrinters.AddRange(regPrinters);
                             lastPrinterSyncUtc = DateTime.UtcNow;
                         }
+                        bool firstScanCompleted = !hasCompletedInitialDiscovery;
+                        hasCompletedInitialDiscovery = true;
                         lastRegError = regErr;
                         UpdateConnectionStatus();
                         RenderAllCards(userTriggered && osPrinters != null && string.IsNullOrEmpty(regErr));
                         if (osPrinters == null) SetFeedback("Windows printer scan failed. Check Print Spooler.", BrandTheme.DangerFg, BrandTheme.DangerBg);
                         else if (userTriggered && !string.IsNullOrEmpty(regErr)) SetFeedback("SnapPrint sync failed. Check connection and refresh.", BrandTheme.WarningFg, BrandTheme.WarningBg);
+                        else if (firstScanCompleted) SetFeedback(
+                            deviceId != null ? "Click 'Connect' next to any discovered printer to add it to SnapPrint." : "Enter your studio pairing key above to connect this PC.",
+                            BrandTheme.TextSecondary, BrandTheme.CardBg);
                     }));
                 }
                 catch (InvalidOperationException) { if (!IsDisposed && IsHandleCreated) throw; }

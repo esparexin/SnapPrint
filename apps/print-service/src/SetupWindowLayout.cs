@@ -33,13 +33,8 @@ namespace SnapPrint.Service
                     SizeMode = PictureBoxSizeMode.Zoom,
                     Width = logoSize,
                     Height = logoSize,
-                    BackColor = Color.White
+                    BackColor = BrandTheme.HeaderBg
                 };
-                int inset = metrics.Px(3);
-                using (var path = BrandTheme.CreateRoundRect(new Rectangle(inset, inset, logoSize - (inset * 2), logoSize - (inset * 2)), metrics.Px(6)))
-                {
-                    picHeaderLogo.Region = new Region(path);
-                }
                 pnlHeader.Controls.Add(picHeaderLogo);
             }
 
@@ -87,7 +82,7 @@ namespace SnapPrint.Service
             availContainer.Controls.Add(pnlAvailList);
 
             pnlFeedback = new RoundedCardPanel { Height = metrics.FeedbackHeight, SurfaceColor = BrandTheme.CardBg, CornerRadius = metrics.Px(7) };
-            lblFeedback = new Label { Dock = DockStyle.Fill, Padding = new Padding(metrics.Px(10), 2, metrics.Px(10), 2), UseMnemonic = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = BrandTheme.TextSecondary, BackColor = Color.Transparent, Font = metrics.CardSubFont, Text = "Click 'Connect' next to any discovered printer to add it to SnapPrint." };
+            lblFeedback = new Label { Dock = DockStyle.Fill, Padding = new Padding(metrics.Px(10), 2, metrics.Px(10), 2), UseMnemonic = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = BrandTheme.TextSecondary, BackColor = Color.Transparent, Font = metrics.CardSubFont, Text = "Scanning printers and checking studio connection..." };
             pnlFeedback.Controls.Add(lblFeedback);
 
             btnDash = new ModernButton { Text = "Operator Dashboard", Font = metrics.ButtonFont, CornerRadius = metrics.Px(6), NormalBg = Color.White, HoverBg = BrandTheme.InfoBg, NormalFg = BrandTheme.AccentSky, BorderCol = BrandTheme.AccentSky };

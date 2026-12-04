@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handleApiError } from './error-handler.js';
 import { healthRoutes } from './health.js';
+import { buildRateLimitKey } from './rate-limit-key.js';
 
 describe('Rate Limiting & Abuse Protection', () => {
   let app: FastifyInstance;
@@ -59,5 +60,53 @@ describe('Rate Limiting & Abuse Protection', () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().status).toBe('ok');
     }
+  });
+
+  it('isolates /agent/* device-token polling from the shop IP rate-limit quota', async () => {
+    const isolatedApp = fastify();
+    await isolatedApp.register(rateLimit, {
+      max: 2,
+      timeWindow: '1 minute',
+      keyGenerator: buildRateLimitKey,
+    });
+    isolatedApp.get('/agent/jobs/pending', async () => ({ jobs: [] }));
+    isolatedApp.get('/studios/std_1/orders', async () => ({ orders: [] }));
+
+    // Exhaust agent token bucket (2 allowed)
+    expect(
+      (
+        await isolatedApp.inject({
+          method: 'GET',
+          url: '/agent/jobs/pending',
+          headers: { 'x-device-token': 'dvt_shop_pc_1' },
+        })
+      ).statusCode
+    ).toBe(200);
+    expect(
+      (
+        await isolatedApp.inject({
+          method: 'GET',
+          url: '/agent/jobs/pending',
+          headers: { 'x-device-token': 'dvt_shop_pc_1' },
+        })
+      ).statusCode
+    ).toBe(200);
+    expect(
+      (
+        await isolatedApp.inject({
+          method: 'GET',
+          url: '/agent/jobs/pending',
+          headers: { 'x-device-token': 'dvt_shop_pc_1' },
+        })
+      ).statusCode
+    ).toBe(429);
+
+    // Shop IP quota remains unaffected for operator/storefront requests
+    expect(
+      (await isolatedApp.inject({ method: 'GET', url: '/studios/std_1/orders' })).statusCode
+    ).toBe(200);
+    expect(
+      (await isolatedApp.inject({ method: 'GET', url: '/studios/std_1/orders' })).statusCode
+    ).toBe(200);
   });
 });

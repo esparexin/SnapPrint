@@ -6,8 +6,9 @@ import {
   StudioFleetAllowance,
   StudioPrinter,
 } from './printer-client';
-import { clearPaperSizesCache, fetchStudioPaperSizes } from './printer-capability-client';
-import { clearStudioCache, fetchStudio } from './workspace-client';
+import { clearPaperSizesCache, fetchStudioPaperSizes } from './printer-capability-client.js';
+import { publishStudioFleetSnapshot } from './studio-fleet-store.js';
+import { clearStudioCache, fetchStudio } from './workspace-client.js';
 
 export interface FleetSnapshot {
   printers: StudioPrinter[];
@@ -31,7 +32,7 @@ export async function loadFleetSnapshot(
   options: { forceFresh: boolean; initialStudio?: Studio | null; fallbackStudio?: Studio | null }
 ): Promise<FleetSnapshot> {
   if (options.forceFresh) {
-    clearFleetStatusCache();
+    clearFleetStatusCache(false);
     clearPaperSizesCache(studioId);
     if (options.initialStudio === undefined) clearStudioCache(studioId);
   }
@@ -61,5 +62,6 @@ export async function loadFleetSnapshot(
     ),
   };
   fleetSnapshotCache.set(studioId, next);
+  publishStudioFleetSnapshot(studioId, next);
   return next;
 }

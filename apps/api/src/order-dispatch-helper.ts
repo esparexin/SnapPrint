@@ -3,6 +3,7 @@ import { Db } from 'mongodb';
 import { OrderAuditEvent, OrderRecord } from '@snapprint/contracts';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
+import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
 
 export async function dispatchPaidOrderPrintJobsWithDiagnostic(
   db: Db,
@@ -16,7 +17,10 @@ export async function dispatchPaidOrderPrintJobsWithDiagnostic(
   }
   try {
     const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId);
-    if (dispatched.length > 0) return updatedOrder;
+    if (dispatched.length > 0) {
+      if (dispatched.some((j) => j.status === 'pending')) notifyStudioPendingJobs(studioId);
+      return updatedOrder;
+    }
 
     log.warn(
       { studioId, orderId },

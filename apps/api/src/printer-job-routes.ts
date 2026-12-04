@@ -1,14 +1,14 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { AgentJobStatusUpdateRequestSchema } from '@snapprint/contracts';
+import {
+  AgentJobStatusUpdateRequestSchema,
+  AgentPendingJobsQuerySchema,
+} from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
+import { claimEligibleStudioJobs, maybeSweepStalledJobs } from './printer-job-claim-helper.js';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import { findPhotoAssetByStudioAndAssetId } from './repositories/photo-asset.repository.js';
-import {
-  atomicClaimNextPendingJobs,
-  releaseClaimedPrintJobToPending,
-} from './repositories/print-job-claim.repository.js';
 import {
   findPrintJobById,
   findPrintJobsByOrderId,
@@ -20,6 +20,11 @@ import {
   isJobEntitledForFulfillment,
 } from './repositories/subscription.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
+import {
+  closeAllJobWaiters,
+  getStudioWakeupGeneration,
+  waitForStudioPendingJobs,
+} from './studio-job-wakeup.js';
 
 export interface PrinterJobRoutesOptions {
   db?: Db;
@@ -33,23 +38,39 @@ export async function registerPrinterJobRoutes(
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const getEffectiveStorage = (): StorageService => opts?.storage ?? getStorageService();
 
-  // 1. Device Agent: Fetch & Claim Pending Jobs
+  app.addHook('onClose', async () => {
+    closeAllJobWaiters();
+  });
+
+  // 1. Device Agent: Fetch & Claim Pending Jobs (supports optional ?waitMs= long-polling)
   app.get('/agent/jobs/pending', async (request, reply) => {
     const db = getEffectiveDb();
     const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
-    const sub = await getStudioSubscription(db, device.studioId);
-    const claimedJobs = await atomicClaimNextPendingJobs(db, device.studioId, device.deviceId);
+    const queryParsed = AgentPendingJobsQuerySchema.safeParse(request.query);
+    const waitMs = queryParsed.success ? queryParsed.data.waitMs : 0;
 
-    const eligibleJobs = [];
-    for (const job of claimedJobs) {
-      const entitled = await isJobEntitledForFulfillment(db, device.studioId, job.orderId, sub);
-      if (entitled) eligibleJobs.push(job);
-      else await releaseClaimedPrintJobToPending(db, device.studioId, job.jobId);
+    await maybeSweepStalledJobs(db, device.studioId);
+    const wakeupGen = getStudioWakeupGeneration(device.studioId);
+    const immediateJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    if (immediateJobs.length > 0 || waitMs <= 0) {
+      return reply.send({ jobs: immediateJobs.map(toPrintJobRecord) });
     }
 
-    return reply.send({ jobs: eligibleJobs.map(toPrintJobRecord) });
+    const outcome = await waitForStudioPendingJobs(device.studioId, waitMs, wakeupGen, {
+      onClose: (cb) =>
+        reply.raw.once('close', () => {
+          if (!reply.raw.writableEnded) cb();
+        }),
+      isClosed: () => reply.raw.destroyed,
+    });
+    if (outcome !== 'notified' || reply.raw.destroyed) {
+      return reply.send({ jobs: [] });
+    }
+
+    const wokeJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    return reply.send({ jobs: wokeJobs.map(toPrintJobRecord) });
   });
 
   // 2. Device Agent: Stream Document File

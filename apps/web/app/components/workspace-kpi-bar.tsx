@@ -15,15 +15,18 @@ export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
   useEffect(() => {
     let mounted = true;
     let inFlight = false;
+    let lastFetchedAt = 0;
+    const KPI_POLL_INTERVAL_MS = 30_000;
     async function load() {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        return;
-      }
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (inFlight) return;
       inFlight = true;
       try {
         const data = await fetchStudioMetrics(studioId);
-        if (mounted) setMetrics(data);
+        if (mounted) {
+          setMetrics(data);
+          lastFetchedAt = Date.now();
+        }
       } catch {
         // Fallback silently if offline or unauthorized
       } finally {
@@ -32,12 +35,14 @@ export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
       }
     }
     load();
-    const interval = setInterval(load, 15000); // 15s live refresh
+    const interval = setInterval(load, KPI_POLL_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchedAt >= KPI_POLL_INTERVAL_MS
+      )
         load();
-      }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 

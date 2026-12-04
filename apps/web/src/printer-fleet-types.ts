@@ -1,4 +1,5 @@
 import {
+  AgentPairingKey,
   CapabilityProvenance,
   DuplexSupport,
   PaperSize,
@@ -6,6 +7,7 @@ import {
   PrinterPrintMode,
   PrinterRole,
   PrinterStatus,
+  StudioDeviceRecord,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
 
@@ -45,23 +47,11 @@ export interface StudioPrinter {
   lastSeenAt: string;
 }
 
-export interface AgentPairingKeyResponse {
-  code: string;
-  studioId: string;
-  expiresAt: string;
-  status: 'active' | 'consumed' | 'expired' | 'revoked';
-}
+export type AgentPairingKeyResponse = Pick<
+  AgentPairingKey,
+  'code' | 'studioId' | 'expiresAt' | 'status'
+>;
 
-export interface AgentDevice {
-  deviceId: string;
-  studioId: string;
-  hostname: string;
-  osPlatform: string;
-  agentVersion: string;
-  status: 'active' | 'revoked' | 'unbound';
-  isOnline: boolean;
-  lastHeartbeatAt: string;
-  createdAt: string;
-}
+export type AgentDevice = StudioDeviceRecord;
 
 export type ShopPrinterStatus = 'not_added' | 'connected' | 'offline';

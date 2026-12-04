@@ -1,6 +1,9 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { AgentRegisterPrintersRequestSchema } from '@snapprint/contracts';
+import {
+  AgentRegisteredPrintersResponse,
+  AgentRegisterPrintersRequestSchema,
+} from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import {
@@ -28,7 +31,7 @@ export async function registerPrinterAgentRegistrationRoutes(
     if (!device) return;
 
     const printers = await listStudioPrintersWithLiveness(db, device.studioId);
-    return reply.send({
+    const responsePayload: AgentRegisteredPrintersResponse = {
       deviceId: device.deviceId,
       studioId: device.studioId,
       printers: printers.map((p) => ({
@@ -54,7 +57,8 @@ export async function registerPrinterAgentRegistrationRoutes(
         telemetry: p.telemetry,
         lastSeenAt: p.lastSeenAt.toISOString(),
       })),
-    });
+    };
+    return reply.send(responsePayload);
   });
 
   // 2. Device Agent: Register Operator-Selected Printers Only (No Auto-Pruning)

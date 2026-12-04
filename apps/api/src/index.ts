@@ -13,6 +13,7 @@ import { closeDb, connectDb } from './db.js';
 import { createEmailService } from './email/email-service.js';
 import { handleApiError } from './error-handler.js';
 import { healthRoutes } from './health.js';
+import { buildRateLimitKey } from './rate-limit-key.js';
 import { orderRoutes } from './order-routes.js';
 import { paymentRoutes } from './payment-routes.js';
 import { operatorPaymentRoutes } from './payment-routes-operator.js';
@@ -63,6 +64,7 @@ app.register(cors, buildCorsOptions(config.corsAllowedOrigins));
 app.register(rateLimit, {
   max: config.rateLimitMax,
   timeWindow: config.rateLimitTimeWindow,
+  keyGenerator: buildRateLimitKey,
   allowList: (req) => {
     return req.url === '/health' || req.url === '/ready';
   },

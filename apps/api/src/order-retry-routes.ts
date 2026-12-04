@@ -8,6 +8,7 @@ import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById, updateOrderStatus } from './repositories/order.repository.js';
 import { resetFailedPrintJobsForOrder } from './repositories/print-job.repository.js';
 import { findStudioById } from './repositories/studio.repository.js';
+import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
 
 export interface OperatorRetryRouteOptions {
   db?: Db;
@@ -63,6 +64,7 @@ export const operatorRetryRoutes: FastifyPluginAsync<OperatorRetryRouteOptions> 
       }
 
       const result = await resetFailedPrintJobsForOrder(db, studioId, orderId);
+      if (result.resetCount > 0) notifyStudioPendingJobs(studioId);
 
       const event: OrderAuditEvent = {
         eventId: `evt_${Date.now()}_${randomBytes(4).toString('hex')}`,

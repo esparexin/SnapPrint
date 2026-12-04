@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_PENDING_JOBS_MAX_WAIT_MS,
   AgentJobStatusUpdateRequestSchema,
+  AgentPendingJobsQuerySchema,
   AgentPendingJobsResponseSchema,
+  AgentRegisteredPrintersResponseSchema,
   PrintJobRecordSchema,
   PrintJobStatusSchema,
-} from './printer.js';
+} from './index.js';
 
 describe('PrintJob Contracts', () => {
   it('validates print job status enum', () => {
@@ -73,5 +76,43 @@ describe('PrintJob Contracts', () => {
       errorMessage: 'Paper jam in tray 1',
     });
     expect(failedReq.errorMessage).toBe('Paper jam in tray 1');
+  });
+
+  it('validates agent registered printers response shape', () => {
+    const res = AgentRegisteredPrintersResponseSchema.parse({
+      deviceId: 'dev_win_01',
+      studioId: 'std_sel_test',
+      printers: [
+        {
+          id: 'epson_usb',
+          name: 'EPSON L3250',
+          driverName: 'EPSON L3250 Series',
+          role: 'primary',
+          printMode: 'both',
+          status: 'online',
+          isEnabled: true,
+          isOsInstalled: true,
+          isColorSupported: true,
+          duplexSupport: 'unsupported',
+          supportedPaperSizes: ['A4'],
+          isDefaultOsPrinter: true,
+          deviceId: 'dev_win_01',
+          isOwnedByCurrentDevice: true,
+          assignmentType: 'agent_discovered',
+          lastSeenAt: new Date().toISOString(),
+        },
+      ],
+    });
+    expect(res.printers[0].isOwnedByCurrentDevice).toBe(true);
+  });
+
+  it('parses and clamps agent pending jobs long-poll query parameters', () => {
+    expect(AgentPendingJobsQuerySchema.parse({}).waitMs).toBe(0);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: '-50' }).waitMs).toBe(0);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: 'invalid' }).waitMs).toBe(0);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: '15000' }).waitMs).toBe(15000);
+    expect(AgentPendingJobsQuerySchema.parse({ waitMs: '999999' }).waitMs).toBe(
+      AGENT_PENDING_JOBS_MAX_WAIT_MS
+    );
   });
 });

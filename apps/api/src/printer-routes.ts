@@ -20,6 +20,7 @@ import {
   updateStudioPrinterRole,
 } from './repositories/printer.repository.js';
 import { StorageService } from './storage/storage-service.js';
+import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
 
 export interface PrinterRoutesOptions {
   db?: Db;
@@ -171,6 +172,7 @@ export async function printerRoutes(
           message: 'Job not found or not in stalled/failed state.',
         });
       }
+      notifyStudioPendingJobs(studioId);
       return reply.send({ success: true, jobId, status: requeued.status });
     }
   );
