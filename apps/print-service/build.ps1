@@ -101,5 +101,7 @@ if ($builtInfo.ProductVersion.Trim() -ne $pkgVersion) {
 }
 
 $size = (Get-Item $outExe).Length
-$sha256 = (Get-FileHash -Path $binExe -Algorithm SHA256).Hash.ToLowerInvariant()
+$binSha = [System.Security.Cryptography.SHA256]::Create()
+$sha256 = ([BitConverter]::ToString($binSha.ComputeHash([System.IO.File]::ReadAllBytes($binExe))) -replace '-', '').ToLowerInvariant()
+$binSha.Dispose()
 Write-Host "Build complete: $outExe ($size bytes), synced to $binExe (v$pkgVersion, sha256=$sha256, input=$buildFingerprint)"
