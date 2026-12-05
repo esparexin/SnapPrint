@@ -133,6 +133,34 @@ namespace SnapPrint.Service
 
         private void OpenDashboard() { try { Process.Start(ConfigStore.ResolveOperatorDashboardUrl(engine.Client.Config)); } catch { } }
 
+        private void StartPassiveUpdateCheck()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    string latestVer, dlUrl, sha256;
+                    if (!engine.Client.CheckUpdate(out latestVer, out dlUrl, out sha256)) return;
+                    if (string.IsNullOrEmpty(dlUrl) || IsDisposed || !IsHandleCreated) return;
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (IsDisposed || isUpdating) return;
+                        availableUpdateVersion = latestVer;
+                        if (btnUpdate != null) btnUpdate.Text = string.Format("Update v{0}", latestVer);
+                        if (lblFeedback != null && string.IsNullOrEmpty(lblFeedback.Text))
+                        {
+                            SetFeedback(
+                                string.Format("SnapPrint v{0} is available — click Update to install.", latestVer),
+                                BrandTheme.InfoFg,
+                                BrandTheme.InfoBg
+                            );
+                        }
+                    }));
+                }
+                catch { }
+            });
+        }
+
         private void CheckForUpdates()
         {
             if (isUpdating) return;
@@ -162,7 +190,14 @@ namespace SnapPrint.Service
             });
         }
 
-        private void ResetUpdateButton() { isUpdating = false; btnUpdate.Enabled = true; btnUpdate.Text = "Check for Updates"; }
+        private void ResetUpdateButton()
+        {
+            isUpdating = false;
+            btnUpdate.Enabled = true;
+            btnUpdate.Text = string.IsNullOrEmpty(availableUpdateVersion)
+                ? "Check for Updates"
+                : string.Format("Update v{0}", availableUpdateVersion);
+        }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {

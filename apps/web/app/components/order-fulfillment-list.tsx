@@ -13,6 +13,8 @@ interface OrderFulfillmentListProps {
   successMessage?: string | null;
   updatingId: string | null;
   unavailableAssetIds?: Set<string>;
+  operatorRole?: string;
+  paymentPolicy?: 'payment_required' | 'pay_at_counter';
   onStatusChange: (
     orderId: string,
     newStatus: OrderStatus,
@@ -36,17 +38,9 @@ export function OrderFulfillmentList({
   error,
   successMessage,
   updatingId,
-  unavailableAssetIds,
-  onStatusChange,
-  onCollectPayment,
-  onRecordPayment,
-  onSyncPayment,
-  onRequestHandover,
-  onPreviewItem,
-  onDeleteDocument,
-  onRetryPrint,
   onDismissError,
   onDismissSuccess,
+  ...itemProps
 }: OrderFulfillmentListProps) {
   return (
     <div style={{ flex: 1 }}>
@@ -128,15 +122,7 @@ export function OrderFulfillmentList({
                   key={order.orderId}
                   order={order}
                   updating={updatingId === order.orderId}
-                  unavailableAssetIds={unavailableAssetIds}
-                  onStatusChange={onStatusChange}
-                  onCollectPayment={onCollectPayment}
-                  onRecordPayment={onRecordPayment}
-                  onSyncPayment={onSyncPayment}
-                  onRequestHandover={onRequestHandover}
-                  onPreviewItem={onPreviewItem}
-                  onDeleteDocument={onDeleteDocument}
-                  onRetryPrint={onRetryPrint}
+                  {...itemProps}
                 />
               ))}
             </tbody>

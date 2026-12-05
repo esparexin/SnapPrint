@@ -47,6 +47,7 @@ namespace SnapPrint.Service
         private bool userModifiedWindowBounds;
         private bool hasCompletedInitialDiscovery;
         private volatile bool isUpdating;
+        private string availableUpdateVersion = string.Empty;
         private bool isRefreshing;
         private System.Windows.Forms.Timer refreshTimer;
 
@@ -106,9 +107,9 @@ namespace SnapPrint.Service
             WireEngineEvents();
             refreshTimer = new System.Windows.Forms.Timer { Interval = 10000 };
             refreshTimer.Tick += (s, e) => RefreshState(false);
-            Shown += (s, e) => RefreshState(false);
+            Shown += (s, e) => { RefreshState(false); StartPassiveUpdateCheck(); };
             refreshTimer.Start();
-            engine.Start(true);
+            engine.Start(false);
         }
 
         protected override void OnLoad(EventArgs e)

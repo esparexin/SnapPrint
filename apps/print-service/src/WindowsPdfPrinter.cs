@@ -101,8 +101,9 @@ namespace SnapPrint.Service
         public static int PrintPdfDocument(
             string printerName, string pdfPath, string displayName,
             int copies, string sides, string paperSize, string colorMode, string pageRange,
-            Action<int, int> onProgress, PaperSizeMetaInfo paperSizeMeta = null)
+            Action<int, int> onProgress, PaperSizeMetaInfo paperSizeMeta = null, Action onSpoolStarting = null)
         {
+            Win32Spooler.EnsurePrinterAvailable(printerName);
             var rt = WinRtPdfContext.Load();
             byte[] pdfBytes = File.ReadAllBytes(pdfPath);
             object pdfDoc = rt.LoadDocument(pdfBytes);
@@ -137,6 +138,7 @@ namespace SnapPrint.Service
                         cursor++;
                         ev.HasMorePages = cursor < pages.Length;
                     };
+                    if (onSpoolStarting != null) onSpoolStarting();
                     doc.Print();
                 }
                 return pages.Length;

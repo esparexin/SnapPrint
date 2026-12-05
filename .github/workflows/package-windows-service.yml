@@ -43,10 +43,26 @@ jobs:
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Compile Native Windows Print Service (.NET)
+      - name: Verify committed binary is synchronized prior to rebuild
+        run: pnpm vitest run apps/print-service/src/service-build.test.ts
+
+      - name: Stage verified tracked binary and SHA-256 checksums for release
+        shell: pwsh
+        run: |
+          $releaseDir = "apps/print-service/release"
+          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+          $pkgVer = (Get-Content "apps/print-service/package.json" | ConvertFrom-Json).version.Trim()
+          $binExe = "apps/print-service/bin/SnapPrintService.exe"
+          Copy-Item $binExe "$releaseDir/SnapPrintService.exe" -Force
+          Copy-Item $binExe "$releaseDir/SnapPrintService-v$pkgVer.exe" -Force
+          Set-Location $releaseDir
+          Get-FileHash -Algorithm SHA256 "SnapPrintService-v$pkgVer.exe", SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
+          Get-Content SnapPrintService-checksums.txt
+
+      - name: Compile Native Windows Print Service (.NET compile verification)
         run: pnpm --filter @snapprint/print-service build
 
-      - name: Verify Service Executable Structure & Metadata
+      - name: Verify Compiled Executable Structure & Metadata
         shell: pwsh
         run: |
           $exePath = "apps/print-service/dist/SnapPrintService.exe"
@@ -59,27 +75,18 @@ jobs:
           if ($info.ProductVersion.Trim() -ne $pkgVer) {
             throw "Version mismatch: ProductVersion=$($info.ProductVersion) vs package.json=$pkgVer"
           }
-          Copy-Item $exePath "apps/print-service/dist/SnapPrintService-v$pkgVer.exe" -Force
 
       - name: Run Print Service Build Verification Tests
         run: pnpm vitest run apps/print-service/src/service-build.test.ts
 
-      - name: Generate SHA-256 Checksum
-        shell: pwsh
-        run: |
-          cd apps/print-service/dist
-          $pkgVer = (Get-Content "../package.json" | ConvertFrom-Json).version.Trim()
-          Get-FileHash -Algorithm SHA256 "SnapPrintService-v$pkgVer.exe", SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
-          Get-Content SnapPrintService-checksums.txt
-
-      - name: Upload Windows Print Service Artifacts
+      - name: Upload Verified Release Artifact (matches Render binary)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: snapprint-windows-print-service
           path: |
-            apps/print-service/dist/SnapPrintService-v*.exe
-            apps/print-service/dist/SnapPrintService.exe
-            apps/print-service/dist/SnapPrintService-checksums.txt
+            apps/print-service/release/SnapPrintService-v*.exe
+            apps/print-service/release/SnapPrintService.exe
+            apps/print-service/release/SnapPrintService-checksums.txt
           if-no-files-found: error
 
   publish-release-assets:
@@ -94,12 +101,12 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: snapprint-windows-print-service
-          path: apps/print-service/dist
+          path: apps/print-service/release
 
       - name: Publish SnapPrintService.exe to GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
-            apps/print-service/dist/SnapPrintService-v*.exe
-            apps/print-service/dist/SnapPrintService.exe
-            apps/print-service/dist/SnapPrintService-checksums.txt
+            apps/print-service/release/SnapPrintService-v*.exe
+            apps/print-service/release/SnapPrintService.exe
+            apps/print-service/release/SnapPrintService-checksums.txt

@@ -9,8 +9,6 @@ namespace SnapPrint.Service
 {
     public static class AgentQueueClient
     {
-        private static readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
-
         public static AgentQueueSnapshotDto FetchQueue(FastifyClient client)
         {
             if (client == null) return null;
@@ -34,7 +32,8 @@ namespace SnapPrint.Service
                 using (var reader = new StreamReader(stream, Encoding.UTF8))
                 {
                     string json = reader.ReadToEnd();
-                    return serializer.Deserialize<AgentQueueSnapshotDto>(json);
+                    var js = new JavaScriptSerializer();
+                    return js.Deserialize<AgentQueueSnapshotDto>(json);
                 }
             }
             catch (WebException ex)
@@ -99,11 +98,18 @@ namespace SnapPrint.Service
                     string file = string.IsNullOrEmpty(job.filename) ? "Document" : job.filename;
                     string prn = string.IsNullOrEmpty(job.printerName) ? "Assigned Printer" : job.printerName;
                     bool isPaid = string.Equals(job.paymentStatus, "PAID", StringComparison.OrdinalIgnoreCase);
+                    string bottom = file + " \u00B7 " + prn;
+                    bool isBad = string.Equals(job.status, "failed", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(job.status, "stalled", StringComparison.OrdinalIgnoreCase);
+                    if (isBad && !string.IsNullOrEmpty(job.errorMessage))
+                    {
+                        bottom = bottom + " \u00B7 " + job.errorMessage;
+                    }
                     rows.Add(new DesktopQueueDisplayItem
                     {
                         Key = "job:" + (job.jobId ?? ord),
                         TopLine = "#" + ord + cust,
-                        BottomLine = file + " \u00B7 " + prn,
+                        BottomLine = bottom,
                         PaymentLabel = isPaid ? "Paid" : "Unpaid",
                         IsPaid = isPaid,
                         StatusLabel = FormatJobStatusLabel(job.status),

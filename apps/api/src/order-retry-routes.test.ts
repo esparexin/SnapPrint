@@ -162,4 +162,37 @@ describe('Operator Print Job Retry Route', () => {
 
     expect(res.statusCode).toBe(404);
   });
+
+  it('rejects retry-print for UNPAID pay_at_counter order without jobs or unpaid_print_override', async () => {
+    const { ctx, cookie } = await seedTestEnv('pay_at_counter');
+    const now = new Date();
+    ctx.orders.push({
+      orderId: 'ord_unpaid_no_jobs',
+      orderNumber: 'ORD-903',
+      studioId,
+      sessionId: 'sess_1234567890125',
+      idempotencyKey: 'idem_903125',
+      items: [],
+      totalSheets: 2,
+      totalAmountMinor: 1000,
+      currency: 'INR',
+      status: 'submitted',
+      paymentStatus: 'UNPAID',
+      paidAmountMinor: 0,
+      events: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/studios/${studioId}/orders/ord_unpaid_no_jobs/retry-print`,
+      headers: { cookie },
+    });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
+    const orderDoc = ctx.orders.find((o) => o.orderId === 'ord_unpaid_no_jobs');
+    expect(orderDoc?.status).toBe('submitted');
+  });
 });

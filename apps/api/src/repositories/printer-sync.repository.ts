@@ -169,14 +169,14 @@ export async function syncDiscoveredPrinters(
       .find({ studioId, deviceId }, { projection: { _id: 0 } })
       .toArray();
     const byId = new Map(printers.map((p) => [p.printerId, p]));
-    let syncedCount = 0;
-    let recoveredOnline = false;
+    let [syncedCount, recoveredOnline, hasOnlinePrinter] = [0, false, false];
     for (const reg of registered) {
       const match = byId.get(reg.id);
       if (match) {
-        const wasOffline = reg.status !== 'online';
+        const wasUnavailable = reg.status !== 'online' || reg.isOsInstalled === false;
         await upsertStudioPrinter(db, studioId, { ...match, isOsInstalled: true }, deviceId, now);
-        if (wasOffline && match.status === 'online') recoveredOnline = true;
+        if (wasUnavailable && match.status === 'online') recoveredOnline = true;
+        if (match.status === 'online') hasOnlinePrinter = true;
         syncedCount += 1;
       } else {
         await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
@@ -197,8 +197,8 @@ export async function syncDiscoveredPrinters(
         );
       }
     }
-    if (recoveredOnline) {
-      await dispatchWaitingPaidOrders(db, studioId).catch(() => 0);
+    if (recoveredOnline || hasOnlinePrinter) {
+      await dispatchWaitingPaidOrders(db, studioId, { immediate: recoveredOnline }).catch(() => 0);
     }
     return syncedCount;
   }

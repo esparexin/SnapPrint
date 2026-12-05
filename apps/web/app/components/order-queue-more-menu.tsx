@@ -15,6 +15,7 @@ interface OrderQueueMoreMenuProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
+  allowRetryPrint?: boolean;
   onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
   onRetryPrint?: (order: OrderRecord) => void;
   onPreviewItem?: (order: OrderRecord, item: QuoteItemBreakdown) => void;
@@ -27,6 +28,7 @@ export function OrderQueueMoreMenu({
   order,
   updating,
   unavailableAssetIds,
+  allowRetryPrint = true,
   onStatusChange,
   onRetryPrint,
   onPreviewItem,
@@ -38,7 +40,7 @@ export function OrderQueueMoreMenu({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const canMarkReady = order.status === 'processing';
-  const canRetry = order.status === 'processing' && Boolean(onRetryPrint);
+  const canRetry = order.status === 'processing' && Boolean(onRetryPrint) && allowRetryPrint;
   const canCancel = order.status !== 'completed' && order.status !== 'cancelled';
   const hasDocItems = order.items.length > 0 && Boolean(onPreviewItem);
   const hasOrderActions = canMarkReady || canRetry || canCancel;

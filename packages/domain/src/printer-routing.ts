@@ -232,3 +232,18 @@ export function createPrintJobsForOrder(
     failures,
   };
 }
+
+export function hasRoutableOrderItem(
+  items: ReadonlyArray<Pick<OrderItemForPrintRouting, 'colorMode' | 'paperSize' | 'sides'>>,
+  printers: readonly PrinterRoutingCandidate[]
+): boolean {
+  return items.some(
+    (item) =>
+      resolvePrinterForJob({
+        colorMode: item.colorMode === 'color' ? 'color' : 'bw',
+        paperSize: item.paperSize,
+        sides: item.sides,
+        printers,
+      }).allowed
+  );
+}

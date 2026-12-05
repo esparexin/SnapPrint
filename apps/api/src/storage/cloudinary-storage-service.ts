@@ -85,6 +85,60 @@ export class CloudinaryStorageService implements StorageService {
     }
   }
 
+  private inferMimeFromKey(storageKey: string): string {
+    const lower = storageKey.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  private buildSignedDownloadUrl(resourceType: 'image' | 'raw', publicId: string): string {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const params: Record<string, string | number> = {
+      public_id: publicId,
+      timestamp,
+      type: 'upload',
+    };
+    const signature = generateCloudinarySignature(params, this.apiSecret);
+    const qs = new URLSearchParams({
+      api_key: this.apiKey,
+      public_id: publicId,
+      timestamp: String(timestamp),
+      type: 'upload',
+      signature,
+    });
+    return `https://api.cloudinary.com/v1_1/${this.cloudName}/${resourceType}/download?${qs.toString()}`;
+  }
+
+  private async trySignedDownload(
+    storageKey: string,
+    fullPublicId: string,
+    isPdf: boolean
+  ): Promise<{ data: Uint8Array; mimeType: string } | null> {
+    const resourceTypes: Array<'image' | 'raw'> = isPdf ? ['raw', 'image'] : ['image', 'raw'];
+    const strippedId = fullPublicId.replace(/\.[^/.]+$/, '');
+    const idTargets = strippedId !== fullPublicId ? [fullPublicId, strippedId] : [fullPublicId];
+    const fallbackMime = this.inferMimeFromKey(storageKey);
+
+    for (const resourceType of resourceTypes) {
+      for (const targetId of idTargets) {
+        const signedUrl = this.buildSignedDownloadUrl(resourceType, targetId);
+        try {
+          const res = await this.fetchFn(signedUrl);
+          if (res.ok) {
+            const buf = await res.arrayBuffer();
+            const detectedMime = res.headers.get('content-type') || fallbackMime;
+            return { data: new Uint8Array(buf), mimeType: detectedMime };
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    return null;
+  }
+
   async get(storageKey: string): Promise<{ data: Uint8Array; mimeType: string } | null> {
     const cached = this.urlCache.get(storageKey);
     if (cached) {
@@ -94,8 +148,9 @@ export class CloudinaryStorageService implements StorageService {
           const buf = await res.arrayBuffer();
           return { data: new Uint8Array(buf), mimeType: cached.mimeType };
         }
+        this.urlCache.delete(storageKey);
       } catch {
-        // Fallback to direct resolution
+        this.urlCache.delete(storageKey);
       }
     }
 
@@ -107,7 +162,7 @@ export class CloudinaryStorageService implements StorageService {
     };
     const imageCandidate = {
       url: `https://res.cloudinary.com/${this.cloudName}/image/upload/${fullPublicId}`,
-      mimeType: 'image/jpeg',
+      mimeType: this.inferMimeFromKey(storageKey),
     };
     const candidates = isPdf ? [rawCandidate, imageCandidate] : [imageCandidate, rawCandidate];
 
@@ -125,7 +180,7 @@ export class CloudinaryStorageService implements StorageService {
       }
     }
 
-    return null;
+    return this.trySignedDownload(storageKey, fullPublicId, isPdf);
   }
 
   async delete(storageKey: string): Promise<boolean> {

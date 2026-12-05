@@ -21,6 +21,7 @@ export interface PortalModalsProps {
   studioName?: string;
   studioSlug?: string;
   user?: User;
+  operatorRole?: string;
   activeView?: OperatorView;
   inShell?: boolean;
   showPairingModal?: boolean;
@@ -37,6 +38,7 @@ export function PortalModals({
   studioName,
   studioSlug,
   user,
+  operatorRole,
   activeView,
   inShell = false,
   showPairingModal = false,
@@ -92,6 +94,8 @@ export function PortalModals({
         <OrderFulfillmentView
           studioId={studioId}
           studioName={currentStudio.name}
+          operatorRole={operatorRole}
+          paymentPolicy={currentStudio.settings.paymentPolicy}
           onClose={inShell ? undefined : handleClose}
         />
       ),
@@ -136,11 +140,10 @@ export function PortalModals({
     </>
   );
 
-  return inShell && activeView ? (
+  if (!inShell || !activeView) return content;
+  return (
     <div role="tabpanel" aria-labelledby={`portal-tab-${activeView}`}>
       {content}
     </div>
-  ) : (
-    content
   );
 }

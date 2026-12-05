@@ -16,6 +16,8 @@ interface OrderQueueItemProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
+  operatorRole?: string;
+  paymentPolicy?: 'payment_required' | 'pay_at_counter';
   onStatusChange: (
     orderId: string,
     newStatus: OrderStatus,
@@ -35,6 +37,8 @@ export function OrderQueueItem({
   order,
   updating,
   unavailableAssetIds,
+  operatorRole,
+  paymentPolicy,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
@@ -124,6 +128,8 @@ export function OrderQueueItem({
           order={order}
           updating={updating}
           unavailableAssetIds={unavailableAssetIds}
+          operatorRole={operatorRole}
+          paymentPolicy={paymentPolicy}
           onStatusChange={onStatusChange}
           onCollectPayment={onCollectPayment}
           onRecordPayment={onRecordPayment}

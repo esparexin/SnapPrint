@@ -7,8 +7,12 @@ import {
   OrderRecord,
   OrderStatus,
 } from '@snapprint/contracts';
+import { resolvePrinterForJob } from '@snapprint/domain';
 import { updateOrderStatus } from './repositories/order.repository.js';
-import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
+import {
+  autoDispatchOrderPrintJobs,
+  listStudioPrintersWithLiveness,
+} from './repositories/printer.repository.js';
 import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
 
 export function buildOrderStatusAuditEvent(params: {
@@ -52,22 +56,43 @@ export async function dispatchPaidOrderPrintJobsWithDiagnostic(
     const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId, {
       allowUnpaidOverride: options?.allowUnpaidOverride,
     });
-    if (dispatched.length > 0) {
-      if (dispatched.some((j) => j.status === 'pending')) notifyStudioPendingJobs(studioId);
+    if (dispatched.some((j) => j.status === 'pending')) notifyStudioPendingJobs(studioId);
+    const expectedCount = updatedOrder.items?.length ?? 0;
+    if (dispatched.length >= expectedCount) {
       return updatedOrder;
     }
 
-    log.warn(
-      { studioId, orderId },
-      'Auto-dispatch returned 0 print jobs during operator start-print transition'
+    const printers = (await listStudioPrintersWithLiveness(db, studioId)).filter(
+      (p) => p.isEnabled !== false
     );
+    const dispatchedIds = new Set(dispatched.map((j) => j.itemId));
+    const missingItem =
+      updatedOrder.items?.find((_, idx) => !dispatchedIds.has(`item_${idx + 1}`)) ??
+      updatedOrder.items?.[0];
+    const routeCheck = missingItem
+      ? resolvePrinterForJob({
+          colorMode: missingItem.colorMode === 'color' ? 'color' : 'bw',
+          paperSize: missingItem.paperSize,
+          sides: missingItem.sides,
+          printers,
+        })
+      : undefined;
+    const skipCode = routeCheck?.reason ?? 'NO_MATCHING_PRINTER';
+
+    log.warn(
+      { studioId, orderId, skipCode, dispatchedCount: dispatched.length, expectedCount },
+      'Auto-dispatch skipped one or more items during operator start-print transition'
+    );
+    const reason =
+      dispatched.length === 0
+        ? `Dispatch skipped: ${skipCode} — no matching online printer for job specs (check PC agent or Retry Print).`
+        : `Dispatch partial (${dispatched.length}/${expectedCount} queued): skipped ${missingItem?.filename ?? 'item'} (${skipCode}).`;
     const diagEvent: OrderAuditEvent = {
       eventId: `evt_nodisp_${Date.now()}`,
       fromStatus: 'processing',
       toStatus: 'processing',
       timestamp: new Date().toISOString(),
-      reason:
-        'Dispatch skipped: no matching online printer for job specs (check PC agent or Retry Print).',
+      reason,
     };
     return (
       (await updateOrderStatus(db, studioId, orderId, 'processing', diagEvent)) ?? updatedOrder

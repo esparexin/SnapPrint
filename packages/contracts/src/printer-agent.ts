@@ -103,6 +103,13 @@ export const AgentPendingJobsResponseSchema = z.object({
 });
 export type AgentPendingJobsResponse = z.infer<typeof AgentPendingJobsResponseSchema>;
 
+export const AgentHeartbeatRequestSchema = z
+  .object({
+    agentVersion: z.string().trim().min(1).max(32).optional(),
+  })
+  .optional();
+export type AgentHeartbeatRequest = z.infer<typeof AgentHeartbeatRequestSchema>;
+
 export const AgentJobStatusUpdateRequestSchema = z.object({
   status: PrintJobStatusSchema,
   pagesPrinted: z.number().int().nonnegative().optional(),

@@ -190,4 +190,43 @@ describe('Printer Agent Routes (apps/api)', () => {
     });
     expect(badTokenHb.statusCode).toBe(401);
   });
+
+  it('POST /agent/heartbeat updates agentVersion when supplied while preserving legacy {} payloads', async () => {
+    const { app, db, studioId, cookie } = await seedStudioOwner();
+    const keyRes = await app.inject({
+      method: 'POST',
+      url: `/studios/${studioId}/agent/pairing-keys`,
+      headers: { cookie: `${cookie.name}=${cookie.value}` },
+    });
+    const enrollRes = await app.inject({
+      method: 'POST',
+      url: '/agent/enroll',
+      payload: {
+        pairingCode: keyRes.json().code,
+        agentVersion: '0.2.1',
+        hostname: 'SHOP-PC-UPGRADE',
+        osPlatform: 'win32',
+      },
+    });
+    const { deviceToken, deviceId } = enrollRes.json();
+
+    const invalidHb = await app.inject({
+      method: 'POST',
+      url: '/agent/heartbeat',
+      headers: { 'x-device-token': deviceToken, 'content-type': 'application/json' },
+      payload: { agentVersion: '' },
+    });
+    expect(invalidHb.statusCode).toBe(400);
+
+    const upgradeHb = await app.inject({
+      method: 'POST',
+      url: '/agent/heartbeat',
+      headers: { 'x-device-token': deviceToken, 'content-type': 'application/json' },
+      payload: { agentVersion: '0.2.6' },
+    });
+    expect(upgradeHb.statusCode).toBe(200);
+
+    const deviceDoc = await db.collection('agent_devices').findOne({ deviceId });
+    expect(deviceDoc?.agentVersion).toBe('0.2.6');
+  });
 });

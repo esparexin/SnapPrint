@@ -19,6 +19,7 @@ import {
   PRINT_JOBS_COLLECTION,
   PrintJobDocument,
 } from './print-job.repository.js';
+import { syncRequeuedJobsDeviceBinding } from './print-job-claim.repository.js';
 
 const DISPATCH_LEASE_MS = 30_000;
 
@@ -226,6 +227,11 @@ export async function resetFailedPrintJobsForOrder(
 
   let resetCount = updateResult.modifiedCount;
   let jobs = await findPrintJobsByOrderId(db, orderId, studioId);
+  if (resetCount > 0) {
+    const pendingJobs = jobs.filter((j) => j.status === 'pending');
+    await syncRequeuedJobsDeviceBinding(db, studioId, pendingJobs);
+    jobs = await findPrintJobsByOrderId(db, orderId, studioId);
+  }
 
   if (
     resetCount === 0 &&

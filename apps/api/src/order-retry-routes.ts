@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { OrderAuditEvent, OrderPrintRetryResponseSchema } from '@snapprint/contracts';
-import { canAuthorizePrint, hasOrderUnpaidPrintOverride } from '@snapprint/domain';
+import {
+  canAuthorizePrint,
+  canOperatorOverrideUnpaidPrint,
+  hasOrderUnpaidPrintOverride,
+  isOrderPaymentDispatchable,
+} from '@snapprint/domain';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById, updateOrderStatus } from './repositories/order.repository.js';
@@ -47,12 +52,13 @@ export const operatorRetryRoutes: FastifyPluginAsync<OperatorRetryRouteOptions> 
 
       const studio = await findStudioById(db, studioId);
       const paymentPolicy = studio?.settings.paymentPolicy ?? 'payment_required';
-      const hasOverride =
-        request.operator?.role === 'studio_owner' || request.operator?.role === 'platform_admin';
+      const hasUnpaidOverride = hasOrderUnpaidPrintOverride(order.events);
       const authResult = canAuthorizePrint({
         orderPaymentStatus: order.paymentStatus ?? 'UNPAID',
         paymentPolicy,
-        hasOverridePermission: hasOverride,
+        hasOverridePermission: canOperatorOverrideUnpaidPrint(request.operator?.role),
+        confirmUnpaidPrint: hasUnpaidOverride,
+        requireConfirmForUnpaidOverride: paymentPolicy === 'payment_required',
       });
 
       if (!authResult.allowed) {
@@ -63,10 +69,20 @@ export const operatorRetryRoutes: FastifyPluginAsync<OperatorRetryRouteOptions> 
         });
       }
 
-      const hasUnpaidOverride = hasOrderUnpaidPrintOverride(order.events);
       const result = await resetFailedPrintJobsForOrder(db, studioId, orderId, {
         allowUnpaidOverride: hasUnpaidOverride,
       });
+      if (
+        result.resetCount === 0 &&
+        result.jobs.length === 0 &&
+        !isOrderPaymentDispatchable(order.paymentStatus, hasUnpaidOverride)
+      ) {
+        return reply.status(403).send({
+          statusCode: 403,
+          code: 'PAYMENT_REQUIRED_BEFORE_PRINT',
+          message: 'Payment or unpaid print confirmation is required before retrying print jobs.',
+        });
+      }
       if (result.resetCount > 0) notifyStudioPendingJobs(studioId);
 
       const event: OrderAuditEvent = {
