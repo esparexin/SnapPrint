@@ -15,10 +15,18 @@ import { PrintQueuePanel } from './print-queue-panel';
 export interface OrderFulfillmentViewProps {
   studioId: string;
   studioName: string;
+  operatorRole?: string;
+  paymentPolicy?: 'payment_required' | 'pay_at_counter';
   onClose?: () => void;
 }
 
-export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFulfillmentViewProps) {
+export function OrderFulfillmentView({
+  studioId,
+  studioName,
+  operatorRole,
+  paymentPolicy,
+  onClose,
+}: OrderFulfillmentViewProps) {
   const [activeTab, setActiveTab] = useState<'orders' | 'print_queue'>('orders');
   const [statusFilter, setStatusFilter] = useState<OrderQueueFilterTab>('open');
   const [page, setPage] = useState(1);
@@ -50,25 +58,17 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
   const { syncingOrderId, syncMessage, syncError, handleSyncPayment, clearSyncFeedback } =
     useOrderPaymentSync(studioId, loadOrders);
 
-  const clearAllFeedback = () => {
-    clearFeedback();
-    clearSyncFeedback();
-  };
+  const clearAllFeedback = () => (clearFeedback(), clearSyncFeedback());
   async function handleConfirmHandover() {
     if (!handoverOrder) return;
-    const ok = await handleStatusChange(handoverOrder.orderId, 'completed', true);
-    if (ok) {
-      setHandoverOrder(null);
-    }
+    if (await handleStatusChange(handoverOrder.orderId, 'completed', true)) setHandoverOrder(null);
   }
-
   async function onDeleteDocument(orderId: string, assetId: string) {
     await handleDeleteDocument(orderId, assetId);
-    if (previewTarget?.item.assetId === assetId) {
+    if (previewTarget?.item.assetId === assetId)
       setPreviewTarget((prev) =>
         prev ? { ...prev, item: { ...prev.item, isDeleted: true } } : null
       );
-    }
   }
 
   return (
@@ -85,10 +85,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         soundMuted={muted}
         onSelectTab={setActiveTab}
         onToggleSound={toggleMute}
-        onRefresh={() => {
-          void loadOrders();
-          bumpQueueRefresh();
-        }}
+        onRefresh={() => (void loadOrders(), bumpQueueRefresh())}
         onClose={onClose}
       />
       {activeTab === 'print_queue' ? (
@@ -97,10 +94,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         <>
           <OrderQueueFilterBar
             statusFilter={statusFilter}
-            onSelectStatus={(st) => {
-              setStatusFilter(st);
-              setPage(1);
-            }}
+            onSelectStatus={(st) => (setStatusFilter(st), setPage(1))}
           />
           <OrderFulfillmentList
             orders={orders}
@@ -109,6 +103,8 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
             successMessage={successMessage || syncMessage}
             updatingId={updatingId || syncingOrderId}
             unavailableAssetIds={unavailableAssetIds}
+            operatorRole={operatorRole}
+            paymentPolicy={paymentPolicy}
             onStatusChange={handleStatusChange}
             onCollectPayment={setPaymentOrder}
             onRecordPayment={setPaymentOrder}

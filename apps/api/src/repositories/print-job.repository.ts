@@ -1,5 +1,6 @@
 import { Db } from 'mongodb';
 import {
+  OrderPrintJobSummary,
   PaperSize,
   PrintJobPaperSizeMeta,
   PrintJobRecord,
@@ -120,12 +121,14 @@ export async function createPrintJobs(
 export async function findPendingPrintJobsByStudio(
   db: Db,
   studioId: string,
-  limit: number = 20
+  limit: number = 20,
+  skip: number = 0
 ): Promise<PrintJobDocument[]> {
   return db
     .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
     .find({ studioId, status: 'pending' }, { projection: { _id: 0 } })
     .sort({ createdAt: 1 })
+    .skip(skip)
     .limit(limit)
     .toArray();
 }
@@ -191,6 +194,29 @@ export async function updatePrintJobStatus(
   }
 
   return false;
+}
+
+export async function summarizePrintJobsForOrder(
+  db: Db,
+  studioId: string,
+  orderId: string
+): Promise<OrderPrintJobSummary | undefined> {
+  const docs = await db
+    .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
+    .find({ studioId, orderId }, { projection: { _id: 0, status: 1 } })
+    .toArray();
+  if (docs.length === 0) return undefined;
+
+  const c = { pending: 0, processing: 0, completed: 0, failed: 0, stalled: 0 };
+  for (const d of docs) if (d.status in c) c[d.status as keyof typeof c] += 1;
+  return {
+    totalJobs: docs.length,
+    pendingCount: c.pending,
+    processingCount: c.processing,
+    completedCount: c.completed,
+    failedCount: c.failed,
+    stalledCount: c.stalled,
+  };
 }
 
 export * from './print-job-claim.repository.js';

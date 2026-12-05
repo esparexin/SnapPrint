@@ -134,6 +134,7 @@ export function OperatorPortal({
           studioId={activeStudioId}
           studioName={activeStudioName || (activeStudioId ? `Studio ${activeStudioId}` : undefined)}
           user={auth.user}
+          operatorRole={authState.effectiveRole ?? undefined}
           activeView={activeView}
           inShell={showStudioWorkspace}
           showPairingModal={showPairingModal}

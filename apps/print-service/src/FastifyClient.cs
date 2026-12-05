@@ -10,7 +10,6 @@ namespace SnapPrint.Service
 {
     public class FastifyClient
     {
-        private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
         private readonly object pendingReqLock = new object();
         private HttpWebRequest activePendingRequest;
         private AgentConfig config;
@@ -57,7 +56,8 @@ namespace SnapPrint.Service
                 { "agentVersion", SelfUpdater.GetCurrentVersion() }
             };
 
-            string json = serializer.Serialize(payload);
+            var js = new JavaScriptSerializer();
+            string json = js.Serialize(payload);
             using (var wc = new WebClient())
             {
                 wc.Headers[HttpRequestHeader.ContentType] = "application/json";
@@ -65,7 +65,7 @@ namespace SnapPrint.Service
                 try
                 {
                     string resp = wc.UploadString(url, "POST", json);
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(resp);
+                    var dict = js.Deserialize<Dictionary<string, object>>(resp);
 
                     if (dict.ContainsKey("deviceToken") && dict.ContainsKey("studioId"))
                     {
@@ -97,16 +97,20 @@ namespace SnapPrint.Service
             if (string.IsNullOrEmpty(token)) return false;
 
             string url = config.ApiUrl.TrimEnd('/') + "/agent/heartbeat";
+            var payload = new Dictionary<string, object> { { "agentVersion", SelfUpdater.GetCurrentVersion() } };
+            var js = new JavaScriptSerializer();
             using (var wc = new WebClient())
             {
                 wc.Headers[HttpRequestHeader.ContentType] = "application/json";
                 wc.Headers["x-device-token"] = token;
+                wc.Encoding = Encoding.UTF8;
                 try
                 {
-                    wc.UploadString(url, "POST", "{}");
+                    wc.UploadString(url, "POST", js.Serialize(payload));
                     return true;
                 }
                 catch (WebException ex) { CheckIfUnbound(ex); return false; }
+                catch { return false; }
             }
         }
 
@@ -164,7 +168,8 @@ namespace SnapPrint.Service
                     using (var reader = new StreamReader(stream, Encoding.UTF8))
                     {
                         string body = reader.ReadToEnd();
-                        var dict = serializer.Deserialize<Dictionary<string, object>>(body);
+                        var js = new JavaScriptSerializer();
+                        var dict = js.Deserialize<Dictionary<string, object>>(body);
                         if (dict != null && dict.ContainsKey("message") && dict["message"] != null)
                         {
                             return dict["message"].ToString();
@@ -283,7 +288,8 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try
                 {
-                    wc.UploadString(url, "POST", serializer.Serialize(new Dictionary<string, object> { { "printers", dtoList } }));
+                    var js = new JavaScriptSerializer();
+                    wc.UploadString(url, "POST", js.Serialize(new Dictionary<string, object> { { "printers", dtoList } }));
                     return true;
                 }
                 catch (WebException ex)
@@ -440,16 +446,27 @@ namespace SnapPrint.Service
 
         public bool DownloadDocument(string jobId, string targetPath)
         {
+            string ignored;
+            return DownloadDocument(jobId, targetPath, out ignored);
+        }
+
+        public bool DownloadDocument(string jobId, string targetPath, out string errorMessage)
+        {
+            errorMessage = string.Empty;
             string token = GetDeviceToken();
-            if (string.IsNullOrEmpty(token)) return false;
+            if (string.IsNullOrEmpty(token))
+            {
+                errorMessage = "Workstation is not paired with a studio.";
+                return false;
+            }
 
             string url = string.Format("{0}/agent/jobs/{1}/document", config.ApiUrl.TrimEnd('/'), Uri.EscapeDataString(jobId));
             using (var wc = new WebClient())
             {
                 wc.Headers["x-device-token"] = token;
                 try { wc.DownloadFile(url, targetPath); return true; }
-                catch (WebException ex) { CheckIfUnbound(ex); return false; }
-                catch { return false; }
+                catch (WebException ex) { CheckIfUnbound(ex); errorMessage = ExtractApiError(ex); return false; }
+                catch (Exception ex) { errorMessage = ex.Message ?? "Download failed."; return false; }
             }
         }
 
@@ -469,13 +486,25 @@ namespace SnapPrint.Service
                 wc.Encoding = Encoding.UTF8;
                 try
                 {
-                    string json = wc.UploadString(url, "POST", serializer.Serialize(d));
-                    var result = serializer.Deserialize<Dictionary<string, object>>(json);
+                    var js = new JavaScriptSerializer();
+                    string json = wc.UploadString(url, "POST", js.Serialize(d));
+                    var result = js.Deserialize<Dictionary<string, object>>(json);
                     return result != null && GetBool(result, "success") &&
                         GetString(result, "jobId") == jobId && GetString(result, "status") == status;
                 }
                 catch (WebException ex) { CheckIfUnbound(ex); return false; }
+                catch { return false; }
             }
+        }
+
+        public bool UpdateJobStatusWithRetry(string jobId, string status, string error = null, int maxAttempts = 3)
+        {
+            for (int attempt = 1; attempt <= Math.Max(1, maxAttempts); attempt++)
+            {
+                if (UpdateJobStatus(jobId, status, error)) return true;
+                if (attempt < maxAttempts) System.Threading.Thread.Sleep(500 * attempt);
+            }
+            return false;
         }
 
         public bool CheckUpdate(out string latestVersion, out string downloadUrl, out string expectedSha256)
@@ -539,7 +568,8 @@ namespace SnapPrint.Service
                     wc.Headers["Accept"] = "application/vnd.github.v3+json";
                     wc.Headers["User-Agent"] = "SnapPrint-WindowsService-Updater";
                     string json = wc.DownloadString("https://api.github.com/repos/esparexin/SnapPrint/releases/latest");
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(json);
+                    var js = new JavaScriptSerializer();
+                    var dict = js.Deserialize<Dictionary<string, object>>(json);
                     if (dict == null || !dict.ContainsKey("tag_name")) return false;
                     ver = dict["tag_name"].ToString().Trim().TrimStart('v');
                     var assets = dict.ContainsKey("assets") ? dict["assets"] as System.Collections.ArrayList : null;

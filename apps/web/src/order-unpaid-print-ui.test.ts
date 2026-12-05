@@ -4,6 +4,7 @@ import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/s
 import { describe, expect, it, vi } from 'vitest';
 import { OrderRecord } from '@snapprint/contracts';
 import { ConfirmModal } from '../app/components/confirm-modal.js';
+import { OrderQueueActions } from '../app/components/order-queue-actions.js';
 import { OrderUnpaidPrintModal } from '../app/components/order-unpaid-print-modal.js';
 import { resolveStatusFeedback } from '../app/hooks/operator-queue-feedback.js';
 
@@ -66,5 +67,44 @@ describe('Unpaid Print Confirmation Modal & Feedback', () => {
     );
     expect(res.success).toContain('unpaid override');
     expect(res.success).toContain('queued for spooler');
+  });
+
+  it('disables Start Printing for studio_staff on UNPAID order under payment_required, allows studio_owner & pay_at_counter', () => {
+    const unpaidOrder: OrderRecord = { ...baseOrder, paymentStatus: 'UNPAID', paidAmountMinor: 0 };
+
+    const staffBlockedHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: unpaidOrder,
+        updating: false,
+        operatorRole: 'studio_staff',
+        paymentPolicy: 'payment_required',
+        onStatusChange: vi.fn(),
+      })
+    );
+    expect(staffBlockedHtml).toContain('disabled=""');
+    expect(staffBlockedHtml).toContain('owner override required');
+
+    const ownerAllowedHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: unpaidOrder,
+        updating: false,
+        operatorRole: 'studio_owner',
+        paymentPolicy: 'payment_required',
+        onStatusChange: vi.fn(),
+      })
+    );
+    expect(ownerAllowedHtml).toContain('Start Printing');
+    expect(ownerAllowedHtml).not.toContain('disabled=""');
+
+    const staffCounterHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: unpaidOrder,
+        updating: false,
+        operatorRole: 'studio_staff',
+        paymentPolicy: 'pay_at_counter',
+        onStatusChange: vi.fn(),
+      })
+    );
+    expect(staffCounterHtml).not.toContain('disabled=""');
   });
 });

@@ -96,10 +96,16 @@ export async function findAgentDeviceByToken(
     .findOne({ deviceToken, status: 'active' }, { projection: { _id: 0 } });
 }
 
-export async function updateDeviceHeartbeat(db: Db, deviceId: string): Promise<void> {
+export async function updateDeviceHeartbeat(
+  db: Db,
+  deviceId: string,
+  agentVersion?: string
+): Promise<void> {
+  const setFields: Partial<AgentDeviceDocument> = { lastHeartbeatAt: new Date() };
+  if (agentVersion) setFields.agentVersion = agentVersion;
   await db
     .collection<AgentDeviceDocument>(AGENT_DEVICES_COLLECTION)
-    .updateOne({ deviceId }, { $set: { lastHeartbeatAt: new Date() } });
+    .updateOne({ deviceId }, { $set: setFields });
 }
 
 export async function hasOnlineAgentDevice(db: Db, studioId: string): Promise<boolean> {
@@ -161,6 +167,12 @@ export async function unbindAgentDevice(
       .updateMany(
         { studioId, deviceId },
         { $set: { status: 'offline', updatedAt: now }, $unset: { deviceId: '' } }
+      );
+    await db
+      .collection('print_jobs')
+      .updateMany(
+        { studioId, deviceId, status: { $in: ['pending', 'failed', 'stalled'] } },
+        { $unset: { deviceId: '' }, $set: { updatedAt: now } }
       );
     return true;
   }

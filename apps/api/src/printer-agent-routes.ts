@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { AgentEnrollmentRequestSchema, AgentSyncPrintersRequestSchema } from '@snapprint/contracts';
+import {
+  AgentEnrollmentRequestSchema,
+  AgentHeartbeatRequestSchema,
+  AgentSyncPrintersRequestSchema,
+} from '@snapprint/contracts';
 import { canRedeemPairingKey } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
@@ -148,7 +152,15 @@ export async function registerPrinterAgentRoutes(
     const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
-    await updateDeviceHeartbeat(db, device.deviceId);
+    const parsed = AgentHeartbeatRequestSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.status(400).send({
+        statusCode: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid heartbeat payload.',
+      });
+    }
+    await updateDeviceHeartbeat(db, device.deviceId, parsed.data?.agentVersion);
     return reply.send({ success: true, timestamp: new Date().toISOString() });
   });
 

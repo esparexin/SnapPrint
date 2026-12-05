@@ -53,30 +53,64 @@ namespace SnapPrint.Service
             return true;
         }
 
+        public static void EnsurePrinterAvailable(string printerName)
+        {
+            var ps = new PrinterSettings { PrinterName = printerName };
+            if (!ps.IsValid)
+            {
+                throw new InvalidOperationException("PRINTER_NOT_FOUND: Target printer '" + printerName + "' is not installed.");
+            }
+        }
+
         public static void PrintImageDocument(
             string printerName, string imagePath, int copies, bool duplex,
-            string displayName = null, string paperSize = null, string colorMode = null, PaperSizeMetaInfo paperSizeMeta = null)
+            string displayName = null, string paperSize = null, string colorMode = null,
+            PaperSizeMetaInfo paperSizeMeta = null, Action onSpoolStarting = null, byte[] predecodedPng = null)
         {
+            EnsurePrinterAvailable(printerName);
+            byte[] pngBytes = predecodedPng;
+            if (pngBytes == null && imagePath != null && imagePath.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+            {
+                pngBytes = WinRtWebpDecoder.DecodeWebpToPngBytes(File.ReadAllBytes(imagePath));
+            }
+
             using (var doc = new PrintDocument())
             {
                 WindowsPdfPrinter.ApplyPrinterSettings(
                     doc, printerName, displayName, copies, duplex ? "double" : "single", paperSize, colorMode, paperSizeMeta);
                 doc.PrintPage += (s, ev) =>
                 {
-                    using (Image img = Image.FromFile(imagePath))
+                    if (pngBytes != null)
                     {
-                        Rectangle pageBounds = ev.MarginBounds;
-                        float ratio = Math.Min((float)pageBounds.Width / img.Width, (float)pageBounds.Height / img.Height);
-                        int w = (int)(img.Width * ratio);
-                        int h = (int)(img.Height * ratio);
-                        int x = pageBounds.X + (pageBounds.Width - w) / 2;
-                        int y = pageBounds.Y + (pageBounds.Height - h) / 2;
-                        ev.Graphics.DrawImage(img, x, y, w, h);
+                        using (var ms = new MemoryStream(pngBytes))
+                        using (Image img = Image.FromStream(ms))
+                        {
+                            DrawFittedImage(ev, img);
+                        }
+                    }
+                    else
+                    {
+                        using (Image img = Image.FromFile(imagePath))
+                        {
+                            DrawFittedImage(ev, img);
+                        }
                     }
                     ev.HasMorePages = false;
                 };
+                if (onSpoolStarting != null) onSpoolStarting();
                 doc.Print();
             }
+        }
+
+        private static void DrawFittedImage(PrintPageEventArgs ev, Image img)
+        {
+            Rectangle pageBounds = ev.MarginBounds;
+            float ratio = Math.Min((float)pageBounds.Width / img.Width, (float)pageBounds.Height / img.Height);
+            int w = (int)(img.Width * ratio);
+            int h = (int)(img.Height * ratio);
+            int x = pageBounds.X + (pageBounds.Width - w) / 2;
+            int y = pageBounds.Y + (pageBounds.Height - h) / 2;
+            ev.Graphics.DrawImage(img, x, y, w, h);
         }
 
         public static List<PrinterTelemetryInfo> GetDiscoveredPrinters()

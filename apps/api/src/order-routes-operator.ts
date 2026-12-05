@@ -8,6 +8,7 @@ import {
 import {
   canAuthorizePrint,
   canConfirmCustomerHandover,
+  canOperatorOverrideUnpaidPrint,
   canTransitionOrderStatus,
 } from '@snapprint/domain';
 import { getDb } from './db.js';
@@ -116,14 +117,13 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
       if (bodyResult.data.status === 'processing') {
         const studio = await findStudioById(db, request.studioId!);
         const paymentPolicy = studio?.settings.paymentPolicy ?? 'payment_required';
-        const hasOverride =
-          request.operator?.role === 'studio_owner' || request.operator?.role === 'platform_admin';
         const authResult = canAuthorizePrint({
           orderPaymentStatus: existingOrder.paymentStatus ?? 'UNPAID',
           paymentPolicy,
-          hasOverridePermission: hasOverride,
+          hasOverridePermission: canOperatorOverrideUnpaidPrint(request.operator?.role),
+          confirmUnpaidPrint: bodyResult.data.confirmUnpaidPrint === true,
+          requireConfirmForUnpaidOverride: paymentPolicy === 'payment_required',
         });
-
         if (!authResult.allowed) {
           return reply.status(403).send({
             statusCode: 403,

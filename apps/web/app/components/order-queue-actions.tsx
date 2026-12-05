@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
-import { isOrderEligibleForPayment } from '@snapprint/domain';
+import { isOrderEligibleForPayment, isOrderStartPrintAllowed } from '@snapprint/domain';
 import { CheckIcon } from './order-queue-icons';
 import { OrderQueueActionModals, OrderQueueConfirmAction } from './order-queue-action-modals';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
@@ -12,6 +12,8 @@ interface OrderQueueActionsProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
+  operatorRole?: string;
+  paymentPolicy?: 'payment_required' | 'pay_at_counter';
   onStatusChange: (
     orderId: string,
     newStatus: OrderStatus,
@@ -31,6 +33,8 @@ export function OrderQueueActions({
   order,
   updating,
   unavailableAssetIds,
+  operatorRole,
+  paymentPolicy,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
@@ -45,7 +49,7 @@ export function OrderQueueActions({
   const [purging, setPurging] = useState(false);
   const handlePayment = onCollectPayment || onRecordPayment;
   const canCollect = isOrderEligibleForPayment(order) && Boolean(handlePayment);
-
+  const canStartPrint = isOrderStartPrintAllowed(order.paymentStatus, paymentPolicy, operatorRole);
   const handleConfirmPurge = async () => {
     if (!purgeTarget || !onDeleteDocument) return;
     setPurging(true);
@@ -56,6 +60,11 @@ export function OrderQueueActions({
       setPurging(false);
     }
   };
+  const onStartClick = () =>
+    (order.paymentStatus ?? 'UNPAID') === 'PAID'
+      ? onStatusChange(order.orderId, 'processing')
+      : setConfirmAction('unpaid_print');
+  const startTitle = canStartPrint ? undefined : 'Payment required (owner override required)';
 
   return (
     <div style={orderTableStyles.actionsRow}>
@@ -87,13 +96,10 @@ export function OrderQueueActions({
       {order.status === 'submitted' && (
         <button
           type="button"
-          onClick={() =>
-            (order.paymentStatus ?? 'UNPAID') === 'PAID'
-              ? onStatusChange(order.orderId, 'processing')
-              : setConfirmAction('unpaid_print')
-          }
-          disabled={updating}
-          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
+          onClick={onStartClick}
+          disabled={updating || !canStartPrint}
+          title={startTitle}
+          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating || !canStartPrint)}
         >
           {updating ? 'Dispatching...' : 'Start Printing'}
         </button>
@@ -119,6 +125,7 @@ export function OrderQueueActions({
         order={order}
         updating={updating}
         unavailableAssetIds={unavailableAssetIds}
+        allowRetryPrint={canStartPrint}
         onStatusChange={onStatusChange}
         onRetryPrint={onRetryPrint}
         onPreviewItem={onPreviewItem}

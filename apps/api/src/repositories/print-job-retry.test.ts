@@ -79,4 +79,53 @@ describe('resetFailedPrintJobsForOrder', () => {
     const result = await resetFailedPrintJobsForOrder(db, studioId, 'ord_nonexistent');
     expect(result.resetCount).toBe(0);
   });
+
+  it('refreshes stale job deviceId from re-paired studio_printers on retry', async () => {
+    const { db } = createMockDb();
+    const now = new Date();
+    await db.collection('studio_printers').insertOne({
+      id: 'prn_1',
+      studioId,
+      deviceId: 'dev_new_pair',
+      name: 'LaserJet Pro New',
+      role: 'primary',
+      isColorSupported: false,
+      supportedPaperSizes: ['A4'],
+      status: 'online',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await createPrintJobs(db, [
+      {
+        jobId: 'job_stale_1',
+        studioId,
+        orderId,
+        itemId: 'item_1',
+        assetId: 'asset_1',
+        targetPrinterId: 'prn_1',
+        printerName: 'LaserJet Old',
+        deviceId: 'dev_old_pair',
+        colorMode: 'bw',
+        paperSize: 'A4',
+        sides: 'single',
+        copies: 1,
+        filename: 'file.pdf',
+        status: 'pending',
+        createdAt: now.toISOString(),
+      },
+    ]);
+    await db
+      .collection('print_jobs')
+      .updateOne(
+        { studioId, jobId: 'job_stale_1' },
+        { $set: { status: 'failed', errorMessage: 'Download timeout' } }
+      );
+
+    const result = await resetFailedPrintJobsForOrder(db, studioId, orderId);
+    expect(result.resetCount).toBe(1);
+    const [job] = await findPrintJobsByOrderId(db, orderId, studioId);
+    expect(job?.status).toBe('pending');
+    expect(job?.deviceId).toBe('dev_new_pair');
+    expect(job?.printerName).toBe('LaserJet Pro New');
+  });
 });

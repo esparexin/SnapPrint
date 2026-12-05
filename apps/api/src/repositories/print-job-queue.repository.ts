@@ -3,12 +3,18 @@ import {
   AgentQueueOrderAlert,
   AgentQueueResponse,
   ORDER_AUDIT_ACTIONS,
-  OrderPrintJobSummary,
+  OrderRecord,
   PrintQueueJobItem,
   StudioPrintJobsFilter,
 } from '@snapprint/contracts';
-import { hasOrderUnpaidPrintOverride } from '@snapprint/domain';
+import {
+  hasOrderUnpaidPrintOverride,
+  hasRoutableOrderItem,
+  isPrinterEligible,
+} from '@snapprint/domain';
 import { ORDERS_COLLECTION, OrderDocument } from './order.repository.js';
+import { shouldRunSyncFlush } from './print-job-claim.repository.js';
+import { listStudioPrintersWithLiveness } from './printer-liveness.repository.js';
 import {
   PRINT_JOBS_COLLECTION,
   PrintJobDocument,
@@ -175,7 +181,18 @@ export async function getAgentQueueSnapshot(db: Db, studioId: string): Promise<A
   };
 }
 
-export async function dispatchWaitingPaidOrders(db: Db, studioId: string): Promise<number> {
+export async function dispatchWaitingPaidOrders(
+  db: Db,
+  studioId: string,
+  options?: { immediate?: boolean }
+): Promise<number> {
+  if (!shouldRunSyncFlush(db, studioId, options?.immediate ?? true)) return 0;
+
+  const printers = (await listStudioPrintersWithLiveness(db, studioId)).filter(
+    (p) => p.isEnabled !== false && isPrinterEligible(p)
+  );
+  if (printers.length === 0) return 0;
+
   const waiting = await db
     .collection<OrderDocument>(ORDERS_COLLECTION)
     .find(
@@ -193,7 +210,7 @@ export async function dispatchWaitingPaidOrders(db: Db, studioId: string): Promi
           },
         ],
       },
-      { projection: { _id: 0, orderId: 1, paymentStatus: 1, 'events.action': 1 } }
+      { projection: { _id: 0, orderId: 1, paymentStatus: 1, 'events.action': 1, items: 1 } }
     )
     .sort({ createdAt: 1 })
     .limit(20)
@@ -201,6 +218,8 @@ export async function dispatchWaitingPaidOrders(db: Db, studioId: string): Promi
 
   let dispatchedOrders = 0;
   for (const ord of waiting) {
+    if (!ord.items?.length || !hasRoutableOrderItem(ord.items as OrderRecord['items'], printers))
+      continue;
     const allowUnpaidOverride =
       ord.paymentStatus !== 'PAID' &&
       hasOrderUnpaidPrintOverride(ord.events as ReadonlyArray<{ action?: string }> | undefined);
@@ -221,25 +240,4 @@ export async function dispatchWaitingPaidOrders(db: Db, studioId: string): Promi
   return dispatchedOrders;
 }
 
-export async function summarizePrintJobsForOrder(
-  db: Db,
-  studioId: string,
-  orderId: string
-): Promise<OrderPrintJobSummary | undefined> {
-  const docs = await db
-    .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
-    .find({ studioId, orderId }, { projection: { _id: 0, status: 1 } })
-    .toArray();
-  if (docs.length === 0) return undefined;
-
-  const counts = { pending: 0, processing: 0, completed: 0, failed: 0, stalled: 0 };
-  for (const d of docs) if (d.status in counts) counts[d.status as keyof typeof counts] += 1;
-  return {
-    totalJobs: docs.length,
-    pendingCount: counts.pending,
-    processingCount: counts.processing,
-    completedCount: counts.completed,
-    failedCount: counts.failed,
-    stalledCount: counts.stalled,
-  };
-}
+export { summarizePrintJobsForOrder } from './print-job.repository.js';

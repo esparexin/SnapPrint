@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { unbindAgentDevice } from './repositories/agent-device.repository.js';
-import { createPrintJobs } from './repositories/print-job.repository.js';
+import { createPrintJobs, findPrintJobsByOrderId } from './repositories/print-job.repository.js';
+import { syncDiscoveredPrinters } from './repositories/printer-sync.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 import { createWorkflowSampleOrder, seedWorkflowEnv } from './workflow-test-helper.js';
 
@@ -134,5 +135,50 @@ describe('End-to-End Order, Dispatch, Entitlement & Unbind Regressions', () => {
     const printer = await ctx.db.collection('studio_printers').findOne({ id: 'prn_wf_bw' });
     expect(printer?.status).toBe('offline');
     expect(printer?.deviceId).toBeUndefined();
+  });
+
+  it('clears stale deviceId on unbound pending/failed jobs and flushes waiting PAID orders on status_only sync', async () => {
+    const { ctx, studioId, slug, sessionId, assetId, token } = await seedWorkflowEnv();
+    const ord = await createWorkflowSampleOrder(
+      ctx,
+      slug,
+      sessionId,
+      token,
+      assetId,
+      'idem_wf_recov_1'
+    );
+    await ctx.db
+      .collection('orders')
+      .updateOne({ studioId, orderId: ord.orderId }, { $set: { paymentStatus: 'PAID' } });
+
+    await syncDiscoveredPrinters(
+      ctx.db,
+      studioId,
+      [
+        {
+          printerId: 'prn_wf_bw',
+          name: 'Laser B&W',
+          driverName: 'Laser B&W',
+          connectionType: 'usb',
+          isColorSupported: false,
+          supportedPaperSizes: ['A4'],
+          duplexSupport: 'unsupported',
+          supportedDuplexSizes: [],
+          capabilityProvenance: 'manual_verified',
+          status: 'online',
+          isDefaultOsPrinter: true,
+          lastSeenAt: new Date().toISOString(),
+        },
+      ],
+      'dev_wf_01',
+      'status_only'
+    );
+    const dispatchedJobs = await findPrintJobsByOrderId(ctx.db, ord.orderId, studioId);
+    expect(dispatchedJobs).toHaveLength(1);
+    expect(dispatchedJobs[0]?.deviceId).toBe('dev_wf_01');
+
+    expect(await unbindAgentDevice(ctx.db, studioId, 'dev_wf_01')).toBe(true);
+    const afterUnbind = await findPrintJobsByOrderId(ctx.db, ord.orderId, studioId);
+    expect(afterUnbind[0]?.deviceId).toBeUndefined();
   });
 });

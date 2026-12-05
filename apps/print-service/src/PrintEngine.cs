@@ -224,46 +224,65 @@ namespace SnapPrint.Service
                 string safeName = Path.GetFileName(job.filename) ?? "document.bin";
                 foreach (char bad in Path.GetInvalidFileNameChars()) safeName = safeName.Replace(bad, '_');
                 tempFile = Path.Combine(Path.GetTempPath(), string.Format("snapprint_{0}_{1}", job.jobId, safeName));
-                if (client.DownloadDocument(job.jobId, tempFile))
+                string dlError;
+                if (client.DownloadDocument(job.jobId, tempFile, out dlError))
                 {
                     bool isDuplex = string.Equals(job.sides, "double", StringComparison.OrdinalIgnoreCase);
                     int copies = Math.Max(1, job.copies);
-
-                    if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                    bool isWebp = ext.Equals(".webp", StringComparison.OrdinalIgnoreCase);
+                    bool isImage =
+                        ext.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
                         ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                        ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                        ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                        isWebp;
+
+                    if (isImage)
                     {
-                        submissionAttempted = true;
+                        byte[] predecodedPng = isWebp
+                            ? WinRtWebpDecoder.DecodeWebpToPngBytes(File.ReadAllBytes(tempFile))
+                            : null;
                         Win32Spooler.PrintImageDocument(
                             job.printerName, tempFile, copies, isDuplex,
-                            job.filename, job.paperSize, job.colorMode, job.paperSizeMeta);
+                            job.filename, job.paperSize, job.colorMode, job.paperSizeMeta,
+                            () => { submissionAttempted = true; }, predecodedPng);
+                    }
+                    else if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        WindowsPdfPrinter.PrintPdfDocument(
+                            job.printerName, tempFile, job.filename,
+                            copies, job.sides, job.paperSize, job.colorMode, job.pageRange,
+                            null, job.paperSizeMeta, () => { submissionAttempted = true; });
                     }
                     else
                     {
+                        Win32Spooler.EnsurePrinterAvailable(job.printerName);
+                        byte[] bytes = File.ReadAllBytes(tempFile);
                         submissionAttempted = true;
-                        if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-                        {
-                            WindowsPdfPrinter.PrintPdfDocument(
-                                job.printerName, tempFile, job.filename,
-                                Math.Max(1, job.copies), job.sides, job.paperSize, job.colorMode, job.pageRange, null, job.paperSizeMeta);
-                        }
-                        else
-                        {
-                            byte[] bytes = File.ReadAllBytes(tempFile);
-                            Win32Spooler.SendRawBytesToPrinter(job.printerName, job.filename, bytes);
-                        }
+                        Win32Spooler.SendRawBytesToPrinter(job.printerName, job.filename, bytes);
                     }
 
-                    client.UpdateJobStatus(job.jobId, "completed");
-                    var execHandler = OnPrintCommandExecuted;
-                    if (execHandler != null) execHandler(job);
+                    bool acked = client.UpdateJobStatusWithRetry(job.jobId, "completed");
+                    if (acked)
+                    {
+                        var execHandler = OnPrintCommandExecuted;
+                        if (execHandler != null) execHandler(job);
+                    }
+                    else
+                    {
+                        var failHandler = OnPrintCommandFailed;
+                        if (failHandler != null) failHandler(job, "Printed physically, but completion ACK to server failed.");
+                    }
                     SyncQueueNow();
                 }
                 else
                 {
-                    client.UpdateJobStatus(job.jobId, "failed", "Failed to download document from server.");
+                    string reason = string.IsNullOrEmpty(dlError)
+                        ? "Failed to download document from server."
+                        : "Failed to download document from server: " + dlError;
+                    if (reason.Length > 450) reason = reason.Substring(0, 450);
+                    client.UpdateJobStatusWithRetry(job.jobId, "failed", reason, 2);
                     var failHandler = OnPrintCommandFailed;
-                    if (failHandler != null) failHandler(job, "Download failed");
+                    if (failHandler != null) failHandler(job, reason);
                     SyncQueueNow();
                 }
             }
@@ -271,10 +290,20 @@ namespace SnapPrint.Service
             {
                 string errMsg = ex.Message ?? "Print execution failed.";
                 if (errMsg.Length > 450) errMsg = errMsg.Substring(0, 450);
-                client.UpdateJobStatus(job.jobId, "failed",
-                    submissionAttempted ? "Printer spool error: " + errMsg : "Print preparation failed: " + errMsg);
-                var failHandler = OnPrintCommandFailed;
-                if (failHandler != null) failHandler(job, errMsg);
+                if (submissionAttempted)
+                {
+                    client.UpdateJobStatusWithRetry(job.jobId, "processing",
+                        "Uncertain print outcome after spooler submission: " + errMsg, 2);
+                    var failHandler = OnPrintCommandFailed;
+                    if (failHandler != null) failHandler(job, "Uncertain print outcome: " + errMsg);
+                }
+                else
+                {
+                    client.UpdateJobStatusWithRetry(job.jobId, "failed",
+                        "Print preparation failed: " + errMsg, 2);
+                    var failHandler = OnPrintCommandFailed;
+                    if (failHandler != null) failHandler(job, errMsg);
+                }
                 SyncQueueNow();
             }
             finally

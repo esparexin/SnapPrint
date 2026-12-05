@@ -1,18 +1,56 @@
 import { Db } from 'mongodb';
+import { isSubscriptionActive } from '@snapprint/domain';
 import {
   atomicClaimNextPendingJobs,
   hasPendingPrintJobs,
   releaseClaimedPrintJobToPending,
   sweepStalledPrintJobs,
 } from './repositories/print-job-claim.repository.js';
-import { PrintJobDocument } from './repositories/print-job.repository.js';
+import {
+  findPendingPrintJobsByStudio,
+  PrintJobDocument,
+} from './repositories/print-job.repository.js';
 import {
   getStudioSubscription,
   isJobEntitledForFulfillment,
 } from './repositories/subscription.repository.js';
 
 const STALLED_SWEEP_INTERVAL_MS = 60_000;
+const ENTITLEMENT_SCAN_BATCH_SIZE = 50;
 const lastStalledSweepByDb = new WeakMap<Db, Map<string, number>>();
+
+type LoadedSubscription = NonNullable<Awaited<ReturnType<typeof getStudioSubscription>>>;
+
+async function findEntitledPendingOrderIds(
+  db: Db,
+  studioId: string,
+  deviceId: string,
+  sub: LoadedSubscription,
+  maxEligible: number = 5
+): Promise<string[]> {
+  const seenOrders = new Set<string>();
+  const entitled: string[] = [];
+  for (let skip = 0; entitled.length < maxEligible; skip += ENTITLEMENT_SCAN_BATCH_SIZE) {
+    const batch = await findPendingPrintJobsByStudio(
+      db,
+      studioId,
+      ENTITLEMENT_SCAN_BATCH_SIZE,
+      skip
+    );
+    if (batch.length === 0) break;
+    for (const job of batch) {
+      if (job.deviceId && job.deviceId !== deviceId) continue;
+      if (seenOrders.has(job.orderId)) continue;
+      seenOrders.add(job.orderId);
+      if (await isJobEntitledForFulfillment(db, studioId, job.orderId, sub)) {
+        entitled.push(job.orderId);
+        if (entitled.length >= maxEligible) break;
+      }
+    }
+    if (batch.length < ENTITLEMENT_SCAN_BATCH_SIZE) break;
+  }
+  return entitled;
+}
 
 export async function maybeSweepStalledJobs(db: Db, studioId: string): Promise<void> {
   let studioSweeps = lastStalledSweepByDb.get(db);
@@ -36,8 +74,17 @@ export async function claimEligibleStudioJobs(
   if (!pendingAvailable) return [];
 
   const sub = await getStudioSubscription(db, studioId);
+  if (!sub) return [];
+
+  let eligibleOrderIds: string[] | undefined;
+  if (!isSubscriptionActive(sub.expiresAt)) {
+    eligibleOrderIds = await findEntitledPendingOrderIds(db, studioId, deviceId, sub, 5);
+    if (eligibleOrderIds.length === 0) return [];
+  }
+
   const claimedJobs = await atomicClaimNextPendingJobs(db, studioId, deviceId, 5, {
     skipStalledSweep: true,
+    eligibleOrderIds,
   });
 
   const eligibleJobs: PrintJobDocument[] = [];
