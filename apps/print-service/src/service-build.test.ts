@@ -147,23 +147,26 @@ describe('SnapPrint Native C# Windows Print Service Build Verification', () => {
     expect(existsSync(binExePath)).toBe(true);
     const inputs = loadRepoInputs();
     expect(() => validateArtifactConsistency(inputs)).not.toThrow();
-    if (process.platform === 'win32') {
+    if (process.env.REQUIRE_DIST_SERVICE_BINARY === '1') {
       expect(inputs.distBuf).toBeDefined();
     }
   });
 
   it('rejects stale source fingerprints, mismatched PE versions, invalid executables, dist/bin drift, and version fallback drift', () => {
-    const valid = loadRepoInputs();
+    const valid = { ...loadRepoInputs(), distBuf: undefined };
 
     expect(() =>
       validateArtifactConsistency({ ...valid, expectedFingerprint: '0'.repeat(64) })
     ).toThrow('STALE_SOURCE_FINGERPRINT');
 
     const badVerBuf = Buffer.from(valid.binBuf);
-    const verIdx = badVerBuf.indexOf(Buffer.from(valid.expectedVersion, 'utf16le'));
+    const pvKeyIdx = badVerBuf.indexOf(Buffer.from('ProductVersion', 'utf16le'));
+    expect(pvKeyIdx).toBeGreaterThan(-1);
+    const verIdx = badVerBuf.indexOf(Buffer.from(valid.expectedVersion, 'utf16le'), pvKeyIdx);
+    expect(verIdx).toBeGreaterThan(-1);
     badVerBuf.write('9', verIdx, 'utf16le');
     expect(() => validateArtifactConsistency({ ...valid, binBuf: badVerBuf })).toThrow(
-      /BINARY_VERSION_MISMATCH|DIST_BIN_CHECKSUM_MISMATCH/
+      'BINARY_VERSION_MISMATCH'
     );
 
     const nonPe = Buffer.alloc(32 * 1024, 0xaa);

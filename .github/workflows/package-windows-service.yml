@@ -77,6 +77,8 @@ jobs:
           }
 
       - name: Run Print Service Build Verification Tests
+        env:
+          REQUIRE_DIST_SERVICE_BINARY: '1'
         run: pnpm vitest run apps/print-service/src/service-build.test.ts
 
       - name: Upload Verified Release Artifact (matches Render binary)
