@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
-import { OTP_DISPATCH_MESSAGE, OTP_LENGTH, z } from '@snapprint/contracts';
+import { OTP_LENGTH, z } from '@snapprint/contracts';
 import { OtpInputStep } from '../app/components/otp-input-step.js';
 import { OwnerAuthShell } from '../app/components/owner-auth-shell.js';
 import { OwnerLoginOtpForm } from '../app/components/owner-login-otp-form.js';
@@ -49,7 +49,6 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
           email: 'owner@printshop.in',
           editLabel: 'Edit registration details',
           onEdit: vi.fn(),
-          securityNote: `${OTP_DISPATCH_MESSAGE} Check your inbox and enter the code if you receive one.`,
         },
         errorMessage: null,
         footerPrompt: 'Already registered?',
@@ -80,9 +79,9 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
       expect(html).toContain('Resend in 45s');
     }
 
-    // Registration keeps anti-enumeration security notice without confirming account creation
-    expect(regOtpHtml).toContain(OTP_DISPATCH_MESSAGE);
-    expect(regOtpHtml).toContain('Check your inbox and enter the code if you receive one.');
+    expect(regOtpHtml).toContain('Verification requested for');
+    expect(regOtpHtml).not.toContain('If this email is eligible');
+    expect(regOtpHtml).not.toContain('Check your inbox and enter the code if you receive one.');
     expect(regOtpHtml).toContain('Verify &amp; Complete Registration');
     expect(signInOtpHtml).toContain('Sign In with Code');
   });
