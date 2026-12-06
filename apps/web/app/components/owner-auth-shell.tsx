@@ -11,7 +11,6 @@ interface OwnerAuthShellProps {
     email: string;
     editLabel: string;
     onEdit: () => void;
-    securityNote?: string;
   };
   errorMessage: string | null;
   errorExtra?: React.ReactNode;
@@ -37,26 +36,23 @@ export function OwnerAuthShell({
       <img src="/brand/snapprint-icon.png" alt="SnapPrint" style={s.logo} />
       <h2 style={s.title}>{title}</h2>
       {otpStatus ? (
-        <>
-          <div role="status" style={otpStatus.securityNote ? s.statusLineWithNote : s.statusLine}>
-            <span style={s.checkMark} aria-hidden="true">
-              ✓
-            </span>
-            <span>
-              {otpStatus.prefix} <strong style={{ color: '#0f172a' }}>{otpStatus.email}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={otpStatus.onEdit}
-              title={otpStatus.editLabel}
-              aria-label={otpStatus.editLabel}
-              style={s.editBtn}
-            >
-              ✎
-            </button>
-          </div>
-          {otpStatus.securityNote && <p style={s.emailSubtitle}>{otpStatus.securityNote}</p>}
-        </>
+        <div role="status" style={s.statusLine}>
+          <span style={s.checkMark} aria-hidden="true">
+            ✓
+          </span>
+          <span>
+            {otpStatus.prefix} <strong style={{ color: '#0f172a' }}>{otpStatus.email}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={otpStatus.onEdit}
+            title={otpStatus.editLabel}
+            aria-label={otpStatus.editLabel}
+            style={s.editBtn}
+          >
+            ✎
+          </button>
+        </div>
       ) : (
         subtitle && <p style={s.emailSubtitle}>{subtitle}</p>
       )}

@@ -30,7 +30,6 @@ export function OwnerRegisterForm({
   const [phone, setPhone] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(true);
-  const [dispatchMessage, setDispatchMessage] = useState('');
   const otp = useOtpStep();
 
   useEffect(() => {
@@ -50,7 +49,6 @@ export function OwnerRegisterForm({
       termsVersion: CURRENT_TERMS_VERSION,
       privacyVersion: CURRENT_PRIVACY_POLICY_VERSION,
     });
-    setDispatchMessage(res.message);
     otp.setCooldown(res.retryAfterSeconds);
   };
 
@@ -123,7 +121,6 @@ export function OwnerRegisterForm({
               email,
               editLabel: 'Edit registration details',
               onEdit: resetToDetails,
-              securityNote: `${dispatchMessage} Check your inbox and enter the code if you receive one.`,
             }
           : undefined
       }
