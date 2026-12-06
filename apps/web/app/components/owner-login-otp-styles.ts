@@ -50,6 +50,16 @@ export const ownerLoginOtpStyles: Record<string, CSSProperties> = {
     margin: '0 0 1.25rem',
     flexWrap: 'wrap',
   },
+  statusLineWithNote: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.375rem',
+    fontSize: '0.9375rem',
+    lineHeight: 1.5,
+    color: '#475569',
+    margin: '0 0 0.375rem',
+    flexWrap: 'wrap',
+  },
   checkMark: {
     color: '#16a34a',
     fontWeight: 700,
