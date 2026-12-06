@@ -38,9 +38,10 @@ SnapPrint is an engineering-first monorepo using `pnpm` workspaces:
    - Hardcoded localhost endpoints or developer URLs must never be embedded in production source code.
    - Enforced automatically via `pnpm check:governance` and `pnpm check:architecture`.
 9. **Strict Requirement-Driven Development & Zero Unauthorized Additions**:
-   - The project owner defines and approves business requirements; the AI implements only explicitly requested functionality, approved business requirements, and technical changes necessary to fulfill the approved scope.
-   - Never invent, expand, reinterpret, or silently modify business requirements based on assumptions, personal judgment, conventions, perceived improvements, or speculative future needs.
-   - Prohibit unauthorized additions across UI/UX, frontend, backend, APIs, methods, hooks, routes, services, database schemas/indexes/defaults/migrations, permissions/roles/fallbacks, shared contracts, integrations, Windows Print Agent behavior, dependencies, scripts, documentation, or governance layers.
+   - The project owner defines and approves business requirements. Implement only explicitly requested functionality, already approved requirements, and the minimum technical steps necessary to deliver the approved scope.
+   - Make no assumption from existing code, UI conventions, repository patterns, perceived improvements or future needs. Existing behavior is evidence of current behavior, not approval for extension or modification.
+   - Never invent or add UI/UX controls, labels, badges, icons, fields, status text, APIs, methods, hooks, routes, services, database structures, migrations, defaults, permissions, dependencies, integrations or documentation outside approved scope.
+   - Use simple, clear English and understandable button names. Do not add decorative, duplicate or unnecessary labels, badges, icons or information.
    - Prevent the introduction of dummy, legacy, orphaned, alien, duplicate, disconnected, speculative, dead, or unnecessary implementations (see Rule 8 for hardcoding bans).
    - Do not create tests that establish unauthorized business behavior as expected functionality.
    - Existing code alone is not proof that questionable business behavior is correct. When material requirements are missing, ambiguous, or contradictory, do not guess—ask a focused clarification question and continue unambiguous work within scope where possible.
@@ -48,7 +49,9 @@ SnapPrint is an engineering-first monorepo using `pnpm` workspaces:
 10. **Technical Implementation Freedom & Reuse**:
     - Routine technical implementation decisions necessary to fulfill approved requirements are permitted without repeated approval, provided they preserve approved business behavior, existing functionality, security, data integrity, canonical shared contracts, architecture and coding standards, performance, reliability, maintainability, and compatibility across frontend, backend, database, integrations, and Windows Print Agent.
     - Never use technical freedom to introduce new business requirements.
-    - Reuse existing centralized implementations before introducing new ones.
+    - Reuse existing components, hooks, services, repositories, schemas, helpers and domain logic before proposing or creating any new implementation.
+    - Do not duplicate business calculations, validation, pricing, printer capabilities, responsive behavior or state management across packages or applications.
+    - Avoid duplicate responsibilities, circular dependencies, unintended loops/polling, overlapping components and unnecessary code or dependencies.
 11. **Finite Execution Lifecycle**:
     - Follow: `Understand requirements -> Establish scope -> Implement -> Verify -> Report -> Stop.`
     - Before completion, inspect the actual Git diff and remove any unauthorized additions introduced by the current task.
@@ -77,11 +80,13 @@ All source files (`.ts`, `.tsx`, `.js`, `.jsx`) must strictly comply with determ
 ## 4. UI/UX & Responsive Standards (Mobile-First)
 
 - **Mobile Viewport Zoom Prevention**: All text inputs, textareas, and select elements on mobile must have a minimum font size of `16px` (`text-base md:text-sm`) to prevent iOS Safari auto-zooming.
+- **Simple and Understandable UI**: Use clear customer/operator language, straightforward button names and the minimum necessary visible information. Do not add unauthorized labels, badges, icons or controls.
+- **Responsive by Design**: Use existing responsive breakpoints and components. Controls must wrap or stack rather than forcing multiple controls into insufficient width.
 - **Dialog & Modal Standards**:
   - Present as responsive bottom sheets on mobile devices (`max-md:items-end`) and centered modals on desktop.
   - Mandate background body scroll locking (`useDialog` hook) while any modal is open.
   - Safe-area aware (`pb-safe`) and full touch-target height (minimum 44px for buttons).
-- **No Overflow**: Guarantee zero horizontal layout overflow on mobile screens (320px–430px).
+- **No Overflow or Clipping**: Guarantee zero horizontal page scrolling, layout overflow, clipped controls or overlapping controls across mobile and desktop viewports. Do not use global `overflow-x: hidden` to conceal an underlying layout defect.
 
 ---
 
@@ -138,6 +143,8 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
    - Action buttons must use clean, professional B2B typography without casual emojis (`💰`, `🖨️`, `📦`, `🔄`).
    - All form inputs and textareas must be explicitly bound to `<label htmlFor="id">` via `<input id="id">` for WCAG 2.1 AA accessibility.
    - Never wrap in-page tabs or view sections in pseudo-modals with scroll-locking overhead. Reserve true dialogs for blocking confirmations.
+   - Preserve existing functionality and selected values across viewport changes and orientation changes.
+   - Verify responsive UI at 320px, 360px, 375px, 390px, 393px, 414px, 430px, 768px, 1024px, 1280px, 1440px and 1920px when the change affects storefront or print controls.
 
 ### 8.4. Print Dispatch Idempotency & Concurrency Safety
 

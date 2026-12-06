@@ -20,6 +20,8 @@
   - Apps import shared packages strictly by package name (`@snapprint/*`), never deep relative paths.
   - Third-party error SaaS SDKs (Sentry, Datadog, Bugsnag, New Relic) are prohibited (ADR 0003).
   - Source-file line ceilings (`scripts/check-file-sizes.ts`, grandfathered via `.line-budget-baseline.json`): `page.tsx` ≤ 100, hooks ≤ 150, UI components ≤ 150, API `*-routes*.ts` ≤ 200, hard ceiling ≤ 250.
+  - Frontend UI state and interaction stay in `apps/web`; cross-layer types and schemas stay in `packages/contracts`; reusable business calculations stay in `packages/domain`.
+  - Backend APIs and repositories remain authoritative for validation, pricing, order state and tenant-scoped persistence. The Windows Print Service remains a physical spooling client and must not become a second backend or pricing authority.
 
 ---
 
@@ -54,6 +56,8 @@ Dependency graph:
 - `packages/domain` → `@snapprint/contracts`
 - `apps/api`, `apps/web` → `@snapprint/contracts` + `@snapprint/domain`
 - `apps/print-service` (C#) → communicates strictly over HTTP/JSON with `apps/api` `/agent/*` & `/downloads/windows-service/*` endpoints.
+
+No implementation may add a parallel frontend, backend, pricing, layout or print-dispatch pipeline. Existing components, hooks, routes, repositories, services and domain helpers must be reused or narrowly extended before introducing anything new. New behavior requires explicit owner approval and must remain within the approved architectural responsibility.
 
 ---
 
