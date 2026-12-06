@@ -7,7 +7,11 @@ import {
   ToggleCustomPaperSizeRequestSchema,
   UnbindDeviceRequestSchema,
 } from '@snapprint/contracts';
-import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
+import {
+  ensureCustomPaperSizeMutable,
+  rejectIfAdminManagedConfig,
+  resolveMutablePrinter,
+} from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { unbindAgentDevice } from './repositories/agent-device.repository.js';
@@ -17,8 +21,11 @@ import {
   listCustomPaperSizes,
   toggleCustomPaperSize,
 } from './repositories/custom-paper-size.repository.js';
-import { confirmPrinterCapability } from './repositories/printer.repository.js';
-import { findStudioById } from './repositories/studio.repository.js';
+import {
+  confirmPrinterCapability,
+  findStudioPrinterById,
+} from './repositories/printer.repository.js';
+import { findStudioDocumentById } from './repositories/studio.repository.js';
 
 export interface PrinterCapabilityRoutesOptions {
   db?: Db;
@@ -29,8 +36,14 @@ export async function registerPrinterCapabilityRoutes(
   opts?: PrinterCapabilityRoutesOptions
 ): Promise<void> {
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
+  const sendErr = (
+    reply: import('fastify').FastifyReply,
+    statusCode: number,
+    code: string,
+    message: string
+  ) => reply.status(statusCode).send({ statusCode, code, message });
   const notFound = (reply: import('fastify').FastifyReply, code: string, message: string) =>
-    reply.status(404).send({ statusCode: 404, code, message });
+    sendErr(reply, 404, code, message);
 
   // 1. Operator: Confirm Physical Printer Capability (Duplex, etc.)
   app.patch<{ Params: { studioId: string; printerId: string } }>(
@@ -38,16 +51,22 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply)) return;
       const body = ConfirmPrinterCapabilityRequestSchema.safeParse(request.body);
-      if (!body.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'VALIDATION_ERROR',
-          message: 'Invalid printer capability confirmation payload.',
-        });
-      }
-
+      if (!body.success)
+        return sendErr(
+          reply,
+          400,
+          'VALIDATION_ERROR',
+          'Invalid printer capability confirmation payload.'
+        );
+      const existing = await resolveMutablePrinter(
+        db,
+        request.params.studioId,
+        request.params.printerId,
+        request,
+        reply
+      );
+      if (!existing) return;
       const updated = await confirmPrinterCapability(
         db,
         request.params.studioId,
@@ -55,10 +74,8 @@ export async function registerPrinterCapabilityRoutes(
         body.data.duplexSupport,
         body.data.supportedDuplexSizes
       );
-
       if (!updated)
         return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
-
       return reply.send({
         success: true,
         printerId: request.params.printerId,
@@ -75,14 +92,8 @@ export async function registerPrinterCapabilityRoutes(
     async (request, reply) => {
       const db = getEffectiveDb();
       const body = UnbindDeviceRequestSchema.safeParse(request.body);
-      if (!body.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'VALIDATION_ERROR',
-          message: 'Unbind confirmation is required.',
-        });
-      }
-
+      if (!body.success)
+        return sendErr(reply, 400, 'VALIDATION_ERROR', 'Unbind confirmation is required.');
       const unbound = await unbindAgentDevice(db, request.params.studioId, request.params.deviceId);
       if (!unbound)
         return notFound(
@@ -90,7 +101,6 @@ export async function registerPrinterCapabilityRoutes(
           'DEVICE_NOT_FOUND',
           'Device not found in this studio or already unbound.'
         );
-
       return reply.send({ success: true, deviceId: request.params.deviceId, status: 'unbound' });
     }
   );
@@ -103,16 +113,14 @@ export async function registerPrinterCapabilityRoutes(
       const db = getEffectiveDb();
       const [customSizes, studioDoc] = await Promise.all([
         listCustomPaperSizes(db, request.params.studioId, request.query.printerId),
-        request.operator?.studio
-          ? Promise.resolve(request.operator.studio)
-          : findStudioById(db, request.params.studioId),
+        findStudioDocumentById(db, request.params.studioId),
       ]);
-      const enabledSizes = (
-        studioDoc as { capabilities?: { supportedPaperSizes?: string[] } } | null
-      )?.capabilities?.supportedPaperSizes ?? ['A4'];
+      const enabledSizes = studioDoc?.capabilities?.supportedPaperSizes?.length
+        ? studioDoc.capabilities.supportedPaperSizes
+        : ['A4'];
       const adminManagedConfig = Boolean(
-        (studioDoc as { settings?: { adminManagedConfig?: boolean } } | null)?.settings
-          ?.adminManagedConfig
+        studioDoc?.settings?.adminManagedConfig ??
+          request.operator?.studio?.settings?.adminManagedConfig
       );
       return reply.send({
         standard: STANDARD_PAPER_CATALOGUE,
@@ -131,13 +139,13 @@ export async function registerPrinterCapabilityRoutes(
       const db = getEffectiveDb();
       if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
       const body = CreateCustomPaperSizeRequestSchema.safeParse(request.body);
-      if (!body.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'VALIDATION_ERROR',
-          message: 'Invalid custom paper size payload.',
-        });
-      }
+      if (!body.success)
+        return sendErr(reply, 400, 'VALIDATION_ERROR', 'Invalid custom paper size payload.');
+
+      const printer = await findStudioPrinterById(db, request.params.studioId, body.data.printerId);
+      if (!printer)
+        return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
+      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes', printer)) return;
 
       const created = await createCustomPaperSize(db, request.params.studioId, body.data);
       return reply.status(201).send(created);
@@ -150,10 +158,11 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
-      const deleted = await deleteCustomPaperSize(db, request.params.studioId, request.params.id);
+      const { studioId, id } = request.params;
+      if (!(await ensureCustomPaperSizeMutable(db, studioId, id, request, reply))) return;
+      const deleted = await deleteCustomPaperSize(db, studioId, id);
       if (!deleted) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
-      return reply.send({ success: true, id: request.params.id });
+      return reply.send({ success: true, id });
     }
   );
 
@@ -163,24 +172,14 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
+      const { studioId, id } = request.params;
       const body = ToggleCustomPaperSizeRequestSchema.safeParse(request.body);
-      if (!body.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'VALIDATION_ERROR',
-          message: 'isEnabled must be a boolean.',
-        });
-      }
-
-      const toggled = await toggleCustomPaperSize(
-        db,
-        request.params.studioId,
-        request.params.id,
-        body.data.isEnabled
-      );
+      if (!body.success)
+        return sendErr(reply, 400, 'VALIDATION_ERROR', 'isEnabled must be a boolean.');
+      if (!(await ensureCustomPaperSizeMutable(db, studioId, id, request, reply))) return;
+      const toggled = await toggleCustomPaperSize(db, studioId, id, body.data.isEnabled);
       if (!toggled) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
-      return reply.send({ success: true, id: request.params.id, isEnabled: body.data.isEnabled });
+      return reply.send({ success: true, id, isEnabled: body.data.isEnabled });
     }
   );
 }

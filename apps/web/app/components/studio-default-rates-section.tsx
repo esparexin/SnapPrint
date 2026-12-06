@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CustomPaperSize, PaperSize, Studio, StudioPrintRatesContract } from '@snapprint/contracts';
 import { DEFAULT_DOCUMENT_PRINT_RATES } from '@snapprint/domain';
 import { clearPaperSizesCache } from '../../src/printer-capability-client';
@@ -27,25 +27,39 @@ export function StudioDefaultRatesSection({
   enabledSizes,
   onSaved,
 }: StudioDefaultRatesSectionProps) {
-  const initialRates: StudioPrintRatesContract =
-    studio.settings?.printRates || DEFAULT_DOCUMENT_PRINT_RATES;
-  const initialSizes: PaperSize[] =
-    enabledSizes && enabledSizes.length > 0
-      ? enabledSizes.filter((s): s is PaperSize => !s.startsWith('cps_'))
-      : ['A4'];
+  const initialRates = useMemo<StudioPrintRatesContract>(
+    () => studio.settings?.printRates || DEFAULT_DOCUMENT_PRINT_RATES,
+    [studio.settings?.printRates]
+  );
+  const initialSizes = useMemo<PaperSize[]>(
+    () =>
+      enabledSizes && enabledSizes.length > 0
+        ? enabledSizes.filter((s): s is PaperSize => !s.startsWith('cps_'))
+        : ['A4'],
+    [enabledSizes]
+  );
 
   const [rates, setRates] = useState<StudioPrintRatesContract>(initialRates);
   const [fallbackSizes, setFallbackSizes] = useState<PaperSize[]>(initialSizes);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
+  const isDirtyRef = useRef(false);
 
   useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
+
+  useEffect(() => {
+    if (!isDirtyRef.current) {
+      setRates(initialRates);
+      setFallbackSizes(initialSizes);
+    }
+  }, [initialRates, initialSizes]);
 
   const handleToggleSize = (size: PaperSize) => {
     if (fallbackSizes.includes(size) && fallbackSizes.length <= 1) {
       setNotice({ kind: 'error', text: 'At least one paper size must remain enabled.' });
       return;
     }
+    isDirtyRef.current = true;
     setNotice(null);
     setFallbackSizes((prev) =>
       prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
@@ -62,6 +76,7 @@ export function StudioDefaultRatesSection({
         updateStudioSettings(studioId, { printRates: rates }),
       ]);
       clearPaperSizesCache(studioId);
+      isDirtyRef.current = false;
       setNotice({ kind: 'saved', text: 'Studio fallback paper sizes & print rates saved.' });
       onSaved?.();
     } catch (err) {
@@ -107,7 +122,10 @@ export function StudioDefaultRatesSection({
         supportsColor={true}
         supportsBlackAndWhite={true}
         supportsDuplex={false}
-        onChange={setRates}
+        onChange={(next) => {
+          isDirtyRef.current = true;
+          setRates(next);
+        }}
       />
 
       <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>

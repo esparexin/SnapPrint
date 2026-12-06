@@ -24,7 +24,7 @@ interface PrinterFleetListProps {
   onPairAgent: () => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
   onDeletePrinter?: (printerId: string) => void;
-  onRefreshSizes: () => void;
+  onRefreshSizes: () => void | Promise<void>;
   isBound?: boolean;
 }
 

@@ -5,6 +5,12 @@ import {
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import {
+  DEFAULT_DOCUMENT_PRINT_RATES,
+  resolveEffectivePrintMode,
+  sanitizePrinterRates,
+} from '@snapprint/domain';
+import { ApiClientError } from './api-client.js';
+import {
   createCustomPaperSize,
   deleteCustomPaperSize,
   updateCustomPaperSize,
@@ -18,6 +24,47 @@ export interface CustomSizeDraftValues {
   width: number;
   height: number;
   unit: CustomPaperUnit;
+}
+
+export interface SyncedCustomSizesResult {
+  customSizes: CustomPaperSize[];
+  finalSizes: PaperSize[];
+  finalRates: StudioPrintRatesContract;
+}
+
+export function sanitizeRatesForPrinter(
+  rates: StudioPrintRatesContract,
+  printer: Pick<StudioPrinter, 'isColorSupported' | 'duplexSupport' | 'printMode'>
+): StudioPrintRatesContract {
+  return sanitizePrinterRates(
+    rates,
+    printer.isColorSupported,
+    printer.duplexSupport === 'supported',
+    resolveEffectivePrintMode(printer)
+  );
+}
+
+export function buildInitialPrinterRates(
+  printer: Pick<StudioPrinter, 'printRates' | 'isColorSupported' | 'duplexSupport' | 'printMode'>,
+  studioRates?: StudioPrintRatesContract
+): StudioPrintRatesContract {
+  return sanitizeRatesForPrinter(
+    printer.printRates || studioRates || DEFAULT_DOCUMENT_PRINT_RATES,
+    printer
+  );
+}
+
+export function buildInitialPrinterFormState(
+  printer: Pick<
+    StudioPrinter,
+    'printRates' | 'supportedPaperSizes' | 'isColorSupported' | 'duplexSupport' | 'printMode'
+  >,
+  studioRates?: StudioPrintRatesContract
+): { initialRates: StudioPrintRatesContract; initialSizes: PaperSize[] } {
+  return {
+    initialRates: buildInitialPrinterRates(printer, studioRates),
+    initialSizes: printer.supportedPaperSizes?.length ? printer.supportedPaperSizes : ['A4'],
+  };
 }
 
 export const isPrinterFormDirty = (
@@ -102,51 +149,74 @@ export async function syncStagedCustomSizes(
   initialCustom: readonly CustomPaperSize[],
   draftCustomSizes: readonly CustomPaperSize[],
   sizes: readonly PaperSize[],
-  rates: StudioPrintRatesContract
-): Promise<{ finalSizes: PaperSize[]; finalRates: StudioPrintRatesContract }> {
+  rates: StudioPrintRatesContract,
+  onSynced?: (result: SyncedCustomSizesResult) => void
+): Promise<SyncedCustomSizesResult> {
   const draftIds = new Set(draftCustomSizes.map((c) => c.id));
-  for (const orig of initialCustom) {
-    if (!draftIds.has(orig.id)) {
-      await deleteCustomPaperSize(studioId, orig.id);
-    }
-  }
-
+  const deletedIds = new Set<string>();
   const idMap = new Map<string, string>();
-  for (const c of draftCustomSizes) {
-    if (c.id.startsWith('cps_draft_')) {
-      const created = await createCustomPaperSize(studioId, {
-        printerId,
-        name: c.name,
-        width: c.width,
-        height: c.height,
-        unit: c.unit,
-      });
-      idMap.set(c.id, created.id);
-    } else {
-      const orig = initialCustom.find((o) => o.id === c.id);
-      if (
-        orig &&
-        (orig.name !== c.name ||
-          orig.width !== c.width ||
-          orig.height !== c.height ||
-          orig.unit !== c.unit)
-      ) {
-        await updateCustomPaperSize(studioId, c.id, {
+  const updatedById = new Map<string, CustomPaperSize>();
+  let mutated = false;
+
+  const buildSnapshot = (): SyncedCustomSizesResult => {
+    const customSizes = draftCustomSizes
+      .filter((c) => !deletedIds.has(c.id))
+      .map((c) => updatedById.get(c.id) ?? c);
+    const finalSizes = Array.from(new Set(sizes.map((s) => (idMap.get(s) ?? s) as PaperSize)));
+    const finalRates: StudioPrintRatesContract = {};
+    for (const [k, v] of Object.entries(rates)) finalRates[idMap.get(k) ?? k] = v;
+    return { customSizes, finalSizes, finalRates };
+  };
+
+  try {
+    for (const c of draftCustomSizes) {
+      if (c.id.startsWith('cps_draft_')) {
+        const created = await createCustomPaperSize(studioId, {
+          printerId,
           name: c.name,
           width: c.width,
           height: c.height,
           unit: c.unit,
         });
+        idMap.set(c.id, created.id);
+        updatedById.set(c.id, created);
+        mutated = true;
+      } else {
+        const orig = initialCustom.find((o) => o.id === c.id);
+        if (
+          orig &&
+          (orig.name !== c.name ||
+            orig.width !== c.width ||
+            orig.height !== c.height ||
+            orig.unit !== c.unit)
+        ) {
+          const updated = await updateCustomPaperSize(studioId, c.id, {
+            name: c.name,
+            width: c.width,
+            height: c.height,
+            unit: c.unit,
+          });
+          updatedById.set(c.id, updated);
+          mutated = true;
+        }
       }
     }
-  }
 
-  const finalSizes = sizes.map((s) => (idMap.get(s) ?? s) as PaperSize);
-  const finalRates: StudioPrintRatesContract = {};
-  for (const [k, v] of Object.entries(rates)) {
-    finalRates[idMap.get(k) ?? k] = v;
+    for (const orig of initialCustom) {
+      if (!draftIds.has(orig.id)) {
+        try {
+          await deleteCustomPaperSize(studioId, orig.id);
+        } catch (err) {
+          if (!(err instanceof ApiClientError && err.statusCode === 404)) throw err;
+        }
+        deletedIds.add(orig.id);
+        mutated = true;
+      }
+    }
+    return buildSnapshot();
+  } finally {
+    if (mutated && onSynced) onSynced(buildSnapshot());
   }
-  return { finalSizes, finalRates };
 }
 
 export async function saveFullPrinterConfig(
@@ -155,7 +225,8 @@ export async function saveFullPrinterConfig(
   initialCustom: readonly CustomPaperSize[],
   draftCustomSizes: readonly CustomPaperSize[],
   sizes: readonly PaperSize[],
-  rates: StudioPrintRatesContract
+  rates: StudioPrintRatesContract,
+  onCustomSizesSynced?: (result: SyncedCustomSizesResult) => void
 ): Promise<void> {
   const { finalSizes, finalRates } = await syncStagedCustomSizes(
     studioId,
@@ -163,11 +234,13 @@ export async function saveFullPrinterConfig(
     initialCustom,
     draftCustomSizes,
     sizes,
-    rates
+    rates,
+    onCustomSizesSynced
   );
+  const sanitizedRates = sanitizeRatesForPrinter(finalRates, printer);
   await updatePrinterConfiguration(studioId, printer.id, {
     supportedPaperSizes: finalSizes,
     supportedDuplexSizes: printer.duplexSupport === 'supported' ? finalSizes : [],
-    printRates: finalRates,
+    printRates: sanitizedRates,
   });
 }

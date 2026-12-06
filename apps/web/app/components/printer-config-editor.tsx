@@ -15,7 +15,7 @@ interface PrinterConfigEditorProps {
   printer: StudioPrinter;
   customSizes?: CustomPaperSize[];
   studioRates?: StudioPrintRatesContract;
-  onConfigSaved?: () => void;
+  onConfigSaved?: () => void | Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   onCloseAfterSave?: () => void;
   saveTriggerRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;

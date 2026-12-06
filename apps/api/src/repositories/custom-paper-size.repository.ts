@@ -13,9 +13,50 @@ export interface CustomPaperSizeDocument {
   width: number;
   height: number;
   unit: 'mm' | 'cm' | 'in';
+  normalizedKey?: string;
   isEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export function buildCustomPaperSizeNormalizedKey(input: {
+  name: string;
+  width: number;
+  height: number;
+  unit: 'mm' | 'cm' | 'in';
+}): string {
+  return `${input.name.trim().toLowerCase()}|${Number(input.width)}|${Number(input.height)}|${input.unit}`;
+}
+
+function isDuplicateKeyError(err: unknown): boolean {
+  return Boolean(
+    err && typeof err === 'object' && 'code' in err && (err as { code?: unknown }).code === 11000
+  );
+}
+
+function toCustomPaperSizeDto(d: CustomPaperSizeDocument): CustomPaperSize {
+  return {
+    id: d.id,
+    studioId: d.studioId,
+    printerId: d.printerId,
+    name: d.name,
+    width: d.width,
+    height: d.height,
+    unit: d.unit,
+    isEnabled: d.isEnabled,
+    createdAt: d.createdAt.toISOString(),
+    updatedAt: d.updatedAt.toISOString(),
+  };
+}
+
+export async function findCustomPaperSizeById(
+  db: Db,
+  studioId: string,
+  id: string
+): Promise<CustomPaperSizeDocument | null> {
+  return db
+    .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
+    .findOne({ studioId, id }, { projection: { _id: 0 } });
 }
 
 export async function listCustomPaperSizes(
@@ -32,18 +73,7 @@ export async function listCustomPaperSizes(
     .sort({ createdAt: 1 })
     .toArray();
 
-  return docs.map((d) => ({
-    id: d.id,
-    studioId: d.studioId,
-    printerId: d.printerId,
-    name: d.name,
-    width: d.width,
-    height: d.height,
-    unit: d.unit,
-    isEnabled: d.isEnabled,
-    createdAt: d.createdAt.toISOString(),
-    updatedAt: d.updatedAt.toISOString(),
-  }));
+  return docs.map(toCustomPaperSizeDto);
 }
 
 export async function createCustomPaperSize(
@@ -52,50 +82,47 @@ export async function createCustomPaperSize(
   input: CreateCustomPaperSizeRequest
 ): Promise<CustomPaperSize> {
   const now = new Date();
-  const id = `cps_${crypto.randomBytes(6).toString('hex')}`;
-  const doc: CustomPaperSizeDocument = {
-    id,
+  const normalizedKey = buildCustomPaperSizeNormalizedKey(input);
+  const candidate: CustomPaperSizeDocument = {
+    id: `cps_${crypto.randomBytes(6).toString('hex')}`,
     studioId,
     printerId: input.printerId,
-    name: input.name,
+    name: input.name.trim(),
     width: input.width,
     height: input.height,
     unit: input.unit,
+    normalizedKey,
     isEnabled: input.isEnabled ?? true,
     createdAt: now,
     updatedAt: now,
   };
 
-  await db.collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION).insertOne(doc);
-
-  // Link custom paper size directly into the physical printer's supportedPaperSizes array
-  const printer = await db
-    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: input.printerId }, { projection: { _id: 0, supportedPaperSizes: 1 } });
-  if (printer) {
-    const currentSizes = printer.supportedPaperSizes || [];
-    if (!currentSizes.includes(id)) {
-      await db
-        .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-        .updateOne(
-          { studioId, id: input.printerId },
-          { $set: { supportedPaperSizes: [...currentSizes, id] } }
-        );
-    }
+  const col = db.collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION);
+  let doc: CustomPaperSizeDocument | null = null;
+  try {
+    doc = await col.findOneAndUpdate(
+      { studioId, printerId: input.printerId, normalizedKey },
+      { $setOnInsert: candidate },
+      { upsert: true, returnDocument: 'after', projection: { _id: 0 } }
+    );
+  } catch (err) {
+    if (!isDuplicateKeyError(err)) throw err;
+    doc = await col.findOne(
+      { studioId, printerId: input.printerId, normalizedKey },
+      { projection: { _id: 0 } }
+    );
   }
+  const persisted = doc ?? candidate;
 
-  return {
-    id: doc.id,
-    studioId: doc.studioId,
-    printerId: doc.printerId,
-    name: doc.name,
-    width: doc.width,
-    height: doc.height,
-    unit: doc.unit,
-    isEnabled: doc.isEnabled,
-    createdAt: doc.createdAt.toISOString(),
-    updatedAt: doc.updatedAt.toISOString(),
-  };
+  // Atomically link custom paper size into supportedPaperSizes without racing concurrent additions
+  await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .updateOne(
+      { studioId, id: input.printerId },
+      { $addToSet: { supportedPaperSizes: persisted.id }, $set: { updatedAt: now } }
+    );
+
+  return toCustomPaperSizeDto(persisted);
 }
 
 export async function deleteCustomPaperSize(
@@ -153,30 +180,12 @@ export async function toggleCustomPaperSize(
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
     .updateOne({ studioId, id }, { $set: { isEnabled, updatedAt: now } });
 
-  const printer = await db
+  const printerUpdate = isEnabled
+    ? { $addToSet: { supportedPaperSizes: id }, $set: { updatedAt: now } }
+    : { $pull: { supportedPaperSizes: id, supportedDuplexSizes: id }, $set: { updatedAt: now } };
+  await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: existing.printerId }, { projection: { _id: 0 } });
-  if (printer) {
-    const current = printer.supportedPaperSizes || [];
-    const nextSizes = isEnabled
-      ? current.includes(id)
-        ? current
-        : [...current, id]
-      : current.filter((s) => s !== id);
-    const nextDuplex = isEnabled
-      ? printer.supportedDuplexSizes || []
-      : (printer.supportedDuplexSizes || []).filter((s) => s !== id);
-    await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
-      { studioId, id: existing.printerId },
-      {
-        $set: {
-          supportedPaperSizes: nextSizes,
-          supportedDuplexSizes: nextDuplex,
-          updatedAt: now,
-        },
-      }
-    );
-  }
+    .updateOne({ studioId, id: existing.printerId }, printerUpdate);
 
   return true;
 }
@@ -200,15 +209,31 @@ export async function updateCustomPaperSize(
 
   const now = new Date();
   const patch: Partial<CustomPaperSizeDocument> = { updatedAt: now };
-  if (updates.name !== undefined) patch.name = updates.name;
+  if (updates.name !== undefined) patch.name = updates.name.trim();
   if (updates.width !== undefined) patch.width = updates.width;
   if (updates.height !== undefined) patch.height = updates.height;
   if (updates.unit !== undefined) patch.unit = updates.unit;
   if (updates.isEnabled !== undefined) patch.isEnabled = updates.isEnabled;
+  patch.normalizedKey = buildCustomPaperSizeNormalizedKey({
+    name: patch.name ?? existing.name,
+    width: patch.width ?? existing.width,
+    height: patch.height ?? existing.height,
+    unit: patch.unit ?? existing.unit,
+  });
 
-  await db
-    .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
-    .updateOne({ studioId, id }, { $set: patch });
+  try {
+    await db
+      .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
+      .updateOne({ studioId, id }, { $set: patch });
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      throw Object.assign(
+        new Error('A custom paper size with these specifications already exists on this printer.'),
+        { statusCode: 409, code: 'DUPLICATE_PAPER_SIZE' }
+      );
+    }
+    throw err;
+  }
 
   if (updates.isEnabled !== undefined) {
     await toggleCustomPaperSize(db, studioId, id, updates.isEnabled);
@@ -217,18 +242,5 @@ export async function updateCustomPaperSize(
   const updated = await db
     .collection<CustomPaperSizeDocument>(CUSTOM_PAPER_SIZES_COLLECTION)
     .findOne({ studioId, id }, { projection: { _id: 0 } });
-  if (!updated) return null;
-
-  return {
-    id: updated.id,
-    studioId: updated.studioId,
-    printerId: updated.printerId,
-    name: updated.name,
-    width: updated.width,
-    height: updated.height,
-    unit: updated.unit,
-    isEnabled: updated.isEnabled,
-    createdAt: updated.createdAt.toISOString(),
-    updatedAt: updated.updatedAt.toISOString(),
-  };
+  return updated ? toCustomPaperSizeDto(updated) : null;
 }

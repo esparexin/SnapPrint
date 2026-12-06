@@ -170,9 +170,14 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { studioId: 1, createdAt: -1 }, name: 'idx_sub_order_studio_created' },
   ]);
 
-  // 16. Studio paper sizes: unique format ID per studio and printer mapping
+  // 16. Studio paper sizes: unique format ID per studio and printer spec uniqueness
   await db.collection('studio_paper_sizes').createIndexes([
     { key: { studioId: 1, id: 1 }, unique: true, name: 'uid_studio_paper_size_id' },
+    {
+      key: { studioId: 1, printerId: 1, normalizedKey: 1 },
+      unique: true,
+      name: 'uid_studio_paper_size_printer_spec',
+    },
     { key: { studioId: 1, printerId: 1 }, name: 'idx_studio_paper_size_printer' },
     {
       key: { studioId: 1, printerId: 1, isEnabled: 1 },

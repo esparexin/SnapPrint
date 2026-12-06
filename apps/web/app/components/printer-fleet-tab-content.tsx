@@ -25,7 +25,7 @@ interface PrinterFleetTabContentProps {
   onPairAgent: () => void;
   onConfirmDuplex: (printer: StudioPrinter) => void;
   onUnbindDevice: (device: AgentDevice) => void;
-  onRefreshSizes: () => void;
+  onRefreshSizes: () => void | Promise<void>;
   onDeletePrinter?: (printerId: string) => void;
   onDeleteDevice?: (deviceId: string) => void;
 }

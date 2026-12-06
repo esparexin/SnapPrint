@@ -1,7 +1,8 @@
 import { Db } from 'mongodb';
 import { AgentSyncMode, DiscoveredPrinter } from '@snapprint/contracts';
-import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import { normalizePrinterRole } from '@snapprint/domain';
 import {
+  buildSyncedPrinterFields,
   deleteStudioPrinter,
   normalizePrinterDocument,
   PRINTERS_COLLECTION,
@@ -19,54 +20,7 @@ async function upsertStudioPrinter(
   const existing = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: p.printerId }, { projection: { _id: 0 } });
-
-  const isManualVerified =
-    existing?.capabilityProvenance === 'manual_verified' ||
-    Boolean(existing?.configLock?.capabilitiesLocked);
-  const isPaperSizesLocked = Boolean(existing?.configLock?.paperSizesLocked);
-  const existingCustomSizes =
-    existing?.supportedPaperSizes?.filter((s) => typeof s === 'string' && s.startsWith('cps_')) ??
-    [];
-  const mergedSupportedPaperSizes =
-    isPaperSizesLocked && existing?.supportedPaperSizes?.length
-      ? existing.supportedPaperSizes
-      : Array.from(new Set([...p.supportedPaperSizes, ...existingCustomSizes]));
-
-  const effectiveColorSupport = isManualVerified ? existing!.isColorSupported : p.isColorSupported;
-  const preservedPrintMode = existing
-    ? resolveEffectivePrintMode({
-        isColorSupported: effectiveColorSupport,
-        printMode: existing.printMode,
-      })
-    : effectiveColorSupport
-      ? 'both'
-      : 'bw_only';
-
-  const pFields: Partial<StudioPrinterDocument> = {
-    name: p.name,
-    driverName: p.driverName,
-    ...(p.manufacturer ? { manufacturer: p.manufacturer } : {}),
-    ...(p.model ? { model: p.model } : {}),
-    ...(p.portName ? { portName: p.portName } : {}),
-    isColorSupported: effectiveColorSupport,
-    printMode: preservedPrintMode,
-    supportedPaperSizes: mergedSupportedPaperSizes,
-    duplexSupport: isManualVerified ? existing!.duplexSupport : (p.duplexSupport ?? 'unknown'),
-    supportedDuplexSizes: isManualVerified
-      ? existing!.supportedDuplexSizes
-      : (p.supportedDuplexSizes ?? []),
-    capabilityProvenance: isManualVerified
-      ? 'manual_verified'
-      : (p.capabilityProvenance ?? 'unverified'),
-    status: p.status,
-    isDefaultOsPrinter: p.isDefaultOsPrinter,
-    isOsInstalled: p.isOsInstalled ?? true,
-    isEnabled: existing?.isEnabled ?? true,
-    telemetry: p.telemetry,
-    deviceId: p.deviceId || deviceId || existing?.deviceId,
-    lastSeenAt: now,
-    updatedAt: now,
-  };
+  const pFields = buildSyncedPrinterFields(p, existing, deviceId, now);
 
   if (existing) {
     pFields.role = normalizePrinterRole(existing.role);
@@ -203,9 +157,7 @@ export async function syncDiscoveredPrinters(
     return syncedCount;
   }
 
-  const allowVirtual =
-    process.env.SNAPPRINT_ALLOW_VIRTUAL_PRINTERS === '1' ||
-    process.env.SNAPPRINT_ALLOW_VIRTUAL_PRINTERS === 'true';
+  const allowVirtual = ['1', 'true'].includes(process.env.SNAPPRINT_ALLOW_VIRTUAL_PRINTERS ?? '');
   const spamRegex = /anydesk|onenote|xps document|fax|cutepdf|adobe pdf|virtual print/i;
   const pdfRegex = /print to pdf/i;
 

@@ -185,6 +185,11 @@ describe('Database Indexes & Connection State', () => {
       name: 'uid_studio_paper_size_id',
     });
     expect(createdIndexes['studio_paper_sizes']).toContainEqual({
+      key: { studioId: 1, printerId: 1, normalizedKey: 1 },
+      unique: true,
+      name: 'uid_studio_paper_size_printer_spec',
+    });
+    expect(createdIndexes['studio_paper_sizes']).toContainEqual({
       key: { studioId: 1, printerId: 1 },
       name: 'idx_studio_paper_size_printer',
     });

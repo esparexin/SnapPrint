@@ -4,14 +4,15 @@ import {
   UpdateCustomPaperSizeRequestSchema,
   UpdatePrinterConfigurationRequestSchema,
 } from '@snapprint/contracts';
-import { normalizePrinterRole } from '@snapprint/domain';
-import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
+import { normalizePrinterRole, validatePrinterPrintRatesKeys } from '@snapprint/domain';
+import { ensureCustomPaperSizeMutable, rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { updateCustomPaperSize } from './repositories/custom-paper-size.repository.js';
 import { getStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
   findStudioPrinterById,
+  toOperatorPrinterResponse,
   updateStudioPrinterConfiguration,
 } from './repositories/printer.repository.js';
 
@@ -52,6 +53,22 @@ export async function registerPrinterConfigRoutes(
           statusCode: 404,
           code: 'PRINTER_NOT_FOUND',
           message: 'Printer not found in this studio.',
+        });
+      }
+      if (
+        rejectIfAdminManagedConfig(request, reply, 'Printer configuration and pricing', existing)
+      ) {
+        return;
+      }
+
+      const ratesKeyError = body.data.printRates
+        ? validatePrinterPrintRatesKeys(body.data.printRates)
+        : null;
+      if (ratesKeyError) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+          message: ratesKeyError,
         });
       }
 
@@ -117,25 +134,7 @@ export async function registerPrinterConfigRoutes(
 
       return reply.send({
         success: true,
-        printer: {
-          id: updated!.id,
-          studioId: updated!.studioId,
-          name: updated!.name,
-          driverName: updated!.driverName,
-          role: updated!.role,
-          printMode: updated!.printMode,
-          isColorSupported: updated!.isColorSupported,
-          supportedPaperSizes: updated!.supportedPaperSizes,
-          duplexSupport: updated!.duplexSupport || 'unknown',
-          supportedDuplexSizes: updated!.supportedDuplexSizes || [],
-          capabilityProvenance: updated!.capabilityProvenance || 'unverified',
-          status: updated!.status,
-          isDefaultOsPrinter: updated!.isDefaultOsPrinter,
-          isEnabled: updated!.isEnabled !== false,
-          deviceId: updated!.deviceId,
-          lastSeenAt: updated!.lastSeenAt.toISOString(),
-          printRates: updated!.printRates,
-        },
+        printer: toOperatorPrinterResponse(updated!),
       });
     }
   );
@@ -154,6 +153,17 @@ export async function registerPrinterConfigRoutes(
           code: 'VALIDATION_ERROR',
           message: 'Invalid custom paper size update payload.',
         });
+      }
+      if (
+        !(await ensureCustomPaperSizeMutable(
+          db,
+          request.params.studioId,
+          request.params.id,
+          request,
+          reply
+        ))
+      ) {
+        return;
       }
       const updated = await updateCustomPaperSize(
         db,
