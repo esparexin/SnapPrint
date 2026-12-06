@@ -1,10 +1,18 @@
 import {
   AdminPrinterConfigItem,
+  AdminUpdatePrinterRequest,
   DuplexSupport,
+  PaperSize,
   PrinterPrintMode,
   PrinterRole,
+  StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import {
+  DEFAULT_DOCUMENT_PRINT_RATES,
+  normalizePrinterRole,
+  resolveEffectivePrintMode,
+  sanitizePrinterRates,
+} from '@snapprint/domain';
 
 export interface AdminPrinterCapsState {
   isEnabled: boolean;
@@ -29,6 +37,38 @@ export function buildInitialPrinterCaps(printer: AdminPrinterConfigItem): AdminP
     isColor: printer.isColorSupported,
     printMode: resolveEffectivePrintMode(printer),
     duplexSupport: printer.duplexSupport,
+  };
+}
+
+export function buildInitialAdminRates(
+  printer: AdminPrinterConfigItem,
+  studioDefaultRates?: StudioPrintRatesContract
+): StudioPrintRatesContract {
+  return sanitizePrinterRates(
+    printer.printRates || studioDefaultRates || DEFAULT_DOCUMENT_PRINT_RATES,
+    Boolean(printer.isColorSupported),
+    printer.duplexSupport === 'supported',
+    printer.isColorSupported ? printer.printMode : 'bw_only'
+  );
+}
+
+export function buildAdminUpdatePayload(
+  caps: AdminPrinterCapsState,
+  sizes: PaperSize[],
+  duplexSizes: PaperSize[],
+  rates: StudioPrintRatesContract
+): AdminUpdatePrinterRequest {
+  const effectivePrintMode = caps.isColor ? caps.printMode : 'bw_only';
+  const isDuplex = caps.duplexSupport === 'supported';
+  return {
+    isEnabled: caps.isEnabled,
+    role: caps.role,
+    isColorSupported: caps.isColor,
+    printMode: effectivePrintMode,
+    duplexSupport: caps.duplexSupport,
+    supportedPaperSizes: sizes,
+    supportedDuplexSizes: isDuplex ? duplexSizes.filter((s) => sizes.includes(s)) : [],
+    printRates: sanitizePrinterRates(rates, caps.isColor, isDuplex, effectivePrintMode),
   };
 }
 

@@ -44,9 +44,7 @@ export async function loadFleetSnapshot(
       custom: [],
       enabledSizes: [],
     })),
-    options.initialStudio !== undefined
-      ? Promise.resolve(null)
-      : fetchStudio(studioId).catch(() => null),
+    options.initialStudio != null ? Promise.resolve(null) : fetchStudio(studioId).catch(() => null),
   ]);
 
   const next: FleetSnapshot = {

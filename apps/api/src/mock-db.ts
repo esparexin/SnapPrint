@@ -101,6 +101,17 @@ function applyUpdate(item: Record<string, unknown>, update: Record<string, unkno
       ((item[k] as unknown[]) ??= []).push(v);
     }
   }
+  if (update.$addToSet) {
+    for (const [k, v] of Object.entries(update.$addToSet as Record<string, unknown>)) {
+      const arr = ((item[k] as unknown[]) ??= []);
+      if (!arr.includes(v)) arr.push(v);
+    }
+  }
+  if (update.$pull) {
+    for (const [k, v] of Object.entries(update.$pull as Record<string, unknown>)) {
+      if (Array.isArray(item[k])) item[k] = (item[k] as unknown[]).filter((el) => el !== v);
+    }
+  }
   if (update.$unset) {
     for (const k of Object.keys(update.$unset as Record<string, unknown>)) delete item[k];
   }
@@ -170,9 +181,17 @@ export function createMockDb(): { db: Db } & MockCollections {
           applyUpdate(item, update);
           return { matchedCount: 1, modifiedCount: 1 };
         },
-        async findOneAndUpdate(filter: Record<string, unknown>, update: Record<string, unknown>) {
-          const item = list.find((i) => matchDoc(i, filter));
-          if (!item) return null;
+        async findOneAndUpdate(
+          filter: Record<string, unknown>,
+          update: Record<string, unknown>,
+          options?: { upsert?: boolean }
+        ) {
+          let item = list.find((i) => matchDoc(i, filter));
+          if (!item) {
+            if (!options?.upsert) return null;
+            item = { ...filter, ...((update.$setOnInsert as Record<string, unknown>) || {}) };
+            list.push(item);
+          }
           applyUpdate(item, update);
           return { ...item };
         },
@@ -182,20 +201,13 @@ export function createMockDb(): { db: Db } & MockCollections {
             sort: (spec?: Record<string, 1 | -1>) => {
               if (spec) {
                 const [key, dir] = Object.entries(spec)[0] ?? [];
-                if (key) {
+                if (key)
                   matched.sort((a, b) => compareSortValues(a[key], b[key]) * (dir === -1 ? -1 : 1));
-                }
               }
               return cursor;
             },
-            skip: (n?: number) => {
-              if (n !== undefined) matched.splice(0, n);
-              return cursor;
-            },
-            limit: (n?: number) => {
-              if (n !== undefined) matched.splice(n);
-              return cursor;
-            },
+            skip: (n?: number) => (n !== undefined && matched.splice(0, n), cursor),
+            limit: (n?: number) => (n !== undefined && matched.splice(n), cursor),
             toArray: async () => matched.map((i) => ({ ...i })),
           };
           return cursor;

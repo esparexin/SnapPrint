@@ -1,6 +1,7 @@
 import { Db } from 'mongodb';
 import {
   CapabilityProvenance,
+  DiscoveredPrinter,
   DuplexSupport,
   PaperSize,
   PrinterAssignmentType,
@@ -124,4 +125,91 @@ export async function listStudioPrintersWithLiveness(
       status: isDeviceOnline ? p.status : 'offline',
     };
   });
+}
+
+export function buildSyncedPrinterFields(
+  p: DiscoveredPrinter,
+  existing: StudioPrinterDocument | null,
+  deviceId: string | undefined,
+  now: Date
+): Partial<StudioPrinterDocument> {
+  const isManualVerified =
+    existing?.capabilityProvenance === 'manual_verified' ||
+    Boolean(existing?.configLock?.capabilitiesLocked);
+  // Operator-saved paper sizes are preserved across syncs/re-registration over limited OS driver lists;
+  // if hardware with fewer supported sizes replaces a printer under the exact same printerId, the operator
+  // must remove or reconfigure the printer.
+  const isPaperSizesPreserved = Boolean(existing?.supportedPaperSizes?.length);
+  const existingCustomSizes =
+    existing?.supportedPaperSizes?.filter((s) => typeof s === 'string' && s.startsWith('cps_')) ??
+    [];
+  const mergedSupportedPaperSizes =
+    isPaperSizesPreserved && existing?.supportedPaperSizes?.length
+      ? existing.supportedPaperSizes
+      : Array.from(new Set([...p.supportedPaperSizes, ...existingCustomSizes]));
+
+  const effectiveColorSupport = isManualVerified ? existing!.isColorSupported : p.isColorSupported;
+  const effectiveDuplexSupport = isManualVerified
+    ? existing!.duplexSupport
+    : (p.duplexSupport ?? 'unknown');
+  const preservedPrintMode = existing
+    ? resolveEffectivePrintMode({
+        isColorSupported: effectiveColorSupport,
+        printMode: existing.printMode,
+      })
+    : effectiveColorSupport
+      ? 'both'
+      : 'bw_only';
+
+  return {
+    name: p.name,
+    driverName: p.driverName,
+    ...(p.manufacturer ? { manufacturer: p.manufacturer } : {}),
+    ...(p.model ? { model: p.model } : {}),
+    ...(p.portName ? { portName: p.portName } : {}),
+    isColorSupported: effectiveColorSupport,
+    printMode: preservedPrintMode,
+    supportedPaperSizes: mergedSupportedPaperSizes,
+    duplexSupport: effectiveDuplexSupport,
+    supportedDuplexSizes: isManualVerified
+      ? existing!.supportedDuplexSizes
+      : isPaperSizesPreserved &&
+          effectiveDuplexSupport === 'supported' &&
+          existing?.supportedDuplexSizes !== undefined
+        ? existing.supportedDuplexSizes
+        : (p.supportedDuplexSizes ?? []),
+    capabilityProvenance: isManualVerified
+      ? 'manual_verified'
+      : (p.capabilityProvenance ?? 'unverified'),
+    status: p.status,
+    isDefaultOsPrinter: p.isDefaultOsPrinter,
+    isOsInstalled: p.isOsInstalled ?? true,
+    isEnabled: existing?.isEnabled ?? true,
+    telemetry: p.telemetry,
+    deviceId: p.deviceId || deviceId || existing?.deviceId,
+    lastSeenAt: now,
+    updatedAt: now,
+  };
+}
+
+export function toOperatorPrinterResponse(updated: StudioPrinterDocument) {
+  return {
+    id: updated.id,
+    studioId: updated.studioId,
+    name: updated.name,
+    driverName: updated.driverName,
+    role: updated.role,
+    printMode: updated.printMode,
+    isColorSupported: updated.isColorSupported,
+    supportedPaperSizes: updated.supportedPaperSizes,
+    duplexSupport: updated.duplexSupport || 'unknown',
+    supportedDuplexSizes: updated.supportedDuplexSizes || [],
+    capabilityProvenance: updated.capabilityProvenance || 'unverified',
+    status: updated.status,
+    isDefaultOsPrinter: updated.isDefaultOsPrinter,
+    isEnabled: updated.isEnabled !== false,
+    deviceId: updated.deviceId,
+    lastSeenAt: updated.lastSeenAt.toISOString(),
+    printRates: updated.printRates,
+  };
 }

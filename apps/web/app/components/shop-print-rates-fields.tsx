@@ -48,9 +48,18 @@ export function ShopPrintRatesFields({
   ) => {
     const minor = Math.max(0, Math.round(rupees * 100));
     const modeRates = currentSizeRates[mode] || defaultRates[mode];
+    const nextSizeRates: StudioPrintRatesContract[string] = {};
+    if (supportsBlackAndWhite && (currentSizeRates.black_and_white || mode === 'black_and_white')) {
+      nextSizeRates.black_and_white =
+        currentSizeRates.black_and_white || defaultRates.black_and_white;
+    }
+    if (supportsColor && (currentSizeRates.color || mode === 'color')) {
+      nextSizeRates.color = currentSizeRates.color || defaultRates.color;
+    }
+    nextSizeRates[mode] = { ...modeRates, [side]: minor };
     onChange({
       ...printRates,
-      [currentSize]: { ...currentSizeRates, [mode]: { ...modeRates, [side]: minor } },
+      [currentSize]: nextSizeRates,
     });
   };
 

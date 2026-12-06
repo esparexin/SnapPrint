@@ -12,7 +12,7 @@ interface PrinterExpandedPanelProps {
   printer: StudioPrinter;
   customSizes: CustomPaperSize[];
   adminManagedConfig: boolean;
-  onConfigSaved: () => void;
+  onConfigSaved: () => void | Promise<void>;
   onDirtyChange: (dirty: boolean) => void;
   onCloseAfterSave: () => void;
   saveTriggerRef: React.MutableRefObject<(() => Promise<boolean>) | null>;

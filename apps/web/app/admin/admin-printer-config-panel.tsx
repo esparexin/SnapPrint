@@ -7,10 +7,14 @@ import {
   PaperSize,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { DEFAULT_DOCUMENT_PRINT_RATES } from '@snapprint/domain';
 import { ShopPrintRatesFields } from '../components/shop-print-rates-fields';
 import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
-import { AdminPrinterCapsState, buildInitialPrinterCaps } from './admin-printer-selects';
+import {
+  AdminPrinterCapsState,
+  buildAdminUpdatePayload,
+  buildInitialAdminRates,
+  buildInitialPrinterCaps,
+} from './admin-printer-selects';
 import { AdminPrinterSizesPanel } from './admin-printer-sizes-panel';
 import {
   adminBtnDanger,
@@ -48,8 +52,8 @@ export function AdminPrinterConfigPanel({
   const [caps, setCaps] = useState<AdminPrinterCapsState>(() => buildInitialPrinterCaps(printer));
   const [sizes, setSizes] = useState<PaperSize[]>(printer.supportedPaperSizes);
   const [duplexSizes, setDuplexSizes] = useState<PaperSize[]>(printer.supportedDuplexSizes);
-  const [rates, setRates] = useState<StudioPrintRatesContract>(
-    printer.printRates || studioDefaultRates || DEFAULT_DOCUMENT_PRINT_RATES
+  const [rates, setRates] = useState<StudioPrintRatesContract>(() =>
+    buildInitialAdminRates(printer, studioDefaultRates)
   );
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -66,17 +70,7 @@ export function AdminPrinterConfigPanel({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
-    const effectivePrintMode = caps.isColor ? caps.printMode : 'bw_only';
-    await onSave(printer.id, {
-      isEnabled: caps.isEnabled,
-      role: caps.role,
-      isColorSupported: caps.isColor,
-      printMode: effectivePrintMode,
-      duplexSupport: caps.duplexSupport,
-      supportedPaperSizes: sizes,
-      supportedDuplexSizes: caps.duplexSupport === 'supported' ? duplexSizes : [],
-      printRates: rates,
-    });
+    await onSave(printer.id, buildAdminUpdatePayload(caps, sizes, duplexSizes, rates));
   };
 
   const acceptsColor =

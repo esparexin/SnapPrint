@@ -8,49 +8,18 @@ import {
   PrinterRole,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import {
+  normalizePrinterRole,
+  resolveEffectivePrintMode,
+  sanitizePrinterRates,
+} from '@snapprint/domain';
 import {
   normalizePrinterDocument,
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer.repository.js';
 
-export function sanitizePrinterRates(
-  rawRates: StudioPrintRatesContract,
-  isColorSupported: boolean,
-  isDuplexSupported: boolean,
-  printMode?: PrinterPrintMode
-): StudioPrintRatesContract {
-  const mode = printMode ?? (isColorSupported ? 'both' : 'bw_only');
-  const allowBw = mode === 'bw_only' || mode === 'both';
-  const allowColor = isColorSupported && (mode === 'color_only' || mode === 'both');
-  const sanitizedRates: StudioPrintRatesContract = {};
-
-  for (const [size, rates] of Object.entries(rawRates)) {
-    if (!rates) continue;
-    const rateEntry: Record<string, { singleSidedMinor: number; doubleSidedMinor: number }> = {};
-    if (allowBw && (rates.black_and_white || !allowColor)) {
-      rateEntry.black_and_white = {
-        singleSidedMinor: rates.black_and_white?.singleSidedMinor ?? 200,
-        doubleSidedMinor: isDuplexSupported
-          ? (rates.black_and_white?.doubleSidedMinor ?? 300)
-          : (rates.black_and_white?.singleSidedMinor ?? 200) * 2,
-      };
-    }
-    if (allowColor && rates.color) {
-      rateEntry.color = {
-        singleSidedMinor: rates.color.singleSidedMinor ?? 1000,
-        doubleSidedMinor: isDuplexSupported
-          ? (rates.color.doubleSidedMinor ?? 1800)
-          : (rates.color.singleSidedMinor ?? 1000) * 2,
-      };
-    }
-    if (rateEntry.black_and_white || rateEntry.color) {
-      sanitizedRates[size as PaperSize] = rateEntry;
-    }
-  }
-  return sanitizedRates;
-}
+export { sanitizePrinterRates };
 
 export async function createAdminStudioPrinter(
   db: Db,
@@ -157,7 +126,10 @@ export async function updateAdminStudioPrinter(
     updateData.supportedPaperSizes = Array.from(new Set(patch.supportedPaperSizes));
   }
   if (patch.supportedDuplexSizes !== undefined && effectiveDuplex === 'supported') {
-    updateData.supportedDuplexSizes = Array.from(new Set(patch.supportedDuplexSizes));
+    const effectiveSizes = updateData.supportedPaperSizes ?? existing.supportedPaperSizes ?? ['A4'];
+    updateData.supportedDuplexSizes = Array.from(new Set(patch.supportedDuplexSizes)).filter((s) =>
+      effectiveSizes.includes(s)
+    );
   }
   if (patch.printRates !== undefined) {
     updateData.printRates = sanitizePrinterRates(
@@ -224,10 +196,18 @@ export async function updateStudioPrinterConfiguration(
     updateData.role = normalizePrinterRole(config.role);
   }
   if (config.supportedPaperSizes && config.supportedPaperSizes.length > 0) {
-    updateData.supportedPaperSizes = config.supportedPaperSizes;
+    updateData.supportedPaperSizes = Array.from(new Set(config.supportedPaperSizes));
   }
+  const effectiveSizes = updateData.supportedPaperSizes ?? printer.supportedPaperSizes ?? ['A4'];
   if (config.supportedDuplexSizes !== undefined) {
-    updateData.supportedDuplexSizes = config.supportedDuplexSizes;
+    updateData.supportedDuplexSizes =
+      printer.duplexSupport === 'supported'
+        ? Array.from(new Set(config.supportedDuplexSizes)).filter((s) => effectiveSizes.includes(s))
+        : [];
+  } else if (updateData.supportedPaperSizes && printer.supportedDuplexSizes?.length) {
+    updateData.supportedDuplexSizes = printer.supportedDuplexSizes.filter((s) =>
+      effectiveSizes.includes(s)
+    );
   }
   if (config.printRates !== undefined) {
     updateData.printRates = sanitizePrinterRates(

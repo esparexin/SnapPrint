@@ -103,7 +103,7 @@ export function PortalModals({
         <PrinterPageSetupView
           studioId={studioId}
           studioName={currentStudio.name}
-          studio={fetchedStudio}
+          studio={fetchedStudio ?? undefined}
           initialTab={initialPrinterTab}
           navGuardRef={printerNavGuardRef}
           onClose={inShell ? undefined : handleClose}
