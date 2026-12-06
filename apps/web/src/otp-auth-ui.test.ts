@@ -1,0 +1,125 @@
+import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
+import { OTP_DISPATCH_MESSAGE, OTP_LENGTH, z } from '@snapprint/contracts';
+import { OtpInputStep } from '../app/components/otp-input-step.js';
+import { OwnerAuthShell } from '../app/components/owner-auth-shell.js';
+import { OwnerLoginOtpForm } from '../app/components/owner-login-otp-form.js';
+import { OwnerRegisterForm } from '../app/components/owner-register-form.js';
+import { extractAuthFormError } from '../app/hooks/use-otp-step.js';
+import { AuthApiError } from './auth-client.js';
+
+const renderHtml = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
+
+describe('Unified OTP Verification UI/UX (PR 2)', () => {
+  it('renders identical brand shell and status/edit baseline across sign-in and registration OTP steps', () => {
+    const signInOtpHtml = renderHtml(
+      React.createElement(OwnerAuthShell, {
+        title: 'OTP Sign In',
+        otpStatus: {
+          prefix: 'OTP sent to',
+          email: 'owner@printshop.in',
+          editLabel: 'Edit email',
+          onEdit: vi.fn(),
+        },
+        errorMessage: null,
+        footerPrompt: 'New print store?',
+        footerActionLabel: 'Register',
+        onFooterAction: vi.fn(),
+        children: React.createElement(OtpInputStep, {
+          otpCode: '',
+          onOtpCodeChange: vi.fn(),
+          onSubmit: vi.fn(),
+          onBack: vi.fn(),
+          onResend: vi.fn(),
+          cooldown: 45,
+          isSubmitting: false,
+          submitLabel: 'Sign In with Code',
+          hideBack: true,
+        }),
+      })
+    );
+
+    const regOtpHtml = renderHtml(
+      React.createElement(OwnerAuthShell, {
+        title: 'Shop Registration',
+        otpStatus: {
+          prefix: 'Verification requested for',
+          email: 'owner@printshop.in',
+          editLabel: 'Edit registration details',
+          onEdit: vi.fn(),
+          securityNote: `${OTP_DISPATCH_MESSAGE} Check your inbox and enter the code if you receive one.`,
+        },
+        errorMessage: null,
+        footerPrompt: 'Already registered?',
+        footerActionLabel: 'Sign In',
+        onFooterAction: vi.fn(),
+        children: React.createElement(OtpInputStep, {
+          otpCode: '',
+          onOtpCodeChange: vi.fn(),
+          onSubmit: vi.fn(),
+          onBack: vi.fn(),
+          onResend: vi.fn(),
+          cooldown: 45,
+          isSubmitting: false,
+          submitLabel: 'Verify & Complete Registration',
+          hideBack: true,
+        }),
+      })
+    );
+
+    for (const html of [signInOtpHtml, regOtpHtml]) {
+      expect(html).toContain('/brand/snapprint-icon.png');
+      expect(html).toContain('role="status"');
+      expect(html).toContain('owner@printshop.in');
+      expect(html).toContain('✎');
+      expect(html).toContain('id="otp-code-input"');
+      expect(html).toContain(`maxLength="${OTP_LENGTH}"`);
+      expect(html).toContain('autoComplete="one-time-code"');
+      expect(html).toContain('Resend in 45s');
+    }
+
+    // Registration keeps anti-enumeration security notice without confirming account creation
+    expect(regOtpHtml).toContain(OTP_DISPATCH_MESSAGE);
+    expect(regOtpHtml).toContain('Check your inbox and enter the code if you receive one.');
+    expect(regOtpHtml).toContain('Verify &amp; Complete Registration');
+    expect(signInOtpHtml).toContain('Sign In with Code');
+  });
+
+  it('renders initial login and registration steps with unified logo and footer chrome', () => {
+    const loginHtml = renderHtml(
+      React.createElement(OwnerLoginOtpForm, {
+        onSuccess: vi.fn(),
+        onSwitchToRegister: vi.fn(),
+      })
+    );
+    const registerHtml = renderHtml(
+      React.createElement(OwnerRegisterForm, {
+        initialEmail: 'new@shop.in',
+        onSuccess: vi.fn(),
+        onSwitchToLogin: vi.fn(),
+      })
+    );
+
+    expect(loginHtml).toContain('/brand/snapprint-icon.png');
+    expect(loginHtml).toContain('OTP Sign In');
+    expect(loginHtml).toContain('Send Login Code');
+    expect(registerHtml).toContain('/brand/snapprint-icon.png');
+    expect(registerHtml).toContain('Shop Registration');
+    expect(registerHtml).toContain('new@shop.in');
+    expect(registerHtml).toContain('Already registered?');
+  });
+
+  it('extracts AuthApiError, ZodError, and fallback error messages consistently', () => {
+    expect(extractAuthFormError(new AuthApiError('Invalid OTP', 400), 'Fallback')).toBe(
+      'Invalid OTP'
+    );
+    const zodRes = z.string().min(6, 'Too short').safeParse('12');
+    expect(zodRes.success).toBe(false);
+    if (!zodRes.success) {
+      expect(extractAuthFormError(zodRes.error, 'Fallback')).toBe('Too short');
+    }
+    expect(extractAuthFormError(new Error('opaque'), 'Fallback')).toBe('Fallback');
+  });
+});
