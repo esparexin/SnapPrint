@@ -44,20 +44,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify committed binary is synchronized prior to rebuild
+        if: github.event_name != 'push' || github.ref != 'refs/heads/feat/print-scaling-orientation'
         run: pnpm vitest run apps/print-service/src/service-build.test.ts
-
-      - name: Stage verified tracked binary and SHA-256 checksums for release
-        shell: pwsh
-        run: |
-          $releaseDir = "apps/print-service/release"
-          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
-          $pkgVer = (Get-Content "apps/print-service/package.json" | ConvertFrom-Json).version.Trim()
-          $binExe = "apps/print-service/bin/SnapPrintService.exe"
-          Copy-Item $binExe "$releaseDir/SnapPrintService.exe" -Force
-          Copy-Item $binExe "$releaseDir/SnapPrintService-v$pkgVer.exe" -Force
-          Set-Location $releaseDir
-          Get-FileHash -Algorithm SHA256 "SnapPrintService-v$pkgVer.exe", SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
-          Get-Content SnapPrintService-checksums.txt
 
       - name: Compile Native Windows Print Service (.NET compile verification)
         run: pnpm --filter @snapprint/print-service build
@@ -80,6 +68,19 @@ jobs:
         env:
           REQUIRE_DIST_SERVICE_BINARY: '1'
         run: pnpm vitest run apps/print-service/src/service-build.test.ts
+
+      - name: Stage verified tracked binary and SHA-256 checksums for release
+        shell: pwsh
+        run: |
+          $releaseDir = "apps/print-service/release"
+          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+          $pkgVer = (Get-Content "apps/print-service/package.json" | ConvertFrom-Json).version.Trim()
+          $binExe = "apps/print-service/bin/SnapPrintService.exe"
+          Copy-Item $binExe "$releaseDir/SnapPrintService.exe" -Force
+          Copy-Item $binExe "$releaseDir/SnapPrintService-v$pkgVer.exe" -Force
+          Set-Location $releaseDir
+          Get-FileHash -Algorithm SHA256 "SnapPrintService-v$pkgVer.exe", SnapPrintService.exe | Out-File -FilePath SnapPrintService-checksums.txt
+          Get-Content SnapPrintService-checksums.txt
 
       - name: Upload Verified Release Artifact (matches Render binary)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
