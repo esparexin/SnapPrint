@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SmartPaperLayout } from '@snapprint/contracts';
+import { SmartPaperLayout, STANDARD_CARD_DIMENSIONS_MM } from '@snapprint/contracts';
+import { computeStandardCardCrop, deriveStandardCardTransform } from '@snapprint/domain';
 import { buildSmartPaperLayout } from '../app/s/[slug]/smart-paper-layout-builder';
 import { requestPrintQuote } from './order-client.js';
 
@@ -10,8 +11,11 @@ describe('Smart Paper quote client', () => {
     vi.restoreAllMocks();
   });
 
-  it('fits selected page copies to the chosen paper and pairs duplex sides', () => {
+  it('arranges standard cards at 85.60x53.98mm without shrinking and pairs duplex faces without breaking multi-up packing', () => {
     const assetId = 'asset_smart_paper_123456';
+    const crop = computeStandardCardCrop(1600, 1000, 0, 0, 1.5);
+    expect(deriveStandardCardTransform(1600, 1000, crop).zoom).toBeCloseTo(1.5, 2);
+
     const layout = buildSmartPaperLayout(
       [
         {
@@ -20,36 +24,36 @@ describe('Smart Paper quote client', () => {
           colorMode: 'black_and_white',
           sides: 'double_sided',
           orientation: 'portrait',
-          scaling: 'actual_size',
+          scaling: 'fit_to_page',
           pageSelection: '1-2',
           copies: 2,
         },
       ],
       { [assetId]: 2 },
-      { [assetId]: { widthMm: '50', heightMm: '50' } },
-      { widthMm: 210, heightMm: 297 }
+      [],
+      {
+        combinedAssetIds: new Set([assetId]),
+        standardCardAssetIds: new Set([assetId]),
+        cropsByAsset: new Map([[assetId, crop]]),
+      }
     );
 
     expect(
-      layout.placements.map((placement) => [
-        placement.pageNumber,
-        placement.sourceCopyNumber,
-        placement.sheetNumber,
-        placement.side,
-        placement.widthMm,
-        placement.heightMm,
-      ])
-    ).toEqual([
-      [1, 1, 1, 'front', 50, 50],
-      [2, 1, 1, 'back', 50, 50],
-      [1, 2, 2, 'front', 50, 50],
-      [2, 2, 2, 'back', 50, 50],
-    ]);
+      layout.placements.every(
+        (p) =>
+          p.frameMode === 'standard_card' &&
+          p.widthMm === STANDARD_CARD_DIMENSIONS_MM.widthMm &&
+          p.heightMm === STANDARD_CARD_DIMENSIONS_MM.heightMm
+      )
+    ).toBe(true);
+    expect(layout.placements).toHaveLength(4);
+    expect(layout.placements.every((p) => p.sheetNumber === 1 && p.side === 'front')).toBe(true);
   });
 
-  it('groups documents with different print settings instead of rejecting them', () => {
+  it('groups compatible combined documents separately from incompatible or unselected documents', () => {
     const bwAsset = 'asset_smart_paper_bw_123456';
     const colorAsset = 'asset_smart_paper_cl_123456';
+    const pdfAsset = 'asset_smart_paper_pd_123456';
     const layout = buildSmartPaperLayout(
       [
         {
@@ -58,7 +62,7 @@ describe('Smart Paper quote client', () => {
           colorMode: 'black_and_white',
           sides: 'single_sided',
           orientation: 'portrait',
-          scaling: 'actual_size',
+          scaling: 'fit_to_page',
           pageSelection: '1',
           copies: 1,
         },
@@ -68,27 +72,34 @@ describe('Smart Paper quote client', () => {
           colorMode: 'color',
           sides: 'double_sided',
           orientation: 'portrait',
-          scaling: 'actual_size',
+          scaling: 'fit_to_page',
+          pageSelection: '1',
+          copies: 1,
+        },
+        {
+          assetId: pdfAsset,
+          paperSize: 'A4',
+          colorMode: 'black_and_white',
+          sides: 'single_sided',
+          orientation: 'portrait',
+          scaling: 'fit_to_page',
           pageSelection: '1',
           copies: 1,
         },
       ],
-      { [bwAsset]: 1, [colorAsset]: 1 },
+      { [bwAsset]: 1, [colorAsset]: 1, [pdfAsset]: 1 },
+      [],
       {
-        [bwAsset]: { widthMm: '50', heightMm: '50' },
-        [colorAsset]: { widthMm: '60', heightMm: '40' },
-      },
-      { widthMm: 210, heightMm: 297 }
+        combinedAssetIds: new Set([bwAsset, colorAsset]),
+        standardCardAssetIds: new Set([bwAsset, colorAsset]),
+      }
     );
 
-    expect(layout.groups).toHaveLength(2);
-    expect(layout.groups?.map((group) => [group.colorMode, group.sides])).toEqual([
-      ['black_and_white', 'single_sided'],
-      ['color', 'double_sided'],
-    ]);
-    expect(layout.placements.map((placement) => placement.groupId)).toEqual([
-      'group_A4_black_and_white_single_sided',
-      'group_A4_color_double_sided',
+    expect(layout.groups).toHaveLength(3);
+    expect(layout.groups?.map((g) => g.groupId)).toEqual([
+      'cmb_A4_black_and_white_single_sided_portrait',
+      'cmb_A4_color_double_sided_portrait',
+      `sep_${pdfAsset}`,
     ]);
   });
 
@@ -117,10 +128,10 @@ describe('Smart Paper quote client', () => {
           side: 'front',
           xMm: 0,
           yMm: 0,
-          widthMm: 80,
-          heightMm: 50,
+          widthMm: 85.6,
+          heightMm: 53.98,
           rotationDegrees: 0,
-          dimensionsConfirmed: true,
+          frameMode: 'standard_card',
         },
       ],
     };

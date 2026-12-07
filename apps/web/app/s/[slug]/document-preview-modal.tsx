@@ -16,8 +16,10 @@ interface DocumentPreviewModalProps {
   filename: string;
   pageCount: number;
   config: DocumentPrintConfig;
+  localPreviewUrl?: string;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   onClose: () => void;
+  onAdjust?: () => void;
 }
 
 export function DocumentPreviewModal({
@@ -27,8 +29,10 @@ export function DocumentPreviewModal({
   filename,
   pageCount,
   config,
+  localPreviewUrl,
   customPaperSizes,
   onClose,
+  onAdjust,
 }: DocumentPreviewModalProps) {
   const fallbackPreviewUrl = getPhotoPreviewUrl(slug, sessionId, config.assetId, token);
   const isPdf = filename.toLowerCase().endsWith('.pdf');
@@ -36,7 +40,8 @@ export function DocumentPreviewModal({
     slug,
     sessionId,
     config.assetId,
-    token
+    token,
+    localPreviewUrl
   );
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: true,
@@ -121,7 +126,7 @@ export function DocumentPreviewModal({
             />
           )}
         </div>
-        <DocumentPreviewFooter config={config} onClose={onClose} />
+        <DocumentPreviewFooter config={config} onClose={onClose} onAdjust={onAdjust} />
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ import {
   PrintOrientation,
   PrintScaling,
   QuoteItemBreakdown,
+  SmartPaperLayoutSnapshotSchema,
 } from '@snapprint/contracts';
 import { OrderDocument } from './order.repository.js';
 
@@ -167,6 +168,10 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
     ? doc.events.map(sanitizeAuditEvent).filter((e): e is OrderAuditEvent => e !== null)
     : [];
 
+  const parsedLayout = doc.smartPaperLayout
+    ? SmartPaperLayoutSnapshotSchema.safeParse(doc.smartPaperLayout)
+    : undefined;
+
   return OrderRecordSchema.parse({
     orderId: rawOrderId,
     orderNumber: rawOrderNumber,
@@ -183,7 +188,7 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
     status,
     paidAmountMinor: typeof doc.paidAmountMinor === 'number' ? doc.paidAmountMinor : 0,
     paymentStatus,
-    smartPaperLayout: doc.smartPaperLayout,
+    smartPaperLayout: parsedLayout?.success ? parsedLayout.data : undefined,
     events,
     createdAt: toIsoString(doc.createdAt),
     updatedAt: toIsoString(doc.updatedAt),

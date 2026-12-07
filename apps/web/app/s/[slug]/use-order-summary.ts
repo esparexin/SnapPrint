@@ -17,6 +17,7 @@ interface UseOrderSummaryOptions {
   token: string;
   configs: DocumentPrintConfig[];
   pageCounts?: Record<string, number>;
+  smartPaperLayout?: SmartPaperLayout;
   onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
 }
 
@@ -27,6 +28,7 @@ export function useOrderSummary({
   token,
   configs,
   pageCounts,
+  smartPaperLayout: externalLayout,
   onOrderSubmitted,
 }: UseOrderSummaryOptions) {
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
@@ -37,15 +39,9 @@ export function useOrderSummary({
   const [customerPhone, setCustomerPhone] = useState('');
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
-  const [layoutSelection, setLayoutSelection] = useState<{
-    configHash: string;
-    layout: SmartPaperLayout;
-  } | null>(null);
-
   const configHash = JSON.stringify(configs);
   const pageCountsHash = JSON.stringify(pageCounts ?? {});
-  const smartPaperLayout =
-    layoutSelection?.configHash === configHash ? layoutSelection.layout : undefined;
+  const smartPaperLayout = externalLayout;
   const layoutHash = JSON.stringify(smartPaperLayout ?? null);
   useEffect(() => {
     let mounted = true;
@@ -95,9 +91,6 @@ export function useOrderSummary({
       controller.abort();
     };
   }, [slug, sessionId, token, configHash, pageCountsHash, layoutHash]);
-  const applySmartPaperLayout = (layout: SmartPaperLayout) =>
-    setLayoutSelection({ configHash, layout });
-  const clearSmartPaperLayout = () => setLayoutSelection(null);
   async function submitOrder(method: 'cash' | 'online' = 'cash') {
     const lockKey = `${slug}:${sessionId}`;
     if (configs.length === 0 || submitting || activeOrderSubmissions.has(lockKey)) return;
@@ -142,8 +135,6 @@ export function useOrderSummary({
     sliderResetKey,
     focusPhoneSignal,
     smartPaperLayout,
-    applySmartPaperLayout,
-    clearSmartPaperLayout,
     submitOrder,
   };
 }

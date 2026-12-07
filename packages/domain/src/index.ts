@@ -14,6 +14,7 @@ export * from './smart-paper-layout.js';
 export * from './smart-paper-layout-validation.js';
 export * from './smart-paper-output-groups.js';
 export * from './smart-paper-pricing.js';
+export * from './smart-paper-card-framing.js';
 export * from './payment-calculator.js';
 export * from './print-authorization.js';
 export * from './order-state-machine.js';

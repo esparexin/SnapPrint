@@ -191,4 +191,49 @@ describe('Smart Paper layout domain', () => {
     expect(validation.valid).toBe(true);
     expect(getSmartPaperPrintablePageCount(layout)).toBe(3);
   });
+
+  it('arranges standard cards at 85.60x53.98mm without shrinking and rejects invalid card/group metadata', () => {
+    const cards = Array.from({ length: 11 }, (_, idx) => ({
+      assetId: `asset_${String(idx + 1).padStart(16, '0')}`,
+      pageNumber: 1,
+      widthMm: 10,
+      heightMm: 10,
+      frameMode: 'standard_card' as const,
+      crop: { xRatio: 0.1, yRatio: 0.1, widthRatio: 0.8, heightRatio: 0.8 },
+    }));
+    const arranged = arrangeSmartPaperDocuments(210, 297, cards);
+    expect(arranged.every((p) => p.widthMm === 85.6 && p.heightMm === 53.98)).toBe(true);
+    expect(Math.max(...arranged.map((p) => p.sheetNumber))).toBe(2);
+
+    const shrunkCard = validateSmartPaperLayout(
+      {
+        ...baseLayout,
+        placements: [
+          { ...baseLayout.placements[0], frameMode: 'standard_card' as const, widthMm: 60 },
+        ],
+      },
+      new Map([['asset_1234567890abcdef', 1]])
+    );
+    expect(shrunkCard.valid).toBe(false);
+
+    const badGroup = validateSmartPaperLayout(
+      {
+        ...baseLayout,
+        groups: [
+          {
+            groupId: 'grp_a',
+            paperSize: 'A4' as const,
+            paperWidthMm: 210,
+            paperHeightMm: 297,
+            colorMode: 'black_and_white' as const,
+            sides: 'single_sided' as const,
+            sourceAssetIds: ['asset_1234567890abcdef'],
+          },
+        ],
+        placements: [{ ...baseLayout.placements[0], groupId: 'grp_missing' }],
+      },
+      new Map([['asset_1234567890abcdef', 1]])
+    );
+    expect(badGroup.valid).toBe(false);
+  });
 });

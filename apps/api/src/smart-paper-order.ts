@@ -107,9 +107,16 @@ export async function buildSmartPaperQuote(
         sides: group.sides,
         placements: group.placements,
       };
-      const pricing = calculateSmartPaperLayoutPricing(groupLayout, firstItem.rates ?? rates);
       const groupItems = items.filter((item) => group.sourceAssetIds.includes(item.config.assetId));
-      const representative = groupItems[0] ?? firstItem;
+      const representative = groupItems[0];
+      if (!representative || groupItems.length !== group.sourceAssetIds.length) {
+        throw new SmartPaperOrderError(
+          422,
+          'LAYOUT_SOURCE_MISMATCH',
+          'Each output group must match the selected order documents.'
+        );
+      }
+      const pricing = calculateSmartPaperLayoutPricing(groupLayout, representative.rates ?? rates);
       if (
         groupItems.some(
           (item) =>
@@ -124,6 +131,7 @@ export async function buildSmartPaperQuote(
           'A layout group contains incompatible paper, colour or sides settings.'
         );
       }
+      const hasStandardCard = group.placements.some((p) => p.frameMode === 'standard_card');
       const subtotalMinor = pricing.subtotalMinor;
       totalSheets += pricing.totalSheets;
       totalAmountMinor += subtotalMinor;
@@ -135,7 +143,7 @@ export async function buildSmartPaperQuote(
         colorMode: group.colorMode,
         sides: group.sides,
         orientation: group.paperWidthMm > group.paperHeightMm ? 'landscape' : 'portrait',
-        scaling: 'actual_size',
+        scaling: hasStandardCard ? 'actual_size' : 'fit_to_page',
         pageSelection: 'all',
         copies: 1,
         documentPageCount: pricing.printablePageCount,

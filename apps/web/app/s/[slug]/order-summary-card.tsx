@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   OrderRecord,
   PublicPaymentSettings,
+  SmartPaperLayout,
 } from '@snapprint/contracts';
 import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
-import { SmartPaperAdjustmentEditor } from './smart-paper-adjustment-editor';
 import { orderSummaryStyles as s, fallbackPaymentSettings } from './order-summary-styles';
 import { useOrderSummary } from './use-order-summary';
 
@@ -25,6 +25,7 @@ interface OrderSummaryCardProps {
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   payment?: PublicPaymentSettings;
   pageCounts?: Record<string, number>;
+  smartPaperLayout?: SmartPaperLayout;
 }
 
 export function OrderSummaryCard({
@@ -37,14 +38,15 @@ export function OrderSummaryCard({
   customPaperSizes,
   payment,
   pageCounts = {},
+  smartPaperLayout,
 }: OrderSummaryCardProps) {
-  const [editorOpen, setEditorOpen] = useState(false);
   const summary = useOrderSummary({
     slug,
     sessionId,
     token,
     configs,
     pageCounts,
+    smartPaperLayout,
     onOrderSubmitted,
   });
   const enableOnline = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings).includes(
@@ -63,16 +65,6 @@ export function OrderSummaryCard({
           {summary.error}
         </div>
       )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <button type="button" onClick={() => setEditorOpen(true)} style={{ minHeight: 44 }}>
-          {summary.smartPaperLayout ? 'Edit paper layout' : 'Preview & adjust paper layout'}
-        </button>
-        {summary.smartPaperLayout && (
-          <button type="button" onClick={summary.clearSmartPaperLayout} style={{ minHeight: 44 }}>
-            Remove layout
-          </button>
-        )}
-      </div>
       {summary.quote && (
         <div>
           <OrderItemsBreakdown items={summary.quote.items} customPaperSizes={customPaperSizes} />
@@ -104,18 +96,6 @@ export function OrderSummaryCard({
         sliderResetKey={summary.sliderResetKey}
         onSubmit={summary.submitOrder}
       />
-      {editorOpen && (
-        <SmartPaperAdjustmentEditor
-          configs={configs}
-          pageCounts={pageCounts}
-          customPaperSizes={customPaperSizes}
-          onApply={(layout) => {
-            summary.applySmartPaperLayout(layout);
-            setEditorOpen(false);
-          }}
-          onClose={() => setEditorOpen(false)}
-        />
-      )}
     </div>
   );
 }

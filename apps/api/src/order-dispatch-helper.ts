@@ -67,7 +67,7 @@ export async function dispatchPaidOrderPrintJobsWithDiagnostic(
     );
     const dispatchedIds = new Set(dispatched.map((j) => j.itemId));
     const missingItem =
-      updatedOrder.items?.find((_, idx) => !dispatchedIds.has(`item_${idx + 1}`)) ??
+      updatedOrder.items?.find((it, idx) => !dispatchedIds.has(it.itemId ?? `item_${idx + 1}`)) ??
       updatedOrder.items?.[0];
     const routeCheck = missingItem
       ? resolvePrinterForJob({

@@ -1,4 +1,10 @@
-import { PhysicalLengthUnit, SmartPaperPlacement } from '@snapprint/contracts';
+import {
+  CustomPaperUnit,
+  SmartPaperCrop,
+  SmartPaperFrameMode,
+  SmartPaperPlacement,
+  STANDARD_CARD_DIMENSIONS_MM,
+} from '@snapprint/contracts';
 
 export interface SmartPaperSourceDocument {
   assetId: string;
@@ -6,11 +12,13 @@ export interface SmartPaperSourceDocument {
   sourceCopyNumber?: number;
   widthMm: number;
   heightMm: number;
-  dimensionsConfirmed: boolean;
+  frameMode?: SmartPaperFrameMode;
+  crop?: SmartPaperCrop;
+  dimensionsConfirmed?: boolean;
   side?: 'front' | 'back';
 }
 
-export function convertLengthToMillimetres(value: number, unit: PhysicalLengthUnit): number {
+export function convertLengthToMillimetres(value: number, unit: CustomPaperUnit): number {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error('Physical dimensions must be positive finite numbers.');
   }
@@ -47,25 +55,30 @@ export function arrangeSmartPaperDocuments(
   const result: SmartPaperPlacement[] = [];
 
   for (const document of documents) {
-    if (!document.dimensionsConfirmed) {
-      throw new Error('Confirm each document physical dimensions before arranging it.');
-    }
+    const targetWidthMm =
+      document.frameMode === 'standard_card'
+        ? STANDARD_CARD_DIMENSIONS_MM.widthMm
+        : document.widthMm;
+    const targetHeightMm =
+      document.frameMode === 'standard_card'
+        ? STANDARD_CARD_DIMENSIONS_MM.heightMm
+        : document.heightMm;
     if (
       !Number.isInteger(document.pageNumber) ||
       document.pageNumber < 1 ||
-      !Number.isFinite(document.widthMm) ||
-      !Number.isFinite(document.heightMm) ||
-      document.widthMm <= 0 ||
-      document.heightMm <= 0
+      !Number.isFinite(targetWidthMm) ||
+      !Number.isFinite(targetHeightMm) ||
+      targetWidthMm <= 0 ||
+      targetHeightMm <= 0
     ) {
-      throw new Error('Document page and physical dimensions must be valid.');
+      throw new Error('Document page and layout dimensions must be valid.');
     }
 
     const side = document.side ?? 'front';
     const cursor = cursors.get(side) ?? { sheetNumber: 1, xMm: 0, yMm: 0, rowHeightMm: 0 };
     const orientations = [
-      { widthMm: document.widthMm, heightMm: document.heightMm, rotationDegrees: 0 as const },
-      { widthMm: document.heightMm, heightMm: document.widthMm, rotationDegrees: 90 as const },
+      { widthMm: targetWidthMm, heightMm: targetHeightMm, rotationDegrees: 0 as const },
+      { widthMm: targetHeightMm, heightMm: targetWidthMm, rotationDegrees: 90 as const },
     ];
     let chosen = orientations.find(
       (size) =>
@@ -98,10 +111,14 @@ export function arrangeSmartPaperDocuments(
       side,
       xMm: cursor.xMm,
       yMm: cursor.yMm,
-      widthMm: document.widthMm,
-      heightMm: document.heightMm,
+      widthMm: targetWidthMm,
+      heightMm: targetHeightMm,
       rotationDegrees: chosen.rotationDegrees,
-      dimensionsConfirmed: true,
+      ...(document.frameMode ? { frameMode: document.frameMode } : {}),
+      ...(document.crop ? { crop: document.crop } : {}),
+      ...(document.dimensionsConfirmed !== undefined
+        ? { dimensionsConfirmed: document.dimensionsConfirmed }
+        : {}),
     });
     cursor.xMm += chosen.widthMm;
     cursor.rowHeightMm = Math.max(cursor.rowHeightMm, chosen.heightMm);

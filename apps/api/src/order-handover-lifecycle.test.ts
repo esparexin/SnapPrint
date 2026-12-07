@@ -152,7 +152,7 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
       assetId,
       studioId,
       sessionId: sessId,
-      originalFilename: 'invoice.pdf',
+      originalFilename: 'Smart Paper Layout — invoice.pdf',
       mimeType: 'application/pdf',
       fileSizeBytes: 60,
       pageCount: 3,
@@ -181,6 +181,14 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
         url: `/studios/${studioId}/orders/ord_delete_check_123/documents/${assetId}`,
         cookies: { [cookie.name]: cookie.value },
       });
+
+    const dlUnicode = await ctx.app.inject({
+      method: 'GET',
+      url: `/studios/${studioId}/orders/ord_delete_check_123/documents/${assetId}/download`,
+      cookies: { [cookie.name]: cookie.value },
+    });
+    expect(dlUnicode.statusCode).toBe(200);
+    expect(dlUnicode.headers['content-disposition']).toContain('filename*=UTF-8');
 
     const earlyDel = await deleteDoc();
     expect(earlyDel.statusCode).toBe(400);

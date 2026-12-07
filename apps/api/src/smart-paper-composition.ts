@@ -77,7 +77,16 @@ export async function composeAndStoreSmartPaperAssets(
             group.sourceAssetIds.includes(source.assetId)
           ),
         };
-        const pdf = await composeSmartPaperPdf(groupLayout, sources);
+        let pdf: Uint8Array;
+        try {
+          pdf = await composeSmartPaperPdf(groupLayout, sources);
+        } catch (error) {
+          throw new SmartPaperOrderError(
+            422,
+            'COMPOSITION_FAILED',
+            error instanceof Error ? error.message : 'Unable to compose Smart Paper PDF.'
+          );
+        }
         const assetId = randomUUID();
         const storageKey = buildPrivateStorageKey(
           studioId,

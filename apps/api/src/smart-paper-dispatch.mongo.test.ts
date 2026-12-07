@@ -160,4 +160,79 @@ describe('Real MongoDB: Smart Paper output unit dispatch and retry', () => {
     expect(replay.map((job) => job.jobId).sort()).toEqual(jobs.map((job) => job.jobId).sort());
     expect(first.length + second.length).toBeGreaterThanOrEqual(4);
   });
+
+  it('recovers partial missing sp_* jobs without duplicating existing jobs', async () => {
+    context = await createRealMongoTestContext();
+    await ensureIndexes(context.db);
+    const now = new Date();
+    const studioId = 'std_sp_partial_mongo';
+    const orderId = 'ord_sp_partial_mongo';
+    await context.db.collection('studio_printers').insertOne({
+      id: 'prn_sp_partial_mongo',
+      studioId,
+      name: 'Verified A4 printer',
+      driverName: 'Test printer',
+      role: 'primary',
+      isColorSupported: true,
+      supportedPaperSizes: ['A4'],
+      duplexSupport: 'supported',
+      supportedDuplexSizes: ['A4'],
+      capabilityProvenance: 'verified',
+      status: 'online',
+      isEnabled: true,
+      isDefaultOsPrinter: true,
+      lastSeenAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const items = [1, 2].map((g) => ({
+      itemId: `sp_partial_copy_1_group_${g}`,
+      assetId: `ast_partial_${g}`,
+      filename: `layout-${g}.pdf`,
+      paperSize: 'A4',
+      colorMode: 'black_and_white',
+      sides: 'single_sided',
+      pageSelection: 'all',
+      copies: 1,
+    }));
+    await context.db.collection('orders').insertOne({
+      orderId,
+      orderNumber: 'SP-PARTIAL',
+      studioId,
+      sessionId: 'sess_sp_partial_mongo',
+      idempotencyKey: 'idem_sp_partial_mongo',
+      items,
+      totalSheets: 2,
+      totalAmountMinor: 400,
+      currency: 'INR',
+      status: 'submitted',
+      paymentStatus: 'PAID',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await context.db.collection('print_jobs').insertOne({
+      jobId: 'job_existing_partial_1',
+      studioId,
+      orderId,
+      itemId: 'sp_partial_copy_1_group_1',
+      assetId: 'ast_partial_1',
+      targetPrinterId: 'prn_sp_partial_mongo',
+      printerName: 'Verified A4 printer',
+      colorMode: 'bw',
+      paperSize: 'A4',
+      sides: 'single',
+      copies: 1,
+      filename: 'layout-1.pdf',
+      status: 'completed',
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const jobs = await autoDispatchOrderPrintJobs(context.db, studioId, orderId);
+    expect(jobs).toHaveLength(2);
+    expect(jobs.find((j) => j.itemId === 'sp_partial_copy_1_group_1')?.jobId).toBe(
+      'job_existing_partial_1'
+    );
+    expect(jobs.find((j) => j.itemId === 'sp_partial_copy_1_group_2')?.status).toBe('pending');
+  });
 });

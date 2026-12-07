@@ -70,4 +70,50 @@ describe('Smart Paper layout pricing', () => {
     expect(quote.totalSheets).toBe(2);
     expect(quote.subtotalMinor).toBe(rates.doubleSidedMinor + rates.singleSidedMinor);
   });
+
+  it('aggregates compatible groups independently without overwriting unitPriceMinor across mixed groups', () => {
+    const bw = DEFAULT_DOCUMENT_PRINT_RATES.A4.black_and_white.singleSidedMinor;
+    const color = DEFAULT_DOCUMENT_PRINT_RATES.A4.color.singleSidedMinor;
+    const mixed: SmartPaperLayout = {
+      version: 1,
+      paperSize: 'A4',
+      paperWidthMm: 210,
+      paperHeightMm: 297,
+      colorMode: 'black_and_white',
+      sides: 'single_sided',
+      copies: 2,
+      sources: [
+        { assetId: 'asset_1234567890abcdef', pageSelection: '1', copies: 1, groupId: 'g1' },
+        { assetId: 'asset_2234567890abcdef', pageSelection: '1', copies: 1, groupId: 'g2' },
+      ],
+      groups: [
+        {
+          groupId: 'g1',
+          paperSize: 'A4',
+          paperWidthMm: 210,
+          paperHeightMm: 297,
+          colorMode: 'black_and_white',
+          sides: 'single_sided',
+          sourceAssetIds: ['asset_1234567890abcdef'],
+        },
+        {
+          groupId: 'g2',
+          paperSize: 'A4',
+          paperWidthMm: 210,
+          paperHeightMm: 297,
+          colorMode: 'color',
+          sides: 'single_sided',
+          sourceAssetIds: ['asset_2234567890abcdef'],
+        },
+      ],
+      placements: [
+        { ...placement('asset_1234567890abcdef', 1, 'front'), groupId: 'g1' },
+        { ...placement('asset_2234567890abcdef', 1, 'front'), groupId: 'g2' },
+      ],
+    };
+    const quote = calculateSmartPaperLayoutPricing(mixed);
+    expect(quote.totalSheets).toBe(4);
+    expect(quote.subtotalMinor).toBe(2 * (bw + color));
+    expect(quote.unitPriceMinor).toBe(0);
+  });
 });

@@ -1,98 +1,145 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
+  SmartPaperCrop,
   SmartPaperLayout,
-  STANDARD_PAPER_CATALOGUE,
 } from '@snapprint/contracts';
-import { convertLengthToMillimetres, validateSmartPaperLayout } from '@snapprint/domain';
-import { buildSmartPaperLayout } from './smart-paper-layout-builder';
+import { validateSmartPaperLayout } from '@snapprint/domain';
+import { UploadedDocInfo } from './document-print-workflow-helpers';
+import { deriveInitialAdjustmentSeed } from './smart-paper-layout-builder';
+import {
+  computeAspectRatioMap,
+  hasMismatchedLayoutSources,
+  toggleSetItem,
+  tryBuildSmartPaperLayout,
+} from './smart-paper-ui-helpers';
 
 export function useSmartPaperAdjustment(
+  docs: UploadedDocInfo[],
   configs: DocumentPrintConfig[],
   pageCounts: Record<string, number>,
-  customPaperSizes?: readonly CustomPaperSizeSummary[]
+  customPaperSizes?: readonly CustomPaperSizeSummary[],
+  initialLayout?: SmartPaperLayout
 ) {
-  const firstConfig = configs[0];
-  const paper = useMemo(() => {
-    if (!firstConfig) return undefined;
-    const standard = STANDARD_PAPER_CATALOGUE.find((size) => size.id === firstConfig.paperSize);
-    if (standard) {
-      return { name: standard.name, widthMm: standard.widthMm, heightMm: standard.heightMm };
-    }
-    const custom = customPaperSizes?.find((size) => size.id === firstConfig.paperSize);
-    if (!custom) return undefined;
-    return {
-      name: custom.name,
-      widthMm: convertLengthToMillimetres(custom.width, custom.unit),
-      heightMm: convertLengthToMillimetres(custom.height, custom.unit),
-    };
-  }, [firstConfig, customPaperSizes]);
-  const [sourceDimensions, setSourceDimensions] = useState<
-    Record<string, { widthMm: string; heightMm: string }>
-  >({});
-  const [layout, setLayout] = useState<SmartPaperLayout | null>(null);
+  const seed = useMemo(() => deriveInitialAdjustmentSeed(configs, initialLayout), []);
+  const [combinedIds, setCombinedIds] = useState<Set<string>>(seed.combined);
+  const [cardIds, setCardIds] = useState<Set<string>>(seed.cards);
+  const [cropsByAsset, setCropsByAsset] = useState<Map<string, SmartPaperCrop>>(seed.crops);
+  const [activeCardAssetId, setActiveCardAssetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function generateLayout() {
-    if (!firstConfig || !paper) {
-      setError('The selected paper dimensions are unavailable.');
-      return;
-    }
-    try {
-      setLayout(
-        buildSmartPaperLayout(configs, pageCounts, sourceDimensions, paper, customPaperSizes)
-      );
-      setError(null);
-    } catch (cause) {
-      setLayout(null);
-      setError(cause instanceof Error ? cause.message : 'Unable to arrange this layout.');
-    }
+  const aspectRatios = useMemo(() => computeAspectRatioMap(docs), [docs]);
+
+  const [layout, setLayout] = useState<SmartPaperLayout | null>(
+    () =>
+      initialLayout ??
+      tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
+        combinedAssetIds: seed.combined,
+        standardCardAssetIds: seed.cards,
+        cropsByAsset: seed.crops,
+        aspectRatiosByAsset: aspectRatios,
+      }).layout
+  );
+
+  const baselineJson = useMemo(() => JSON.stringify(initialLayout ?? layout), []);
+  const isDirty = JSON.stringify(layout) !== baselineJson;
+
+  function regenerate(
+    nextCombined: Set<string>,
+    nextCards: Set<string>,
+    nextCrops: Map<string, SmartPaperCrop>
+  ) {
+    const built = tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
+      combinedAssetIds: nextCombined,
+      standardCardAssetIds: nextCards,
+      cropsByAsset: nextCrops,
+      aspectRatiosByAsset: aspectRatios,
+    });
+    if (built.layout) setLayout(built.layout);
+    setError(built.error);
   }
 
-  function confirmLayout(): SmartPaperLayout | null {
-    if (!layout) return null;
-    const validation = validateSmartPaperLayout(
-      layout,
-      new Map(configs.map((config) => [config.assetId, pageCounts[config.assetId] ?? 1]))
+  useEffect(() => {
+    if (hasMismatchedLayoutSources(configs, layout)) regenerate(combinedIds, cardIds, cropsByAsset);
+  }, [configs]);
+
+  const toggleCombine = (assetId: string) => {
+    const next = toggleSetItem(combinedIds, assetId);
+    setCombinedIds(next);
+    regenerate(next, cardIds, cropsByAsset);
+  };
+
+  const toggleCard = (assetId: string) => {
+    const next = toggleSetItem(cardIds, assetId);
+    if (next.has(assetId)) setActiveCardAssetId(assetId);
+    else if (activeCardAssetId === assetId) setActiveCardAssetId(null);
+    setCardIds(next);
+    regenerate(combinedIds, next, cropsByAsset);
+  };
+
+  const setCardCrop = (assetId: string, crop: SmartPaperCrop | undefined) => {
+    const next = new Map(cropsByAsset);
+    if (crop) next.set(assetId, crop);
+    else next.delete(assetId);
+    setCropsByAsset(next);
+    regenerate(combinedIds, cardIds, next);
+  };
+
+  const updatePlacement = (
+    index: number,
+    patch: Partial<SmartPaperLayout['placements'][number]>
+  ) => {
+    setLayout((curr) =>
+      curr
+        ? {
+            ...curr,
+            placements: curr.placements.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+          }
+        : curr
     );
+    setError(null);
+  };
+
+  const resetLayout = () => regenerate(combinedIds, cardIds, cropsByAsset);
+
+  const validation = useMemo(
+    () =>
+      layout
+        ? validateSmartPaperLayout(
+            layout,
+            new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]))
+          )
+        : null,
+    [layout, configs, pageCounts]
+  );
+
+  const confirmLayout = (): SmartPaperLayout | null => {
+    if (!validation) return null;
     if (!validation.valid) {
       setError(validation.errors[0]?.message ?? 'Invalid layout.');
       return null;
     }
     return validation.layout;
-  }
-
-  function updatePlacement(index: number, patch: Partial<SmartPaperLayout['placements'][number]>) {
-    setLayout((current) =>
-      current
-        ? {
-            ...current,
-            placements: current.placements.map((placement, placementIndex) =>
-              placementIndex === index ? { ...placement, ...patch } : placement
-            ),
-          }
-        : current
-    );
-  }
-
-  function setSourceDimension(assetId: string, dimension: 'widthMm' | 'heightMm', value: string) {
-    setSourceDimensions((current) => ({
-      ...current,
-      [assetId]: { ...current[assetId], [dimension]: value },
-    }));
-  }
+  };
 
   return {
-    paper,
-    sourceDimensions,
-    setSourceDimension,
+    combinedIds,
+    cardIds,
+    cropsByAsset,
+    activeCardAssetId,
+    setActiveCardAssetId,
     layout,
     error,
-    generateLayout,
+    isDirty,
+    isValid: Boolean(validation?.valid),
+    toggleCombine,
+    toggleCard,
+    setCardCrop,
     updatePlacement,
+    resetLayout,
     confirmLayout,
   };
 }

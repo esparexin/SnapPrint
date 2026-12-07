@@ -1,10 +1,29 @@
 import { z } from 'zod';
 import { ColorModeSchema, PaperSizeSchema, PrintSidesSchema } from './print-options.js';
 
-export const PhysicalLengthUnitSchema = z.enum(['mm', 'cm', 'in']);
-export type PhysicalLengthUnit = z.infer<typeof PhysicalLengthUnitSchema>;
+export const STANDARD_CARD_DIMENSIONS_MM = Object.freeze({
+  widthMm: 85.6,
+  heightMm: 53.98,
+});
 
 const PositiveMillimetresSchema = z.number().positive().max(2000);
+
+export const SmartPaperCropSchema = z
+  .object({
+    xRatio: z.number().finite().min(0).max(1),
+    yRatio: z.number().finite().min(0).max(1),
+    widthRatio: z.number().finite().positive().max(1),
+    heightRatio: z.number().finite().positive().max(1),
+  })
+  .refine(
+    (crop) =>
+      crop.xRatio + crop.widthRatio <= 1 + 1e-6 && crop.yRatio + crop.heightRatio <= 1 + 1e-6,
+    { message: 'Crop bounds must remain within the source document.' }
+  );
+export type SmartPaperCrop = z.infer<typeof SmartPaperCropSchema>;
+
+export const SmartPaperFrameModeSchema = z.enum(['standard_card', 'visual']);
+export type SmartPaperFrameMode = z.infer<typeof SmartPaperFrameModeSchema>;
 
 export const SmartPaperPlacementSchema = z.object({
   assetId: z.string().min(16).max(128),
@@ -16,8 +35,12 @@ export const SmartPaperPlacementSchema = z.object({
   yMm: z.number().nonnegative().max(2000),
   widthMm: PositiveMillimetresSchema,
   heightMm: PositiveMillimetresSchema,
-  rotationDegrees: z.union([z.literal(0), z.literal(90)]).default(0),
-  dimensionsConfirmed: z.literal(true),
+  rotationDegrees: z
+    .union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])
+    .default(0),
+  frameMode: SmartPaperFrameModeSchema.optional(),
+  crop: SmartPaperCropSchema.optional(),
+  dimensionsConfirmed: z.boolean().optional(),
   groupId: z.string().min(1).max(64).optional(),
 });
 export type SmartPaperPlacement = z.infer<typeof SmartPaperPlacementSchema>;

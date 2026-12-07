@@ -5,7 +5,10 @@ import {
   SmartPaperPlacement,
 } from '@snapprint/contracts';
 import { parsePageRange } from './page-range.js';
-import { resolveSmartPaperOutputGroups } from './smart-paper-output-groups.js';
+import {
+  resolveSmartPaperOutputGroups,
+  validateSmartPaperOutputGroups,
+} from './smart-paper-output-groups.js';
 
 export interface SmartPaperLayoutError {
   code: 'INVALID_LAYOUT' | 'UNKNOWN_SOURCE' | 'PAGE_OUT_OF_RANGE' | 'OUT_OF_BOUNDS' | 'OVERLAP';
@@ -18,7 +21,7 @@ export type SmartPaperLayoutValidation =
   | { valid: false; errors: SmartPaperLayoutError[] };
 
 function getPlacementSize(placement: SmartPaperPlacement) {
-  return placement.rotationDegrees === 90
+  return placement.rotationDegrees === 90 || placement.rotationDegrees === 270
     ? { widthMm: placement.heightMm, heightMm: placement.widthMm }
     : { widthMm: placement.widthMm, heightMm: placement.heightMm };
 }
@@ -96,38 +99,14 @@ export function validateSmartPaperLayout(
     });
   }
   const groups = resolveSmartPaperOutputGroups(layout);
-  for (const group of groups) {
-    const sheets = new Map<number, Set<'front' | 'back'>>();
-    for (const placement of group.placements) {
-      const sides = sheets.get(placement.sheetNumber) ?? new Set<'front' | 'back'>();
-      sides.add(placement.side);
-      sheets.set(placement.sheetNumber, sides);
-    }
-    const sheetNumbers = Array.from(sheets.keys()).sort((a, b) => a - b);
-    for (let index = 0; index < sheetNumbers.length; index++) {
-      const sheetNumber = sheetNumbers[index]!;
-      const sides = sheets.get(sheetNumber)!;
-      if (sheetNumber !== index + 1 || !sides.has('front')) {
-        errors.push({
-          code: 'INVALID_LAYOUT',
-          message: 'Layout sheets must be consecutive and include a front side.',
-        });
-        continue;
-      }
-      if (group.sides === 'double_sided' && index < sheetNumbers.length - 1 && !sides.has('back')) {
-        errors.push({
-          code: 'INVALID_LAYOUT',
-          message: 'Only the last double-sided sheet may have an empty back side.',
-        });
-      }
-    }
+  const groupMap = new Map(groups.map((g) => [g.groupId, g]));
+  for (const groupMessage of validateSmartPaperOutputGroups(layout)) {
+    errors.push({ code: 'INVALID_LAYOUT', message: groupMessage });
   }
 
   for (let index = 0; index < layout.placements.length; index++) {
     const placement = layout.placements[index]!;
-    const group = resolveSmartPaperOutputGroups(layout).find(
-      (candidate) => candidate.groupId === (placement.groupId ?? 'default')
-    );
+    const group = groupMap.get(placement.groupId ?? 'default');
     const pageCount = sourcePageCounts.get(placement.assetId);
     const source = sources.get(placement.assetId);
     if (pageCount === undefined) {

@@ -24,7 +24,8 @@ export function calculateSmartPaperLayoutPricing(
   let sheetsCount = 0;
   let subtotalMinor = 0;
   let unitPriceMinor = 0;
-  for (const group of resolveSmartPaperOutputGroups(layout)) {
+  const resolvedGroups = resolveSmartPaperOutputGroups(layout);
+  for (const group of resolvedGroups) {
     const groupLayout = {
       ...layout,
       groups: undefined,
@@ -48,7 +49,9 @@ export function calculateSmartPaperLayoutPricing(
     const groupSheets = isDuplex ? Math.ceil(groupPrintablePages / 2) : groupPrintablePages;
     printablePageCount += groupPrintablePages;
     sheetsCount += groupSheets;
-    unitPriceMinor = isDuplex ? doubleSidedRate : singleSidedRate;
+    if (resolvedGroups.length === 1) {
+      unitPriceMinor = isDuplex ? doubleSidedRate : singleSidedRate;
+    }
     subtotalMinor += calculatePrintCostPerCopyMinor(
       groupPrintablePages,
       isDuplex,

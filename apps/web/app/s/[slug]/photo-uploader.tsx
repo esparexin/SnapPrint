@@ -21,6 +21,7 @@ interface PhotoUploaderProps {
   onRetry: (id: string) => void;
   onCancel: (id: string) => void;
   onDelete: (id: string) => void;
+  registerUploadTrigger?: (trigger: () => void) => void;
 }
 
 export function PhotoUploader({
@@ -31,14 +32,19 @@ export function PhotoUploader({
   onRetry,
   onCancel,
   onDelete,
+  registerUploadTrigger,
 }: PhotoUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingItems = items.filter((i) => i.status !== 'completed');
   const isAtLimit = items.length >= UploadLimits.maxFilesPerSession;
 
-  const openPicker = () => {
+  const openPicker = React.useCallback(() => {
     if (!isAtLimit) fileInputRef.current?.click();
-  };
+  }, [isAtLimit]);
+
+  React.useEffect(() => {
+    registerUploadTrigger?.(openPicker);
+  }, [registerUploadTrigger, openPicker]);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (e.target.files && e.target.files.length > 0) {

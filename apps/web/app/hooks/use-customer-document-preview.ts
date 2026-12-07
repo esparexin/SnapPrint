@@ -7,13 +7,20 @@ export function useCustomerDocumentPreview(
   slug: string,
   sessionId: string,
   assetId: string,
-  token: string
+  token: string,
+  localPreviewUrl?: string
 ) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (localPreviewUrl && localPreviewUrl.startsWith('blob:')) {
+      setBlobUrl(localPreviewUrl);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     if (!slug || !sessionId || !assetId || !token) {
       setBlobUrl(null);
       setLoading(false);
@@ -47,7 +54,7 @@ export function useCustomerDocumentPreview(
       controller.abort();
       if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
     };
-  }, [slug, sessionId, assetId, token]);
+  }, [slug, sessionId, assetId, token, localPreviewUrl]);
 
   return { blobUrl, loading, error };
 }

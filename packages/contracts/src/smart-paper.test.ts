@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SmartPaperLayoutSchema } from './smart-paper.js';
+import { SmartPaperLayoutSchema, STANDARD_CARD_DIMENSIONS_MM } from './smart-paper.js';
 
 describe('Smart Paper contracts', () => {
-  it('accepts a dimension-confirmed layout with custom placement geometry', () => {
+  it('accepts visual and standard card placements with optional normalized crop', () => {
     const parsed = SmartPaperLayoutSchema.safeParse({
       version: 1,
       paperSize: 'A4',
@@ -25,18 +25,23 @@ describe('Smart Paper contracts', () => {
           side: 'front',
           xMm: 2,
           yMm: 3,
-          widthMm: 50,
-          heightMm: 80,
-          dimensionsConfirmed: true,
+          widthMm: STANDARD_CARD_DIMENSIONS_MM.widthMm,
+          heightMm: STANDARD_CARD_DIMENSIONS_MM.heightMm,
+          rotationDegrees: 180,
+          frameMode: 'standard_card',
+          crop: { xRatio: 0.1, yRatio: 0.1, widthRatio: 0.8, heightRatio: 0.8 },
         },
       ],
     });
 
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.copies).toBe(1);
+    if (parsed.success) {
+      expect(parsed.data.copies).toBe(1);
+      expect(parsed.data.placements[0]?.frameMode).toBe('standard_card');
+    }
   });
 
-  it('requires explicit physical dimension confirmation', () => {
+  it('rejects normalized crop bounds extending beyond source content', () => {
     const parsed = SmartPaperLayoutSchema.safeParse({
       version: 1,
       paperSize: 'A4',
@@ -59,8 +64,9 @@ describe('Smart Paper contracts', () => {
           side: 'front',
           xMm: 0,
           yMm: 0,
-          widthMm: 50,
-          heightMm: 80,
+          widthMm: 85.6,
+          heightMm: 53.98,
+          crop: { xRatio: 0.5, yRatio: 0, widthRatio: 0.6, heightRatio: 1 },
         },
       ],
     });

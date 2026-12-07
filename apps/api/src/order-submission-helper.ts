@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import { OrderRecordInput, OrderRecord, SmartPaperLayout } from '@snapprint/contracts';
 import { calculateOrderQuote, PricingMatrix } from '@snapprint/domain';
@@ -63,6 +64,17 @@ export async function submitCustomerOrder(
       totalSheets: quote.totalSheets,
       totalAmountMinor: quote.totalAmountMinor,
       smartPaperLayout: quote.smartPaperLayout,
+      events: [
+        ...(order.events ?? []),
+        {
+          eventId: `evt_sp_${Date.now()}_${randomBytes(4).toString('hex')}`,
+          fromStatus: order.status,
+          toStatus: order.status,
+          timestamp: order.createdAt,
+          action: 'smart_paper_layout_confirmed',
+          reason: `Confirmed Smart Paper layout ${quote.smartPaperLayout!.layoutHash.slice(0, 12)}`,
+        },
+      ],
     });
   } catch (error) {
     for (const output of outputs) {
