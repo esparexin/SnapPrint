@@ -83,7 +83,7 @@ function getMissingRoutingItems(
   const missing: OrderItemForPrintRouting[] = [];
   for (let idx = 0; idx < items.length; idx++) {
     const it = items[idx]!;
-    const itemId = `item_${idx + 1}`;
+    const itemId = it.itemId ?? `item_${idx + 1}`;
     if (existingItemIds.has(itemId)) continue;
     missing.push({
       assetId: it.assetId,

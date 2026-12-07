@@ -176,28 +176,28 @@ describe('Storefront Quote Recalculation & Cancellation Lifecycle', () => {
     await tick(250);
     expect(quoteRequests).toHaveLength(2);
     expect(quoteRequests[1].items.map((i) => i.assetId)).toEqual(['asset_pdf_1234567890']);
-    expect(requireVnode().props.children[4].props.quote.totalAmountMinor).toBe(400);
+    expect(requireVnode().props.children[5].props.quote.totalAmountMinor).toBe(400);
 
     // 3. Config change (copies: 3) -> recalculates quote cleanly
     currentConfigs = [{ ...pdfConfig, copies: 3 }];
     render();
     await tick(250);
     expect(quoteRequests).toHaveLength(3);
-    expect(requireVnode().props.children[4].props.quote.totalAmountMinor).toBe(1200);
+    expect(requireVnode().props.children[5].props.quote.totalAmountMinor).toBe(1200);
 
     // 4. Empty pageSelection while typing -> avoids failed network call & clears stale quote
     currentConfigs = [{ ...pdfConfig, pageSelection: '' }];
     render();
     await tick(250);
     expect(quoteRequests).toHaveLength(3);
-    expect(requireVnode().props.children[4].props.quote).toBeNull();
+    expect(requireVnode().props.children[5].props.quote).toBeNull();
 
     // 5. Invalid pageSelection -> surfaces error and clears stale quote
     currentConfigs = [{ ...pdfConfig, pageSelection: '999' }];
     render();
     await tick(250);
     expect(quoteRequests).toHaveLength(4);
-    expect(requireVnode().props.children[4].props.quote).toBeNull();
+    expect(requireVnode().props.children[5].props.quote).toBeNull();
     expect(requireVnode().props.children[1].props.children).toContain(
       'exceeds total document page count'
     );

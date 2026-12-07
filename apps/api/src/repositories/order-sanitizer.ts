@@ -59,6 +59,10 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
   const parsedSize = PaperSizeSchema.safeParse(item.paperSize);
 
   return {
+    itemId:
+      typeof item.itemId === 'string' && item.itemId.length >= 1 && item.itemId.length <= 128
+        ? item.itemId
+        : undefined,
     assetId: typeof item.assetId === 'string' ? item.assetId : 'unknown_asset_id',
     filename: typeof item.filename === 'string' && item.filename ? item.filename : 'document.pdf',
     paperSize: parsedSize.success ? (parsedSize.data as PaperSize) : 'A4',
@@ -82,6 +86,12 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
     printerId: typeof item.printerId === 'string' ? item.printerId : undefined,
     printerName: typeof item.printerName === 'string' ? item.printerName : undefined,
     paperSizeLabel: typeof item.paperSizeLabel === 'string' ? item.paperSizeLabel : undefined,
+    smartPaperLayoutHash:
+      typeof item.smartPaperLayoutHash === 'string' ? item.smartPaperLayoutHash : undefined,
+    outputHashSha256:
+      typeof item.outputHashSha256 === 'string' && /^[a-f0-9]{64}$/.test(item.outputHashSha256)
+        ? item.outputHashSha256
+        : undefined,
     isDeleted: typeof item.isDeleted === 'boolean' ? item.isDeleted : undefined,
     deletedAt: typeof item.deletedAt === 'string' ? item.deletedAt : undefined,
   };
@@ -173,6 +183,7 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
     status,
     paidAmountMinor: typeof doc.paidAmountMinor === 'number' ? doc.paidAmountMinor : 0,
     paymentStatus,
+    smartPaperLayout: doc.smartPaperLayout,
     events,
     createdAt: toIsoString(doc.createdAt),
     updatedAt: toIsoString(doc.updatedAt),

@@ -6,6 +6,7 @@ import {
   OrderRecordInput,
   OrderRecordSchema,
   OrderStatus,
+  SmartPaperLayoutSnapshot,
 } from '@snapprint/contracts';
 import { sanitizeOrderDocument } from './order-sanitizer.js';
 
@@ -27,6 +28,7 @@ export interface OrderDocument {
   status: OrderStatus;
   paidAmountMinor?: number;
   paymentStatus?: OrderPaymentStatus;
+  smartPaperLayout?: SmartPaperLayoutSnapshot;
   jobsDispatchedAt?: Date;
   jobsDispatchLockUntil?: Date;
   events?: unknown[];
@@ -59,6 +61,7 @@ export async function createOrderRecord(db: Db, order: OrderRecordInput): Promis
     status: parsed.status,
     paidAmountMinor: parsed.paidAmountMinor ?? 0,
     paymentStatus: parsed.paymentStatus ?? 'UNPAID',
+    smartPaperLayout: parsed.smartPaperLayout,
     events: parsed.events ?? [],
     createdAt: Number.isNaN(createdDate.getTime()) ? new Date() : createdDate,
     updatedAt: Number.isNaN(updatedDate.getTime()) ? new Date() : updatedDate,

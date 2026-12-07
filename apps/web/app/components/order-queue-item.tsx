@@ -4,6 +4,7 @@ import React from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
 import { OrderQueueActions } from './order-queue-actions';
 import { OrderQueueDocumentRow } from './order-queue-document-row';
+import { SmartPaperOrderSummary } from './smart-paper-order-summary';
 import {
   formatOrderDateTime,
   orderItemStyles,
@@ -84,6 +85,7 @@ export function OrderQueueItem({
               onPreview={onPreviewItem}
             />
           ))}
+          <SmartPaperOrderSummary order={order} />
         </div>
       </td>
 

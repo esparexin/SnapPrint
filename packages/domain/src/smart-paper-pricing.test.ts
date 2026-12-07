@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { SmartPaperLayout } from '@snapprint/contracts';
+import { DEFAULT_DOCUMENT_PRINT_RATES } from './print-pricing.js';
+import { calculateSmartPaperLayoutPricing } from './smart-paper-pricing.js';
+
+function placement(assetId: string, sheetNumber: number, side: 'front' | 'back') {
+  return {
+    assetId,
+    pageNumber: 1,
+    sourceCopyNumber: 1,
+    sheetNumber,
+    side,
+    xMm: 0,
+    yMm: 0,
+    widthMm: 50,
+    heightMm: 80,
+    rotationDegrees: 0 as const,
+    dimensionsConfirmed: true as const,
+  };
+}
+
+function layout(
+  sides: SmartPaperLayout['sides'],
+  copies: number,
+  placements: SmartPaperLayout['placements']
+): SmartPaperLayout {
+  return {
+    version: 1,
+    paperSize: 'A4',
+    paperWidthMm: 210,
+    paperHeightMm: 297,
+    colorMode: 'black_and_white',
+    sides,
+    copies,
+    sources: Array.from(new Set(placements.map((item) => item.assetId))).map((assetId) => ({
+      assetId,
+      pageSelection: '1',
+      copies: 1,
+    })),
+    placements,
+  };
+}
+
+describe('Smart Paper layout pricing', () => {
+  it('prices final sheets and whole-layout copies', () => {
+    const rate = DEFAULT_DOCUMENT_PRINT_RATES.A4.black_and_white.singleSidedMinor;
+    const quote = calculateSmartPaperLayoutPricing(
+      layout('single_sided', 2, [
+        placement('asset_1234567890abcdef', 1, 'front'),
+        placement('asset_2234567890abcdef', 2, 'front'),
+      ])
+    );
+    expect(quote.printablePageCount).toBe(2);
+    expect(quote.sheetsCount).toBe(2);
+    expect(quote.totalSheets).toBe(4);
+    expect(quote.subtotalMinor).toBe(4 * rate);
+  });
+
+  it('applies the existing duplex rate and odd-page charge to the final layout', () => {
+    const rates = DEFAULT_DOCUMENT_PRINT_RATES.A4.black_and_white;
+    const quote = calculateSmartPaperLayoutPricing(
+      layout('double_sided', 1, [
+        placement('asset_1234567890abcdef', 1, 'front'),
+        placement('asset_2234567890abcdef', 1, 'back'),
+        placement('asset_3234567890abcdef', 2, 'front'),
+      ])
+    );
+    expect(quote.printablePageCount).toBe(3);
+    expect(quote.sheetsCount).toBe(2);
+    expect(quote.totalSheets).toBe(2);
+    expect(quote.subtotalMinor).toBe(rates.doubleSidedMinor + rates.singleSidedMinor);
+  });
+});
