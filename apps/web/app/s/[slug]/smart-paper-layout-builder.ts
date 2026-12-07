@@ -93,14 +93,19 @@ export function buildSmartPaperLayout(
       ? `cmb_${config.paperSize}_${config.colorMode}_${config.sides}_${config.orientation}`
       : `sep_${config.assetId}`;
 
-    const aspect = options.aspectRatiosByAsset?.get(config.assetId);
+    const crop = options.cropsByAsset?.get(config.assetId);
+    const rawAspect = options.aspectRatiosByAsset?.get(config.assetId);
+    const aspect =
+      rawAspect && rawAspect > 0 && crop
+        ? rawAspect * (crop.widthRatio / Math.max(0.05, crop.heightRatio))
+        : rawAspect;
     const nonCardW =
-      isCombined && !isCard && aspect && aspect > 0
-        ? Math.min(paperDims.widthMm, paperDims.heightMm * 0.48 * aspect)
+      !isCard && aspect && aspect > 0 && (isCombined || Boolean(crop))
+        ? Math.min(paperDims.widthMm, paperDims.heightMm * (isCombined ? 0.48 : 1) * aspect)
         : paperDims.widthMm;
     const nonCardH =
-      isCombined && !isCard && aspect && aspect > 0
-        ? Math.min(paperDims.heightMm * 0.48, nonCardW / aspect)
+      !isCard && aspect && aspect > 0 && (isCombined || Boolean(crop))
+        ? Math.min(paperDims.heightMm * (isCombined ? 0.48 : 1), nonCardW / aspect)
         : paperDims.heightMm;
 
     const docEntries: SmartPaperSourceDocument[] = Array.from(
@@ -113,7 +118,7 @@ export function buildSmartPaperLayout(
           widthMm: isCard ? STANDARD_CARD_DIMENSIONS_MM.widthMm : Number(nonCardW.toFixed(2)),
           heightMm: isCard ? STANDARD_CARD_DIMENSIONS_MM.heightMm : Number(nonCardH.toFixed(2)),
           frameMode: isCard ? ('standard_card' as const) : ('visual' as const),
-          crop: isCard ? options.cropsByAsset?.get(config.assetId) : undefined,
+          crop,
         }))
     ).flat();
 

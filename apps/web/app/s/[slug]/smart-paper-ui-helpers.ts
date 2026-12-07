@@ -5,9 +5,15 @@ import type {
   SmartPaperCrop,
   SmartPaperLayout,
 } from '@snapprint/contracts';
-import { clampPlacementPosition } from '@snapprint/domain';
+import { clampPlacementPosition, validateSmartPaperLayout } from '@snapprint/domain';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
+import type { RenderedPdfPage } from './pdf-page-renderer';
 import { buildSmartPaperLayout } from './smart-paper-layout-builder';
+
+export type SubEditorState =
+  | { kind: 'card'; assetId: string }
+  | { kind: 'crop'; index: number }
+  | null;
 
 export function hasMismatchedLayoutSources(
   configs: DocumentPrintConfig[],
@@ -21,12 +27,22 @@ export function hasMismatchedLayoutSources(
   );
 }
 
-export function computeAspectRatioMap(docs: UploadedDocInfo[]): Map<string, number> {
-  const map = new Map<string, number>();
+export function computeAspectRatioMap(
+  docs: UploadedDocInfo[],
+  pdfPages?: Record<string, RenderedPdfPage>
+): Map<string, number> {
+  const ratios = new Map<string, number>();
   for (const doc of docs) {
-    if (doc.widthPx && doc.heightPx) map.set(doc.assetId, doc.widthPx / doc.heightPx);
+    if (doc.widthPx && doc.heightPx && doc.heightPx > 0)
+      ratios.set(doc.assetId, doc.widthPx / doc.heightPx);
   }
-  return map;
+  if (pdfPages) {
+    for (const [id, page] of Object.entries(pdfPages)) {
+      if (page.widthPx && page.heightPx && !ratios.has(id))
+        ratios.set(id, page.widthPx / page.heightPx);
+    }
+  }
+  return ratios;
 }
 
 export function getPlacementCanvasBoxStyle(
@@ -52,10 +68,11 @@ export function getPlacementCanvasBoxStyle(
 }
 
 export function getPaperCanvasStyle(paperWidthMm: number, paperHeightMm: number): CSSProperties {
+  const ratio = Math.max(0.1, paperWidthMm / Math.max(1, paperHeightMm));
   return {
     position: 'relative',
     width: '100%',
-    maxHeight: '40vh',
+    maxWidth: `min(100%, calc(46dvh * ${ratio.toFixed(4)}))`,
     margin: '0 auto',
     aspectRatio: `${paperWidthMm} / ${paperHeightMm}`,
     border: '1px solid #94a3b8',
@@ -64,13 +81,6 @@ export function getPaperCanvasStyle(paperWidthMm: number, paperHeightMm: number)
     touchAction: 'none',
   };
 }
-
-export const CARD_NUDGE_CONTROLS: ReadonlyArray<{ label: string; dx: number; dy: number }> = [
-  { label: 'Left', dx: -0.2, dy: 0 },
-  { label: 'Right', dx: 0.2, dy: 0 },
-  { label: 'Up', dx: 0, dy: -0.2 },
-  { label: 'Down', dx: 0, dy: 0.2 },
-];
 
 export function getCropPreviewBoxStyle(crop?: SmartPaperCrop): CSSProperties {
   if (!crop) return { position: 'absolute', width: '100%', height: '100%', left: 0, top: 0 };
@@ -133,4 +143,86 @@ export function computeDraggedPlacementMm(
     drag.origX + dxMm,
     drag.origY + dyMm
   );
+}
+
+export function validateAdjustmentLayout(
+  layout: SmartPaperLayout | null,
+  configs: DocumentPrintConfig[],
+  pageCounts: Record<string, number>
+) {
+  if (!layout) return null;
+  return validateSmartPaperLayout(
+    layout,
+    new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]))
+  );
+}
+
+export function computeFirstSelectedPdfPage(pageSelection: string, pageCount: number): number {
+  const m = pageSelection.match(/\d+/);
+  if (!m) return 1;
+  const n = Number(m[0]);
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.max(1, pageCount), n) : 1;
+}
+
+export function resolveAdjustmentTargets(
+  docs: UploadedDocInfo[],
+  configs: DocumentPrintConfig[],
+  state: {
+    layout: SmartPaperLayout | null;
+    subEditor: SubEditorState;
+    cropsByAsset: Map<string, SmartPaperCrop>;
+    aspectRatios: Map<string, number>;
+  }
+) {
+  const { layout, subEditor, cropsByAsset, aspectRatios } = state;
+  const cardDoc =
+    subEditor?.kind === 'card' ? docs.find((d) => d.assetId === subEditor.assetId) : undefined;
+  const cardCfg = cardDoc ? configs.find((c) => c.assetId === cardDoc.assetId) : undefined;
+  const card = cardDoc?.previewUrl
+    ? {
+        assetId: cardDoc.assetId,
+        filename: cardDoc.filename,
+        previewUrl: cardDoc.previewUrl,
+        isPdf: cardDoc.filename.toLowerCase().endsWith('.pdf'),
+        pageNumber: computeFirstSelectedPdfPage(cardCfg?.pageSelection ?? '1', cardDoc.pageCount),
+        sourceWidth: cardDoc.widthPx ?? 856,
+        sourceHeight: cardDoc.heightPx ?? 540,
+        crop: cropsByAsset.get(cardDoc.assetId),
+      }
+    : null;
+  const cropPlacement =
+    subEditor?.kind === 'crop' ? layout?.placements[subEditor.index] : undefined;
+  const cropDoc = cropPlacement ? docs.find((d) => d.assetId === cropPlacement.assetId) : undefined;
+  const crop =
+    cropPlacement && cropDoc?.previewUrl
+      ? {
+          filename: cropDoc.filename,
+          previewUrl: cropDoc.previewUrl,
+          isPdf: cropDoc.filename.toLowerCase().endsWith('.pdf'),
+          pageNumber: cropPlacement.pageNumber,
+          fallbackAspectRatio: aspectRatios.get(cropDoc.assetId) ?? 210 / 297,
+          initialCrop: cropPlacement.crop,
+        }
+      : null;
+  return { card, crop };
+}
+
+export function resolveVisiblePlacements<
+  G extends { groupId: string },
+  F extends { groupId: string; sheetNumber: number; side: string },
+>(groups: G[], faces: F[], faceIdx: number, placements: SmartPaperLayout['placements']) {
+  const activeFace = faces[faceIdx] ?? faces[0];
+  const activeGroup = groups.find((g) => g.groupId === activeFace?.groupId) ?? groups[0];
+  const visible =
+    activeFace && activeGroup
+      ? placements
+          .map((p, index) => ({ p, index }))
+          .filter(
+            ({ p }) =>
+              (p.groupId ?? 'default') === activeGroup.groupId &&
+              p.sheetNumber === activeFace.sheetNumber &&
+              p.side === activeFace.side
+          )
+      : [];
+  return { activeFace, activeGroup, visible };
 }

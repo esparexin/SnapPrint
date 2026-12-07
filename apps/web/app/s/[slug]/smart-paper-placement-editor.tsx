@@ -2,51 +2,68 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
-import { getEffectivePlacementDimensions, resolveSmartPaperOutputGroups } from '@snapprint/domain';
+import { resolveSmartPaperOutputGroups } from '@snapprint/domain';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
+import {
+  createPlacementDragOrPinch,
+  PlacementGestureMode,
+  PointerPoint,
+  resolvePlacementPointerPatch,
+} from './smart-paper-gesture-helpers';
 import { listLayoutSheetFaces } from './smart-paper-layout-builder';
 import { SmartPaperPlacementControls, SmartPaperSheetTabs } from './smart-paper-placement-controls';
-import {
-  computeDraggedPlacementMm,
-  getCropPreviewBoxStyle,
-  getPaperCanvasStyle,
-  getPlacementCanvasBoxStyle,
-} from './smart-paper-ui-helpers';
+import { SmartPaperPlacementTile } from './smart-paper-placement-tile';
+import { getPaperCanvasStyle, resolveVisiblePlacements } from './smart-paper-ui-helpers';
+import { buildVisiblePdfRequests, usePdfPagePreviews } from './use-pdf-page-previews';
 
 interface Props {
   layout: SmartPaperLayout;
   docs: UploadedDocInfo[];
   updatePlacement: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => void;
+  onStartCrop?: (placementIndex: number) => void;
 }
 
-export function SmartPaperPlacementEditor({ layout, docs, updatePlacement }: Props) {
+export function SmartPaperPlacementEditor({ layout, docs, updatePlacement, onStartCrop }: Props) {
   const groups = useMemo(() => resolveSmartPaperOutputGroups(layout), [layout]);
   const faces = useMemo(() => listLayoutSheetFaces(groups), [groups]);
-
   const [faceIdx, setFaceIdx] = useState(0);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    index: number;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
+  const pointersRef = useRef<Map<number, PointerPoint>>(new Map());
+  const modeRef = useRef<PlacementGestureMode | null>(null);
 
-  const activeFace = faces[faceIdx] ?? faces[0];
-  const activeGroup = groups.find((g) => g.groupId === activeFace?.groupId) ?? groups[0];
+  const { activeFace, activeGroup, visible } = useMemo(
+    () => resolveVisiblePlacements(groups, faces, faceIdx, layout.placements),
+    [groups, faces, faceIdx, layout.placements]
+  );
+  const pdfPreviews = usePdfPagePreviews(
+    useMemo(() => buildVisiblePdfRequests(visible, docs), [visible, docs])
+  );
   if (!activeFace || !activeGroup) return null;
-
-  const visible = layout.placements
-    .map((p, index) => ({ p, index }))
-    .filter(
-      ({ p }) =>
-        (p.groupId ?? 'default') === activeGroup.groupId &&
-        p.sheetNumber === activeFace.sheetNumber &&
-        p.side === activeFace.side
-    );
   const activeEntry = visible.find((v) => v.index === selectedIdx) ?? visible[0];
+
+  function handleMove(e: React.PointerEvent) {
+    if (pointersRef.current.has(e.pointerId))
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!modeRef.current || !canvasRef.current) return;
+    const res = resolvePlacementPointerPatch(
+      modeRef.current,
+      pointersRef.current,
+      layout.placements[modeRef.current.index],
+      activeGroup.paperWidthMm,
+      activeGroup.paperHeightMm,
+      e.clientX,
+      e.clientY,
+      canvasRef.current.getBoundingClientRect()
+    );
+    if (res) updatePlacement(res.index, res.patch);
+  }
+
+  function handleUp(e: React.PointerEvent) {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2 && modeRef.current?.kind === 'pinch') modeRef.current = null;
+    if (pointersRef.current.size === 0) modeRef.current = null;
+  }
 
   return (
     <div>
@@ -54,79 +71,54 @@ export function SmartPaperPlacementEditor({ layout, docs, updatePlacement }: Pro
       <div
         ref={canvasRef}
         aria-label={`Sheet ${activeFace.sheetNumber} ${activeFace.side} preview`}
-        onPointerMove={(e) => {
-          if (!dragRef.current || !canvasRef.current) return;
-          const target = layout.placements[dragRef.current.index];
-          if (!target) return;
-          const rect = canvasRef.current.getBoundingClientRect();
-          updatePlacement(
-            dragRef.current.index,
-            computeDraggedPlacementMm(
-              target,
-              activeGroup.paperWidthMm,
-              activeGroup.paperHeightMm,
-              dragRef.current,
-              e.clientX,
-              e.clientY,
-              rect.width,
-              rect.height
-            )
-          );
-        }}
-        onPointerUp={() => {
-          dragRef.current = null;
-        }}
+        onPointerMove={handleMove}
+        onPointerUp={handleUp}
+        onPointerCancel={handleUp}
         style={getPaperCanvasStyle(activeGroup.paperWidthMm, activeGroup.paperHeightMm)}
       >
         {visible.map(({ p, index }) => {
           const doc = docs.find((d) => d.assetId === p.assetId);
           const isPdf = (doc?.filename ?? '').toLowerCase().endsWith('.pdf');
-          const { widthMm, heightMm } = getEffectivePlacementDimensions(p);
+          const imgSrc = isPdf
+            ? pdfPreviews.pages[`${p.assetId}:${p.pageNumber}`]?.objectUrl
+            : doc?.previewUrl;
           return (
-            <div
+            <SmartPaperPlacementTile
               key={`${p.assetId}-${p.pageNumber}-${p.sourceCopyNumber}-${index}`}
-              role="button"
-              tabIndex={0}
-              aria-label={`Select ${doc?.filename ?? 'document'} page ${p.pageNumber}`}
-              onClick={() => setSelectedIdx(index)}
-              onPointerDown={(e) => {
+              placement={p}
+              index={index}
+              filename={doc?.filename ?? 'Document'}
+              imgSrc={imgSrc}
+              paperWidthMm={activeGroup.paperWidthMm}
+              paperHeightMm={activeGroup.paperHeightMm}
+              isSelected={activeEntry?.index === index}
+              onSelect={() => setSelectedIdx(index)}
+              onUpdate={(patch) => updatePlacement(index, patch)}
+              onTilePointerDown={(e) => {
                 setSelectedIdx(index);
-                dragRef.current = {
+                (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+                pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                modeRef.current = createPlacementDragOrPinch(
+                  pointersRef.current,
+                  index,
+                  e.clientX,
+                  e.clientY,
+                  p
+                );
+              }}
+              onResizePointerDown={(e) => {
+                e.stopPropagation();
+                const box = e.currentTarget.parentElement?.getBoundingClientRect();
+                modeRef.current = {
+                  kind: 'resize',
                   index,
                   startX: e.clientX,
                   startY: e.clientY,
-                  origX: p.xMm,
-                  origY: p.yMm,
+                  startW: p.widthMm,
+                  boxW: box?.width ?? 100,
                 };
               }}
-              style={getPlacementCanvasBoxStyle(
-                p.xMm,
-                p.yMm,
-                widthMm,
-                heightMm,
-                activeGroup.paperWidthMm,
-                activeGroup.paperHeightMm,
-                activeEntry?.index === index
-              )}
-            >
-              {doc?.previewUrl && !isPdf && (
-                <img
-                  src={doc.previewUrl}
-                  alt={doc.filename}
-                  draggable={false}
-                  style={{
-                    ...getCropPreviewBoxStyle(p.crop),
-                    transform: `rotate(${p.rotationDegrees}deg)`,
-                    objectFit: p.crop ? undefined : 'contain',
-                  }}
-                />
-              )}
-              {doc?.previewUrl && isPdf && (
-                <span style={{ fontSize: 10, padding: 2, display: 'block', color: '#334155' }}>
-                  {doc.filename} · p.{p.pageNumber}
-                </span>
-              )}
-            </div>
+            />
           );
         })}
       </div>
@@ -137,6 +129,7 @@ export function SmartPaperPlacementEditor({ layout, docs, updatePlacement }: Pro
           paperWidthMm={activeGroup.paperWidthMm}
           paperHeightMm={activeGroup.paperHeightMm}
           isDuplex={activeGroup.sides === 'double_sided'}
+          onStartCrop={onStartCrop ? () => onStartCrop(activeEntry.index) : undefined}
           updatePlacement={updatePlacement}
         />
       )}

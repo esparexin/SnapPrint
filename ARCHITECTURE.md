@@ -186,12 +186,12 @@ _(Test-only in-memory mock DB lives in `apps/api/src/mock-db.ts` and `mock-db-ag
 - **Authorization & Formatting Helpers:** `studio-authorization.ts` (`resolveStudioAuthorization`, `isActivePlatformAdmin`), `format-size-label.ts`, `printer-custom-size-sync.ts`.
 - **Key Hooks (`apps/web/app/hooks/` & `app/admin/` & `app/s/[slug]/`):**
   - Portal/Operator: `use-operator-session.ts`, `use-operator-queue.ts`, `use-pc-agent-status.ts`, `use-printer-fleet-data.ts`, `use-printer-config-form.ts`, `use-studio-order-acceptance.ts`, `use-order-document-preview.ts`, `use-user-profile.ts`, `use-dialog.ts` (body scroll-lock for modals).
-  - Customer: `use-storefront-documents.ts`, `use-customer-document-preview.ts`, `use-smart-paper-workflow.ts`, `use-smart-paper-adjustment.ts`.
+  - Customer: `use-storefront-documents.ts`, `use-customer-document-preview.ts`, `use-pdf-page-previews.ts` (backed by lazy `pdfjs-dist` renderer `pdf-page-renderer.ts`), `use-smart-paper-workflow.ts`, `use-smart-paper-adjustment.ts`.
   - Admin: `use-admin-portal-data.ts`, `use-admin-subscriptions.ts`, `use-admin-printer-config.ts`, `use-admin-plan-form.ts`, `use-admin-deleted-users.ts`.
 
 ### Component Domains (`apps/web/app/`)
 
-- **Storefront (`s/[slug]/`):** `CustomerStudioView` → `DocumentPrintWorkflow` (`photo-dropzone.tsx`, `photo-uploader.tsx`, `document-config-form.tsx`, `document-rate-selector.tsx`, `order-summary-card.tsx`, `customer-payment-card.tsx`, `components/ui/slide-to-pay.tsx`, `order-confirmation-view.tsx`, `smart-paper-adjustment-editor.tsx`, `smart-paper-card-framer.tsx`, `smart-paper-placement-editor.tsx`).
+- **Storefront (`s/[slug]/`):** `CustomerStudioView` → `DocumentPrintWorkflow` (`photo-dropzone.tsx`, `photo-uploader.tsx`, `document-config-form.tsx`, `document-rate-selector.tsx`, `document-preview-modal.tsx`, `document-preview-stage.tsx`, `order-summary-card.tsx`, `customer-payment-card.tsx`, `components/ui/slide-to-pay.tsx`, `order-confirmation-view.tsx`, `smart-paper-adjustment-editor.tsx`, `smart-paper-card-framer.tsx`, `smart-paper-placement-editor.tsx`, `smart-paper-crop-overlay.tsx`).
 - **Operator Portal (`components/`):** `OperatorPortal` → `OperatorPortalHeader` + `PortalScopeContainer` + `OperatorStudioHub` (KPI bar + tablist) + `PortalModals` (`OrderFulfillmentView`, `PrinterPageSetupView`, `ShopSetupWizard`, `ShopProfileModal`, `ShopPaymentModal`, `StudioSubscriptionModal`, `StaffManagementModal`, `StudioQrModal`, `AgentPairingModal`, `CounterPaymentModal`, `OrderHandoverConfirmModal`).
 - **Platform Admin (`admin/`):** `AdminPortalView` (KPI grid, `AdminShopTable`, `AdminPrinterPricingView`, `AdminSubscriptionsView`, `AdminPlansView`, `AdminUserTable`, `AdminDeletedUsersView`, `AdminAuditTable`, `AdminStudioReportsPanel`).
 

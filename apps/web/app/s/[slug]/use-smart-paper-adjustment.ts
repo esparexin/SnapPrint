@@ -7,15 +7,17 @@ import {
   SmartPaperCrop,
   SmartPaperLayout,
 } from '@snapprint/contracts';
-import { validateSmartPaperLayout } from '@snapprint/domain';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { deriveInitialAdjustmentSeed } from './smart-paper-layout-builder';
 import {
   computeAspectRatioMap,
   hasMismatchedLayoutSources,
+  SubEditorState,
   toggleSetItem,
   tryBuildSmartPaperLayout,
+  validateAdjustmentLayout,
 } from './smart-paper-ui-helpers';
+import { buildPdfAspectRequests, usePdfPagePreviews } from './use-pdf-page-previews';
 
 export function useSmartPaperAdjustment(
   docs: UploadedDocInfo[],
@@ -28,10 +30,24 @@ export function useSmartPaperAdjustment(
   const [combinedIds, setCombinedIds] = useState<Set<string>>(seed.combined);
   const [cardIds, setCardIds] = useState<Set<string>>(seed.cards);
   const [cropsByAsset, setCropsByAsset] = useState<Map<string, SmartPaperCrop>>(seed.crops);
-  const [activeCardAssetId, setActiveCardAssetId] = useState<string | null>(null);
+  const [subEditor, setSubEditor] = useState<SubEditorState>(null);
   const [error, setError] = useState<string | null>(null);
+  const pdfFirstPages = usePdfPagePreviews(useMemo(() => buildPdfAspectRequests(docs), [docs]));
+  const aspectRatios = useMemo(
+    () => computeAspectRatioMap(docs, pdfFirstPages.pages),
+    [docs, pdfFirstPages.pages]
+  );
 
-  const aspectRatios = useMemo(() => computeAspectRatioMap(docs), [docs]);
+  function regenerate(c: Set<string>, k: Set<string>, r: Map<string, SmartPaperCrop>) {
+    const built = tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
+      combinedAssetIds: c,
+      standardCardAssetIds: k,
+      cropsByAsset: r,
+      aspectRatiosByAsset: aspectRatios,
+    });
+    if (built.layout) setLayout(built.layout);
+    setError(built.error);
+  }
 
   const [layout, setLayout] = useState<SmartPaperLayout | null>(
     () =>
@@ -43,43 +59,24 @@ export function useSmartPaperAdjustment(
         aspectRatiosByAsset: aspectRatios,
       }).layout
   );
-
   const baselineJson = useMemo(() => JSON.stringify(initialLayout ?? layout), []);
   const isDirty = JSON.stringify(layout) !== baselineJson;
-
-  function regenerate(
-    nextCombined: Set<string>,
-    nextCards: Set<string>,
-    nextCrops: Map<string, SmartPaperCrop>
-  ) {
-    const built = tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
-      combinedAssetIds: nextCombined,
-      standardCardAssetIds: nextCards,
-      cropsByAsset: nextCrops,
-      aspectRatiosByAsset: aspectRatios,
-    });
-    if (built.layout) setLayout(built.layout);
-    setError(built.error);
-  }
 
   useEffect(() => {
     if (hasMismatchedLayoutSources(configs, layout)) regenerate(combinedIds, cardIds, cropsByAsset);
   }, [configs]);
 
   const toggleCombine = (assetId: string) => {
-    const next = toggleSetItem(combinedIds, assetId);
-    setCombinedIds(next);
-    regenerate(next, cardIds, cropsByAsset);
+    const n = toggleSetItem(combinedIds, assetId);
+    setCombinedIds(n);
+    regenerate(n, cardIds, cropsByAsset);
   };
-
   const toggleCard = (assetId: string) => {
     const next = toggleSetItem(cardIds, assetId);
-    if (next.has(assetId)) setActiveCardAssetId(assetId);
-    else if (activeCardAssetId === assetId) setActiveCardAssetId(null);
+    setSubEditor(next.has(assetId) ? { kind: 'card', assetId } : null);
     setCardIds(next);
     regenerate(combinedIds, next, cropsByAsset);
   };
-
   const setCardCrop = (assetId: string, crop: SmartPaperCrop | undefined) => {
     const next = new Map(cropsByAsset);
     if (crop) next.set(assetId, crop);
@@ -87,7 +84,11 @@ export function useSmartPaperAdjustment(
     setCropsByAsset(next);
     regenerate(combinedIds, cardIds, next);
   };
-
+  const applyPlacementCrop = (crop: SmartPaperCrop | undefined) => {
+    const target = subEditor?.kind === 'crop' ? layout?.placements[subEditor.index] : undefined;
+    if (target) setCardCrop(target.assetId, crop);
+    setSubEditor(null);
+  };
   const updatePlacement = (
     index: number,
     patch: Partial<SmartPaperLayout['placements'][number]>
@@ -102,37 +103,35 @@ export function useSmartPaperAdjustment(
     );
     setError(null);
   };
-
-  const resetLayout = () => regenerate(combinedIds, cardIds, cropsByAsset);
+  const resetLayout = () => {
+    setCropsByAsset(new Map());
+    setSubEditor(null);
+    regenerate(combinedIds, cardIds, new Map());
+  };
 
   const validation = useMemo(
-    () =>
-      layout
-        ? validateSmartPaperLayout(
-            layout,
-            new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]))
-          )
-        : null,
+    () => validateAdjustmentLayout(layout, configs, pageCounts),
     [layout, configs, pageCounts]
   );
-
-  const confirmLayout = (): SmartPaperLayout | null => {
-    if (!validation) return null;
-    if (!validation.valid) {
-      setError(validation.errors[0]?.message ?? 'Invalid layout.');
-      return null;
-    }
-    return validation.layout;
-  };
+  const validationError =
+    validation && !validation.valid
+      ? (validation.errors[0]?.message ??
+        'Adjust placements so they stay within sheet boundaries without overlapping.')
+      : null;
+  const confirmLayout = (): SmartPaperLayout | null =>
+    !validation || !validation.valid ? null : validation.layout;
 
   return {
     combinedIds,
     cardIds,
     cropsByAsset,
-    activeCardAssetId,
-    setActiveCardAssetId,
+    subEditor,
+    setSubEditor,
+    applyPlacementCrop,
+    aspectRatios,
     layout,
     error,
+    validationError,
     isDirty,
     isValid: Boolean(validation?.valid),
     toggleCombine,

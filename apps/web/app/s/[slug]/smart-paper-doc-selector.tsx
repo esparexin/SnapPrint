@@ -25,10 +25,19 @@ export function SmartPaperDocSelector({
   onFrameCard,
   onAddDocument,
 }: Props) {
+  const showCombine = configs.length > 1;
   return (
     <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Select documents to adjust or combine</span>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <span style={{ fontSize: 13, fontWeight: 600 }}>Documents</span>
         {onAddDocument && (
           <button
             type="button"
@@ -66,20 +75,22 @@ export function SmartPaperDocSelector({
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <button
-                type="button"
-                aria-pressed={isCombined}
-                onClick={() => onToggleCombine(cfg.assetId)}
-                style={{
-                  minHeight: 44,
-                  padding: '0 10px',
-                  background: isCombined ? '#e0f2fe' : '#f8fafc',
-                  border: `1px solid ${isCombined ? '#0284c7' : '#cbd5e1'}`,
-                  borderRadius: 6,
-                }}
-              >
-                {isCombined ? 'Combined' : 'Separate'}
-              </button>
+              {showCombine && (
+                <button
+                  type="button"
+                  aria-pressed={isCombined}
+                  onClick={() => onToggleCombine(cfg.assetId)}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 10px',
+                    background: isCombined ? '#e0f2fe' : '#f8fafc',
+                    border: `1px solid ${isCombined ? '#0284c7' : '#cbd5e1'}`,
+                    borderRadius: 6,
+                  }}
+                >
+                  {isCombined ? 'Combined' : 'Separate'}
+                </button>
+              )}
               <button
                 type="button"
                 aria-pressed={isCard}
@@ -92,7 +103,7 @@ export function SmartPaperDocSelector({
                   borderRadius: 6,
                 }}
               >
-                {isCard ? 'Standard Card' : 'Full / Normal'}
+                Standard Card
               </button>
               {isCard && (
                 <button

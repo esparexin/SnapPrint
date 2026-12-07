@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SmartPaperCrop, STANDARD_CARD_DIMENSIONS_MM } from '@snapprint/contracts';
 import { computeStandardCardCrop, deriveStandardCardTransform } from '@snapprint/domain';
-import { CARD_NUDGE_CONTROLS, getCropPreviewBoxStyle } from './smart-paper-ui-helpers';
+import * as g from './smart-paper-gesture-helpers';
+import { getCropPreviewBoxStyle } from './smart-paper-ui-helpers';
+import { usePdfPagePreviews } from './use-pdf-page-previews';
 
 interface Props {
   filename: string;
   previewUrl: string;
   isPdf: boolean;
+  pageNumber?: number;
   sourceWidth: number;
   sourceHeight: number;
   crop?: SmartPaperCrop;
@@ -18,123 +21,124 @@ interface Props {
 
 const FRAME_RATIO = STANDARD_CARD_DIMENSIONS_MM.widthMm / STANDARD_CARD_DIMENSIONS_MM.heightMm;
 
-export function SmartPaperCardFramer({
-  filename,
-  previewUrl,
-  isPdf,
-  sourceWidth,
-  sourceHeight,
-  crop,
-  onChangeCrop,
-  onDone,
-}: Props) {
-  const initial = deriveStandardCardTransform(sourceWidth, sourceHeight, crop);
-  const [zoom, setZoom] = useState(initial.zoom);
-  const [panX, setPanX] = useState(initial.panX);
-  const [panY, setPanY] = useState(initial.panY);
-  const dragRef = useRef<{ x: number; y: number; startPanX: number; startPanY: number } | null>(
-    null
+export function SmartPaperCardFramer(props: Props) {
+  const {
+    filename,
+    previewUrl,
+    isPdf,
+    pageNumber = 1,
+    sourceWidth,
+    sourceHeight,
+    crop,
+    onChangeCrop,
+    onDone,
+  } = props;
+  const pdf = usePdfPagePreviews(
+    useMemo(
+      () => (isPdf ? [{ key: 'card', url: previewUrl, pageNumber, maxEdgePx: 1000 }] : []),
+      [isPdf, previewUrl, pageNumber]
+    )
   );
+  const rendered = pdf.pages.card;
+  const effW = rendered?.widthPx ?? sourceWidth;
+  const effH = rendered?.heightPx ?? sourceHeight;
+  const displayUrl = isPdf ? rendered?.objectUrl : previewUrl;
 
-  const activeCrop = crop ?? computeStandardCardCrop(sourceWidth, sourceHeight, panX, panY, zoom);
-  function commit(nextPanX: number, nextPanY: number, nextZoom: number) {
-    const z = Math.max(1, Math.min(4, nextZoom));
-    const px = Math.max(-1, Math.min(1, nextPanX));
-    const py = Math.max(-1, Math.min(1, nextPanY));
-    setZoom(z);
-    setPanX(px);
-    setPanY(py);
-    onChangeCrop(computeStandardCardCrop(sourceWidth, sourceHeight, px, py, z));
+  const [tf, setTf] = useState(() => deriveStandardCardTransform(effW, effH, crop));
+  const frameBoxRef = useRef<HTMLDivElement>(null);
+  const pointersRef = useRef<Map<number, g.PointerPoint>>(new Map());
+  const gestureRef = useRef<g.CardGestureState>({ drag: null, pinch: null });
+  const activeCrop = crop ?? computeStandardCardCrop(effW, effH, tf.panX, tf.panY, tf.zoom);
+
+  function commit(panX: number, panY: number, zoom: number) {
+    const next = g.clampCardTransform(panX, panY, zoom);
+    setTf(next);
+    onChangeCrop(computeStandardCardCrop(effW, effH, next.panX, next.panY, next.zoom));
   }
 
-  function resetFraming() {
-    setZoom(1);
-    setPanX(0);
-    setPanY(0);
-    onChangeCrop(computeStandardCardCrop(sourceWidth, sourceHeight, 0, 0, 1));
+  const stateRef = useRef({ tf, commit });
+  stateRef.current = { tf, commit };
+
+  useEffect(() => {
+    const el = frameBoxRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const { tf: cur, commit: apply } = stateRef.current;
+      apply(cur.panX, cur.panY, cur.zoom + (e.deltaY < 0 ? 0.15 : -0.15));
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  function onPointer(phase: 'down' | 'move' | 'up', e: React.PointerEvent) {
+    if (phase === 'down') (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const next = g.handleCardPointer(
+      phase,
+      pointersRef.current,
+      gestureRef.current,
+      e.pointerId,
+      e.clientX,
+      e.clientY,
+      tf
+    );
+    if (next) commit(next.panX, next.panY, next.zoom);
   }
 
   return (
-    <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: 12, marginBottom: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+    <div className="sf-adjust-panel">
+      <div className="sf-adjust-panel-hdr">
         <strong style={{ fontSize: 13 }}>Standard Card Frame — {filename}</strong>
-        <button type="button" onClick={onDone} style={{ minHeight: 44, padding: '0 12px' }}>
+        <button type="button" onClick={onDone} className="sf-adjust-btn">
           Done Framing
         </button>
       </div>
       <div
+        ref={frameBoxRef}
         role="region"
-        aria-label={`Card frame preview for ${filename}`}
-        onPointerDown={(e) => {
-          dragRef.current = { x: e.clientX, y: e.clientY, startPanX: panX, startPanY: panY };
+        tabIndex={0}
+        aria-label={`Card frame preview for ${filename}. Drag, pinch, or use arrow keys and plus or minus.`}
+        onKeyDown={(e) => {
+          const next = g.computeCardFramerKeyDelta(e.key, tf.panX, tf.panY, tf.zoom);
+          if (next) {
+            e.preventDefault();
+            commit(next.panX, next.panY, next.zoom);
+          }
         }}
-        onPointerMove={(e) => {
-          if (!dragRef.current) return;
-          commit(
-            dragRef.current.startPanX + (dragRef.current.x - e.clientX) / 100,
-            dragRef.current.startPanY + (dragRef.current.y - e.clientY) / 100,
-            zoom
-          );
-        }}
-        onPointerUp={() => {
-          dragRef.current = null;
-        }}
-        style={{
-          position: 'relative',
-          width: '100%',
-          maxWidth: 340,
-          margin: '0 auto',
-          aspectRatio: `${FRAME_RATIO}`,
-          border: '2px solid #0284c7',
-          borderRadius: 6,
-          overflow: 'hidden',
-          background: '#f8fafc',
-          touchAction: 'none',
-          cursor: 'grab',
-        }}
+        onPointerDown={(e) => onPointer('down', e)}
+        onPointerMove={(e) => onPointer('move', e)}
+        onPointerUp={(e) => onPointer('up', e)}
+        onPointerCancel={(e) => onPointer('up', e)}
+        className="sf-card-frame-box"
+        style={{ aspectRatio: `${FRAME_RATIO}` }}
       >
-        {isPdf ? (
-          <iframe
-            src={`${previewUrl}#page=1&toolbar=0&navpanes=0&scrollbar=0`}
-            title={filename}
-            style={{ ...getCropPreviewBoxStyle(activeCrop), border: 'none', pointerEvents: 'none' }}
-          />
-        ) : (
+        {isPdf && pdf.loading && !displayUrl && (
+          <span className="sf-card-loading">Rendering page {pageNumber}...</span>
+        )}
+        {displayUrl && (
           <img
-            src={previewUrl}
+            src={displayUrl}
             alt={filename}
             draggable={false}
             style={{ ...getCropPreviewBoxStyle(activeCrop), maxWidth: 'none', userSelect: 'none' }}
           />
         )}
-      </div>
-      <div
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}
-      >
-        <label htmlFor="card-zoom-range" style={{ fontSize: 13, flex: '1 1 160px' }}>
-          Zoom
-          <input
-            id="card-zoom-range"
-            type="range"
-            min="1"
-            max="4"
-            step="0.1"
-            value={zoom}
-            onChange={(e) => commit(panX, panY, Number(e.target.value))}
-            style={{ width: '100%', minHeight: 44 }}
+        {isPdf && pdf.errors.card && !displayUrl && (
+          <iframe
+            src={`${previewUrl}#page=${pageNumber}&toolbar=0&navpanes=0&scrollbar=0`}
+            title={filename}
+            style={{ ...getCropPreviewBoxStyle(activeCrop), border: 'none', pointerEvents: 'none' }}
           />
-        </label>
-        {CARD_NUDGE_CONTROLS.map((ctrl) => (
-          <button
-            key={ctrl.label}
-            type="button"
-            onClick={() => commit(panX + ctrl.dx, panY + ctrl.dy, zoom)}
-            style={{ minHeight: 44, minWidth: 44 }}
-          >
-            {ctrl.label}
-          </button>
-        ))}
-        <button type="button" onClick={resetFraming} style={{ minHeight: 44, padding: '0 12px' }}>
+        )}
+      </div>
+      <div className="sf-adjust-row">
+        <button
+          type="button"
+          onClick={() => commit(0, 0, 1)}
+          className="sf-adjust-btn"
+          style={{ marginLeft: 'auto' }}
+        >
           Reset Framing
         </button>
       </div>

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
-import { clampPlacementPosition, resizeVisualPlacement } from '@snapprint/domain';
+import { clampPlacementPosition } from '@snapprint/domain';
 
 interface Props {
   placement: SmartPaperLayout['placements'][number];
@@ -10,6 +10,7 @@ interface Props {
   paperWidthMm: number;
   paperHeightMm: number;
   isDuplex: boolean;
+  onStartCrop?: () => void;
   updatePlacement: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => void;
 }
 
@@ -19,61 +20,15 @@ export function SmartPaperPlacementControls({
   paperWidthMm,
   paperHeightMm,
   isDuplex,
+  onStartCrop,
   updatePlacement,
 }: Props) {
-  const moveBy = (dxMm: number, dyMm: number) =>
-    updatePlacement(
-      placementIndex,
-      clampPlacementPosition(
-        placement,
-        paperWidthMm,
-        paperHeightMm,
-        placement.xMm + dxMm,
-        placement.yMm + dyMm
-      )
-    );
-
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-      <button type="button" onClick={() => moveBy(-5, 0)} style={{ minHeight: 44, minWidth: 44 }}>
-        Left
-      </button>
-      <button type="button" onClick={() => moveBy(5, 0)} style={{ minHeight: 44, minWidth: 44 }}>
-        Right
-      </button>
-      <button type="button" onClick={() => moveBy(0, -5)} style={{ minHeight: 44, minWidth: 44 }}>
-        Up
-      </button>
-      <button type="button" onClick={() => moveBy(0, 5)} style={{ minHeight: 44, minWidth: 44 }}>
-        Down
-      </button>
-      {placement.frameMode !== 'standard_card' && (
-        <>
-          <button
-            type="button"
-            onClick={() =>
-              updatePlacement(
-                placementIndex,
-                resizeVisualPlacement(placement, paperWidthMm, paperHeightMm, 0.9)
-              )
-            }
-            style={{ minHeight: 44, padding: '0 10px' }}
-          >
-            Smaller
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updatePlacement(
-                placementIndex,
-                resizeVisualPlacement(placement, paperWidthMm, paperHeightMm, 1.1)
-              )
-            }
-            style={{ minHeight: 44, padding: '0 10px' }}
-          >
-            Larger
-          </button>
-        </>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
+      {placement.frameMode !== 'standard_card' && onStartCrop && (
+        <button type="button" onClick={onStartCrop} style={{ minHeight: 44, padding: '0 12px' }}>
+          Crop
+        </button>
       )}
       <button
         type="button"
@@ -85,7 +40,7 @@ export function SmartPaperPlacementControls({
             ...clampPlacementPosition(next, paperWidthMm, paperHeightMm, next.xMm, next.yMm),
           });
         }}
-        style={{ minHeight: 44, padding: '0 10px' }}
+        style={{ minHeight: 44, padding: '0 12px' }}
       >
         Rotate 90°
       </button>
@@ -97,7 +52,7 @@ export function SmartPaperPlacementControls({
               side: placement.side === 'front' ? 'back' : 'front',
             })
           }
-          style={{ minHeight: 44, padding: '0 10px' }}
+          style={{ minHeight: 44, padding: '0 12px' }}
         >
           Side: {placement.side === 'front' ? 'Front' : 'Back'}
         </button>
