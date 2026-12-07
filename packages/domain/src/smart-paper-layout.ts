@@ -1,5 +1,6 @@
 import {
   CustomPaperUnit,
+  PrintableMarginsMm,
   SmartPaperCrop,
   SmartPaperFrameMode,
   SmartPaperPlacement,
@@ -31,7 +32,8 @@ export function convertLengthToMillimetres(value: number, unit: CustomPaperUnit)
 export function arrangeSmartPaperDocuments(
   paperWidthMm: number,
   paperHeightMm: number,
-  documents: readonly SmartPaperSourceDocument[]
+  documents: readonly SmartPaperSourceDocument[],
+  printableMargins?: PrintableMarginsMm
 ): SmartPaperPlacement[] {
   if (
     !Number.isFinite(paperWidthMm) ||
@@ -42,6 +44,12 @@ export function arrangeSmartPaperDocuments(
     throw new Error('Paper dimensions must be positive finite numbers.');
   }
   if (documents.length === 0) return [];
+
+  const minX = printableMargins?.leftMm ?? 0;
+  const minY = printableMargins?.topMm ?? 0;
+  const maxX = paperWidthMm - (printableMargins?.rightMm ?? 0);
+  const maxY = paperHeightMm - (printableMargins?.bottomMm ?? 0);
+  const eps = 0.01;
 
   const cursors = new Map<
     'front' | 'back',
@@ -75,30 +83,29 @@ export function arrangeSmartPaperDocuments(
     }
 
     const side = document.side ?? 'front';
-    const cursor = cursors.get(side) ?? { sheetNumber: 1, xMm: 0, yMm: 0, rowHeightMm: 0 };
+    const cursor = cursors.get(side) ?? { sheetNumber: 1, xMm: minX, yMm: minY, rowHeightMm: 0 };
     const orientations = [
       { widthMm: targetWidthMm, heightMm: targetHeightMm, rotationDegrees: 0 as const },
       { widthMm: targetHeightMm, heightMm: targetWidthMm, rotationDegrees: 90 as const },
     ];
     let chosen = orientations.find(
-      (size) =>
-        cursor.xMm + size.widthMm <= paperWidthMm && cursor.yMm + size.heightMm <= paperHeightMm
+      (size) => cursor.xMm + size.widthMm <= maxX + eps && cursor.yMm + size.heightMm <= maxY + eps
     );
     if (!chosen) {
-      cursor.xMm = 0;
+      cursor.xMm = minX;
       cursor.yMm += cursor.rowHeightMm;
       cursor.rowHeightMm = 0;
       chosen = orientations.find(
-        (size) => size.widthMm <= paperWidthMm && cursor.yMm + size.heightMm <= paperHeightMm
+        (size) => minX + size.widthMm <= maxX + eps && cursor.yMm + size.heightMm <= maxY + eps
       );
     }
     if (!chosen) {
       cursor.sheetNumber += 1;
-      cursor.xMm = 0;
-      cursor.yMm = 0;
+      cursor.xMm = minX;
+      cursor.yMm = minY;
       cursor.rowHeightMm = 0;
       chosen = orientations.find(
-        (size) => size.widthMm <= paperWidthMm && size.heightMm <= paperHeightMm
+        (size) => minX + size.widthMm <= maxX + eps && minY + size.heightMm <= maxY + eps
       );
     }
     if (!chosen) throw new Error('A document does not fit on the selected paper size.');

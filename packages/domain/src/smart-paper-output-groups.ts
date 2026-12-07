@@ -117,3 +117,36 @@ export function validateSmartPaperOutputGroups(layout: SmartPaperLayout): string
   }
   return errors;
 }
+
+export function getSmartPaperPrintablePageCount(layout: SmartPaperLayout): number {
+  let printablePages = 0;
+  for (const group of resolveSmartPaperOutputGroups(layout)) {
+    const sidesBySheet = new Map<number, Set<'front' | 'back'>>();
+    for (const placement of group.placements) {
+      const sides = sidesBySheet.get(placement.sheetNumber) ?? new Set<'front' | 'back'>();
+      sides.add(placement.side);
+      sidesBySheet.set(placement.sheetNumber, sides);
+    }
+    const sheetNumbers = Array.from(sidesBySheet.keys()).sort((a, b) => a - b);
+    if (sheetNumbers.some((sheetNumber, index) => sheetNumber !== index + 1)) {
+      throw new Error('Layout sheets must be consecutive.');
+    }
+    if (group.sides === 'single_sided') {
+      if (Array.from(sidesBySheet.values()).some((sides) => sides.has('back'))) {
+        throw new Error('Single-sided layouts cannot contain back-side placements.');
+      }
+      printablePages += sheetNumbers.length;
+      continue;
+    }
+    for (let index = 0; index < sheetNumbers.length; index++) {
+      const sides = sidesBySheet.get(sheetNumbers[index]!)!;
+      if (!sides.has('front')) throw new Error('Every layout sheet must include a front side.');
+      if (index < sheetNumbers.length - 1 && !sides.has('back')) {
+        throw new Error('Only the last double-sided sheet may have an empty back side.');
+      }
+    }
+    const lastSides = sidesBySheet.get(sheetNumbers[sheetNumbers.length - 1]!)!;
+    printablePages += sheetNumbers.length * 2 - (lastSides.has('back') ? 0 : 1);
+  }
+  return printablePages;
+}

@@ -13,6 +13,29 @@ export const parseSizes = (s: string[]) =>
 
 export const reconcileOptionModes = reconcileDocumentOptionModes;
 
+export function reconcileConfigWithScaling(
+  config: DocumentPrintConfig,
+  effectivePaperSize: PaperSize | undefined,
+  isSinglePage: boolean,
+  hasReliablePhysicalSize: boolean,
+  capabilities?: StudioPublicCapabilities,
+  printRates?: StudioPrintRatesContract
+): DocumentPrintConfig | null {
+  const patched = reconcileDocumentOptionModes(
+    config,
+    effectivePaperSize,
+    isSinglePage,
+    capabilities,
+    printRates
+  );
+  const base = patched ?? config;
+  const resetScaling =
+    (!capabilities?.supportsAdvancedScaling || !hasReliablePhysicalSize) &&
+    base.scaling !== 'fit_to_page';
+  if (!patched && !resetScaling) return null;
+  return resetScaling ? { ...base, scaling: 'fit_to_page' } : base;
+}
+
 export function applyPaperSizeSelection(
   config: DocumentPrintConfig,
   size: PaperSize,
@@ -30,6 +53,12 @@ export function resolveAvailablePaperSizes(
 ): PaperSize[] {
   const caps = parseSizes(capabilities?.supportedPaperSizes ?? []);
   return caps.length > 0 ? caps : parseSizes(Object.keys(printRates || {}));
+}
+
+export function getCustomPaperNameMap(
+  capabilities?: StudioPublicCapabilities
+): Map<string, string> {
+  return new Map(capabilities?.customPaperSizes?.map((c) => [c.id, c.name]));
 }
 
 export const GRID_STYLE: React.CSSProperties = {

@@ -1,61 +1,34 @@
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
+  PrintableMarginsMm,
   SmartPaperCrop,
   SmartPaperLayout,
   STANDARD_CARD_DIMENSIONS_MM,
-  STANDARD_PAPER_CATALOGUE,
 } from '@snapprint/contracts';
 import {
   arrangeSmartPaperDocuments,
-  convertLengthToMillimetres,
   parsePageRange,
+  rotateMarginsClockwiseForLandscape,
   SmartPaperSourceDocument,
   validateSmartPaperLayout,
 } from '@snapprint/domain';
+import {
+  buildPrintableMarginsMap,
+  deriveInitialAdjustmentSeed,
+  listLayoutSheetFaces,
+  pairDuplexFaces,
+  resolvePaperSizeMm,
+} from './smart-paper-layout-helpers';
+
+export { buildPrintableMarginsMap, deriveInitialAdjustmentSeed, listLayoutSheetFaces };
 
 export interface SmartPaperBuildOptions {
   combinedAssetIds?: ReadonlySet<string>;
   standardCardAssetIds?: ReadonlySet<string>;
   cropsByAsset?: ReadonlyMap<string, SmartPaperCrop>;
   aspectRatiosByAsset?: ReadonlyMap<string, number>;
-}
-
-function resolvePaperSizeMm(
-  config: DocumentPrintConfig,
-  customPaperSizes: readonly CustomPaperSizeSummary[]
-): { widthMm: number; heightMm: number } {
-  const standard = STANDARD_PAPER_CATALOGUE.find((size) => size.id === config.paperSize);
-  const custom = customPaperSizes.find((size) => size.id === config.paperSize);
-  const baseW =
-    standard?.widthMm ?? (custom ? convertLengthToMillimetres(custom.width, custom.unit) : 210);
-  const baseH =
-    standard?.heightMm ?? (custom ? convertLengthToMillimetres(custom.height, custom.unit) : 297);
-  return config.orientation === 'landscape'
-    ? { widthMm: baseH, heightMm: baseW }
-    : { widthMm: baseW, heightMm: baseH };
-}
-
-function pairDuplexFaces(
-  placements: SmartPaperLayout['placements']
-): SmartPaperLayout['placements'] {
-  const faceOrder: Array<{ sheet: number; side: 'front' | 'back' }> = [];
-  const faceMap = new Map<string, number>();
-  for (const placement of placements) {
-    const key = `${placement.sheetNumber}:${placement.side}`;
-    if (!faceMap.has(key)) {
-      faceMap.set(key, faceOrder.length);
-      faceOrder.push({ sheet: placement.sheetNumber, side: placement.side });
-    }
-  }
-  return placements.map((placement) => {
-    const faceIndex = faceMap.get(`${placement.sheetNumber}:${placement.side}`) ?? 0;
-    return {
-      ...placement,
-      sheetNumber: Math.floor(faceIndex / 2) + 1,
-      side: faceIndex % 2 === 0 ? 'front' : 'back',
-    };
-  });
+  printableMarginsByPaperSize?: ReadonlyMap<string, PrintableMarginsMm>;
 }
 
 export function buildSmartPaperLayout(
@@ -76,6 +49,7 @@ export function buildSmartPaperLayout(
       config: DocumentPrintConfig;
       widthMm: number;
       heightMm: number;
+      oriented: 'portrait' | 'landscape';
       sourceAssetIds: string[];
       sourcePages: SmartPaperSourceDocument[];
     }
@@ -86,27 +60,40 @@ export function buildSmartPaperLayout(
     const range = parsePageRange(config.pageSelection, pageCount);
     if (!range.valid) throw new Error(range.error || 'Invalid page selection.');
 
-    const paperDims = resolvePaperSizeMm(config, customPaperSizes);
-    const isCard = cardIds.has(config.assetId);
-    const isCombined = combinedIds.has(config.assetId);
-    const groupId = isCombined
-      ? `cmb_${config.paperSize}_${config.colorMode}_${config.sides}_${config.orientation}`
-      : `sep_${config.assetId}`;
-
     const crop = options.cropsByAsset?.get(config.assetId);
     const rawAspect = options.aspectRatiosByAsset?.get(config.assetId);
     const aspect =
       rawAspect && rawAspect > 0 && crop
         ? rawAspect * (crop.widthRatio / Math.max(0.05, crop.heightRatio))
         : rawAspect;
+    const paperDims = resolvePaperSizeMm(config, customPaperSizes, aspect);
+    const isCard = cardIds.has(config.assetId);
+    const isCombined = combinedIds.has(config.assetId);
+    const groupId = isCombined
+      ? `cmb_${config.paperSize}_${config.colorMode}_${config.sides}_${paperDims.oriented}`
+      : `sep_${config.assetId}`;
+    const rawMargins = options.printableMarginsByPaperSize?.get(config.paperSize);
+    const groupMargins =
+      rawMargins && paperDims.oriented === 'landscape'
+        ? rotateMarginsClockwiseForLandscape(rawMargins)
+        : rawMargins;
+    const printableW = Math.max(
+      10,
+      paperDims.widthMm - (groupMargins?.leftMm ?? 0) - (groupMargins?.rightMm ?? 0)
+    );
+    const printableH = Math.max(
+      10,
+      paperDims.heightMm - (groupMargins?.topMm ?? 0) - (groupMargins?.bottomMm ?? 0)
+    );
+    const scaleCap = isCombined ? 0.48 : 1;
     const nonCardW =
-      !isCard && aspect && aspect > 0 && (isCombined || Boolean(crop))
-        ? Math.min(paperDims.widthMm, paperDims.heightMm * (isCombined ? 0.48 : 1) * aspect)
-        : paperDims.widthMm;
+      !isCard && aspect && aspect > 0 && (isCombined || Boolean(crop) || Boolean(groupMargins))
+        ? Math.min(printableW, printableH * scaleCap * aspect)
+        : printableW;
     const nonCardH =
-      !isCard && aspect && aspect > 0 && (isCombined || Boolean(crop))
-        ? Math.min(paperDims.heightMm * (isCombined ? 0.48 : 1), nonCardW / aspect)
-        : paperDims.heightMm;
+      !isCard && aspect && aspect > 0 && (isCombined || Boolean(crop) || Boolean(groupMargins))
+        ? Math.min(printableH * scaleCap, nonCardW / aspect)
+        : printableH;
 
     const docEntries: SmartPaperSourceDocument[] = Array.from(
       { length: config.copies },
@@ -132,6 +119,7 @@ export function buildSmartPaperLayout(
         config,
         widthMm: paperDims.widthMm,
         heightMm: paperDims.heightMm,
+        oriented: paperDims.oriented,
         sourceAssetIds: [config.assetId],
         sourcePages: docEntries,
       });
@@ -139,19 +127,29 @@ export function buildSmartPaperLayout(
   }
 
   let placements: SmartPaperLayout['placements'] = [];
+  const printableMarginsByGroup = new Map<string, PrintableMarginsMm>();
   for (const group of groups.values()) {
+    const rawMargins = options.printableMarginsByPaperSize?.get(group.config.paperSize);
+    const groupMargins =
+      rawMargins && group.oriented === 'landscape'
+        ? rotateMarginsClockwiseForLandscape(rawMargins)
+        : rawMargins;
+    if (groupMargins) printableMarginsByGroup.set(group.groupId, groupMargins);
     let groupPlacements: SmartPaperLayout['placements'] = arrangeSmartPaperDocuments(
       group.widthMm,
       group.heightMm,
-      group.sourcePages
-    ).map((placement) => ({ ...placement, groupId: group.groupId }));
-    if (group.config.sides === 'double_sided') {
-      groupPlacements = pairDuplexFaces(groupPlacements);
-    }
+      group.sourcePages,
+      groupMargins
+    ).map((p) => ({ ...p, groupId: group.groupId }));
+    if (group.config.sides === 'double_sided') groupPlacements = pairDuplexFaces(groupPlacements);
     placements = placements.concat(groupPlacements);
   }
 
-  const firstPaper = resolvePaperSizeMm(firstConfig, customPaperSizes);
+  const firstPaper = resolvePaperSizeMm(
+    firstConfig,
+    customPaperSizes,
+    options.aspectRatiosByAsset?.get(firstConfig.assetId)
+  );
   const next: SmartPaperLayout = {
     version: 1,
     paperSize: firstConfig.paperSize,
@@ -162,12 +160,17 @@ export function buildSmartPaperLayout(
     copies: 1,
     sources: configs.map((config) => {
       const isCombined = combinedIds.has(config.assetId);
+      const docOriented = resolvePaperSizeMm(
+        config,
+        customPaperSizes,
+        options.aspectRatiosByAsset?.get(config.assetId)
+      ).oriented;
       return {
         assetId: config.assetId,
         pageSelection: config.pageSelection,
         copies: config.copies,
         groupId: isCombined
-          ? `cmb_${config.paperSize}_${config.colorMode}_${config.sides}_${config.orientation}`
+          ? `cmb_${config.paperSize}_${config.colorMode}_${config.sides}_${docOriented}`
           : `sep_${config.assetId}`,
       };
     }),
@@ -182,49 +185,11 @@ export function buildSmartPaperLayout(
       sourceAssetIds: Array.from(new Set(group.sourceAssetIds)),
     })),
   };
-
   const validation = validateSmartPaperLayout(
     next,
-    new Map(configs.map((config) => [config.assetId, pageCounts[config.assetId] ?? 1]))
+    new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1])),
+    { printableMarginsByGroup }
   );
   if (!validation.valid) throw new Error(validation.errors[0]?.message ?? 'Invalid layout.');
   return validation.layout;
-}
-
-export function deriveInitialAdjustmentSeed(
-  configs: DocumentPrintConfig[],
-  initialLayout?: SmartPaperLayout
-) {
-  const combined = new Set<string>();
-  const cards = new Set<string>();
-  const crops = new Map<string, SmartPaperCrop>();
-  if (initialLayout) {
-    for (const g of initialLayout.groups ?? []) {
-      if (g.groupId.startsWith('cmb_')) g.sourceAssetIds.forEach((id) => combined.add(id));
-    }
-    for (const p of initialLayout.placements) {
-      if (p.frameMode === 'standard_card') cards.add(p.assetId);
-      if (p.crop && !crops.has(p.assetId)) crops.set(p.assetId, p.crop);
-    }
-  } else if (configs.length > 1) {
-    configs.forEach((c) => combined.add(c.assetId));
-  }
-  return { combined, cards, crops };
-}
-
-export function listLayoutSheetFaces(
-  groups: ReadonlyArray<{ groupId: string; placements: SmartPaperLayout['placements'] }>
-): Array<{ groupId: string; sheetNumber: number; side: 'front' | 'back' }> {
-  const list: Array<{ groupId: string; sheetNumber: number; side: 'front' | 'back' }> = [];
-  for (const group of groups) {
-    const seen = new Set<string>();
-    for (const p of group.placements) {
-      const key = `${p.sheetNumber}:${p.side}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        list.push({ groupId: group.groupId, sheetNumber: p.sheetNumber, side: p.side });
-      }
-    }
-  }
-  return list;
 }

@@ -14,6 +14,7 @@ interface DocumentConfigFormProps {
   config: DocumentPrintConfig;
   filename: string;
   pageCount: number;
+  hasReliablePhysicalSize?: boolean;
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   isRemoving?: boolean;
@@ -38,6 +39,7 @@ export function DocumentConfigForm({
   config,
   filename,
   pageCount,
+  hasReliablePhysicalSize,
   printRates,
   capabilities,
   isRemoving = false,
@@ -119,6 +121,9 @@ export function DocumentConfigForm({
           <DocumentOptionsGrid
             config={config}
             pageCount={pageCount}
+            hasReliablePhysicalSize={
+              hasReliablePhysicalSize ?? filename.toLowerCase().endsWith('.pdf')
+            }
             printRates={printRates}
             capabilities={capabilities}
             onUpdate={onUpdate}

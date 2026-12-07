@@ -75,6 +75,16 @@ export const PrintOrientations = ['portrait', 'landscape', 'auto'] as const;
 export const PrintOrientationSchema = z.enum(PrintOrientations);
 export type PrintOrientation = z.infer<typeof PrintOrientationSchema>;
 
-export const PrintScalings = ['fit_to_page', 'actual_size'] as const;
+export const PrintScalings = ['fit_to_page', 'shrink_to_fit', 'actual_size'] as const;
 export const PrintScalingSchema = z.enum(PrintScalings);
 export type PrintScaling = z.infer<typeof PrintScalingSchema>;
+
+export const PrintableMarginsMmSchema = z.object({
+  topMm: z.number().min(0).max(100),
+  rightMm: z.number().min(0).max(100),
+  bottomMm: z.number().min(0).max(100),
+  leftMm: z.number().min(0).max(100),
+});
+export type PrintableMarginsMm = z.infer<typeof PrintableMarginsMmSchema>;
+
+export const MIN_PRINT_SCALING_AGENT_VERSION = '0.2.7';

@@ -5,6 +5,7 @@ import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   SmartPaperLayout,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { useDialog } from '../../hooks/use-dialog';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
@@ -22,6 +23,7 @@ interface Props {
   configs: DocumentPrintConfig[];
   pageCounts: Record<string, number>;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  capabilities?: StudioPublicCapabilities;
   initialLayout?: SmartPaperLayout;
   onApply: (layout: SmartPaperLayout) => void;
   onClearLayout?: () => void;
@@ -34,6 +36,7 @@ export function SmartPaperAdjustmentEditor({
   configs,
   pageCounts,
   customPaperSizes,
+  capabilities,
   initialLayout,
   onApply,
   onClearLayout,
@@ -45,7 +48,8 @@ export function SmartPaperAdjustmentEditor({
     configs,
     pageCounts,
     customPaperSizes,
-    initialLayout
+    initialLayout,
+    capabilities
   );
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const dirtyRef = useRef(editor.isDirty);

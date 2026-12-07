@@ -77,7 +77,9 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         studio.id,
         session.sessionId,
         bodyResult.data.items,
-        studio.settings.printRates
+        studio.settings.printRates,
+        undefined,
+        Boolean(bodyResult.data.smartPaperLayout)
       );
       if (admission.error) {
         return sendError(

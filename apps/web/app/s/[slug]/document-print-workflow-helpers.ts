@@ -17,6 +17,9 @@ export interface UploadedDocInfo {
   mimeType?: string;
   widthPx?: number;
   heightPx?: number;
+  hasReliablePhysicalSize?: boolean;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
 }
 
 export const createDefaultConfig = (
@@ -54,6 +57,9 @@ export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
       mimeType: i.file.type || undefined,
       widthPx: i.widthPx,
       heightPx: i.heightPx,
+      hasReliablePhysicalSize: i.hasReliablePhysicalSize,
+      physicalWidthMm: i.physicalWidthMm,
+      physicalHeightMm: i.physicalHeightMm,
     }));
 }
 

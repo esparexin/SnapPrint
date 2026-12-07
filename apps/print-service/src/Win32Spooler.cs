@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Drawing.Printing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -65,52 +66,89 @@ namespace SnapPrint.Service
         public static void PrintImageDocument(
             string printerName, string imagePath, int copies, bool duplex,
             string displayName = null, string paperSize = null, string colorMode = null,
-            PaperSizeMetaInfo paperSizeMeta = null, Action onSpoolStarting = null, byte[] predecodedPng = null)
+            PaperSizeMetaInfo paperSizeMeta = null, Action onSpoolStarting = null, byte[] predecodedPng = null,
+            string orientation = null, string scaling = null)
         {
             EnsurePrinterAvailable(printerName);
             byte[] pngBytes = predecodedPng;
+            bool isDecodedWebp = predecodedPng != null;
             if (pngBytes == null && imagePath != null && imagePath.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
             {
+                isDecodedWebp = true;
                 pngBytes = WinRtWebpDecoder.DecodeWebpToPngBytes(File.ReadAllBytes(imagePath));
             }
 
-            using (var doc = new PrintDocument())
+            Image loadedImage = null;
+            MemoryStream ownedStream = null;
+            try
             {
-                WindowsPdfPrinter.ApplyPrinterSettings(
-                    doc, printerName, displayName, copies, duplex ? "double" : "single", paperSize, colorMode, paperSizeMeta);
-                doc.PrintPage += (s, ev) =>
+                if (pngBytes != null)
                 {
-                    if (pngBytes != null)
+                    ownedStream = new MemoryStream(pngBytes);
+                    loadedImage = Image.FromStream(ownedStream);
+                }
+                else
+                {
+                    loadedImage = Image.FromFile(imagePath);
+                }
+                using (var doc = new PrintDocument())
+                {
+                    WindowsPdfPrinter.ApplyPrinterSettings(
+                        doc, printerName, displayName, copies, duplex ? "double" : "single", paperSize, colorMode, paperSizeMeta);
+                    doc.DefaultPageSettings.Landscape = WindowsPdfPrinter.ResolveIsLandscape(
+                        orientation, loadedImage.Width, loadedImage.Height);
+                    doc.PrintPage += (s, ev) =>
                     {
-                        using (var ms = new MemoryStream(pngBytes))
-                        using (Image img = Image.FromStream(ms))
-                        {
-                            DrawFittedImage(ev, img);
-                        }
-                    }
-                    else
-                    {
-                        using (Image img = Image.FromFile(imagePath))
-                        {
-                            DrawFittedImage(ev, img);
-                        }
-                    }
-                    ev.HasMorePages = false;
-                };
-                if (onSpoolStarting != null) onSpoolStarting();
-                doc.Print();
+                        bool hasRealDpi = !isDecodedWebp &&
+                            (loadedImage.Flags & (int)ImageFlags.HasRealDpi) != 0 &&
+                            loadedImage.HorizontalResolution > 0f &&
+                            loadedImage.VerticalResolution > 0f;
+                        float srcW100 = hasRealDpi ? (loadedImage.Width / loadedImage.HorizontalResolution) * 100f : loadedImage.Width;
+                        float srcH100 = hasRealDpi ? (loadedImage.Height / loadedImage.VerticalResolution) * 100f : loadedImage.Height;
+                        WindowsPdfPrinter.DrawImageWithScaling(ev, loadedImage, srcW100, srcH100, scaling, false, hasRealDpi);
+                        ev.HasMorePages = false;
+                    };
+                    if (onSpoolStarting != null) onSpoolStarting();
+                    doc.Print();
+                }
+            }
+            finally
+            {
+                if (loadedImage != null) loadedImage.Dispose();
+                if (ownedStream != null) ownedStream.Dispose();
             }
         }
 
-        private static void DrawFittedImage(PrintPageEventArgs ev, Image img)
+        private static PrintableMarginsMmInfo QueryPrintableMarginsMm(string printerName)
         {
-            Rectangle pageBounds = ev.MarginBounds;
-            float ratio = Math.Min((float)pageBounds.Width / img.Width, (float)pageBounds.Height / img.Height);
-            int w = (int)(img.Width * ratio);
-            int h = (int)(img.Height * ratio);
-            int x = pageBounds.X + (pageBounds.Width - w) / 2;
-            int y = pageBounds.Y + (pageBounds.Height - h) / 2;
-            ev.Graphics.DrawImage(img, x, y, w, h);
+            IntPtr hdc = Win32Native.CreateDC("WINSPOOL", printerName, null, IntPtr.Zero);
+            if (hdc == IntPtr.Zero) return null;
+            try
+            {
+                int dpiX = Win32Native.GetDeviceCaps(hdc, Win32Native.LOGPIXELSX);
+                int dpiY = Win32Native.GetDeviceCaps(hdc, Win32Native.LOGPIXELSY);
+                int physW = Win32Native.GetDeviceCaps(hdc, Win32Native.PHYSICALWIDTH);
+                int physH = Win32Native.GetDeviceCaps(hdc, Win32Native.PHYSICALHEIGHT);
+                int horzRes = Win32Native.GetDeviceCaps(hdc, Win32Native.HORZRES);
+                int vertRes = Win32Native.GetDeviceCaps(hdc, Win32Native.VERTRES);
+                int offX = Win32Native.GetDeviceCaps(hdc, Win32Native.PHYSICALOFFSETX);
+                int offY = Win32Native.GetDeviceCaps(hdc, Win32Native.PHYSICALOFFSETY);
+                if (dpiX <= 0 || dpiY <= 0 || physW <= 0 || physH <= 0) return null;
+
+                double leftMm = Math.Max(0.0, Math.Round((offX / (double)dpiX) * 25.4, 2));
+                double topMm = Math.Max(0.0, Math.Round((offY / (double)dpiY) * 25.4, 2));
+                double rightMm = Math.Max(0.0, Math.Round(((physW - offX - horzRes) / (double)dpiX) * 25.4, 2));
+                double bottomMm = Math.Max(0.0, Math.Round(((physH - offY - vertRes) / (double)dpiY) * 25.4, 2));
+                return new PrintableMarginsMmInfo
+                {
+                    topMm = topMm,
+                    rightMm = rightMm,
+                    bottomMm = bottomMm,
+                    leftMm = leftMm
+                };
+            }
+            catch { return null; }
+            finally { Win32Native.DeleteDC(hdc); }
         }
 
         public static List<PrinterTelemetryInfo> GetDiscoveredPrinters()
@@ -196,7 +234,8 @@ namespace SnapPrint.Service
                             CanDuplex = canDuplex,
                             SupportedPaperSizes = paperSizes,
                             IsDefault = (info.Attributes & 0x00000004) != 0,
-                            ConnectionType = connType
+                            ConnectionType = connType,
+                            PrintableMarginsMm = isVirtual ? null : QueryPrintableMarginsMm(info.pPrinterName)
                         });
                     }
                 }

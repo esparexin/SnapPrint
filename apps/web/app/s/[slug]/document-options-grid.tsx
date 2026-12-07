@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   ColorMode,
   DocumentPrintConfig,
@@ -9,18 +9,20 @@ import {
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
+import { DocumentOrientationSelect, DocumentScalingSelect } from './document-scaling-select';
 import { getPaperSizeButtonLabel } from './format-size-label';
 import {
-  GRID_STYLE,
-  SELECT_STYLE,
   applyPaperSizeSelection,
-  reconcileOptionModes,
+  getCustomPaperNameMap,
+  GRID_STYLE,
+  reconcileConfigWithScaling,
   resolveAvailablePaperSizes,
 } from './document-options-helpers';
 
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
   pageCount?: number;
+  hasReliablePhysicalSize?: boolean;
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   onUpdate: (updated: DocumentPrintConfig) => void;
@@ -29,37 +31,36 @@ interface DocumentOptionsGridProps {
 export function DocumentOptionsGrid({
   config,
   pageCount,
+  hasReliablePhysicalSize = true,
   printRates,
   capabilities,
   onUpdate,
 }: DocumentOptionsGridProps) {
-  const orientationId = useId();
   const isSinglePage = pageCount === 1;
 
   const availableSizes = useMemo(
     () => resolveAvailablePaperSizes(capabilities, printRates),
     [printRates, capabilities]
   );
-
   const customMap = useMemo(
-    () => new Map(capabilities?.customPaperSizes?.map((c) => [c.id, c.name])),
+    () => getCustomPaperNameMap(capabilities),
     [capabilities?.customPaperSizes]
   );
-
   const effectivePaperSize = availableSizes.includes(config.paperSize)
     ? config.paperSize
     : availableSizes[0];
 
   React.useEffect(() => {
-    const patched = reconcileOptionModes(
+    const next = reconcileConfigWithScaling(
       config,
       effectivePaperSize,
       isSinglePage,
+      hasReliablePhysicalSize,
       capabilities,
       printRates
     );
-    if (patched) onUpdate(patched);
-  }, [effectivePaperSize, isSinglePage, capabilities, printRates, config]);
+    if (next) onUpdate(next);
+  }, [effectivePaperSize, isSinglePage, capabilities, printRates, hasReliablePhysicalSize, config]);
 
   const handleRateSelect = (colorMode: ColorMode, sides: PrintSides) => {
     if (!effectivePaperSize) return;
@@ -116,28 +117,17 @@ export function DocumentOptionsGrid({
             })}
           </div>
         </div>
-        <div>
-          <label htmlFor={orientationId} className="sf-field-label">
-            Orientation
-          </label>
-          <select
-            id={orientationId}
-            aria-label="Orientation"
-            className="sf-select-control"
-            value={config.orientation}
-            onChange={(e) =>
-              onUpdate({
-                ...config,
-                orientation: e.target.value as 'portrait' | 'landscape' | 'auto',
-              })
-            }
-            style={SELECT_STYLE}
-          >
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-            <option value="auto">Auto</option>
-          </select>
-        </div>
+        <DocumentOrientationSelect
+          value={config.orientation}
+          onChange={(orientation) => onUpdate({ ...config, orientation })}
+        />
+        {capabilities?.supportsAdvancedScaling === true && (
+          <DocumentScalingSelect
+            value={config.scaling}
+            allowExactScaling={hasReliablePhysicalSize}
+            onChange={(scaling) => onUpdate({ ...config, scaling })}
+          />
+        )}
       </div>
     </div>
   );

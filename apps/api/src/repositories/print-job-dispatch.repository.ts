@@ -53,16 +53,13 @@ async function releaseDispatchLease(
   orderId: string,
   markDispatchedAt?: Date
 ): Promise<void> {
-  await db.collection<OrderDocument>(ORDERS_COLLECTION).updateOne(
-    { studioId, orderId },
-    {
-      $unset: { jobsDispatchLockUntil: '' },
-      $set: {
-        updatedAt: new Date(),
-        ...(markDispatchedAt ? { jobsDispatchedAt: markDispatchedAt } : {}),
-      },
-    }
-  );
+  const setOp = {
+    updatedAt: new Date(),
+    ...(markDispatchedAt ? { jobsDispatchedAt: markDispatchedAt } : {}),
+  };
+  await db
+    .collection<OrderDocument>(ORDERS_COLLECTION)
+    .updateOne({ studioId, orderId }, { $unset: { jobsDispatchLockUntil: '' }, $set: setOp });
 }
 
 function toPaperSizeMeta(c: CustomPaperSize): PrintJobPaperSizeMeta {
@@ -92,6 +89,9 @@ function getMissingRoutingItems(
       paperSizeMeta: customMetaById.get(it.paperSize),
       colorMode: it.colorMode,
       sides: it.sides,
+      orientation: it.orientation,
+      scaling: it.scaling,
+      isPrecomposedOutput: Boolean(it.smartPaperLayoutHash),
       copies: it.copies,
       pageSelection: it.pageSelection,
       itemId,

@@ -2,13 +2,25 @@ import type { CSSProperties } from 'react';
 import type {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
+  PrintableMarginsMm,
   SmartPaperCrop,
   SmartPaperLayout,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { clampPlacementPosition, validateSmartPaperLayout } from '@snapprint/domain';
+import {
+  clampPlacementPosition,
+  resolveSmartPaperOutputGroups,
+  rotateMarginsClockwiseForLandscape,
+  validateSmartPaperLayout,
+} from '@snapprint/domain';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import type { RenderedPdfPage } from './pdf-page-renderer';
-import { buildSmartPaperLayout } from './smart-paper-layout-builder';
+import {
+  buildPrintableMarginsMap,
+  buildSmartPaperLayout,
+  type SmartPaperBuildOptions,
+} from './smart-paper-layout-builder';
+export { buildPrintableMarginsMap };
 
 export type SubEditorState =
   | { kind: 'card'; assetId: string }
@@ -104,12 +116,7 @@ export function tryBuildSmartPaperLayout(
   configs: DocumentPrintConfig[],
   pageCounts: Record<string, number>,
   customPaperSizes: readonly CustomPaperSizeSummary[] | undefined,
-  options: {
-    combinedAssetIds: ReadonlySet<string>;
-    standardCardAssetIds: ReadonlySet<string>;
-    cropsByAsset: ReadonlyMap<string, SmartPaperCrop>;
-    aspectRatiosByAsset: ReadonlyMap<string, number>;
-  }
+  options: SmartPaperBuildOptions
 ): { layout: SmartPaperLayout | null; error: string | null } {
   try {
     return {
@@ -148,12 +155,25 @@ export function computeDraggedPlacementMm(
 export function validateAdjustmentLayout(
   layout: SmartPaperLayout | null,
   configs: DocumentPrintConfig[],
-  pageCounts: Record<string, number>
+  pageCounts: Record<string, number>,
+  capabilities?: StudioPublicCapabilities
 ) {
   if (!layout) return null;
+  const printableMarginsByGroup = new Map<string, PrintableMarginsMm>();
+  for (const g of resolveSmartPaperOutputGroups(layout)) {
+    const raw =
+      capabilities?.paperSizeCapabilities?.[g.paperSize]?.printableMarginsMm ??
+      capabilities?.printableMarginsMm;
+    if (raw)
+      printableMarginsByGroup.set(
+        g.groupId,
+        g.paperWidthMm > g.paperHeightMm ? rotateMarginsClockwiseForLandscape(raw) : raw
+      );
+  }
   return validateSmartPaperLayout(
     layout,
-    new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]))
+    new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1])),
+    { printableMarginsByGroup }
   );
 }
 

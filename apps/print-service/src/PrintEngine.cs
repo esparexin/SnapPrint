@@ -244,14 +244,15 @@ namespace SnapPrint.Service
                         Win32Spooler.PrintImageDocument(
                             job.printerName, tempFile, copies, isDuplex,
                             job.filename, job.paperSize, job.colorMode, job.paperSizeMeta,
-                            () => { submissionAttempted = true; }, predecodedPng);
+                            () => { submissionAttempted = true; }, predecodedPng, job.orientation, job.scaling);
                     }
                     else if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
                     {
                         WindowsPdfPrinter.PrintPdfDocument(
                             job.printerName, tempFile, job.filename,
                             copies, job.sides, job.paperSize, job.colorMode, job.pageRange,
-                            null, job.paperSizeMeta, () => { submissionAttempted = true; });
+                            null, job.paperSizeMeta, () => { submissionAttempted = true; },
+                            job.orientation, job.scaling, job.isPrecomposedOutput);
                     }
                     else
                     {

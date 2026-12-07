@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  PrintableMarginsMm,
   SmartPaperLayout,
   SmartPaperLayoutSchema,
   SmartPaperPlacement,
@@ -28,7 +29,11 @@ function getPlacementSize(placement: SmartPaperPlacement) {
 
 export function validateSmartPaperLayout(
   input: unknown,
-  sourcePageCounts: ReadonlyMap<string, number>
+  sourcePageCounts: ReadonlyMap<string, number>,
+  options?: {
+    printableMarginsByGroup?: ReadonlyMap<string, PrintableMarginsMm>;
+    defaultMargins?: PrintableMarginsMm;
+  }
 ): SmartPaperLayoutValidation {
   const parsed = SmartPaperLayoutSchema.safeParse(input);
   if (!parsed.success) {
@@ -153,9 +158,27 @@ export function validateSmartPaperLayout(
     const size = getPlacementSize(placement);
     const paperWidthMm = group?.paperWidthMm ?? layout.paperWidthMm;
     const paperHeightMm = group?.paperHeightMm ?? layout.paperHeightMm;
+    const margins =
+      options?.printableMarginsByGroup?.get(placement.groupId ?? 'default') ??
+      options?.defaultMargins;
+    const eps = margins ? 0.05 : 0;
     if (
-      placement.xMm + size.widthMm > paperWidthMm ||
-      placement.yMm + size.heightMm > paperHeightMm
+      margins &&
+      (placement.xMm + eps < margins.leftMm ||
+        placement.yMm + eps < margins.topMm ||
+        placement.xMm + size.widthMm > paperWidthMm - margins.rightMm + eps ||
+        placement.yMm + size.heightMm > paperHeightMm - margins.bottomMm + eps)
+    ) {
+      errors.push({
+        code: 'OUT_OF_BOUNDS',
+        message: 'A placement extends into the printer’s non-printable hardware margins.',
+        placementIndex: index,
+      });
+      continue;
+    }
+    if (
+      placement.xMm + size.widthMm > paperWidthMm + 0.01 ||
+      placement.yMm + size.heightMm > paperHeightMm + 0.01
     ) {
       errors.push({
         code: 'OUT_OF_BOUNDS',
@@ -189,38 +212,7 @@ export function validateSmartPaperLayout(
   return errors.length > 0 ? { valid: false, errors } : { valid: true, layout };
 }
 
-export function getSmartPaperPrintablePageCount(layout: SmartPaperLayout): number {
-  let printablePages = 0;
-  for (const group of resolveSmartPaperOutputGroups(layout)) {
-    const sidesBySheet = new Map<number, Set<'front' | 'back'>>();
-    for (const placement of group.placements) {
-      const sides = sidesBySheet.get(placement.sheetNumber) ?? new Set<'front' | 'back'>();
-      sides.add(placement.side);
-      sidesBySheet.set(placement.sheetNumber, sides);
-    }
-    const sheetNumbers = Array.from(sidesBySheet.keys()).sort((a, b) => a - b);
-    if (sheetNumbers.some((sheetNumber, index) => sheetNumber !== index + 1)) {
-      throw new Error('Layout sheets must be consecutive.');
-    }
-    if (group.sides === 'single_sided') {
-      if (Array.from(sidesBySheet.values()).some((sides) => sides.has('back'))) {
-        throw new Error('Single-sided layouts cannot contain back-side placements.');
-      }
-      printablePages += sheetNumbers.length;
-      continue;
-    }
-    for (let index = 0; index < sheetNumbers.length; index++) {
-      const sides = sidesBySheet.get(sheetNumbers[index]!)!;
-      if (!sides.has('front')) throw new Error('Every layout sheet must include a front side.');
-      if (index < sheetNumbers.length - 1 && !sides.has('back')) {
-        throw new Error('Only the last double-sided sheet may have an empty back side.');
-      }
-    }
-    const lastSides = sidesBySheet.get(sheetNumbers[sheetNumbers.length - 1]!)!;
-    printablePages += sheetNumbers.length * 2 - (lastSides.has('back') ? 0 : 1);
-  }
-  return printablePages;
-}
+export { getSmartPaperPrintablePageCount } from './smart-paper-output-groups.js';
 
 export function hashSmartPaperLayout(layout: SmartPaperLayout): string {
   const parsed = SmartPaperLayoutSchema.parse(layout);

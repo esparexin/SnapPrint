@@ -6,7 +6,7 @@ import {
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
-import { claimEligibleStudioJobs, maybeSweepStalledJobs } from './printer-job-claim-helper.js';
+import { claimDevicePendingJobs, maybeSweepStalledJobs } from './printer-job-claim-helper.js';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import { findPhotoAssetByStudioAndAssetId } from './repositories/photo-asset.repository.js';
 import {
@@ -52,7 +52,7 @@ export async function registerPrinterJobRoutes(
 
     await maybeSweepStalledJobs(db, device.studioId);
     const wakeupGen = getStudioWakeupGeneration(device.studioId);
-    const immediateJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    const immediateJobs = await claimDevicePendingJobs(db, device);
     if (immediateJobs.length > 0 || waitMs <= 0) {
       emitClaimedJobEvents(device.studioId, immediateJobs);
       return reply.send({ jobs: immediateJobs.map(toPrintJobRecord) });
@@ -69,7 +69,7 @@ export async function registerPrinterJobRoutes(
       return reply.send({ jobs: [] });
     }
 
-    const wokeJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    const wokeJobs = await claimDevicePendingJobs(db, device);
     emitClaimedJobEvents(device.studioId, wokeJobs);
     return reply.send({ jobs: wokeJobs.map(toPrintJobRecord) });
   });

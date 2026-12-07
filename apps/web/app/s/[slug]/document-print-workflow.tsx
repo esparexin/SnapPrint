@@ -131,6 +131,7 @@ export function DocumentPrintWorkflow({
         configs={activeConfigs}
         pageCounts={pageCounts}
         customPaperSizes={capabilities?.customPaperSizes}
+        capabilities={capabilities}
         previewTarget={previewTarget}
         editorOpen={sp.editorOpen}
         smartPaperLayout={sp.smartPaperLayout}

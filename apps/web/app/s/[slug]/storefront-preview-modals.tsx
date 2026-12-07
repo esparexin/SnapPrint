@@ -5,6 +5,7 @@ import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   SmartPaperLayout,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { DocumentPreviewModal } from './document-preview-modal';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
@@ -18,6 +19,7 @@ interface Props {
   configs: DocumentPrintConfig[];
   pageCounts: Record<string, number>;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  capabilities?: StudioPublicCapabilities;
   previewTarget: { doc: UploadedDocInfo; config: DocumentPrintConfig } | null;
   editorOpen: boolean;
   smartPaperLayout?: SmartPaperLayout;
@@ -37,6 +39,7 @@ export function StorefrontPreviewModals({
   configs,
   pageCounts,
   customPaperSizes,
+  capabilities,
   previewTarget,
   editorOpen,
   smartPaperLayout,
@@ -72,6 +75,7 @@ export function StorefrontPreviewModals({
           configs={configs}
           pageCounts={pageCounts}
           customPaperSizes={customPaperSizes}
+          capabilities={capabilities}
           initialLayout={smartPaperLayout}
           onApply={onApplyLayout}
           onClearLayout={onClearLayout}

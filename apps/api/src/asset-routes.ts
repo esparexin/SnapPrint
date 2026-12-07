@@ -14,7 +14,7 @@ import {
   validateUploadIntent,
   verifyStudioSessionOwnership,
 } from './asset-auth.js';
-import { inspectUploadedFile } from './asset-inspector.js';
+import { inspectUploadedFileWithPhysicalMeta } from './asset-inspector.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import {
@@ -113,7 +113,7 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
       });
     }
 
-    const inspection = inspectUploadedFile(buffer, file.mimetype);
+    const inspection = await inspectUploadedFileWithPhysicalMeta(buffer, file.mimetype);
     if (!inspection.ok) {
       return reply.status(inspection.statusCode).send({
         statusCode: inspection.statusCode,
@@ -128,15 +128,12 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     await getEffectiveStorage().put(storageKey, buffer, inspection.mimeType);
 
     const record = await createPhotoAssetRecord(db, {
+      ...inspection,
       assetId,
       studioId: studio.id,
       sessionId: session.sessionId,
       originalFilename: file.filename,
-      mimeType: inspection.mimeType,
       fileSizeBytes: buffer.length,
-      widthPx: inspection.widthPx,
-      heightPx: inspection.heightPx,
-      pageCount: inspection.pageCount,
       storageKey,
       createdAt: new Date().toISOString(),
     });

@@ -1,5 +1,6 @@
 import {
   DocumentPrintConfig,
+  PrintableMarginsMm,
   QuoteItemBreakdown,
   QuoteResponse,
   SmartPaperLayout,
@@ -13,6 +14,8 @@ import {
   validateSmartPaperLayout,
 } from '@snapprint/domain';
 import { Db } from 'mongodb';
+import { getStudioActivePrintersAndCapabilities } from './repositories/printer-allowance.repository.js';
+import { AGENT_UPDATE_REQUIRED_MESSAGE } from './repositories/print-scaling-admission.helper.js';
 import {
   SmartPaperOrderError,
   verifySmartPaperDimensions,
@@ -75,7 +78,21 @@ export async function buildSmartPaperQuote(
   const sourcePageCounts = new Map(
     items.map((item) => [item.config.assetId, item.documentPageCount])
   );
-  const validation = validateSmartPaperLayout(layout, sourcePageCounts);
+  const { activePrinters, capabilities } = await getStudioActivePrintersAndCapabilities(
+    db,
+    studioId
+  );
+  if (activePrinters.length > 0 && capabilities.supportsAdvancedScaling === false) {
+    throw new SmartPaperOrderError(422, 'AGENT_UPDATE_REQUIRED', AGENT_UPDATE_REQUIRED_MESSAGE);
+  }
+  const printableMarginsByGroup = new Map<string, PrintableMarginsMm>();
+  for (const g of resolveSmartPaperOutputGroups(layout)) {
+    const m = capabilities.paperSizeCapabilities?.[g.paperSize]?.printableMarginsMm;
+    if (m) printableMarginsByGroup.set(g.groupId, m);
+  }
+  const validation = validateSmartPaperLayout(layout, sourcePageCounts, {
+    printableMarginsByGroup,
+  });
   if (!validation.valid) {
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', validation.errors[0]!.message);
   }
