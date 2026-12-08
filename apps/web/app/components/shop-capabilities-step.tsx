@@ -40,8 +40,9 @@ export function ShopCapabilitiesStep({
   const [supportsColor, setSupportsColor] = useState(initialCapabilities?.supportsColor ?? true);
   const [supportsBw, setSupportsBw] = useState(initialCapabilities?.supportsBlackAndWhite ?? true);
   const autoPrintEnabled = initialCapabilities?.isAutoPrintEnabled ?? true;
+  const defaultLimit = ShopCapabilitiesConfigSchema.shape.autoPrintMaxPages.parse(undefined);
   const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<string>(
-    String(initialCapabilities?.autoPrintMaxPages ?? ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages)
+    String(initialCapabilities?.autoPrintMaxPages ?? defaultLimit)
   );
   const [paperSizes, setPaperSizes] = useState<PaperSize[]>(
     initialCapabilities?.supportedPaperSizes && initialCapabilities.supportedPaperSizes.length > 0
