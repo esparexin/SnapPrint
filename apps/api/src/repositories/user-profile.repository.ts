@@ -31,6 +31,7 @@ export async function updateUserProfile(
   }
 
   const updateFields: Record<string, unknown> = { updatedAt: now };
+  let emailChanged = false;
 
   if (validated.name !== undefined) {
     updateFields.name = validated.name;
@@ -49,6 +50,7 @@ export async function updateUserProfile(
         throw new Error(`EMAIL_ALREADY_IN_USE: Email "${normalizedEmail}" is already in use`);
       }
       updateFields.email = normalizedEmail;
+      emailChanged = true;
     }
   }
 
@@ -63,6 +65,10 @@ export async function updateUserProfile(
   await db
     .collection<UserDocument>(USERS_COLLECTION)
     .updateOne({ id: userId }, { $set: updateFields });
+
+  if (emailChanged) {
+    await revokeAllUserSessions(db, userId);
+  }
 
   const updatedDoc = await db
     .collection<UserDocument>(USERS_COLLECTION)

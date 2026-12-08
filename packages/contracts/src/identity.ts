@@ -102,6 +102,7 @@ export const OperatorSessionSchema = z.object({
   status: OperatorSessionStatusSchema,
   createdAt: z.string().datetime(),
   expiresAt: z.string().datetime(),
+  absoluteExpiresAt: z.string().datetime().optional(),
   lastActiveAt: z.string().datetime(),
 });
 

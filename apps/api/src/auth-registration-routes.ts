@@ -205,8 +205,8 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
       status: 'active',
     });
 
-    await issueOperatorSessionCookie(db, reply, userId, Boolean(config.cookieSecure));
     const memberships = await findUserMemberships(db, userId);
+    await issueOperatorSessionCookie(db, reply, userId, Boolean(config.cookieSecure), memberships);
     return reply.status(201).send(AuthResponseSchema.parse({ user, memberships }));
   });
 };

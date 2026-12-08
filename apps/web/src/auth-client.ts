@@ -68,7 +68,7 @@ export async function fetchCurrentUser(
       schema: AuthResponseSchema,
     });
   } catch (err) {
-    if (err instanceof AuthApiError && (err.statusCode === 401 || err.statusCode === 403)) {
+    if (err instanceof AuthApiError && err.statusCode === 401) {
       return null;
     }
     throw err;
