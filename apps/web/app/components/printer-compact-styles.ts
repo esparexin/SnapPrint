@@ -106,21 +106,6 @@ export const compactControlRowStyle: React.CSSProperties = {
   gap: '6px',
 };
 
-export const getCompactEnableBtnStyle = (
-  enabled: boolean,
-  disabled: boolean
-): React.CSSProperties => ({
-  minHeight: '34px',
-  padding: '0 10px',
-  borderRadius: '6px',
-  border: `1px solid ${enabled ? '#bbf7d0' : '#fecaca'}`,
-  backgroundColor: enabled ? '#f0fdf4' : '#fef2f2',
-  color: enabled ? '#166534' : '#b91c1c',
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: disabled ? 'not-allowed' : 'pointer',
-});
-
 export const customSizeAddToggleStyle = (open: boolean): React.CSSProperties => ({
   minHeight: '44px',
   padding: '5px 10px',

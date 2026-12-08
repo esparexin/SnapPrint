@@ -129,7 +129,7 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
       lastSeenAt: new Date().toISOString(),
     };
 
-    it('renders compact Print Type, Role, Enabled controls, chevron button, and real hostname', () => {
+    it('renders compact Print Type, Role, Printer enabled switch (On), chevron button, and real hostname', () => {
       const html = renderToStaticMarkup(
         React.createElement(PrinterRowItem, {
           printer: basePrinter,
@@ -143,13 +143,16 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
       expect(html).toContain('<svg');
       expect(html).toContain('B&amp;W Only');
       expect(html).toContain('Primary');
-      expect(html).toContain('Enabled');
+      expect(html).toContain('Printer enabled');
+      expect(html).toContain('role="switch"');
+      expect(html).toContain('aria-checked="true"');
+      expect(html).toContain('>On<');
       expect(html).toContain('Online');
       expect(html).toContain('Host: COUNTER-WIN-PC');
       expect(html).not.toContain('dev_91682106cdd31de8');
     });
 
-    it('renders Disabled badge when printer.isEnabled is false and never leaks raw deviceId', () => {
+    it('renders Off switch state and Disabled badge when printer.isEnabled is false and never leaks raw deviceId', () => {
       const html = renderToStaticMarkup(
         React.createElement(PrinterRowItem, {
           printer: { ...basePrinter, deviceHostname: undefined, isEnabled: false },
@@ -157,6 +160,8 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
           onConfigPatch: vi.fn(),
         })
       );
+      expect(html).toContain('aria-checked="false"');
+      expect(html).toContain('>Off<');
       expect(html).toContain('Disabled');
       expect(html).not.toContain('dev_91682106cdd31de8');
     });
