@@ -1,12 +1,22 @@
 'use client';
 
-import React from 'react';
-import { CustomPaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
+import React, { useState } from 'react';
+import {
+  CustomPaperSize,
+  PaperSize,
+  PrinterPrintMode,
+  StudioPrintRatesContract,
+} from '@snapprint/contracts';
 import { resolveEffectivePrintMode } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { usePrinterConfigForm } from '../hooks/use-printer-config-form';
 import { getNoticeBoxStyle } from './operator-portal-styles';
-import { editorCardStyle, getBadgeStyle, headerRowStyle } from './printer-config-styles';
+import {
+  editorCardStyle,
+  getBadgeStyle,
+  getSaveBtnStyle,
+  headerRowStyle,
+} from './printer-config-styles';
 import { PrinterPaperSizePicker } from './printer-paper-size-picker';
 import { ShopPrintRatesFields } from './shop-print-rates-fields';
 
@@ -15,6 +25,7 @@ interface PrinterConfigEditorProps {
   printer: StudioPrinter;
   customSizes?: CustomPaperSize[];
   studioRates?: StudioPrintRatesContract;
+  draftPrintMode?: PrinterPrintMode | null;
   onConfigSaved?: () => void | Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   onCloseAfterSave?: () => void;
@@ -26,19 +37,20 @@ export function PrinterConfigEditor({
   printer,
   customSizes,
   studioRates,
+  draftPrintMode,
   onConfigSaved,
   onDirtyChange,
   onCloseAfterSave,
   saveTriggerRef,
 }: PrinterConfigEditorProps) {
   const {
+    printMode,
     rates,
     setRates,
     sizes,
     draftCustomSizes,
     saving,
     notice,
-    hasUnsavedChanges,
     handleToggleSize,
     handleSaveCustomSize,
     handleDeleteCustomSize,
@@ -48,11 +60,17 @@ export function PrinterConfigEditor({
     printer,
     customSizes,
     studioRates,
+    draftPrintMode,
     onConfigSaved,
     onDirtyChange,
     onCloseAfterSave,
     saveTriggerRef,
   });
+
+  const [selectedRateSize, setSelectedRateSize] = useState<PaperSize>(sizes[0] ?? 'A4');
+  const activeRateSize: PaperSize = sizes.includes(selectedRateSize)
+    ? selectedRateSize
+    : (sizes[0] ?? 'A4');
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +79,7 @@ export function PrinterConfigEditor({
 
   const isColor = printer.isColorSupported;
   const isDuplex = printer.duplexSupport === 'supported';
-  const effectiveMode = resolveEffectivePrintMode(printer);
+  const effectiveMode = resolveEffectivePrintMode({ isColorSupported: isColor, printMode });
   const acceptsBw = effectiveMode === 'bw_only' || effectiveMode === 'both';
   const acceptsColor = isColor && (effectiveMode === 'color_only' || effectiveMode === 'both');
 
@@ -90,24 +108,37 @@ export function PrinterConfigEditor({
 
       <PrinterPaperSizePicker
         selectedSizes={sizes}
+        activeSize={activeRateSize}
         customSizes={draftCustomSizes}
-        onToggleSize={handleToggleSize}
-        onSaveCustomSize={handleSaveCustomSize}
+        onSelectSize={setSelectedRateSize}
+        onToggleSize={(size) => {
+          const wasSelected = sizes.includes(size);
+          if (handleToggleSize(size) && !wasSelected) setSelectedRateSize(size);
+        }}
+        onSaveCustomSize={(vals) => {
+          const activeId = handleSaveCustomSize(vals);
+          setSelectedRateSize(activeId);
+        }}
         onDeleteCustomSize={handleDeleteCustomSize}
-        showSaveButton
-        saving={saving}
-        hasUnsavedChanges={hasUnsavedChanges}
       />
 
       <ShopPrintRatesFields
         printRates={rates}
         supportedPaperSizes={sizes}
+        activeSize={activeRateSize}
+        hideSizeSelector
         customSizes={draftCustomSizes}
         supportsColor={acceptsColor}
         supportsBlackAndWhite={acceptsBw}
         supportsDuplex={isDuplex}
         onChange={setRates}
       />
+
+      <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="submit" disabled={saving} style={getSaveBtnStyle(saving)}>
+          {saving ? 'Saving...' : 'Save Changes'}
+        </button>
+      </div>
     </form>
   );
 }

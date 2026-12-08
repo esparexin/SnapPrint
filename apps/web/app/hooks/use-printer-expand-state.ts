@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { PrinterPrintMode } from '@snapprint/contracts';
 
 export type PendingPrinterAction =
   | { type: 'collapse' }
-  | { type: 'printer'; printerId: string }
+  | { type: 'printer'; printerId: string; nextPrintMode?: PrinterPrintMode }
   | { type: 'navigate'; run: () => void };
 
 interface UsePrinterExpandStateOptions {
@@ -15,6 +16,7 @@ export function usePrinterExpandState({
   initialExpandedId = null,
 }: UsePrinterExpandStateOptions = {}) {
   const [expandedPrinterId, setExpandedPrinterId] = useState<string | null>(initialExpandedId);
+  const [draftPrintMode, setDraftPrintMode] = useState<PrinterPrintMode | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingPrinterAction | null>(null);
   const [savingSwitch, setSavingSwitch] = useState(false);
@@ -27,10 +29,13 @@ export function usePrinterExpandState({
     setPendingAction(null);
     if (action.type === 'collapse') {
       setExpandedPrinterId(null);
+      setDraftPrintMode(null);
     } else if (action.type === 'printer') {
       setExpandedPrinterId(action.printerId);
+      setDraftPrintMode(action.nextPrintMode ?? null);
     } else {
       setExpandedPrinterId(null);
+      setDraftPrintMode(null);
       action.run();
     }
   }, []);
@@ -43,6 +48,7 @@ export function usePrinterExpandState({
           setPendingAction({ type: 'collapse' });
         } else {
           setExpandedPrinterId(null);
+          setDraftPrintMode(null);
         }
         return;
       }
@@ -54,7 +60,26 @@ export function usePrinterExpandState({
       }
 
       setHasUnsavedChanges(false);
+      setDraftPrintMode(null);
       setExpandedPrinterId(printerId);
+    },
+    [expandedPrinterId, hasUnsavedChanges]
+  );
+
+  const requestChangePrintMode = useCallback(
+    (printerId: string, nextPrintMode: PrinterPrintMode) => {
+      if (expandedPrinterId === printerId) {
+        setDraftPrintMode(nextPrintMode);
+        return;
+      }
+      if (expandedPrinterId && hasUnsavedChanges) {
+        setSwitchError(null);
+        setPendingAction({ type: 'printer', printerId, nextPrintMode });
+        return;
+      }
+      setHasUnsavedChanges(false);
+      setExpandedPrinterId(printerId);
+      setDraftPrintMode(nextPrintMode);
     },
     [expandedPrinterId, hasUnsavedChanges]
   );
@@ -99,11 +124,13 @@ export function usePrinterExpandState({
 
   const closeAfterSave = useCallback(() => {
     setExpandedPrinterId(null);
+    setDraftPrintMode(null);
     setHasUnsavedChanges(false);
   }, []);
 
   return {
     expandedPrinterId,
+    draftPrintMode,
     hasUnsavedChanges,
     setHasUnsavedChanges,
     pendingAction,
@@ -111,6 +138,7 @@ export function usePrinterExpandState({
     switchError,
     saveTriggerRef,
     requestSelectPrinter,
+    requestChangePrintMode,
     guardNavigation,
     handleSaveAndProceed,
     handleDiscardAndProceed,

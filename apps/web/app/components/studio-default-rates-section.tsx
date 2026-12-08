@@ -41,6 +41,10 @@ export function StudioDefaultRatesSection({
 
   const [rates, setRates] = useState<StudioPrintRatesContract>(initialRates);
   const [fallbackSizes, setFallbackSizes] = useState<PaperSize[]>(initialSizes);
+  const [selectedRateSize, setSelectedRateSize] = useState<PaperSize>(initialSizes[0] ?? 'A4');
+  const activeRateSize: PaperSize = fallbackSizes.includes(selectedRateSize)
+    ? selectedRateSize
+    : (fallbackSizes[0] ?? 'A4');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
   const isDirtyRef = useRef(false);
@@ -56,14 +60,13 @@ export function StudioDefaultRatesSection({
 
   const handleToggleSize = (size: PaperSize) => {
     if (fallbackSizes.includes(size) && fallbackSizes.length <= 1) {
-      setNotice({ kind: 'error', text: 'At least one paper size must remain enabled.' });
-      return;
+      return setNotice({ kind: 'error', text: 'At least one paper size must remain enabled.' });
     }
+    const wasSelected = fallbackSizes.includes(size);
     isDirtyRef.current = true;
     setNotice(null);
-    setFallbackSizes((prev) =>
-      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
-    );
+    setFallbackSizes((prev) => (wasSelected ? prev.filter((s) => s !== size) : [...prev, size]));
+    if (!wasSelected) setSelectedRateSize(size);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -113,19 +116,23 @@ export function StudioDefaultRatesSection({
         </div>
       )}
 
-      <PrinterPaperSizePicker selectedSizes={fallbackSizes} onToggleSize={handleToggleSize} />
+      <PrinterPaperSizePicker
+        selectedSizes={fallbackSizes}
+        activeSize={activeRateSize}
+        onSelectSize={setSelectedRateSize}
+        onToggleSize={handleToggleSize}
+      />
 
       <ShopPrintRatesFields
         printRates={rates}
         supportedPaperSizes={fallbackSizes}
+        activeSize={activeRateSize}
+        hideSizeSelector
         customSizes={customSizes}
-        supportsColor={true}
-        supportsBlackAndWhite={true}
+        supportsColor
+        supportsBlackAndWhite
         supportsDuplex={false}
-        onChange={(next) => {
-          isDirtyRef.current = true;
-          setRates(next);
-        }}
+        onChange={(next) => ((isDirtyRef.current = true), setRates(next))}
       />
 
       <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>

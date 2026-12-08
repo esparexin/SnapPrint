@@ -1,29 +1,19 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CustomPaperSize, PaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
-import { StudioPrinter } from '../../src/printer-client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
 import {
   applyCustomSizeDraft,
   buildInitialPrinterFormState,
   type CustomSizeDraftValues,
-  isPrinterFormDirty,
+  hasPrinterFormChanges,
+  type PrinterConfigNotice,
   removeCustomSizeDraft,
   sanitizeRatesForPrinter,
-  saveFullPrinterConfig,
+  savePrinterConfigDraft,
+  type UsePrinterConfigFormArgs,
 } from '../../src/printer-custom-size-sync';
 import { useAutoDismiss } from './use-auto-dismiss';
-
-interface UsePrinterConfigFormArgs {
-  studioId: string;
-  printer: StudioPrinter;
-  customSizes?: CustomPaperSize[];
-  studioRates?: StudioPrintRatesContract;
-  onConfigSaved?: () => void | Promise<void>;
-  onDirtyChange?: (dirty: boolean) => void;
-  onCloseAfterSave?: () => void;
-  saveTriggerRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
-}
 
 const MIN_SIZE_ERR = 'At least one paper size must remain enabled for this printer.';
 
@@ -32,63 +22,68 @@ export function usePrinterConfigForm({
   printer,
   customSizes = [],
   studioRates,
+  draftPrintMode,
   onConfigSaved,
   onDirtyChange,
   onCloseAfterSave,
   saveTriggerRef,
 }: UsePrinterConfigFormArgs) {
-  const { initialRates, initialSizes } = useMemo(
+  const initial = useMemo(
     () => buildInitialPrinterFormState(printer, studioRates),
     [printer, studioRates]
   );
-  const [rates, setRates] = useState<StudioPrintRatesContract>(initialRates);
-  const [sizes, setSizes] = useState<PaperSize[]>(initialSizes);
-  const [draftCustomSizes, setDraftCustomSizes] = useState<CustomPaperSize[]>(customSizes);
+  const [draft, setDraft] = useState(() => ({
+    rates: initial.initialRates,
+    sizes: initial.initialSizes,
+    customSizes,
+  }));
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
+  const [notice, setNotice] = useState<PrinterConfigNotice>(null);
   useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
 
+  const printMode = draftPrintMode ?? initial.initialPrintMode;
   const hasUnsavedChanges = useMemo(
-    () =>
-      isPrinterFormDirty(sizes, initialSizes, rates, initialRates, draftCustomSizes, customSizes),
-    [sizes, initialSizes, rates, initialRates, draftCustomSizes, customSizes]
+    () => hasPrinterFormChanges(draft, initial, customSizes, printMode),
+    [draft, customSizes, printMode, initial]
   );
   const isDirtyRef = useRef(false);
   isDirtyRef.current = hasUnsavedChanges;
 
   useEffect(() => {
     if (!isDirtyRef.current) {
-      setSizes(initialSizes);
-      setRates(initialRates);
-      setDraftCustomSizes(customSizes);
+      setDraft({ rates: initial.initialRates, sizes: initial.initialSizes, customSizes });
     }
-  }, [initialSizes, initialRates, customSizes]);
+  }, [initial, customSizes]);
 
   useEffect(() => {
     onDirtyChange?.(hasUnsavedChanges);
   }, [hasUnsavedChanges, onDirtyChange]);
 
   const handleToggleSize = (size: PaperSize) => {
-    if (sizes.includes(size) && sizes.length <= 1)
-      return setNotice({ kind: 'error', text: MIN_SIZE_ERR });
+    if (draft.sizes.includes(size) && draft.sizes.length <= 1) {
+      setNotice({ kind: 'error', text: MIN_SIZE_ERR });
+      return false;
+    }
     setNotice(null);
-    setSizes((prev) => (prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]));
+    setDraft((d) => ({
+      ...d,
+      sizes: d.sizes.includes(size) ? d.sizes.filter((s) => s !== size) : [...d.sizes, size],
+    }));
+    return true;
   };
 
-  const handleSaveCustomSize = (values: CustomSizeDraftValues) => {
+  const handleSaveCustomSize = (values: CustomSizeDraftValues): PaperSize => {
     setNotice(null);
-    const next = applyCustomSizeDraft(studioId, printer.id, values, draftCustomSizes, sizes);
-    setDraftCustomSizes(next.customSizes);
-    setSizes(next.sizes);
+    const next = applyCustomSizeDraft(studioId, printer.id, values, draft.customSizes, draft.sizes);
+    setDraft((d) => ({ ...d, customSizes: next.customSizes, sizes: next.sizes }));
+    return next.activeSizeId;
   };
 
   const handleDeleteCustomSize = (id: string) => {
-    const next = removeCustomSizeDraft(id, draftCustomSizes, sizes, rates);
+    const next = removeCustomSizeDraft(id, draft.customSizes, draft.sizes, draft.rates);
     if (!next) return setNotice({ kind: 'error', text: MIN_SIZE_ERR });
     setNotice(null);
-    setDraftCustomSizes(next.customSizes);
-    setSizes(next.sizes);
-    setRates(next.rates);
+    setDraft((d) => ({ ...d, ...next }));
   };
 
   const persistConfiguration = async (closeOnSuccess: boolean): Promise<boolean> => {
@@ -96,20 +91,20 @@ export function usePrinterConfigForm({
     setNotice(null);
     let customSizesSynced = false;
     try {
-      await saveFullPrinterConfig(
+      await savePrinterConfigDraft({
         studioId,
         printer,
-        customSizes,
-        draftCustomSizes,
-        sizes,
-        rates,
-        (s) => {
+        initialCustom: customSizes,
+        draftCustomSizes: draft.customSizes,
+        sizes: draft.sizes,
+        rates: draft.rates,
+        printMode,
+        onCustomSizesSynced: (s) => {
           customSizesSynced = true;
-          setDraftCustomSizes(s.customSizes);
-          setSizes(s.finalSizes);
-          setRates(sanitizeRatesForPrinter(s.finalRates, printer));
-        }
-      );
+          const rates = sanitizeRatesForPrinter(s.finalRates, { ...printer, printMode });
+          setDraft({ customSizes: s.customSizes, sizes: s.finalSizes, rates });
+        },
+      });
       await onConfigSaved?.();
       if (closeOnSuccess) onCloseAfterSave?.();
       return true;
@@ -128,16 +123,15 @@ export function usePrinterConfigForm({
   useEffect(() => {
     if (!saveTriggerRef) return;
     saveTriggerRef.current = () => persistRef.current(false);
-    return () => {
-      saveTriggerRef.current = null;
-    };
+    return () => void (saveTriggerRef.current = null);
   }, [saveTriggerRef]);
 
   return {
-    rates,
-    setRates,
-    sizes,
-    draftCustomSizes,
+    printMode,
+    rates: draft.rates,
+    setRates: (rates: StudioPrintRatesContract) => setDraft((d) => ({ ...d, rates })),
+    sizes: draft.sizes,
+    draftCustomSizes: draft.customSizes,
     saving,
     notice,
     hasUnsavedChanges,

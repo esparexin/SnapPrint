@@ -18,6 +18,8 @@ interface PrinterRowStatusControlsProps {
   isOnline: boolean;
   isLocked: boolean;
   isUpdating: boolean;
+  draftPrintMode?: PrinterPrintMode;
+  onPrintModeChange?: (printerId: string, printMode: PrinterPrintMode) => void;
   onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onDeletePrinter?: (printerId: string) => void;
 }
@@ -27,17 +29,21 @@ export function PrinterRowStatusControls({
   isOnline,
   isLocked,
   isUpdating,
+  draftPrintMode,
+  onPrintModeChange,
   onConfigPatch,
   onDeletePrinter,
 }: PrinterRowStatusControlsProps) {
   const isEnabled = printer.isEnabled !== false;
   const role = normalizePrinterRole(printer.role);
-  const printMode = resolveEffectivePrintMode(printer);
+  const printMode = draftPrintMode ?? resolveEffectivePrintMode(printer);
   const roleTheme = ROLE_COLORS[role] || { bg: '#f8fafc', color: '#475569' };
   const modeId = `printer-mode-${printer.id}`;
   const roleId = `printer-role-${printer.id}`;
   const switchId = `printer-enabled-${printer.id}`;
   const controlsDisabled = isUpdating || isLocked || !onConfigPatch;
+  const printModeDisabled =
+    isUpdating || isLocked || !printer.isColorSupported || !onPrintModeChange;
   const switchStyles = getCompactEnableSwitchStyles(isEnabled, controlsDisabled);
 
   return (
@@ -50,15 +56,13 @@ export function PrinterRowStatusControls({
           id={modeId}
           aria-label={`Print Type for ${printer.name}`}
           value={printMode}
-          disabled={controlsDisabled || !printer.isColorSupported}
+          disabled={printModeDisabled}
           title={
             !printer.isColorSupported
               ? 'Monochrome hardware supports B&W Only'
               : `Print Type for ${printer.name}`
           }
-          onChange={(e) =>
-            onConfigPatch?.(printer.id, { printMode: e.target.value as PrinterPrintMode })
-          }
+          onChange={(e) => onPrintModeChange?.(printer.id, e.target.value as PrinterPrintMode)}
           style={{
             minHeight: '34px',
             ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a'),

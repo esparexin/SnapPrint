@@ -1,14 +1,11 @@
+import type React from 'react';
 import {
   CustomPaperSize,
-  CustomPaperUnit,
   PaperSize,
+  PrinterPrintMode,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import {
-  DEFAULT_DOCUMENT_PRINT_RATES,
-  resolveEffectivePrintMode,
-  sanitizePrinterRates,
-} from '@snapprint/domain';
+import { resolveEffectivePrintMode } from '@snapprint/domain';
 import { ApiClientError } from './api-client.js';
 import {
   createCustomPaperSize,
@@ -17,130 +14,14 @@ import {
   updatePrinterConfiguration,
 } from './printer-capability-client.js';
 import type { StudioPrinter } from './printer-client.js';
+import { sanitizeRatesForPrinter } from './printer-config-form-helpers.js';
 
-export interface CustomSizeDraftValues {
-  id?: string;
-  name: string;
-  width: number;
-  height: number;
-  unit: CustomPaperUnit;
-}
+export * from './printer-config-form-helpers.js';
 
 export interface SyncedCustomSizesResult {
   customSizes: CustomPaperSize[];
   finalSizes: PaperSize[];
   finalRates: StudioPrintRatesContract;
-}
-
-export function sanitizeRatesForPrinter(
-  rates: StudioPrintRatesContract,
-  printer: Pick<StudioPrinter, 'isColorSupported' | 'duplexSupport' | 'printMode'>
-): StudioPrintRatesContract {
-  return sanitizePrinterRates(
-    rates,
-    printer.isColorSupported,
-    printer.duplexSupport === 'supported',
-    resolveEffectivePrintMode(printer)
-  );
-}
-
-export function buildInitialPrinterRates(
-  printer: Pick<StudioPrinter, 'printRates' | 'isColorSupported' | 'duplexSupport' | 'printMode'>,
-  studioRates?: StudioPrintRatesContract
-): StudioPrintRatesContract {
-  return sanitizeRatesForPrinter(
-    printer.printRates || studioRates || DEFAULT_DOCUMENT_PRINT_RATES,
-    printer
-  );
-}
-
-export function buildInitialPrinterFormState(
-  printer: Pick<
-    StudioPrinter,
-    'printRates' | 'supportedPaperSizes' | 'isColorSupported' | 'duplexSupport' | 'printMode'
-  >,
-  studioRates?: StudioPrintRatesContract
-): { initialRates: StudioPrintRatesContract; initialSizes: PaperSize[] } {
-  return {
-    initialRates: buildInitialPrinterRates(printer, studioRates),
-    initialSizes: printer.supportedPaperSizes?.length ? printer.supportedPaperSizes : ['A4'],
-  };
-}
-
-export const isPrinterFormDirty = (
-  sizes: readonly PaperSize[],
-  initialSizes: readonly PaperSize[],
-  rates: StudioPrintRatesContract,
-  initialRates: StudioPrintRatesContract,
-  draftCustom: readonly CustomPaperSize[],
-  initialCustom: readonly CustomPaperSize[]
-): boolean => {
-  const key = (l: readonly PaperSize[]) => [...l].sort().join(',');
-  const snap = (l: readonly CustomPaperSize[]) =>
-    l.map((c) => `${c.id}:${c.name}:${c.width}:${c.height}:${c.unit}`).join('|');
-  return (
-    key(sizes) !== key(initialSizes) ||
-    JSON.stringify(rates) !== JSON.stringify(initialRates) ||
-    snap(draftCustom) !== snap(initialCustom)
-  );
-};
-
-export function removeCustomSizeDraft(
-  id: string,
-  prevCustom: readonly CustomPaperSize[],
-  prevSizes: readonly PaperSize[],
-  prevRates: StudioPrintRatesContract
-): {
-  customSizes: CustomPaperSize[];
-  sizes: PaperSize[];
-  rates: StudioPrintRatesContract;
-} | null {
-  const remaining = prevSizes.filter((s) => s !== id);
-  if (remaining.length === 0) return null;
-  const nextRates = { ...prevRates };
-  if (id in nextRates) delete nextRates[id];
-  return {
-    customSizes: prevCustom.filter((c) => c.id !== id),
-    sizes: remaining,
-    rates: nextRates,
-  };
-}
-
-export function applyCustomSizeDraft(
-  studioId: string,
-  printerId: string,
-  values: CustomSizeDraftValues,
-  prevCustom: readonly CustomPaperSize[],
-  prevSizes: readonly PaperSize[]
-): { customSizes: CustomPaperSize[]; sizes: PaperSize[] } {
-  const now = new Date().toISOString();
-  if (values.id) {
-    return {
-      customSizes: prevCustom.map((c) =>
-        c.id === values.id ? { ...c, ...values, updatedAt: now } : c
-      ),
-      sizes: [...prevSizes],
-    };
-  }
-  const draftId = `cps_draft_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-  const newItem: CustomPaperSize = {
-    id: draftId,
-    studioId,
-    printerId,
-    name: values.name,
-    width: values.width,
-    height: values.height,
-    unit: values.unit,
-    isEnabled: true,
-    createdAt: now,
-    updatedAt: now,
-  };
-  return {
-    customSizes: [...prevCustom, newItem],
-    sizes: prevSizes.includes(draftId as PaperSize)
-      ? [...prevSizes]
-      : [...prevSizes, draftId as PaperSize],
-  };
 }
 
 export async function syncStagedCustomSizes(
@@ -219,6 +100,42 @@ export async function syncStagedCustomSizes(
   }
 }
 
+export type PrinterConfigNotice = { kind: 'error' | 'saved'; text: string } | null;
+
+export interface UsePrinterConfigFormArgs {
+  studioId: string;
+  printer: StudioPrinter;
+  customSizes?: CustomPaperSize[];
+  studioRates?: StudioPrintRatesContract;
+  draftPrintMode?: PrinterPrintMode | null;
+  onConfigSaved?: () => void | Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
+  onCloseAfterSave?: () => void;
+  saveTriggerRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
+}
+
+export async function savePrinterConfigDraft(params: {
+  studioId: string;
+  printer: StudioPrinter;
+  initialCustom: readonly CustomPaperSize[];
+  draftCustomSizes: readonly CustomPaperSize[];
+  sizes: readonly PaperSize[];
+  rates: StudioPrintRatesContract;
+  printMode: PrinterPrintMode;
+  onCustomSizesSynced: (result: SyncedCustomSizesResult) => void;
+}): Promise<void> {
+  return saveFullPrinterConfig(
+    params.studioId,
+    params.printer,
+    params.initialCustom,
+    params.draftCustomSizes,
+    params.sizes,
+    params.rates,
+    params.onCustomSizesSynced,
+    params.printMode
+  );
+}
+
 export async function saveFullPrinterConfig(
   studioId: string,
   printer: StudioPrinter,
@@ -226,7 +143,8 @@ export async function saveFullPrinterConfig(
   draftCustomSizes: readonly CustomPaperSize[],
   sizes: readonly PaperSize[],
   rates: StudioPrintRatesContract,
-  onCustomSizesSynced?: (result: SyncedCustomSizesResult) => void
+  onCustomSizesSynced?: (result: SyncedCustomSizesResult) => void,
+  printMode?: PrinterPrintMode
 ): Promise<void> {
   const { finalSizes, finalRates } = await syncStagedCustomSizes(
     studioId,
@@ -237,8 +155,16 @@ export async function saveFullPrinterConfig(
     rates,
     onCustomSizesSynced
   );
-  const sanitizedRates = sanitizeRatesForPrinter(finalRates, printer);
+  const effectivePrintMode = resolveEffectivePrintMode({
+    isColorSupported: printer.isColorSupported,
+    printMode: printMode ?? printer.printMode,
+  });
+  const sanitizedRates = sanitizeRatesForPrinter(finalRates, {
+    ...printer,
+    printMode: effectivePrintMode,
+  });
   await updatePrinterConfiguration(studioId, printer.id, {
+    printMode: effectivePrintMode,
     supportedPaperSizes: finalSizes,
     supportedDuplexSizes: printer.duplexSupport === 'supported' ? finalSizes : [],
     printRates: sanitizedRates,

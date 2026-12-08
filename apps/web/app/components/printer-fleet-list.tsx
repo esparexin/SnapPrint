@@ -84,7 +84,9 @@ export function PrinterFleetList({
                   adminManagedConfig={adminManagedConfig}
                   isUpdating={updatingId === printer.id}
                   isExpanded={isExpanded}
+                  draftPrintMode={isExpanded ? (expand.draftPrintMode ?? undefined) : undefined}
                   onToggleExpand={expand.requestSelectPrinter}
+                  onPrintModeChange={expand.requestChangePrintMode}
                   onConfigPatch={onConfigPatch}
                   onConfirmDuplex={onConfirmDuplex}
                   onDeletePrinter={onDeletePrinter}
@@ -96,6 +98,7 @@ export function PrinterFleetList({
                     printer={printer}
                     customSizes={customSizes}
                     adminManagedConfig={adminManagedConfig}
+                    draftPrintMode={expand.draftPrintMode}
                     onConfigSaved={onRefreshSizes}
                     onDirtyChange={expand.setHasUnsavedChanges}
                     onCloseAfterSave={expand.closeAfterSave}
