@@ -13,27 +13,29 @@ export interface OperatorSessionDocument {
   status: OperatorSessionStatus;
   createdAt: Date;
   expiresAt: Date;
+  absoluteExpiresAt?: Date | null;
   lastActiveAt: Date;
 }
+
+const toDate = (val: string | Date): Date => (val instanceof Date ? val : new Date(val));
 
 /**
  * Converts a validated OperatorSession contract into a MongoDB document,
  * ensuring timestamps are stored as native BSON Date objects for TTL index compatibility.
  */
 export function toOperatorSessionDocument(session: OperatorSession): OperatorSessionDocument {
-  const createdAtDate =
-    typeof session.createdAt === 'string' ? new Date(session.createdAt) : session.createdAt;
-  const expiresAtDate =
-    typeof session.expiresAt === 'string' ? new Date(session.expiresAt) : session.expiresAt;
-  const lastActiveAtDate =
-    typeof session.lastActiveAt === 'string'
-      ? new Date(session.lastActiveAt)
-      : session.lastActiveAt;
+  const createdAtDate = toDate(session.createdAt);
+  const expiresAtDate = toDate(session.expiresAt);
+  const lastActiveAtDate = toDate(session.lastActiveAt);
+  const absoluteExpiresAtDate = session.absoluteExpiresAt
+    ? toDate(session.absoluteExpiresAt)
+    : undefined;
 
   if (
     Number.isNaN(createdAtDate.getTime()) ||
     Number.isNaN(expiresAtDate.getTime()) ||
-    Number.isNaN(lastActiveAtDate.getTime())
+    Number.isNaN(lastActiveAtDate.getTime()) ||
+    (absoluteExpiresAtDate !== undefined && Number.isNaN(absoluteExpiresAtDate.getTime()))
   ) {
     throw new Error('Invalid timestamp provided for operator session persistence');
   }
@@ -44,6 +46,7 @@ export function toOperatorSessionDocument(session: OperatorSession): OperatorSes
     status: session.status,
     createdAt: createdAtDate,
     expiresAt: expiresAtDate,
+    ...(absoluteExpiresAtDate ? { absoluteExpiresAt: absoluteExpiresAtDate } : {}),
     lastActiveAt: lastActiveAtDate,
   };
 }
@@ -56,18 +59,12 @@ export function toOperatorSessionContract(doc: OperatorSessionDocument): Operato
     sessionId: doc.sessionId,
     userId: doc.userId,
     status: doc.status,
-    createdAt:
-      doc.createdAt instanceof Date
-        ? doc.createdAt.toISOString()
-        : new Date(doc.createdAt).toISOString(),
-    expiresAt:
-      doc.expiresAt instanceof Date
-        ? doc.expiresAt.toISOString()
-        : new Date(doc.expiresAt).toISOString(),
-    lastActiveAt:
-      doc.lastActiveAt instanceof Date
-        ? doc.lastActiveAt.toISOString()
-        : new Date(doc.lastActiveAt).toISOString(),
+    createdAt: toDate(doc.createdAt).toISOString(),
+    expiresAt: toDate(doc.expiresAt).toISOString(),
+    ...(doc.absoluteExpiresAt
+      ? { absoluteExpiresAt: toDate(doc.absoluteExpiresAt).toISOString() }
+      : {}),
+    lastActiveAt: toDate(doc.lastActiveAt).toISOString(),
   });
 }
 
@@ -94,11 +91,7 @@ export async function findOperatorSessionByToken(
     .collection<OperatorSessionDocument>(OPERATOR_SESSIONS_COLLECTION)
     .findOne({ sessionId: hashedToken }, { projection: { _id: 0 } });
 
-  if (!doc) {
-    return null;
-  }
-
-  return toOperatorSessionContract(doc);
+  return doc ? toOperatorSessionContract(doc) : null;
 }
 
 /**
@@ -115,16 +108,24 @@ export async function findActiveOperatorSession(
       sessionId: hashedToken,
       status: 'active',
       expiresAt: { $gt: now },
+      $or: [
+        { absoluteExpiresAt: { $exists: false } },
+        { absoluteExpiresAt: null },
+        { absoluteExpiresAt: { $gt: now } },
+      ],
     },
     { projection: { _id: 0 } }
   );
 
-  if (!doc) {
-    return null;
-  }
+  if (!doc) return null;
 
-  // Application-level safety check
-  if (doc.status !== 'active' || doc.expiresAt.getTime() <= now.getTime()) {
+  const expiresMs = toDate(doc.expiresAt).getTime();
+  const absMs = doc.absoluteExpiresAt ? toDate(doc.absoluteExpiresAt).getTime() : undefined;
+  if (
+    doc.status !== 'active' ||
+    expiresMs <= now.getTime() ||
+    (absMs !== undefined && absMs <= now.getTime())
+  ) {
     return null;
   }
 
@@ -157,17 +158,49 @@ export async function revokeAllUserSessions(db: Db, userId: string): Promise<num
   return result.modifiedCount;
 }
 
-/**
- * Updates the lastActiveAt timestamp for an active operator session.
- */
-export async function touchOperatorSession(
-  db: Db,
-  sessionId: string,
-  lastActiveAt: Date = new Date()
-): Promise<boolean> {
-  const result = await db
-    .collection<OperatorSessionDocument>(OPERATOR_SESSIONS_COLLECTION)
-    .updateOne({ sessionId, status: 'active' }, { $set: { lastActiveAt } });
+export interface RenewOperatorSessionParams {
+  sessionId: string;
+  now: Date;
+  nextExpiresAt: Date;
+  effectiveAbsoluteExpiresAt: Date;
+  renewThresholdBefore?: Date;
+  includeLastActiveUpdate: boolean;
+}
 
-  return result.matchedCount > 0;
+/**
+ * Atomically extends or clamps an active, unexpired operator session within its
+ * absolute expiration bound. Returns null if revoked, expired, or already renewed concurrently.
+ */
+export async function renewOperatorSession(
+  db: Db,
+  params: RenewOperatorSessionParams
+): Promise<OperatorSession | null> {
+  const filter: Record<string, unknown> = {
+    sessionId: params.sessionId,
+    status: 'active',
+    expiresAt: { $gt: params.now },
+    $or: [
+      { absoluteExpiresAt: { $exists: false } },
+      { absoluteExpiresAt: null },
+      { absoluteExpiresAt: { $gt: params.now } },
+    ],
+    ...(params.renewThresholdBefore ? { lastActiveAt: { $lte: params.renewThresholdBefore } } : {}),
+  };
+
+  const setFields: Partial<OperatorSessionDocument> = {
+    expiresAt: params.nextExpiresAt,
+    absoluteExpiresAt: params.effectiveAbsoluteExpiresAt,
+    ...(params.includeLastActiveUpdate ? { lastActiveAt: params.now } : {}),
+  };
+
+  const doc = await db
+    .collection<OperatorSessionDocument>(OPERATOR_SESSIONS_COLLECTION)
+    .findOneAndUpdate(
+      filter,
+      { $set: setFields },
+      { returnDocument: 'after', projection: { _id: 0 } }
+    );
+
+  if (!doc) return null;
+  return toOperatorSessionContract(doc);
 }

@@ -70,6 +70,10 @@ export async function createTestApp(
   };
 
   const app = fastify();
+  app.decorate('authRuntimeConfig', {
+    cookieSecure: Boolean(testConfig.cookieSecure),
+    corsAllowedOrigins: testConfig.corsAllowedOrigins,
+  });
   registerSecurityAndCacheHeaders(app, testConfig.nodeEnv);
   await app.register(fastifyCookie, { secret: testConfig.cookieSecret });
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024 } });

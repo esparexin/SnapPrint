@@ -184,8 +184,8 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
       return sendInvalidCredentials();
     }
 
-    await issueOperatorSessionCookie(db, reply, user.id, Boolean(config.cookieSecure));
     const memberships = await findUserMemberships(db, user.id);
+    await issueOperatorSessionCookie(db, reply, user.id, Boolean(config.cookieSecure), memberships);
     return reply
       .status(200)
       .send(AuthResponseSchema.parse({ user: toPublicUser(user), memberships }));

@@ -1,6 +1,7 @@
 export * from './tenancy.js';
 export * from './permissions.js';
 export * from './session.js';
+export * from './operator-session-policy.js';
 export * from './upload-policy.js';
 export * from './password.js';
 export * from './studio-url.js';

@@ -42,6 +42,9 @@ export const userProfileRoutes: FastifyPluginAsync<UserProfileRouteOptions> = as
 
       try {
         const updatedUser = await updateUserProfile(db, operator.user.id, parseResult.data);
+        if (updatedUser.email.toLowerCase() !== operator.user.email.toLowerCase()) {
+          clearOperatorSessionCookie(reply, Boolean(config.cookieSecure));
+        }
         return reply.status(200).send({ user: updatedUser });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to update profile';

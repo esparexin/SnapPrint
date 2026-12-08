@@ -9,16 +9,11 @@ import {
   UserRole,
 } from '@snapprint/contracts';
 import { canPerformAction, ROLE_PERMISSIONS } from '@snapprint/domain';
+import { authenticateAndRefreshOperator } from './operator-session-auth.js';
 import { extractValidatedTenantId } from './tenant.js';
-import { getOperatorTokenFromCookies, hashSessionToken } from '../auth-utils.js';
 import { getDb } from '../db.js';
-import {
-  findUserMembershipForStudio,
-  findUserMemberships,
-} from '../repositories/membership.repository.js';
-import { findActiveOperatorSession } from '../repositories/operator-session.repository.js';
+import { findUserMembershipForStudio } from '../repositories/membership.repository.js';
 import { findStudioById } from '../repositories/studio.repository.js';
-import { findUserById } from '../repositories/user.repository.js';
 
 export interface OperatorContext {
   user: User;
@@ -43,39 +38,9 @@ export async function authenticateOperator(
   reply: FastifyReply,
   db: Db = getDb()
 ): Promise<boolean> {
-  const rawToken = getOperatorTokenFromCookies(request.cookies);
-  if (!rawToken) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'UNAUTHORIZED',
-      message: 'Authentication required. No session cookie provided.',
-    });
-    return false;
-  }
-
-  const sessionId = hashSessionToken(rawToken);
-  const session = await findActiveOperatorSession(db, sessionId);
-  if (!session) {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'INVALID_SESSION',
-      message: 'Session is invalid, expired, or has been revoked.',
-    });
-    return false;
-  }
-
-  const user = await findUserById(db, session.userId);
-  if (!user || user.status !== 'active') {
-    reply.status(401).send({
-      statusCode: 401,
-      code: 'USER_INACTIVE',
-      message: 'Operator account is suspended or no longer active.',
-    });
-    return false;
-  }
-
-  const memberships = await findUserMemberships(db, user.id);
-  request.operator = { user, session, memberships };
+  const operator = await authenticateAndRefreshOperator(request, reply, db);
+  if (!operator) return false;
+  request.operator = operator;
   return true;
 }
 
