@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
 import { AdminPrinterConfigPanel } from './admin-printer-config-panel';
 import { AdminPrinterFleetPanel } from './admin-printer-fleet-panel';
-import { adminCardStyle, adminNoticeStyle, adminTabBtn } from './admin-printer-styles';
+import { adminCardStyle, adminNoticeStyle } from './admin-printer-styles';
 import { AdminStudioReportsPanel } from './admin-studio-reports-panel';
 import { AdminStudioSelectorBar } from './admin-studio-selector-bar';
 import { useAdminPrinterConfig } from './use-admin-printer-config';
@@ -64,27 +64,9 @@ export function AdminPrinterPricingView({
           }}
         >
           <div style={{ color: '#334155' }}>
-            <strong>{mgr.data.studio.name}</strong> &bull; Mode:{' '}
-            <strong>
-              {mgr.data.studio.adminManagedConfig ? 'Admin-Controlled SSOT' : 'Operator Editable'}
-            </strong>{' '}
-            &bull; Devices: {mgr.data.devices.filter((d) => d.isOnline).length}/
-            {mgr.data.devices.length} online
+            <strong>{mgr.data.studio.name}</strong> &bull; Devices:{' '}
+            {mgr.data.devices.filter((d) => d.isOnline).length}/{mgr.data.devices.length} online
           </div>
-          <button
-            type="button"
-            disabled={mgr.saving}
-            onClick={() =>
-              mgr.updatePrintSettings({
-                adminManagedConfig: !mgr.data!.studio.adminManagedConfig,
-              })
-            }
-            style={adminTabBtn(false)}
-          >
-            {mgr.data.studio.adminManagedConfig
-              ? 'Lock Active (Allow Operator Edits)'
-              : 'Enable Strict Admin Lock'}
-          </button>
         </div>
       )}
 
@@ -108,9 +90,7 @@ export function AdminPrinterPricingView({
           <AdminPrinterFleetPanel
             printers={mgr.data.printers}
             selectedPrinterId={activePrinter?.id || ''}
-            saving={mgr.saving}
             onSelectPrinter={mgr.setSelectedPrinterId}
-            onCreatePrinter={mgr.createPrinter}
           />
           {activePrinter && (
             <AdminPrinterConfigPanel
@@ -119,7 +99,6 @@ export function AdminPrinterPricingView({
               studioDefaultRates={mgr.data.studio.printRates}
               saving={mgr.saving}
               onSave={mgr.updatePrinter}
-              onDelete={mgr.deletePrinter}
               onCreateCustomSize={mgr.createCustomSize}
               onToggleCustomSize={mgr.toggleCustomSize}
               onDeleteCustomSize={mgr.deleteCustomSize}

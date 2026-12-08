@@ -228,10 +228,6 @@ namespace SnapPrint.Service
                                 isOwnedByCurrentDevice = GetBool(row, "isOwnedByCurrentDevice"),
                                 assignmentType = GetString(row, "assignmentType")
                             };
-                            if (row.ContainsKey("configLock") && row["configLock"] is Dictionary<string, object>)
-                            {
-                                info.isAdminLocked = GetBool((Dictionary<string, object>)row["configLock"], "managedByAdmin");
-                            }
                             if (row.ContainsKey("telemetry") && row["telemetry"] is Dictionary<string, object>)
                             {
                                 var tel = (Dictionary<string, object>)row["telemetry"];

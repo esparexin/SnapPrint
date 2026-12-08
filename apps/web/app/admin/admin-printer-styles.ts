@@ -60,18 +60,6 @@ export const adminBtnPrimary = (busy?: boolean): React.CSSProperties => ({
   cursor: busy ? 'wait' : 'pointer',
 });
 
-export const adminBtnDanger: React.CSSProperties = {
-  minHeight: '44px',
-  padding: '0 12px',
-  borderRadius: '6px',
-  border: '1px solid #fecaca',
-  backgroundColor: '#fff5f5',
-  color: '#b91c1c',
-  fontWeight: 600,
-  fontSize: '0.8125rem',
-  cursor: 'pointer',
-};
-
 export const adminTabBtn = (active: boolean): React.CSSProperties => ({
   minHeight: '44px',
   padding: '0 14px',

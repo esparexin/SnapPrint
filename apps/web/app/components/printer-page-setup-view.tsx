@@ -32,7 +32,6 @@ export function PrinterPageSetupView({
     customSizes,
     enabledSizes,
     studio,
-    adminManagedConfig,
     loading,
     error,
     updatingId,
@@ -89,7 +88,6 @@ export function PrinterPageSetupView({
           devices={devices}
           customSizes={customSizes}
           enabledSizes={enabledSizes}
-          adminManagedConfig={adminManagedConfig}
           loading={loading}
           updatingId={updatingId}
           initialTab={selectedTab || initialTab}

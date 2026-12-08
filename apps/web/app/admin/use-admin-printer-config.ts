@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AdminCreatePrinterRequest,
   AdminStudioPrintReportSummary,
   AdminStudioPrintSettingsRequest,
   AdminStudioPrintersResponse,
@@ -91,20 +90,10 @@ export function useAdminPrinterConfig(studioId: string | null) {
       setNotice(null);
     },
     reload: loadStudio,
-    createPrinter: (p: AdminCreatePrinterRequest) =>
-      runMutation(async () => {
-        const res = await api.adminCreatePrinter(studioId!, p);
-        setSelectedPrinterId(res.printer.id);
-      }, `Printer "${p.name}" added to studio.`),
     updatePrinter: (printerId: string, patch: AdminUpdatePrinterRequest) =>
       runMutation(
         () => api.adminUpdatePrinter(studioId!, printerId, patch).then(() => {}),
         'Printer configuration and pricing saved.'
-      ),
-    deletePrinter: (printerId: string) =>
-      runMutation(
-        () => api.adminDeletePrinter(studioId!, printerId).then(() => {}),
-        'Printer removed from studio fleet.'
       ),
     createCustomSize: (
       printerId: string,

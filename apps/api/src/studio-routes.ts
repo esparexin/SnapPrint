@@ -1,7 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { PaperSizeSchema, StudioSettingsSchema } from '@snapprint/contracts';
-import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireOperatorAuth, requireStudioPermission } from './plugins/authorization.js';
 import { findStudiosByIds, updateStudioSettings } from './repositories/studio.repository.js';
@@ -76,7 +75,6 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
       }
 
       if (parseResult.data.printRates) {
-        if (rejectIfAdminManagedConfig(request, reply)) return;
         for (const [size, modes] of Object.entries(parseResult.data.printRates)) {
           if (!PaperSizeSchema.safeParse(size).success) {
             return reply.status(400).send({

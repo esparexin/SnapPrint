@@ -24,22 +24,28 @@ describe('Platform Admin Printer Config, Isolation & Storefront Sync', () => {
     const adminCookie = await login('superadmin@snapprint.in');
     const cookies = { [adminCookie.name]: adminCookie.value };
 
-    // 1. Add second printer (color + duplex) to studio_one
-    const createRes = await app.inject({
-      method: 'POST',
-      url: '/admin/studios/studio_one/printers',
-      cookies,
-      payload: {
-        name: 'Epson Color Pro',
-        role: 'active_color',
-        isColorSupported: true,
-        duplexSupport: 'supported',
-        supportedPaperSizes: ['A4', 'A3'],
-        supportedDuplexSizes: ['A4', 'A3'],
-      },
+    // 1. Seed second printer (color + duplex) in studio_one (discovered via agent)
+    const createdColorId = 'printer_color_02';
+    const now = new Date();
+    await db.collection('studio_printers').insertOne({
+      id: createdColorId,
+      studioId: 'studio_one',
+      name: 'Epson Color Pro',
+      driverName: 'Epson Color Pro',
+      role: 'active_color',
+      isColorSupported: true,
+      duplexSupport: 'supported',
+      supportedPaperSizes: ['A4', 'A3'],
+      supportedDuplexSizes: ['A4', 'A3'],
+      capabilityProvenance: 'driver_query',
+      status: 'online',
+      isDefaultOsPrinter: false,
+      isEnabled: true,
+      assignmentType: 'agent_discovered',
+      lastSeenAt: now,
+      createdAt: now,
+      updatedAt: now,
     });
-    expect(createRes.statusCode).toBe(201);
-    const createdColorId = JSON.parse(createRes.payload).printer.id;
 
     // 2. Reject color pricing on monochrome printer_01
     const monoReject = await app.inject({
@@ -118,7 +124,7 @@ describe('Platform Admin Printer Config, Isolation & Storefront Sync', () => {
       .findOne({ studioId: 'studio_one', id: createdColorId });
     expect(prnDoc?.supportedPaperSizes).not.toContain(cps.id);
 
-    // 7. Operator writes are blocked under Admin-managed mode while reads succeed
+    // 7. Operators can still read and update printer configuration after Admin edits (no admin lock)
     const ownerCookie = await login('owner@example.com');
     const opRead = await app.inject({
       method: 'GET',
@@ -126,7 +132,7 @@ describe('Platform Admin Printer Config, Isolation & Storefront Sync', () => {
       cookies: { [ownerCookie.name]: ownerCookie.value },
     });
     expect(opRead.statusCode).toBe(200);
-    expect(JSON.parse(opRead.payload).adminManagedConfig).toBe(true);
+    expect(JSON.parse(opRead.payload).adminManagedConfig).toBeUndefined();
 
     const opWrite = await app.inject({
       method: 'PATCH',
@@ -134,8 +140,8 @@ describe('Platform Admin Printer Config, Isolation & Storefront Sync', () => {
       cookies: { [ownerCookie.name]: ownerCookie.value },
       payload: { supportedPaperSizes: ['A4'] },
     });
-    expect(opWrite.statusCode).toBe(403);
-    expect(JSON.parse(opWrite.payload).code).toBe('ADMIN_MANAGED_CONFIG');
+    expect(opWrite.statusCode).toBe(200);
+    expect(JSON.parse(opWrite.payload).printer.supportedPaperSizes).toEqual(['A4']);
 
     await app.close();
   });

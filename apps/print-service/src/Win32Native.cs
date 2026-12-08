@@ -44,7 +44,6 @@ namespace SnapPrint.Service
         public string deviceId { get; set; }
         public bool isOwnedByCurrentDevice { get; set; }
         public string assignmentType { get; set; }
-        public bool isAdminLocked { get; set; }
         public string hardwareAlert { get; set; }
         public string displayMessage { get; set; }
         public int pendingQueueCount { get; set; }

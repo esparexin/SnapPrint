@@ -3,7 +3,7 @@ import { hashPassword } from '@snapprint/domain';
 import { createTestApp } from './auth-test-helper.js';
 
 describe('Selective Printer Discovery & Registration (apps/api)', () => {
-  async function seedEnrolledStudio(adminManaged = false) {
+  async function seedEnrolledStudio() {
     const ctx = await createTestApp();
     const userId = 'usr_sel_owner';
     const studioId = 'std_sel_test';
@@ -21,7 +21,7 @@ describe('Selective Printer Discovery & Registration (apps/api)', () => {
       slug: 'sel-prints',
       name: 'Sel Prints',
       status: 'active',
-      settings: { currency: 'INR', autoApproveOrders: false, adminManagedConfig: adminManaged },
+      settings: { currency: 'INR', autoApproveOrders: false },
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -204,22 +204,13 @@ describe('Selective Printer Discovery & Registration (apps/api)', () => {
     expect((await getFirst()).status).toBe('offline');
   });
 
-  it('supports DELETE /agent/printers/:printerId and enforces auth and admin lock', async () => {
+  it('supports DELETE /agent/printers/:printerId and enforces auth', async () => {
     const unauth = await (
       await createTestApp()
     ).app.inject({ method: 'POST', url: '/agent/printers/register', payload: { printers: [] } });
     expect(unauth.statusCode).toBe(401);
 
-    const locked = await seedEnrolledStudio(true);
-    const lockRes = await locked.app.inject({
-      method: 'POST',
-      url: '/agent/printers/register',
-      headers: { 'x-device-token': locked.deviceToken },
-      payload: { printers: [makePrinter('epson_usb', 'EPSON L3250')] },
-    });
-    expect(lockRes.statusCode).toBe(403);
-
-    const { app, studioId, cookie, deviceToken } = await seedEnrolledStudio(false);
+    const { app, studioId, cookie, deviceToken } = await seedEnrolledStudio();
     await app.inject({
       method: 'POST',
       url: '/agent/printers/register',

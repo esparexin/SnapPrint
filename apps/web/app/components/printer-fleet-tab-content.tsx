@@ -16,7 +16,6 @@ interface PrinterFleetTabContentProps {
   devices: AgentDevice[];
   customSizes: CustomPaperSize[];
   enabledSizes?: string[];
-  adminManagedConfig?: boolean;
   loading: boolean;
   updatingId: string | null;
   initialTab?: 'printers' | 'workstations';
@@ -37,7 +36,6 @@ export function PrinterFleetTabContent({
   devices,
   customSizes,
   enabledSizes,
-  adminManagedConfig = false,
   loading,
   updatingId,
   initialTab = 'printers',
@@ -94,7 +92,6 @@ export function PrinterFleetTabContent({
             printers={printers}
             devices={devices}
             customSizes={customSizes}
-            adminManagedConfig={adminManagedConfig}
             loading={loading}
             updatingId={updatingId}
             navGuardRef={activeGuardRef}

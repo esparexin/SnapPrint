@@ -96,12 +96,11 @@ export async function unregisterAgentPrinter(
   studioId: string,
   deviceId: string,
   printerId: string
-): Promise<{ ok: true } | { ok: false; reason: 'NOT_FOUND' | 'LOCKED' | 'DEVICE_MISMATCH' }> {
+): Promise<{ ok: true } | { ok: false; reason: 'NOT_FOUND' | 'DEVICE_MISMATCH' }> {
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: printerId }, { projection: { _id: 0 } });
   if (!printer) return { ok: false, reason: 'NOT_FOUND' };
-  if (printer.configLock?.managedByAdmin) return { ok: false, reason: 'LOCKED' };
   if (printer.deviceId && printer.deviceId !== deviceId) {
     return { ok: false, reason: 'DEVICE_MISMATCH' };
   }

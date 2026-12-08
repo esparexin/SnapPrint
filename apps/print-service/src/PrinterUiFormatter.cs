@@ -67,9 +67,8 @@ namespace SnapPrint.Service
             string alert = localOs != null ? localOs.HardwareAlert : p.hardwareAlert;
             if (!string.IsNullOrEmpty(alert) && alert != "none") parts.Add(alert.Replace("_", " "));
             if (!p.isOwnedByCurrentDevice) parts.Add("Another PC");
-            else if (p.isAdminLocked) parts.Add("Admin Locked");
 
-            string actionLabel = isBusyRemoving ? "Removing..." : (p.isAdminLocked ? "Locked" : (p.isOwnedByCurrentDevice ? "Disconnect" : "Other PC"));
+            string actionLabel = isBusyRemoving ? "Removing..." : (p.isOwnedByCurrentDevice ? "Disconnect" : "Other PC");
             return new PrinterCardItemModel
             {
                 Id = p.id,
@@ -80,7 +79,7 @@ namespace SnapPrint.Service
                 StatusFg = sFg,
                 QueueText = FormatQueuePill(queueCount),
                 ActionText = actionLabel,
-                ActionEnabled = p.isOwnedByCurrentDevice && !p.isAdminLocked && !isBusyRemoving,
+                ActionEnabled = p.isOwnedByCurrentDevice && !isBusyRemoving,
                 IsPrimaryAction = false,
                 DetailsText = FormatRegisteredDetails(p, queueCount),
                 TagData = p

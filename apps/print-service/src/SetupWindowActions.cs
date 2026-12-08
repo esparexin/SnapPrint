@@ -42,7 +42,7 @@ namespace SnapPrint.Service
         private void ExecuteDisconnectCard(PrinterCardItemModel model)
         {
             var reg = model != null ? model.TagData as RegisteredPrinterInfo : null;
-            if (reg == null || !string.IsNullOrEmpty(busyPrinterId) || !reg.isOwnedByCurrentDevice || reg.isAdminLocked) return;
+            if (reg == null || !string.IsNullOrEmpty(busyPrinterId) || !reg.isOwnedByCurrentDevice) return;
 
             string msg = string.Format("Remove '{0}' from SnapPrint?\n\nThis disconnects it from your studio fleet but keeps the Windows printer driver installed.", reg.name);
             if (MessageBox.Show(msg, "Disconnect Printer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;

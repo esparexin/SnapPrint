@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { CustomPaperSize, PaperSize, STANDARD_PAPER_CATALOGUE } from '@snapprint/contracts';
-import { PAPER_DIMENSIONS, resolveFormatLabel } from '@snapprint/domain';
+import { PAPER_DIMENSIONS, resolveCompactPaperSizeLabel } from '@snapprint/domain';
 import { CustomSizeDraftValues, CustomSizeInlineForm } from './custom-size-inline-form';
 import { PaperSizeTile } from './paper-size-tile';
 import { compactSizeGridStyle, customSizeAddToggleStyle } from './printer-compact-styles';
@@ -16,17 +16,6 @@ interface PrinterPaperSizePickerProps {
   onSaveCustomSize?: (values: CustomSizeDraftValues) => void;
   onDeleteCustomSize?: (id: string) => void;
 }
-
-const SHORT_LABELS: Record<string, string> = {
-  A4: 'A4',
-  A3: 'A3',
-  A5: 'A5',
-  A6: 'A6',
-  letter: 'Letter',
-  legal: 'Legal',
-  '4x6': '4×6',
-  '5x7': '5×7',
-};
 
 export function PrinterPaperSizePicker({
   selectedSizes,
@@ -55,7 +44,7 @@ export function PrinterPaperSizePicker({
         <div style={compactSizeGridStyle}>
           {allAvailable.map((size) => {
             const custom = customSizes.find((c) => c.id === size);
-            const label = SHORT_LABELS[size] || (custom ? custom.name : resolveFormatLabel(size));
+            const label = resolveCompactPaperSizeLabel(size, customSizes);
             const dimensions = custom
               ? `${custom.width} × ${custom.height} ${custom.unit}`
               : PAPER_DIMENSIONS[size]

@@ -5,7 +5,6 @@ import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { normalizePrinterRole } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { usePrinterExpandState } from '../hooks/use-printer-expand-state';
-import { PrinterAdminManagedCard } from './printer-admin-managed-card';
 import { PrinterConfigEditor } from './printer-config-editor';
 import { getPrinterTabStyle } from './printer-config-styles';
 import { StudioDefaultRatesSection } from './studio-default-rates-section';
@@ -17,7 +16,6 @@ interface PrinterPageSetupSectionProps {
   studio: Studio;
   customSizes?: CustomPaperSize[];
   enabledSizes?: string[];
-  adminManagedConfig?: boolean;
   defaultExpandedPrinterId?: string | null;
   onRefresh?: () => void;
 }
@@ -28,7 +26,6 @@ export function PrinterPageSetupSection({
   studio,
   customSizes,
   enabledSizes,
-  adminManagedConfig = false,
   defaultExpandedPrinterId = null,
   onRefresh,
 }: PrinterPageSetupSectionProps) {
@@ -50,7 +47,6 @@ export function PrinterPageSetupSection({
   const printerCustomSizes = activePrinter
     ? customSizes?.filter((c) => c.printerId === activePrinter.id)
     : undefined;
-  const isLocked = adminManagedConfig || Boolean(activePrinter?.configLock?.managedByAdmin);
 
   return (
     <div style={{ borderTop: '2px solid #e2e8f0', paddingTop: '16px', marginTop: '12px' }}>
@@ -92,27 +88,19 @@ export function PrinterPageSetupSection({
         })}
       </div>
 
-      {activePrinter &&
-        (isLocked ? (
-          <PrinterAdminManagedCard
-            key={activePrinter.id}
-            printer={activePrinter}
-            customSizes={printerCustomSizes}
-            studioRates={studio.settings?.printRates}
-          />
-        ) : (
-          <PrinterConfigEditor
-            key={activePrinter.id}
-            studioId={studioId}
-            printer={activePrinter}
-            customSizes={printerCustomSizes}
-            studioRates={studio.settings?.printRates}
-            onConfigSaved={onRefresh}
-            onDirtyChange={expand.setHasUnsavedChanges}
-            onCloseAfterSave={expand.closeAfterSave}
-            saveTriggerRef={expand.saveTriggerRef}
-          />
-        ))}
+      {activePrinter && (
+        <PrinterConfigEditor
+          key={activePrinter.id}
+          studioId={studioId}
+          printer={activePrinter}
+          customSizes={printerCustomSizes}
+          studioRates={studio.settings?.printRates}
+          onConfigSaved={onRefresh}
+          onDirtyChange={expand.setHasUnsavedChanges}
+          onCloseAfterSave={expand.closeAfterSave}
+          saveTriggerRef={expand.saveTriggerRef}
+        />
+      )}
 
       <UnsavedPrinterChangesModal
         pendingAction={expand.pendingAction}

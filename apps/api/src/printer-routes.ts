@@ -2,10 +2,6 @@ import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdatePrinterRoleRequestSchema } from '@snapprint/contracts';
 import { generatePairingCode } from '@snapprint/domain';
-import {
-  applyValidatedPrinterRoleUpdate,
-  rejectIfAdminManagedConfig,
-} from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { registerPrinterAgentRegistrationRoutes } from './printer-agent-registration-routes.js';
@@ -21,7 +17,9 @@ import { computeStudioFleetAllowance } from './repositories/printer-allowance.re
 import {
   createPairingKey,
   deleteStudioPrinter,
+  findStudioPrinterById,
   listStudioPrintersWithLiveness,
+  updateStudioPrinterConfiguration,
 } from './repositories/printer.repository.js';
 import { StorageService } from './storage/storage-service.js';
 import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
@@ -80,7 +78,6 @@ export async function printerRoutes(
       const allowance = computeStudioFleetAllowance(printers);
       return reply.send({
         allowance,
-        adminManagedConfig: request.operator?.studio?.settings.adminManagedConfig ?? false,
         printers: printers.map((p) => ({
           id: p.id,
           studioId: p.studioId,
@@ -102,7 +99,6 @@ export async function printerRoutes(
           model: p.model,
           telemetry: p.telemetry,
           assignmentType: p.assignmentType || 'agent_discovered',
-          configLock: p.configLock,
           deviceId: p.deviceId,
           deviceHostname: p.deviceHostname,
           lastSeenAt: p.lastSeenAt.toISOString(),
@@ -118,7 +114,6 @@ export async function printerRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply)) return;
       const body = UpdatePrinterRoleRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -128,15 +123,18 @@ export async function printerRoutes(
         });
       }
       const { studioId, printerId } = request.params;
-      const result = await applyValidatedPrinterRoleUpdate(
-        db,
-        studioId,
-        printerId,
-        body.data.role,
-        request,
-        reply
-      );
-      if (result) return reply.send(result);
+      const existing = await findStudioPrinterById(db, studioId, printerId);
+      if (!existing || (body.data.role === 'active_color' && !existing.isColorSupported)) {
+        return reply.status(404).send({
+          statusCode: 404,
+          code: 'PRINTER_NOT_FOUND',
+          message: 'Printer not found in this studio.',
+        });
+      }
+      const updated = await updateStudioPrinterConfiguration(db, studioId, printerId, {
+        role: body.data.role,
+      });
+      if (updated) return reply.send({ success: true, printerId, role: updated.role });
     }
   );
 
@@ -145,7 +143,6 @@ export async function printerRoutes(
     '/studios/:studioId/printers/:printerId',
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
-      if (rejectIfAdminManagedConfig(request, reply)) return;
       const { studioId, printerId } = request.params;
       const deleted = await deleteStudioPrinter(getEffectiveDb(), studioId, printerId);
       if (!deleted) {

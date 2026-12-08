@@ -3,7 +3,7 @@ import { seedPlatformEnvironment } from './platform-admin-test-helper.js';
 import { signSessionToken } from './session-token.js';
 
 describe('Platform Admin Printer Agent Sync & Storefront Integration', () => {
-  it('preserves Admin-locked sizes/capabilities on agent sync and syncs storefront + order snapshots', async () => {
+  it('preserves verified sizes/capabilities on agent sync and syncs storefront + order snapshots', async () => {
     const { app, db, login } = await seedPlatformEnvironment();
     const adminCookie = await login('superadmin@snapprint.in');
     const cookies = { [adminCookie.name]: adminCookie.value };
