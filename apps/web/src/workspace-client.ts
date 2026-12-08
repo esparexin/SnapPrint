@@ -41,15 +41,39 @@ async function requestJson<T>(
   });
 }
 
+const metricsCache = new Map<
+  string,
+  { timestamp: number; promise: Promise<StudioMetricsResponse> }
+>();
+
+export function clearStudioMetricsCache(studioId?: string): void {
+  if (studioId) metricsCache.delete(studioId);
+  else metricsCache.clear();
+}
+
 export async function fetchStudioMetrics(
   studioId: string,
   customFetch?: typeof fetch
 ): Promise<StudioMetricsResponse> {
-  return requestJson<StudioMetricsResponse>(
+  if (customFetch) {
+    return requestJson<StudioMetricsResponse>(
+      `/studios/${encodeURIComponent(studioId)}/metrics`,
+      { method: 'GET' },
+      customFetch
+    );
+  }
+  const now = Date.now();
+  const cached = metricsCache.get(studioId);
+  if (cached && now - cached.timestamp < 10_000) return cached.promise;
+  const promise = requestJson<StudioMetricsResponse>(
     `/studios/${encodeURIComponent(studioId)}/metrics`,
-    { method: 'GET' },
-    customFetch
-  );
+    { method: 'GET' }
+  ).catch((err) => {
+    if (metricsCache.get(studioId)?.promise === promise) metricsCache.delete(studioId);
+    throw err;
+  });
+  metricsCache.set(studioId, { timestamp: now, promise });
+  return promise;
 }
 
 export async function fetchStudioStaff(

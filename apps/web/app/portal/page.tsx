@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AuthResponse } from '@snapprint/contracts';
 import { AuthApiError, signOutToHome } from '../../src/auth-client';
 import { OperatorPortal } from '../components/operator-portal';
 import { portalStyles } from '../components/operator-portal-styles';
@@ -10,21 +11,30 @@ import { useStudioOrderAcceptance } from '../hooks/use-studio-order-acceptance';
 
 export default function PortalPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [canPair, setCanPair] = useState(false);
-  const [isBound, setIsBound] = useState(false);
-  const [studioId, setStudioId] = useState<string | undefined>();
+  const [studioReady, setStudioReady] = useState({
+    canPair: false,
+    isBound: false,
+    studioId: undefined as string | undefined,
+  });
   const [pairSignal, setPairSignal] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [initialMode, setInitialMode] = useState<'email_otp' | 'register'>('email_otp');
-  const orderToggle = useStudioOrderAcceptance(canPair ? studioId : undefined);
+  const orderToggle = useStudioOrderAcceptance(
+    studioReady.canPair ? studioReady.studioId : undefined
+  );
 
   useEffect(() => {
-    const params =
-      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    if (params?.get('action') === 'register') setInitialMode('register');
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    if (new URLSearchParams(search).get('action') === 'register') setInitialMode('register');
   }, []);
-
+  const handleStudioReadyChange = useCallback((ready: boolean, bound?: boolean, id?: string) => {
+    setStudioReady({ canPair: ready, isBound: Boolean(bound), studioId: ready ? id : undefined });
+  }, []);
+  const handleAuthChange = useCallback((u: AuthResponse | null) => {
+    setIsAuthenticated(Boolean(u));
+    if (!u) setStudioReady({ canPair: false, isBound: false, studioId: undefined });
+  }, []);
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
@@ -56,8 +66,8 @@ export default function PortalPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               {/* Topbar actions: PC Agent pairing and Sign Out */}
               <PortalTopbarActions
-                canPair={canPair}
-                isBound={isBound}
+                canPair={studioReady.canPair}
+                isBound={studioReady.isBound}
                 onPairClick={() => setPairSignal((n) => n + 1)}
                 onSignOut={handleSignOut}
                 signingOut={signingOut}
@@ -79,19 +89,8 @@ export default function PortalPage() {
           initialMode={initialMode}
           hideHeaderSignOut
           openPairingSignal={pairSignal}
-          onStudioReadyChange={(ready, bound, id) => {
-            setCanPair(ready);
-            setIsBound(Boolean(bound));
-            setStudioId(ready ? id : undefined);
-          }}
-          onAuthChange={(u) => {
-            setIsAuthenticated(Boolean(u));
-            if (!u) {
-              setCanPair(false);
-              setIsBound(false);
-              setStudioId(undefined);
-            }
-          }}
+          onStudioReadyChange={handleStudioReadyChange}
+          onAuthChange={handleAuthChange}
         />
       </main>
     </div>

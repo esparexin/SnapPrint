@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StudioMetricsResponse } from '@snapprint/contracts';
-import { fetchStudioMetrics } from '../../src/workspace-client';
+import { clearStudioMetricsCache, fetchStudioMetrics } from '../../src/workspace-client';
 
 const KPI_POLL_INTERVAL_MS = 30_000;
 
@@ -44,7 +44,10 @@ export function useStudioKpis(studioId: string) {
     };
     const onRefresh = (e: Event) => {
       const id = (e as CustomEvent<{ studioId?: string }>).detail?.studioId;
-      if (!id || id === studioId) load();
+      if (!id || id === studioId) {
+        clearStudioMetricsCache(studioId);
+        load();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('snapprint:studio-refresh', onRefresh);
