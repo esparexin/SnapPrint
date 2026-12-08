@@ -144,12 +144,13 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
     expect(pageSource).toContain('Sign Out');
   });
 
-  it('OperatorPortal defaults to Orders view, keeps summary & menu persistent, and deletes orphaned offline banner', () => {
+  it('OperatorPortal uses URL-driven tab route defaulting to Orders, keeps summary & menu persistent, and deletes orphaned offline banner', () => {
     const portalSource = fs.readFileSync(
       path.resolve(process.cwd(), 'apps/web/app/components/operator-portal.tsx'),
       'utf8'
     );
-    expect(portalSource).toContain("useState<OperatorView>('orders')");
+    expect(portalSource).toContain('usePortalTabRoute(printerNavGuardRef)');
+    expect(portalSource).not.toContain("useState<OperatorView>('orders')");
     expect(portalSource).toContain('useOperatorSession(onAuthChange)');
     expect(portalSource).toContain('<OperatorStudioHub');
     expect(portalSource).toContain('<PortalModals');

@@ -6,7 +6,8 @@ import { fetchCurrentUser } from '../../src/auth-client';
 import { isActivePlatformAdmin, resolveStudioAuthorization } from '../../src/studio-authorization';
 import { useOperatorSession } from '../hooks/use-operator-session';
 import { usePcAgentStatus } from '../hooks/use-pc-agent-status';
-import { OperatorPortalHeader, OperatorView } from './operator-portal-header';
+import { usePortalTabRoute } from '../hooks/use-portal-tab-route';
+import { OperatorPortalHeader } from './operator-portal-header';
 import { portalStyles } from './operator-portal-styles';
 import { OperatorStudioHub } from './operator-studio-hub';
 import { PortalModals } from './portal-modals';
@@ -34,11 +35,11 @@ export function OperatorPortal({
   const { auth, setAuth, loading, logoutLoading, errorBanner, handleAuthSuccess, handleLogout } =
     useOperatorSession(onAuthChange);
   const [selectedStudioId, setSelectedStudioId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<OperatorView>('orders');
+  const printerNavGuardRef = useRef<((run: () => void) => void) | null>(null);
+  const { activeView, pushView } = usePortalTabRoute(printerNavGuardRef);
   const [showPairingModal, setShowPairingModal] = useState(false);
   const [printerSetupTab, setPrinterSetupTab] = useState<'printers' | 'workstations'>('printers');
   const studioNames = useStudioNames(auth?.memberships);
-  const printerNavGuardRef = useRef<((run: () => void) => void) | null>(null);
   const guardNav = (run: () => void) =>
     activeView === 'printer_setup' && printerNavGuardRef.current
       ? printerNavGuardRef.current(run)
@@ -54,14 +55,8 @@ export function OperatorPortal({
   const isPcBound = usePcAgentStatus(activeStudioId);
 
   const handleOpenPairingOrDetails = () => {
-    if (isPcBound) {
-      guardNav(() => {
-        setActiveView('printer_setup');
-        setPrinterSetupTab('workstations');
-      });
-    } else {
-      setShowPairingModal(true);
-    }
+    if (!isPcBound) return setShowPairingModal(true);
+    guardNav(() => (pushView('printer_setup'), setPrinterSetupTab('workstations')));
   };
 
   useEffect(() => {
@@ -119,14 +114,14 @@ export function OperatorPortal({
         selectedStudioId={selectedStudioId}
         studioNames={studioNames}
         onResetStudio={() => guardNav(() => setSelectedStudioId(null))}
-        onOpenWizard={() => guardNav(() => setActiveView('setup'))}
+        onOpenWizard={() => guardNav(() => pushView('setup'))}
         onSelectStudio={(id) => guardNav(() => setSelectedStudioId(id))}
       >
         <OperatorStudioHub
           studioId={activeStudioId}
           activeView={activeView}
           can={authState.can}
-          onNavigate={(view) => guardNav(() => setActiveView(view))}
+          onNavigate={(view) => guardNav(() => pushView(view))}
         />
       </PortalScopeContainer>
       {(showStudioWorkspace || activeView === 'setup') && (
@@ -141,10 +136,10 @@ export function OperatorPortal({
           initialPrinterTab={printerSetupTab}
           printerNavGuardRef={printerNavGuardRef}
           onClosePairing={() => setShowPairingModal(false)}
-          onBackToHub={() => guardNav(() => setActiveView('orders'))}
+          onBackToHub={() => guardNav(() => pushView('orders'))}
           onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
           onSetupComplete={async (saved) => {
-            setActiveView('orders');
+            pushView('orders');
             const fresh = await fetchCurrentUser().catch(() => null);
             if (fresh) setAuth(fresh);
             if (saved?.id) setSelectedStudioId(saved.id);

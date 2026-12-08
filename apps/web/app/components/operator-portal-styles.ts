@@ -1,15 +1,18 @@
 import { CSSProperties } from 'react';
 
-export type OperatorView =
-  | 'orders'
-  | 'printer_setup'
-  | 'qr'
-  | 'profile'
-  | 'payment'
-  | 'staff'
-  | 'setup'
-  | 'subscription'
-  | 'user_profile';
+export const OPERATOR_VIEWS = [
+  'orders',
+  'printer_setup',
+  'qr',
+  'profile',
+  'payment',
+  'staff',
+  'setup',
+  'subscription',
+  'user_profile',
+] as const;
+
+export type OperatorView = (typeof OPERATOR_VIEWS)[number];
 
 export const getNoticeBoxStyle = (kind: 'error' | 'saved'): CSSProperties => ({
   padding: '8px 12px',
