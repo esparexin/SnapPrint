@@ -4,7 +4,9 @@ import React from 'react';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { User } from '@snapprint/contracts';
 import { UserProfileFields } from '../app/components/user-profile-fields';
+import { EmailChangeFlow } from '../app/components/email-change-flow';
 import { UserAccountCloseModal } from '../app/components/user-account-close-modal';
+import { AdminPortalHeader } from '../app/admin/admin-portal-header';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -32,7 +34,6 @@ describe('User Profile UI & Accessibility', () => {
         name: sampleUser.name,
         setName: vi.fn(),
         email: sampleUser.email,
-        setEmail: vi.fn(),
         phone: sampleUser.phone || '',
         setPhone: vi.fn(),
         addressLine1: sampleUser.address?.addressLine1 || '',
@@ -46,6 +47,7 @@ describe('User Profile UI & Accessibility', () => {
         pincode: sampleUser.address?.pincode || '',
         setPincode: vi.fn(),
         saving: false,
+        onStartEmailChange: vi.fn(),
         onOpenCloseModal: vi.fn(),
       })
     );
@@ -69,9 +71,49 @@ describe('User Profile UI & Accessibility', () => {
     expect(html).toContain('value="Shop #12, Market Road"');
     expect(html).toContain('value="560001"');
 
-    // Danger zone
+    // Danger zone & verified email change button
+    expect(html).toContain('readOnly=""');
+    expect(html).toContain('Change Login Email');
     expect(html).toContain('Danger Zone');
     expect(html).toContain('Close Account');
+  });
+
+  it('renders EmailChangeFlow steps and AdminPortalHeader Account Settings button', () => {
+    const flowHtml = renderToStaticMarkup(
+      React.createElement(EmailChangeFlow, {
+        step: 'enter_new',
+        maskedCurrentEmail: 'o***r@studio.com',
+        newEmail: '',
+        setNewEmail: vi.fn(),
+        otpCode: '',
+        setOtpCode: vi.fn(),
+        cooldown: 0,
+        submitting: false,
+        error: null,
+        warnings: [],
+        onResendCurrent: vi.fn(),
+        onVerifyCurrent: vi.fn(),
+        onSubmitNewEmail: vi.fn(),
+        onResendNew: vi.fn(),
+        onConfirmNew: vi.fn(),
+        onCancel: vi.fn(),
+        onReAuthenticate: vi.fn(),
+      })
+    );
+    expect(flowHtml).toContain('id="new-login-email"');
+    expect(flowHtml).toContain('Send Verification Code');
+
+    const adminHeaderHtml = renderToStaticMarkup(
+      React.createElement(AdminPortalHeader, {
+        email: 'admin@snapprint.in',
+        activeTab: 'overview',
+        onSelectTab: vi.fn(),
+        onRefresh: vi.fn(),
+        onOpenAccountSettings: vi.fn(),
+        onLogout: vi.fn(),
+      })
+    );
+    expect(adminHeaderHtml).toContain('Account Settings');
   });
 
   it('renders account closure modal with confirmation phrase instruction', () => {

@@ -18,6 +18,7 @@ interface AdminPortalHeaderProps {
   activeTab: AdminTabType;
   onSelectTab: (tab: AdminTabType) => void;
   onRefresh: () => void;
+  onOpenAccountSettings?: () => void;
   onLogout: () => void;
 }
 
@@ -37,6 +38,7 @@ export function AdminPortalHeader({
   activeTab,
   onSelectTab,
   onRefresh,
+  onOpenAccountSettings,
   onLogout,
 }: AdminPortalHeaderProps) {
   return (
@@ -55,6 +57,15 @@ export function AdminPortalHeader({
           <button type="button" onClick={onRefresh} style={adminLayoutStyles.btnSecondary}>
             Refresh
           </button>
+          {onOpenAccountSettings && (
+            <button
+              type="button"
+              onClick={onOpenAccountSettings}
+              style={adminLayoutStyles.btnSecondary}
+            >
+              Account Settings
+            </button>
+          )}
           <button type="button" onClick={onLogout} style={adminLayoutStyles.btnDanger}>
             Sign Out
           </button>

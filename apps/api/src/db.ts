@@ -119,6 +119,13 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: 'ttl_email_otp_expiry' },
   ]);
 
+  // 10b. Email change challenges collection: unique challenge ID, user/status lookup, and TTL
+  await db.collection('email_change_challenges').createIndexes([
+    { key: { id: 1 }, unique: true, name: 'uid_email_change_challenge_id' },
+    { key: { userId: 1, status: 1 }, name: 'idx_email_change_user_status' },
+    { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: 'ttl_email_change_expiry' },
+  ]);
+
   // 11. Print jobs: studio queue polling, unique job ID, and order association
   await db.collection('print_jobs').createIndexes([
     { key: { studioId: 1, status: 1, createdAt: 1 }, name: 'idx_print_jobs_studio_status_created' },

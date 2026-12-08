@@ -6,15 +6,7 @@ import { StudioOnboardingProfile } from '../../src/studio-client';
 import { createFallbackStudio, fetchStudio } from '../../src/workspace-client';
 import { AgentPairingModal } from './agent-pairing-modal';
 import { OperatorView } from './operator-portal-header';
-import { OrderFulfillmentView } from './order-fulfillment-view';
-import { PrinterPageSetupView } from './printer-page-setup-view';
-import { SetupWizardModal } from './setup-wizard-modal';
-import { ShopPaymentModal } from './shop-payment-modal';
-import { ShopProfileModal } from './shop-profile-modal';
-import { StaffManagementModal } from './staff-management-modal';
-import { StudioQrModal } from './studio-qr-modal';
-import { StudioSubscriptionModal } from './studio-subscription-modal';
-import { UserProfileModal } from './user-profile-modal';
+import { PortalModalSection } from './portal-modal-section';
 
 export interface PortalModalsProps {
   studioId?: string;
@@ -30,6 +22,7 @@ export interface PortalModalsProps {
   onClosePairing?: () => void;
   onBackToHub?: () => void;
   onUserUpdated?: (updated: User) => void;
+  onEmailChanged?: () => void;
   onSetupComplete: (saved: StudioOnboardingProfile | null) => void;
 }
 
@@ -47,6 +40,7 @@ export function PortalModals({
   onClosePairing,
   onBackToHub,
   onUserUpdated,
+  onEmailChanged,
   onSetupComplete,
 }: PortalModalsProps) {
   const isSetup = activeView === 'setup';
@@ -68,68 +62,26 @@ export function PortalModals({
   const currentStudio =
     fetchedStudio || (studioId ? createFallbackStudio(studioId, studioSlug, studioName) : null);
   const handleClose = () => onBackToHub?.();
-  const studioKey = `${studioId || 'none'}-${fetchedStudio?.updatedAt || 'init'}`;
-
-  const renderSection = (): React.ReactNode => {
-    if (isSetup) {
-      return (
-        <SetupWizardModal
-          studioId={studioId}
-          inShell={inShell}
-          onComplete={(saved) => (onSetupComplete(saved), onBackToHub?.())}
-          onClose={handleClose}
-        />
-      );
-    }
-    if (!studioId || !currentStudio) return null;
-    const base = { studioId, studioName: currentStudio.name, onClose: handleClose, inShell };
-    const qrStudio = {
-      id: studioId,
-      slug: currentStudio.slug || studioSlug,
-      name: currentStudio.name,
-    };
-    const formProps = { ...base, studio: currentStudio, onUpdated: setFetchedStudio };
-    const views: Partial<Record<OperatorView, React.ReactNode>> = {
-      orders: (
-        <OrderFulfillmentView
-          studioId={studioId}
-          studioName={currentStudio.name}
-          operatorRole={operatorRole}
-          paymentPolicy={currentStudio.settings.paymentPolicy}
-          onClose={inShell ? undefined : handleClose}
-        />
-      ),
-      printer_setup: (
-        <PrinterPageSetupView
-          studioId={studioId}
-          studioName={currentStudio.name}
-          studio={fetchedStudio ?? undefined}
-          initialTab={initialPrinterTab}
-          navGuardRef={printerNavGuardRef}
-          onClose={inShell ? undefined : handleClose}
-        />
-      ),
-      staff: <StaffManagementModal {...base} />,
-      qr: <StudioQrModal studio={qrStudio} onClose={handleClose} inShell={inShell} />,
-      profile: <ShopProfileModal key={studioKey} {...formProps} />,
-      payment: <ShopPaymentModal key={studioKey} {...formProps} />,
-      subscription: <StudioSubscriptionModal {...base} />,
-      user_profile: user ? (
-        <UserProfileModal
-          isOpen
-          user={user}
-          inShell={inShell}
-          onClose={handleClose}
-          onUserUpdated={(u) => onUserUpdated?.(u)}
-        />
-      ) : null,
-    };
-    return activeView ? views[activeView] || null : null;
-  };
 
   const content = (
     <>
-      {renderSection()}
+      <PortalModalSection
+        studioId={studioId}
+        studioSlug={studioSlug}
+        currentStudio={currentStudio}
+        fetchedStudio={fetchedStudio}
+        user={user}
+        operatorRole={operatorRole}
+        activeView={activeView}
+        inShell={inShell}
+        initialPrinterTab={initialPrinterTab}
+        printerNavGuardRef={printerNavGuardRef}
+        onClose={handleClose}
+        onUpdatedStudio={setFetchedStudio}
+        onUserUpdated={onUserUpdated}
+        onEmailChanged={onEmailChanged}
+        onSetupComplete={onSetupComplete}
+      />
       {showPairingModal && studioId && (
         <AgentPairingModal
           studioId={studioId}

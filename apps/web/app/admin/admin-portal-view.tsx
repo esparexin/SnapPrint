@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { AuthResponse } from '@snapprint/contracts';
+import React, { useState } from 'react';
+import { AuthResponse, User } from '@snapprint/contracts';
 import { AdminAuditTable } from './admin-audit-table';
 import { AdminKpiGrid } from './admin-kpi-grid';
 import { adminLayoutStyles } from './admin-layout-styles';
@@ -15,8 +15,17 @@ import { AdminUserTable } from './admin-user-table';
 import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { useAdminPortalData } from './use-admin-portal-data';
 
-export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogout: () => void }) {
+export function AdminPortalView({
+  auth,
+  onUserUpdated,
+  onLogout,
+}: {
+  auth: AuthResponse;
+  onUserUpdated?: (user: User) => void;
+  onLogout: () => void;
+}) {
   const d = useAdminPortalData();
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
 
   return (
     <div style={adminLayoutStyles.pageWrapper}>
@@ -25,6 +34,7 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
         activeTab={d.activeTab}
         onSelectTab={d.setActiveTab}
         onRefresh={() => d.loadData()}
+        onOpenAccountSettings={() => setShowAccountSettings(true)}
         onLogout={onLogout}
       />
       <main style={adminLayoutStyles.main}>
@@ -89,10 +99,18 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
           inspectStudio={d.inspectStudio}
           overrideSubStudio={d.overrideSubStudio}
           showCreateAdmin={d.showCreateAdmin}
+          showAccountSettings={showAccountSettings}
+          currentUser={auth.user}
           onCloseSelected={() => d.setSelectedStudio(null)}
           onCloseInspect={() => d.setInspectStudio(null)}
           onCloseOverrideSub={() => d.setOverrideSubStudio(null)}
           onCloseCreate={() => d.setShowCreateAdmin(false)}
+          onCloseAccountSettings={() => setShowAccountSettings(false)}
+          onUserUpdated={onUserUpdated}
+          onEmailChanged={() => {
+            setShowAccountSettings(false);
+            if (typeof window !== 'undefined') window.location.replace('/portal');
+          }}
           onConfigurePrinters={(studioId) => {
             d.setInspectStudio(null);
             d.openPrinterConfig(studioId);

@@ -71,7 +71,10 @@ export class Msg91EmailService implements EmailService {
       domain: this.domain,
     };
 
-    if (this.templateId) {
+    const useOtpTemplate =
+      Boolean(this.templateId) && params.kind !== 'notification' && Boolean(otpCode);
+
+    if (useOtpTemplate) {
       payload.template_id = this.templateId;
     } else {
       payload.subject = params.subject;

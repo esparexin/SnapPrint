@@ -124,7 +124,6 @@ export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
 export const UpdateUserProfileRequestSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
-  email: EmailSchema.optional(),
   phone: z.string().trim().optional().nullable(),
   address: UserAddressSchema.nullable().optional(),
 });

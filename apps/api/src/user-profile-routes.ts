@@ -27,6 +27,19 @@ export const userProfileRoutes: FastifyPluginAsync<UserProfileRouteOptions> = as
       const config = getEffectiveConfig();
       if (!checkCsrfOrigin(request.headers.origin, config.corsAllowedOrigins, reply)) return;
 
+      if (
+        request.body &&
+        typeof request.body === 'object' &&
+        'email' in (request.body as Record<string, unknown>)
+      ) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'EMAIL_CHANGE_VERIFICATION_REQUIRED',
+          message:
+            'Login email cannot be changed directly. Please use the OTP-verified email replacement workflow.',
+        });
+      }
+
       const parseResult = UpdateUserProfileRequestSchema.safeParse(request.body);
       if (!parseResult.success) {
         return reply.status(400).send({
@@ -42,17 +55,14 @@ export const userProfileRoutes: FastifyPluginAsync<UserProfileRouteOptions> = as
 
       try {
         const updatedUser = await updateUserProfile(db, operator.user.id, parseResult.data);
-        if (updatedUser.email.toLowerCase() !== operator.user.email.toLowerCase()) {
-          clearOperatorSessionCookie(reply, Boolean(config.cookieSecure));
-        }
         return reply.status(200).send({ user: updatedUser });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to update profile';
-        if (message.includes('EMAIL_ALREADY_IN_USE')) {
-          return reply.status(409).send({
-            statusCode: 409,
-            code: 'EMAIL_ALREADY_IN_USE',
-            message: 'This email is already in use by another account.',
+        if (message.includes('ACCOUNT_LOCKED')) {
+          return reply.status(403).send({
+            statusCode: 403,
+            code: 'ACCOUNT_LOCKED',
+            message: 'Account is temporarily locked. Please try again later.',
           });
         }
         if (message.includes('USER_NOT_FOUND')) {
