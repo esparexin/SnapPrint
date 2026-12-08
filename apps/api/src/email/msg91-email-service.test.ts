@@ -87,4 +87,37 @@ describe('Msg91EmailService', () => {
     const service = createEmailService(config);
     expect(service).toBeInstanceOf(Msg91EmailService);
   });
+
+  it('sends non-OTP notification emails using subject and body without OTP template_id', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 'success', message: 'Queued' }),
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    const service = new Msg91EmailService({
+      authKey: 'test_auth_key',
+      domain: 'snap.palnadu.dev',
+      fromEmail: 'otp@snap.palnadu.dev',
+      fromName: 'SnapPrint Test',
+      templateId: 'snap_otp',
+    });
+
+    await service.sendEmail({
+      to: { email: 'owner@example.com', name: 'Shop Owner' },
+      subject: 'SnapPrint Security Notice',
+      html: '<p>Your login email was updated.</p>',
+      text: 'Your login email was updated.',
+      kind: 'notification',
+    });
+
+    const [, options] = mockFetch.mock.calls[0];
+    const body = JSON.parse(options.body);
+    expect(body.template_id).toBeUndefined();
+    expect(body.subject).toBe('SnapPrint Security Notice');
+    expect(body.body).toBe('<p>Your login email was updated.</p>');
+
+    vi.unstubAllGlobals();
+  });
 });

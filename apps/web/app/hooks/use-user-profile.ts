@@ -13,7 +13,6 @@ export interface UseUserProfileProps {
 
 export function useUserProfile({ user, onSuccess }: UseUserProfileProps) {
   const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone || '');
   const [addressLine1, setAddressLine1] = useState(user.address?.addressLine1 || '');
   const [addressLine2, setAddressLine2] = useState(user.address?.addressLine2 || '');
@@ -63,7 +62,6 @@ export function useUserProfile({ user, onSuccess }: UseUserProfileProps) {
 
       const updated = await updateUserProfile({
         name: name.trim(),
-        email: email.trim().toLowerCase(),
         phone: phone.trim() || null,
         address,
       });
@@ -94,8 +92,7 @@ export function useUserProfile({ user, onSuccess }: UseUserProfileProps) {
   return {
     name,
     setName,
-    email,
-    setEmail,
+    email: user.email,
     phone,
     setPhone,
     addressLine1,

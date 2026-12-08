@@ -43,19 +43,9 @@ describe('User Profile & Account Closure Routes', () => {
     expect(body.user.address.pincode).toBe('560001');
   });
 
-  it('rejects duplicate email during profile update', async () => {
+  it('rejects direct unverified email updates on PATCH /auth/profile', async () => {
     const ctx = await createTestApp();
     const { cookies } = await seedTestStudio(ctx, 'studio_profile_2');
-
-    // Seed another user
-    ctx.users.push({
-      id: 'usr_existing',
-      email: 'taken@example.com',
-      name: 'Existing User',
-      status: 'active',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
 
     const res = await ctx.app.inject({
       method: 'PATCH',
@@ -64,12 +54,12 @@ describe('User Profile & Account Closure Routes', () => {
       headers: {
         origin: 'http://localhost:3000',
       },
-      payload: { email: 'taken@example.com' },
+      payload: { email: 'new-direct@example.com' },
     });
 
-    expect(res.statusCode).toBe(409);
+    expect(res.statusCode).toBe(400);
     const body = JSON.parse(res.body);
-    expect(body.code).toBe('EMAIL_ALREADY_IN_USE');
+    expect(body.code).toBe('EMAIL_CHANGE_VERIFICATION_REQUIRED');
   });
 
   it('allows operator to close account with confirmation phrase', async () => {

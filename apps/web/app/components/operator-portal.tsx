@@ -13,6 +13,7 @@ import { OperatorStudioHub } from './operator-studio-hub';
 import { PortalModals } from './portal-modals';
 import { PortalScopeContainer } from './portal-scope-container';
 import { PortalUnauthenticated } from './portal-unauthenticated';
+import { UserProfileModal } from './user-profile-modal';
 import { useStudioNames } from './use-studio-names';
 
 export interface OperatorPortalProps {
@@ -47,6 +48,7 @@ export function OperatorPortal({
   const printerNavGuardRef = useRef<((run: () => void) => void) | null>(null);
   const { activeView, pushView } = usePortalTabRoute(printerNavGuardRef);
   const [showPairingModal, setShowPairingModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
   const [printerSetupTab, setPrinterSetupTab] = useState<'printers' | 'workstations'>('printers');
   const studioNames = useStudioNames(auth?.memberships);
   const guardNav = (run: () => void) =>
@@ -135,6 +137,7 @@ export function OperatorPortal({
         studioNames={studioNames}
         onResetStudio={() => guardNav(() => setSelectedStudioId(null))}
         onOpenWizard={() => guardNav(() => pushView('setup'))}
+        onOpenAccountSettings={() => setShowAccountModal(true)}
         onSelectStudio={(id) => guardNav(() => setSelectedStudioId(id))}
       >
         <OperatorStudioHub
@@ -158,11 +161,25 @@ export function OperatorPortal({
           onClosePairing={() => setShowPairingModal(false)}
           onBackToHub={() => guardNav(() => pushView('orders'))}
           onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
+          onEmailChanged={() => setAuth(null)}
           onSetupComplete={async (saved) => {
             pushView('orders');
             const fresh = await fetchCurrentUser().catch(() => null);
             if (fresh) setAuth(fresh);
             if (saved?.id) setSelectedStudioId(saved.id);
+          }}
+        />
+      )}
+      {showAccountModal && (
+        <UserProfileModal
+          isOpen
+          user={auth.user}
+          allowAccountClosure={authState.effectiveRole !== 'platform_admin'}
+          onClose={() => setShowAccountModal(false)}
+          onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
+          onEmailChanged={() => {
+            setShowAccountModal(false);
+            setAuth(null);
           }}
         />
       )}

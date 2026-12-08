@@ -8,7 +8,6 @@ export interface UserProfileFieldsProps {
   name: string;
   setName: (v: string) => void;
   email: string;
-  setEmail: (v: string) => void;
   phone: string;
   setPhone: (v: string) => void;
   addressLine1: string;
@@ -22,6 +21,8 @@ export interface UserProfileFieldsProps {
   pincode: string;
   setPincode: (v: string) => void;
   saving: boolean;
+  allowAccountClosure?: boolean;
+  onStartEmailChange: () => void;
   onOpenCloseModal: () => void;
 }
 
@@ -46,16 +47,41 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
           </div>
           <div>
             <label htmlFor="user-profile-email" style={profileStyles.label}>
-              Email Address *
+              Login Email
             </label>
-            <input
-              id="user-profile-email"
-              type="email"
-              value={props.email}
-              onChange={(e) => props.setEmail(e.target.value)}
-              required
-              style={profileStyles.input}
-            />
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                id="user-profile-email"
+                type="email"
+                value={props.email}
+                readOnly
+                style={{
+                  ...profileStyles.input,
+                  flex: '1 1 180px',
+                  backgroundColor: '#f8fafc',
+                  color: '#475569',
+                }}
+              />
+              <button
+                type="button"
+                disabled={props.saving}
+                onClick={props.onStartEmailChange}
+                style={{
+                  minHeight: '44px',
+                  padding: '8px 12px',
+                  backgroundColor: '#ffffff',
+                  color: '#0284c7',
+                  border: '1px solid #0284c7',
+                  borderRadius: '6px',
+                  fontWeight: 600,
+                  fontSize: '0.8125rem',
+                  cursor: props.saving ? 'not-allowed' : 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Change Login Email
+              </button>
+            </div>
           </div>
           <div>
             <label htmlFor="user-profile-phone" style={profileStyles.label}>
@@ -86,20 +112,22 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
         setPincode={props.setPincode}
       />
 
-      <div style={profileStyles.dangerZone}>
-        <h4 style={profileStyles.dangerZoneHeading}>Danger Zone</h4>
-        <p style={profileStyles.dangerZoneText}>
-          Permanently close your operator account and suspend all associated shops.
-        </p>
-        <button
-          type="button"
-          disabled={props.saving}
-          onClick={props.onOpenCloseModal}
-          style={profileStyles.dangerOutlineBtn}
-        >
-          Close Account
-        </button>
-      </div>
+      {props.allowAccountClosure !== false && (
+        <div style={profileStyles.dangerZone}>
+          <h4 style={profileStyles.dangerZoneHeading}>Danger Zone</h4>
+          <p style={profileStyles.dangerZoneText}>
+            Permanently close your operator account and suspend all associated shops.
+          </p>
+          <button
+            type="button"
+            disabled={props.saving}
+            onClick={props.onOpenCloseModal}
+            style={profileStyles.dangerOutlineBtn}
+          >
+            Close Account
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -73,5 +73,11 @@ export default function PlatformAdminPage() {
     );
   }
 
-  return <AdminPortalView auth={auth} onLogout={handleLogout} />;
+  return (
+    <AdminPortalView
+      auth={auth}
+      onUserUpdated={(user) => setAuth((prev) => (prev ? { ...prev, user } : prev))}
+      onLogout={handleLogout}
+    />
+  );
 }

@@ -17,7 +17,12 @@ export const OtpCodeSchema = z
 
 export type OtpCode = z.infer<typeof OtpCodeSchema>;
 
-export const OtpIntentSchema = z.enum(['owner_registration', 'owner_login']);
+export const OtpIntentSchema = z.enum([
+  'owner_registration',
+  'owner_login',
+  'email_change_current',
+  'email_change_new',
+]);
 export type OtpIntent = z.infer<typeof OtpIntentSchema>;
 
 export const PhoneNumberSchema = z

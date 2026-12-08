@@ -7,6 +7,7 @@ interface PortalMembershipStatusProps {
   selectedStudioId: string | null;
   onResetStudio: () => void;
   onOpenWizard?: () => void;
+  onOpenAccountSettings?: () => void;
 }
 
 export function PortalMembershipStatus({
@@ -14,6 +15,7 @@ export function PortalMembershipStatus({
   selectedStudioId,
   onResetStudio,
   onOpenWizard,
+  onOpenAccountSettings,
 }: PortalMembershipStatusProps) {
   if (uiState === 'no_memberships') {
     return (
@@ -31,24 +33,48 @@ export function PortalMembershipStatus({
           Your operator account is active, but you have not yet set up a shop or been granted
           access.
         </p>
-        {onOpenWizard && (
-          <button
-            type="button"
-            onClick={onOpenWizard}
-            style={{
-              padding: '0.5rem 1.25rem',
-              background: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.375rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: '0.875rem',
-            }}
-          >
-            Set Up Your Shop
-          </button>
-        )}
+        <div
+          style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}
+        >
+          {onOpenWizard && (
+            <button
+              type="button"
+              onClick={onOpenWizard}
+              style={{
+                minHeight: '44px',
+                padding: '0.5rem 1.25rem',
+                background: '#0284c7',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0.375rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontSize: '0.875rem',
+              }}
+            >
+              Set Up Your Shop
+            </button>
+          )}
+          {onOpenAccountSettings && (
+            <button
+              type="button"
+              onClick={onOpenAccountSettings}
+              style={{
+                minHeight: '44px',
+                padding: '0.5rem 1.25rem',
+                background: '#ffffff',
+                color: '#334155',
+                border: '1px solid #cbd5e1',
+                borderRadius: '0.375rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontSize: '0.875rem',
+              }}
+            >
+              Account Settings
+            </button>
+          )}
+        </div>
       </div>
     );
   }

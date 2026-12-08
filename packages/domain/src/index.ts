@@ -16,6 +16,7 @@ export * from './print-authorization.js';
 export * from './order-state-machine.js';
 export * from './signature-verification.js';
 export * from './otp.js';
+export * from './email-change.js';
 export * from './shop-lifecycle.js';
 export * from './printer-eligibility.js';
 export * from './printer-rate-sanitizer.js';

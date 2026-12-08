@@ -27,20 +27,55 @@ describe('Operator Session Security, Revocation & CSRF (Issue #199)', () => {
     await ctx.app.close();
   });
 
-  it('revokes sessions and clears cookie on security-sensitive email change', async () => {
+  it('revokes sessions and clears cookie on OTP-verified security-sensitive email change', async () => {
     const ctx = await createTestApp();
     const { cookies } = await seedTestStudio(ctx, 'std_email_1');
+    const headers = { origin: 'http://localhost:3000' };
 
-    const patchRes = await ctx.app.inject({
-      method: 'PATCH',
-      url: '/auth/profile',
+    const reqCur = await ctx.app.inject({
+      method: 'POST',
+      url: '/auth/profile/email-change/request-current',
       cookies,
-      headers: { origin: 'http://localhost:3000' },
-      payload: { email: 'new-owner@example.com' },
+      headers,
+      payload: {},
     });
-    expect(patchRes.statusCode).toBe(200);
+    expect(reqCur.statusCode).toBe(200);
+    const { challengeId } = JSON.parse(reqCur.body);
+    const curCode = ctx.emailService
+      .getLastEmailFor('std_email_1@example.com')!
+      .text.match(/\b\d{6}\b/)![0];
+
+    const verCur = await ctx.app.inject({
+      method: 'POST',
+      url: '/auth/profile/email-change/verify-current',
+      cookies,
+      headers,
+      payload: { challengeId, code: curCode },
+    });
+    expect(verCur.statusCode).toBe(200);
+
+    const reqNew = await ctx.app.inject({
+      method: 'POST',
+      url: '/auth/profile/email-change/request-new',
+      cookies,
+      headers,
+      payload: { challengeId, newEmail: 'new-owner@example.com' },
+    });
+    expect(reqNew.statusCode).toBe(200);
+    const newCode = ctx.emailService
+      .getLastEmailFor('new-owner@example.com')!
+      .text.match(/\b\d{6}\b/)![0];
+
+    const confirmRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/auth/profile/email-change/confirm',
+      cookies,
+      headers,
+      payload: { challengeId, newEmail: 'new-owner@example.com', code: newCode },
+    });
+    expect(confirmRes.statusCode).toBe(200);
     expect(ctx.sessions.every((s) => s.status === 'revoked')).toBe(true);
-    expect(patchRes.headers['set-cookie']).toBeDefined();
+    expect(confirmRes.headers['set-cookie']).toBeDefined();
 
     const afterChange = await ctx.app.inject({ method: 'GET', url: '/auth/me', cookies });
     expect(afterChange.statusCode).toBe(401);

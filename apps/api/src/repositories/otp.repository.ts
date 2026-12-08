@@ -22,6 +22,8 @@ export interface EmailOtpDocument {
   id: string;
   email: string;
   intent: OtpIntent;
+  userId?: string;
+  challengeId?: string;
   verifier: string;
   status: OtpRecordStatus;
   attempts: number;
@@ -37,6 +39,8 @@ export interface CreateOtpRecordInput {
   id: string;
   email: string;
   intent: OtpIntent;
+  userId?: string;
+  challengeId?: string;
   verifier: string;
   expiresAt?: Date | string;
   registrationData?: EmailOtpRegistrationData | null;
@@ -58,18 +62,22 @@ export async function createOtpRecord(
       : new Date(input.expiresAt)
     : calculateOtpExpiry(now);
 
-  // Invalidate any previously pending OTPs for this email and intent
-  await db
-    .collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION)
-    .updateMany(
-      { email: normalizedEmail, intent: input.intent, status: 'pending' },
-      { $set: { status: 'invalidated' } }
-    );
+  await db.collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION).updateMany(
+    {
+      email: normalizedEmail,
+      intent: input.intent,
+      status: 'pending',
+      ...(input.challengeId ? { challengeId: input.challengeId } : {}),
+    },
+    { $set: { status: 'invalidated' } }
+  );
 
   const doc: EmailOtpDocument = {
     id: input.id,
     email: normalizedEmail,
     intent: input.intent,
+    ...(input.userId ? { userId: input.userId } : {}),
+    ...(input.challengeId ? { challengeId: input.challengeId } : {}),
     verifier: input.verifier,
     status: 'pending',
     attempts: 0,
@@ -93,10 +101,10 @@ export async function findActiveOtp(
   db: Db,
   email: string,
   intent: OtpIntent,
-  now: Date = new Date()
+  now: Date = new Date(),
+  scope?: { userId?: string; challengeId?: string }
 ): Promise<EmailOtpDocument | null> {
   const normalizedEmail = email.trim().toLowerCase();
-
   const doc = await db.collection<EmailOtpDocument>(EMAIL_OTPS_COLLECTION).findOne(
     {
       email: normalizedEmail,
@@ -105,19 +113,13 @@ export async function findActiveOtp(
       consumedAt: null,
       expiresAt: { $gt: now },
       attempts: { $lt: MAX_OTP_VERIFY_ATTEMPTS },
+      ...(scope?.userId ? { userId: scope.userId } : {}),
+      ...(scope?.challengeId ? { challengeId: scope.challengeId } : {}),
     },
     { projection: { _id: 0 } }
   );
 
-  if (!doc) {
-    return null;
-  }
-
-  // Application-level authoritative check
-  if (isOtpExpired(doc.expiresAt, now) || doc.attempts >= doc.maxAttempts) {
-    return null;
-  }
-
+  if (!doc || isOtpExpired(doc.expiresAt, now) || doc.attempts >= doc.maxAttempts) return null;
   return doc;
 }
 
@@ -207,9 +209,7 @@ export async function checkResendCooldown(
     .limit(1)
     .toArray();
 
-  if (!latest || latest.length === 0) {
-    return { canResend: true, remainingCooldownSeconds: 0 };
-  }
+  if (!latest || latest.length === 0) return { canResend: true, remainingCooldownSeconds: 0 };
 
   const lastSent = latest[0].lastSentAt;
   const cooldownActive = isCooldownActive(lastSent, DEFAULT_RESEND_COOLDOWN_SECONDS, now);

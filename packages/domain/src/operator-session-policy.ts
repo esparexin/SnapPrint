@@ -131,7 +131,11 @@ export function isMeaningfulOperatorActivity(method: string, url: string): boole
     upperMethod === 'PATCH' ||
     upperMethod === 'DELETE'
   ) {
-    return path !== '/auth/logout' && path !== '/auth/profile/close-account';
+    return (
+      path !== '/auth/logout' &&
+      path !== '/auth/profile/close-account' &&
+      path !== '/auth/profile/email-change/confirm'
+    );
   }
   if (upperMethod === 'GET') {
     return !PASSIVE_OR_POLLED_GET_RE.test(path);
