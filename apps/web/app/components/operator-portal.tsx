@@ -65,6 +65,7 @@ export function OperatorPortal({
 
   const handleOpenPairingOrDetails = () => {
     if (!isPcBound) return setShowPairingModal(true);
+    guardNav(() => (pushView('printer_setup'), setPrinterSetupTab('workstations')));
   };
 
   useEffect(() => {
