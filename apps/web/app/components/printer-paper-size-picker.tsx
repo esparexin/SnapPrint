@@ -5,22 +5,16 @@ import { CustomPaperSize, PaperSize, STANDARD_PAPER_CATALOGUE } from '@snapprint
 import { PAPER_DIMENSIONS, resolveFormatLabel } from '@snapprint/domain';
 import { CustomSizeDraftValues, CustomSizeInlineForm } from './custom-size-inline-form';
 import { PaperSizeTile } from './paper-size-tile';
-import {
-  compactSizeGridStyle,
-  customSizeAddToggleStyle,
-  getCompactSaveBtnStyle,
-} from './printer-compact-styles';
+import { compactSizeGridStyle, customSizeAddToggleStyle } from './printer-compact-styles';
 
 interface PrinterPaperSizePickerProps {
   selectedSizes: PaperSize[];
+  activeSize?: PaperSize;
   customSizes?: CustomPaperSize[];
   onToggleSize: (size: PaperSize) => void;
+  onSelectSize?: (size: PaperSize) => void;
   onSaveCustomSize?: (values: CustomSizeDraftValues) => void;
   onDeleteCustomSize?: (id: string) => void;
-  showSaveButton?: boolean;
-  saving?: boolean;
-  hasUnsavedChanges?: boolean;
-  onSave?: () => void;
 }
 
 const SHORT_LABELS: Record<string, string> = {
@@ -36,14 +30,12 @@ const SHORT_LABELS: Record<string, string> = {
 
 export function PrinterPaperSizePicker({
   selectedSizes,
+  activeSize,
   customSizes = [],
   onToggleSize,
+  onSelectSize,
   onSaveCustomSize,
   onDeleteCustomSize,
-  showSaveButton = false,
-  saving = false,
-  hasUnsavedChanges = false,
-  onSave,
 }: PrinterPaperSizePickerProps) {
   const [formTarget, setFormTarget] = useState<CustomSizeDraftValues | null | undefined>(undefined);
   const standardIds = STANDARD_PAPER_CATALOGUE.map((s) => s.id as PaperSize);
@@ -77,8 +69,10 @@ export function PrinterPaperSizePicker({
                 label={label}
                 dimensions={dimensions}
                 isSelected={selectedSizes.includes(size)}
+                isActive={selectedSizes.includes(size) && activeSize === size}
                 custom={custom}
                 onToggle={onToggleSize}
+                onSelectActive={onSelectSize}
                 onEditCustom={onSaveCustomSize ? setFormTarget : undefined}
                 onDeleteCustom={onDeleteCustomSize}
               />
@@ -86,8 +80,8 @@ export function PrinterPaperSizePicker({
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: '6px', flexWrap: 'wrap' }}>
-          {onSaveCustomSize && (
+        {onSaveCustomSize && (
+          <div style={{ display: 'flex', alignItems: 'stretch', gap: '6px', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => setFormTarget((prev) => (prev === undefined ? null : undefined))}
@@ -96,18 +90,8 @@ export function PrinterPaperSizePicker({
             >
               + Custom Size
             </button>
-          )}
-          {(showSaveButton || onSave) && (
-            <button
-              type={onSave ? 'button' : 'submit'}
-              onClick={onSave}
-              disabled={saving}
-              style={getCompactSaveBtnStyle(saving, hasUnsavedChanges)}
-            >
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {isFormOpen && onSaveCustomSize && (

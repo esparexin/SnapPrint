@@ -58,7 +58,7 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
   });
 
   describe('PrinterPaperSizePicker', () => {
-    it('renders compact labels, dimensions, + / × toggles, + Custom Size, and inline Save', () => {
+    it('renders compact labels, dimensions, + / × toggles, + Custom Size, and no Save button above rates', () => {
       const customSizes: CustomPaperSize[] = [
         {
           id: 'cps_poster_1',
@@ -76,11 +76,12 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
       const html = renderToStaticMarkup(
         React.createElement(PrinterPaperSizePicker, {
           selectedSizes: ['A4', 'A3', 'cps_poster_1'],
+          activeSize: 'A4',
           customSizes,
+          onSelectSize: vi.fn(),
           onToggleSize: vi.fn(),
           onSaveCustomSize: vi.fn(),
           onDeleteCustomSize: vi.fn(),
-          showSaveButton: true,
         })
       );
 
@@ -90,13 +91,14 @@ describe('Printer Configuration & Capability-Based UI Gating', () => {
       expect(html).toContain('12x18 Poster');
       expect(html).toContain('12 × 18 in');
       expect(html).toContain('+ Custom Size');
+      expect(html).toContain('Edit rates for A4');
+      expect(html).toContain('aria-label="Remove A4 (210 × 297 mm)"');
       expect(html).toContain('Edit');
       expect(html).toContain('Remove');
       expect(html).toContain('×');
       expect(html).toContain('+');
-      expect(html).toContain('>Save<');
+      expect(html).not.toContain('>Save<');
       expect(html).not.toContain('Active');
-      expect(html).not.toContain('Selected');
       expect(html).not.toContain('>Off<');
     });
   });

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CustomPaperSize } from '@snapprint/contracts';
+import { CustomPaperSize, PrinterPrintMode } from '@snapprint/contracts';
 import { resolveHardwareAlertLabel, resolveHardwareAlertSeverity } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
@@ -17,7 +17,9 @@ interface PrinterRowItemProps {
   adminManagedConfig?: boolean;
   isUpdating: boolean;
   isExpanded?: boolean;
+  draftPrintMode?: PrinterPrintMode;
   onToggleExpand?: (printerId: string) => void;
+  onPrintModeChange?: (printerId: string, printMode: PrinterPrintMode) => void;
   onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onConfirmDuplex?: (printer: StudioPrinter) => void;
   onDeletePrinter?: (printerId: string) => void;
@@ -37,7 +39,9 @@ export function PrinterRowItem({
   adminManagedConfig = false,
   isUpdating,
   isExpanded = false,
+  draftPrintMode,
   onToggleExpand,
+  onPrintModeChange,
   onConfigPatch,
   onConfirmDuplex,
   onDeletePrinter,
@@ -124,6 +128,8 @@ export function PrinterRowItem({
         isOnline={isLive}
         isLocked={isLocked}
         isUpdating={isUpdating}
+        draftPrintMode={draftPrintMode}
+        onPrintModeChange={onPrintModeChange}
         onConfigPatch={onConfigPatch}
         onDeletePrinter={onDeletePrinter}
       />
