@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PaperSize, ShopCapabilitiesConfig, ShopCapabilitiesConfigSchema } from '@snapprint/contracts';
+import {
+  PaperSize,
+  ShopCapabilitiesConfig,
+  ShopCapabilitiesConfigSchema,
+} from '@snapprint/contracts';
 import {
   StudioApiError,
   StudioOnboardingProfile,
@@ -37,7 +41,10 @@ export function ShopCapabilitiesStep({
   const [supportsBw, setSupportsBw] = useState(initialCapabilities?.supportsBlackAndWhite ?? true);
   const autoPrintEnabled = initialCapabilities?.isAutoPrintEnabled ?? true;
   const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<string>(
-    String(initialCapabilities?.autoPrintMaxPages ?? ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages)
+    String(
+      initialCapabilities?.autoPrintMaxPages ??
+        ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages
+    )
   );
   const [paperSizes, setPaperSizes] = useState<PaperSize[]>(
     initialCapabilities?.supportedPaperSizes && initialCapabilities.supportedPaperSizes.length > 0
