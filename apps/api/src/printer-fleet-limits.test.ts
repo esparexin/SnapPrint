@@ -56,7 +56,7 @@ describe('Printer Fleet Allowance & Duplex Persistence API', () => {
   }
 
   it('syncs duplex capabilities with provenance and returns fleet allowance', async () => {
-    const { app, studioId, cookie } = await seedStudioOwner(2);
+    const { app, db, studioId, cookie } = await seedStudioOwner(2);
     const now = new Date().toISOString();
 
     // 1. Generate pairing key and enroll device
@@ -139,9 +139,9 @@ describe('Printer Fleet Allowance & Duplex Persistence API', () => {
 
     expect(body.allowance).toBeDefined();
     expect(body.allowance.registeredCount).toBe(3);
-    expect(body.allowance.maxActivePrinters).toBe(2);
+    expect(body.allowance.maxActivePrinters).toBeUndefined();
     expect(body.allowance.activeCount).toBe(1); // default OS printer auto-activated
-    expect(body.allowance.remainingActiveCapacity).toBe(1);
+    expect(body.allowance.remainingActiveCapacity).toBeUndefined();
     expect(body.allowance.isLimitReached).toBe(false);
 
     const canon = body.printers.find((p: { id: string }) => p.id === 'prn_canon_biz');
@@ -166,15 +166,72 @@ describe('Printer Fleet Allowance & Duplex Persistence API', () => {
     });
     expect(roleRes.statusCode).toBe(200);
 
-    // 5. Verify allowance shows 2 active and limit reached
-    const fullAllowanceRes = await app.inject({
+    // 5. Verify allowance stays unlimited despite legacy maxActivePrinters: 2
+    const headers = { cookie: `${cookie.name}=${cookie.value}` };
+    const allowanceAfterTwo = (
+      await app.inject({ method: 'GET', url: `/studios/${studioId}/printers`, headers })
+    ).json().allowance;
+    expect(allowanceAfterTwo.activeCount).toBe(2);
+    expect(allowanceAfterTwo.maxActivePrinters).toBeUndefined();
+    expect(allowanceAfterTwo.remainingActiveCapacity).toBeUndefined();
+    expect(allowanceAfterTwo.isLimitReached).toBe(false);
+
+    // 6. Legacy maxActivePrinters: 2 no longer restricts promoting >2 primaries via /role or /configuration
+    const thirdRes = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/printers/prn_generic_backup/role`,
+      headers,
+      payload: { role: 'primary' },
+    });
+    expect(thirdRes.statusCode).toBe(200);
+    expect(thirdRes.json().role).toBe('primary');
+
+    const demoteRes = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/printers/prn_hp_mono/configuration`,
+      headers,
+      payload: { role: 'backup' },
+    });
+    expect(demoteRes.statusCode).toBe(200);
+    expect(demoteRes.json().printer.role).toBe('backup');
+
+    const repromoteRes = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/printers/prn_hp_mono/configuration`,
+      headers,
+      payload: { role: 'primary' },
+    });
+    expect(repromoteRes.statusCode).toBe(200);
+    expect(repromoteRes.json().printer.role).toBe('primary');
+
+    const afterThreeRes = await app.inject({
       method: 'GET',
       url: `/studios/${studioId}/printers`,
-      headers: { cookie: `${cookie.name}=${cookie.value}` },
+      headers,
     });
-    const fullAllowance = fullAllowanceRes.json().allowance;
-    expect(fullAllowance.activeCount).toBe(2);
-    expect(fullAllowance.remainingActiveCapacity).toBe(0);
-    expect(fullAllowance.isLimitReached).toBe(true);
+    expect(afterThreeRes.json().allowance.activeCount).toBe(3);
+    expect(afterThreeRes.json().allowance.isLimitReached).toBe(false);
+
+    // 7. Per-printer admin lock blocks role changes via /role
+    await db.collection('studio_printers').updateOne(
+      { studioId, id: 'prn_generic_backup' },
+      {
+        $set: {
+          configLock: {
+            managedByAdmin: true,
+            paperSizesLocked: false,
+            capabilitiesLocked: false,
+          },
+        },
+      }
+    );
+    const lockedRes = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/printers/prn_generic_backup/role`,
+      headers,
+      payload: { role: 'backup' },
+    });
+    expect(lockedRes.statusCode).toBe(403);
+    expect(lockedRes.json().code).toBe('ADMIN_MANAGED_CONFIG');
   });
 });

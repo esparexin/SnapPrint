@@ -14,7 +14,9 @@ import {
 export interface StudioFleetAllowance {
   registeredCount: number;
   activeCount: number;
+  /** @deprecated Legacy quota field; always undefined because printer capacity is unbounded. */
   maxActivePrinters?: number;
+  /** @deprecated Legacy remaining-capacity field; always undefined because printer capacity is unbounded. */
   remainingActiveCapacity?: number;
   isLimitReached: boolean;
 }

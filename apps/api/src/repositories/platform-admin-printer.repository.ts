@@ -88,7 +88,7 @@ export async function getAdminStudioPrintersView(
       name: studio.name,
       status: studio.status,
       currency: studio.settings?.currency || 'INR',
-      maxActivePrinters: studio.settings?.maxActivePrinters,
+      maxActivePrinters: allowance.maxActivePrinters,
       autoApproveOrders: studio.settings?.autoApproveOrders ?? false,
       isAcceptingOrders: studio.settings?.isAcceptingOrders ?? true,
       adminManagedConfig: studio.settings?.adminManagedConfig ?? false,

@@ -86,6 +86,9 @@ export const AdminStudioPrintersResponseSchema = z.object({
     name: z.string(),
     status: StudioStatusSchema,
     currency: z.string().default('INR'),
+    /**
+     * @deprecated Legacy quota field retained for backward schema compatibility; non-enforcing (unbounded capacity).
+     */
     maxActivePrinters: z.number().int().optional(),
     autoApproveOrders: z.boolean().default(false),
     isAcceptingOrders: z.boolean().default(true),
@@ -95,7 +98,9 @@ export const AdminStudioPrintersResponseSchema = z.object({
   allowance: z.object({
     registeredCount: z.number().int().nonnegative(),
     activeCount: z.number().int().nonnegative(),
+    /** @deprecated Legacy quota field; always undefined because printer capacity is unbounded. */
     maxActivePrinters: z.number().int().optional(),
+    /** @deprecated Legacy remaining-capacity field; always undefined because printer capacity is unbounded. */
     remainingActiveCapacity: z.number().int().optional(),
     isLimitReached: z.boolean(),
   }),
@@ -170,6 +175,10 @@ export const AdminStudioPrintReportSummarySchema = z.object({
 export type AdminStudioPrintReportSummary = z.infer<typeof AdminStudioPrintReportSummarySchema>;
 
 export const AdminStudioPrintSettingsRequestSchema = z.object({
+  /**
+   * @deprecated Legacy quota field accepted as a non-enforcing no-op for backward compatibility.
+   * Not persisted or enforced; printer capacity is unbounded across all plans.
+   */
   maxActivePrinters: z.number().int().min(1).nullable().optional(),
   autoApproveOrders: z.boolean().optional(),
   isAcceptingOrders: z.boolean().optional(),

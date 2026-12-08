@@ -1,5 +1,6 @@
 import { Db } from 'mongodb';
 import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
+import { computeStudioFleetAllowance } from './printer-allowance.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 import { toPlatformStudioItem } from './platform-admin.repository.js';
 import { getAdminStudioPrintReportSummary } from './platform-admin-reports.repository.js';
@@ -115,7 +116,7 @@ export async function getPlatformStudioDetails(
       tagline: doc.tagline,
       location: doc.location,
       currency: doc.settings?.currency || 'INR',
-      maxActivePrinters: doc.settings?.maxActivePrinters,
+      maxActivePrinters: computeStudioFleetAllowance([]).maxActivePrinters,
       autoApproveOrders: doc.settings?.autoApproveOrders ?? false,
       payment: doc.payment,
     },

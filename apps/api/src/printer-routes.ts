@@ -1,8 +1,11 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdatePrinterRoleRequestSchema } from '@snapprint/contracts';
-import { generatePairingCode, normalizePrinterRole } from '@snapprint/domain';
-import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
+import { generatePairingCode } from '@snapprint/domain';
+import {
+  applyValidatedPrinterRoleUpdate,
+  rejectIfAdminManagedConfig,
+} from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { registerPrinterAgentRegistrationRoutes } from './printer-agent-registration-routes.js';
@@ -19,7 +22,6 @@ import {
   createPairingKey,
   deleteStudioPrinter,
   listStudioPrintersWithLiveness,
-  updateStudioPrinterRole,
 } from './repositories/printer.repository.js';
 import { StorageService } from './storage/storage-service.js';
 import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
@@ -75,10 +77,7 @@ export async function printerRoutes(
     async (request, reply) => {
       const db = getEffectiveDb();
       const printers = await listStudioPrintersWithLiveness(db, request.params.studioId);
-      const allowance = computeStudioFleetAllowance(
-        printers,
-        request.operator?.studio?.settings?.maxActivePrinters
-      );
+      const allowance = computeStudioFleetAllowance(printers);
       return reply.send({
         allowance,
         adminManagedConfig: request.operator?.studio?.settings.adminManagedConfig ?? false,
@@ -129,15 +128,15 @@ export async function printerRoutes(
         });
       }
       const { studioId, printerId } = request.params;
-      const updated = await updateStudioPrinterRole(db, studioId, printerId, body.data.role);
-      if (!updated) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'PRINTER_NOT_FOUND',
-          message: 'Printer not found in this studio.',
-        });
-      }
-      return reply.send({ success: true, printerId, role: normalizePrinterRole(body.data.role) });
+      const result = await applyValidatedPrinterRoleUpdate(
+        db,
+        studioId,
+        printerId,
+        body.data.role,
+        request,
+        reply
+      );
+      if (result) return reply.send(result);
     }
   );
 
