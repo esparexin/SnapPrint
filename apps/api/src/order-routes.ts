@@ -7,7 +7,12 @@ import {
   QuoteRequestSchema,
   QuoteResponseSchema,
 } from '@snapprint/contracts';
-import { calculateOrderQuote, PricingMatrix } from '@snapprint/domain';
+import {
+  calculateOrderQuote,
+  evaluateOrderPrintLimit,
+  formatOrderPrintLimitMessage,
+  PricingMatrix,
+} from '@snapprint/domain';
 import { authenticateCustomerSession, verifyStudioSessionOwnership } from './asset-auth.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -67,12 +72,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         studio.settings.printRates
       );
       if (admission.error) {
-        return sendError(
-          reply,
-          admission.error.status,
-          admission.error.code,
-          admission.error.message
-        );
+        const { status, code, message } = admission.error;
+        return sendError(reply, status, code, message);
       }
 
       try {
@@ -125,12 +126,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         studio.settings.printRates
       );
       if (admission.error) {
-        return sendError(
-          reply,
-          admission.error.status,
-          admission.error.code,
-          admission.error.message
-        );
+        const { status, code, message } = admission.error;
+        return sendError(reply, status, code, message);
       }
       const itemsWithMeta = admission.items!;
 
@@ -138,13 +135,15 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         items: itemsWithMeta,
         rates: (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined,
       });
+      const limitCheck = evaluateOrderPrintLimit(quote.totalSheets, studio.capabilities);
+      if (limitCheck.allowed === false && limitCheck.limit !== undefined) {
+        const msg = formatOrderPrintLimitMessage(limitCheck.limit, studio.settings?.contactPhone);
+        return sendError(reply, 422, 'PRINTS_LIMIT_EXCEEDED', msg);
+      }
       const nowIso = new Date().toISOString();
-      const orderId = 'ord_' + randomUUID();
-      const orderNumber = 'ORD-' + randomUUID().substring(0, 6).toUpperCase();
-
       const created = await createOrderRecord(db, {
-        orderId,
-        orderNumber,
+        orderId: 'ord_' + randomUUID(),
+        orderNumber: 'ORD-' + randomUUID().substring(0, 6).toUpperCase(),
         studioId: studio.id,
         sessionId: session.sessionId,
         idempotencyKey: bodyResult.data.idempotencyKey,

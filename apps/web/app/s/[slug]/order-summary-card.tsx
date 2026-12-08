@@ -7,12 +7,15 @@ import {
   OrderRecord,
   PublicPaymentSettings,
   QuoteResponse,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
+import { OrderPrintLimitNotice } from './order-print-limit-notice';
+import { useOrderPrintLimit } from './use-order-print-limit';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
 import {
   fallbackPaymentSettings,
@@ -28,23 +31,18 @@ interface OrderSummaryCardProps {
   onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
   isAcceptingOrders?: boolean;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  capabilities?: StudioPublicCapabilities;
+  contactPhone?: string;
   payment?: PublicPaymentSettings;
   pageCounts?: Record<string, number>;
 }
 
 const activeOrderSubmissions = new Set<string>();
 
-export function OrderSummaryCard({
-  slug,
-  sessionId,
-  token,
-  configs,
-  onOrderSubmitted,
-  isAcceptingOrders = true,
-  customPaperSizes,
-  payment,
-  pageCounts,
-}: OrderSummaryCardProps) {
+export function OrderSummaryCard(props: OrderSummaryCardProps) {
+  const { slug, sessionId, token, configs, onOrderSubmitted, customPaperSizes, capabilities } =
+    props;
+  const { contactPhone, payment, pageCounts, isAcceptingOrders = true } = props;
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +51,7 @@ export function OrderSummaryCard({
   const [customerPhone, setCustomerPhone] = useState('');
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
+  const printLimit = useOrderPrintLimit(configs, pageCounts, quote?.totalSheets, capabilities);
 
   const enableOnline = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings).includes(
     'razorpay'
@@ -64,17 +63,11 @@ export function OrderSummaryCard({
     let mounted = true;
     const controller = new AbortController();
     if (configs.length === 0 || !sessionId || !token) {
-      setQuote(null);
-      setError(null);
-      setLoadingQuote(false);
-      return;
+      return setQuote(null), setError(null), setLoadingQuote(false);
     }
     const pageError = getPageSelectionValidationError(configs, pageCounts);
     if (pageError) {
-      setQuote(null);
-      setLoadingQuote(false);
-      setError(pageError);
-      return;
+      return setQuote(null), setLoadingQuote(false), setError(pageError);
     }
 
     async function loadQuote() {
@@ -101,22 +94,22 @@ export function OrderSummaryCard({
       controller.abort();
     };
   }, [slug, sessionId, token, configHash, pageCountsHash]);
-
   async function handleSubmitOrder(method: 'cash' | 'online' = 'cash') {
     const lockKey = `${slug}:${sessionId}`;
     if (configs.length === 0 || submitting || activeOrderSubmissions.has(lockKey)) return;
+    if (printLimit.isOverLimit) {
+      printLimit.reopenNotice();
+      return setSliderResetKey((k) => k + 1);
+    }
     if (customerPhone.length > 0 && customerPhone.length < 10) {
       setSliderResetKey((k) => k + 1);
       setFocusPhoneSignal((n) => n + 1);
-      setError('Please enter a 10-digit mobile number or leave it blank.');
-      return;
+      return setError('Please enter a 10-digit mobile number or leave it blank.');
     }
-
     activeOrderSubmissions.add(lockKey);
     setSubmitting(true);
     setError(null);
     const idempotencyKey = `idem_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
-
     try {
       const order = await submitPrintOrder(slug, sessionId, token, {
         idempotencyKey,
@@ -135,7 +128,6 @@ export function OrderSummaryCard({
   }
 
   if (configs.length === 0) return null;
-
   return (
     <div className="sf-order-card">
       <div style={s.header}>
@@ -161,18 +153,29 @@ export function OrderSummaryCard({
           </div>
         </div>
       )}
-      <OrderCustomerForm
-        customerName={customerName}
-        customerPhone={customerPhone}
-        focusPhoneSignal={focusPhoneSignal}
-        onChangeName={setCustomerName}
-        onChangePhone={setCustomerPhone}
-      />
+      <div>
+        <OrderCustomerForm
+          customerName={customerName}
+          customerPhone={customerPhone}
+          focusPhoneSignal={focusPhoneSignal}
+          onChangeName={setCustomerName}
+          onChangePhone={setCustomerPhone}
+        />
+        {printLimit.showNotice && printLimit.limit !== undefined && (
+          <OrderPrintLimitNotice
+            limit={printLimit.limit}
+            contactPhone={contactPhone}
+            onContinue={printLimit.dismissNotice}
+          />
+        )}
+      </div>
       <OrderStickyCtaBar
         quote={quote}
         loadingQuote={loadingQuote}
         submitting={submitting}
         isAcceptingOrders={isAcceptingOrders}
+        limitBlocked={printLimit.isOverLimit}
+        limitMessage={printLimit.limitMessage}
         enableOnline={enableOnline}
         sliderResetKey={sliderResetKey}
         onSubmit={handleSubmitOrder}

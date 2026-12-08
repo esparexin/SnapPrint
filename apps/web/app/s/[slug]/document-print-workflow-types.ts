@@ -8,6 +8,7 @@ import type {
 export interface DocumentPrintWorkflowProps {
   slug: string;
   studioName: string;
+  contactPhone?: string;
   sessionId?: string;
   token?: string;
   isNewSession?: boolean;

@@ -17,6 +17,7 @@ import { useStorefrontDocuments } from './use-storefront-documents';
 export function DocumentPrintWorkflow({
   slug,
   studioName,
+  contactPhone,
   sessionId = '',
   token = '',
   isNewSession = false,
@@ -32,15 +33,12 @@ export function DocumentPrintWorkflow({
 
   useEffect(() => {
     if (isNewSession) {
-      customerStore.clearStoredCustomerActiveOrder(slug);
-      setSubmittedOrder(null);
-      return;
+      return customerStore.clearStoredCustomerActiveOrder(slug), setSubmittedOrder(null);
     }
     const ord = customerStore.getStoredCustomerActiveOrder(slug);
     if (ord && ord.status !== 'completed' && ord.status !== 'cancelled') setSubmittedOrder(ord);
     customerStore.getValidStoredCustomerActiveOrder(slug, sessionId, token).then(setSubmittedOrder);
   }, [slug, sessionId, token, isNewSession]);
-
   const docState = useStorefrontDocuments(
     slug,
     sessionId,
@@ -53,7 +51,7 @@ export function DocumentPrintWorkflow({
   const { items, docs, activeConfigs, removingKeys, feedback, setFeedback } = docState;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
   const previewTarget = resolvePreviewTarget(docs, activeConfigs, previewAssetId);
-
+  const pageCounts = Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount]));
   const handleResetOrder = () => {
     customerStore.clearStoredCustomerActiveOrder(slug);
     customerStore.clearStoredCustomerSession(slug);
@@ -62,7 +60,11 @@ export function DocumentPrintWorkflow({
     setPreviewAssetId(null);
     docState.resetDocuments();
   };
-
+  const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
+    customerStore.storeCustomerActiveOrder(slug, order);
+    setSubmittedMethod(method ?? 'cash');
+    setSubmittedOrder(order);
+  };
   if (submittedOrder) {
     return (
       <OrderConfirmationView
@@ -105,7 +107,7 @@ export function DocumentPrintWorkflow({
               isRemoving={removingKeys.includes(doc.assetId)}
               isExpanded={expandedIds.includes(doc.assetId)}
               onToggleExpand={() => toggleExpand(doc.assetId)}
-              onUpdate={(updated) => docState.handleUpdateConfig(doc.assetId, updated)}
+              onUpdate={(u) => docState.handleUpdateConfig(doc.assetId, u)}
               onPreview={() => setPreviewAssetId(doc.assetId)}
               onRemove={() => docState.handleRemoveAsset(doc.assetId)}
             />
@@ -119,14 +121,12 @@ export function DocumentPrintWorkflow({
             sessionId={sessionId}
             token={token}
             configs={activeConfigs}
-            pageCounts={Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount]))}
-            onOrderSubmitted={(order, method) => {
-              customerStore.storeCustomerActiveOrder(slug, order);
-              setSubmittedMethod(method ?? 'cash');
-              setSubmittedOrder(order);
-            }}
+            pageCounts={pageCounts}
+            onOrderSubmitted={handleOrderSubmitted}
             isAcceptingOrders={isAcceptingOrders}
             customPaperSizes={capabilities?.customPaperSizes}
+            capabilities={capabilities}
+            contactPhone={contactPhone}
             payment={payment}
           />
         </section>

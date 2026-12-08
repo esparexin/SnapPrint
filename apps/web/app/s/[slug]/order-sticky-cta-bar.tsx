@@ -10,6 +10,8 @@ interface OrderStickyCtaBarProps {
   loadingQuote: boolean;
   submitting: boolean;
   isAcceptingOrders: boolean;
+  limitBlocked?: boolean;
+  limitMessage?: string;
   enableOnline?: boolean;
   sliderResetKey?: number;
   onSubmit: (method: 'cash' | 'online') => void;
@@ -20,11 +22,14 @@ export function OrderStickyCtaBar({
   loadingQuote,
   submitting,
   isAcceptingOrders,
+  limitBlocked = false,
+  limitMessage,
   enableOnline = true,
   sliderResetKey = 0,
   onSubmit,
 }: OrderStickyCtaBarProps) {
-  const disabled = submitting || !quote || loadingQuote || isAcceptingOrders === false;
+  const disabled =
+    submitting || !quote || loadingQuote || isAcceptingOrders === false || limitBlocked;
   const amountFormatted = quote ? `₹${(quote.totalAmountMinor / 100).toFixed(2)}` : '₹0.00';
 
   const handleCash = useCallback(() => onSubmit('cash'), [onSubmit]);
@@ -43,15 +48,29 @@ export function OrderStickyCtaBar({
             <AlertIcon size={15} /> Printer Offline
           </button>
         ) : (
-          <SlideToPay
-            amountFormatted={amountFormatted}
-            enableOnline={enableOnline}
-            onSelectCash={handleCash}
-            onSelectOnline={handleOnline}
-            loading={submitting}
-            disabled={disabled}
-            resetKey={sliderResetKey}
-          />
+          <>
+            {limitBlocked && limitMessage && (
+              <div
+                style={{
+                  fontSize: '12px',
+                  color: '#92400e',
+                  textAlign: 'center',
+                  marginBottom: '6px',
+                }}
+              >
+                {limitMessage}
+              </div>
+            )}
+            <SlideToPay
+              amountFormatted={amountFormatted}
+              enableOnline={enableOnline}
+              onSelectCash={handleCash}
+              onSelectOnline={handleOnline}
+              loading={submitting}
+              disabled={disabled}
+              resetKey={sliderResetKey}
+            />
+          </>
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { StudioOnboardingProfile } from '../../src/studio-client';
+import React, { useEffect, useState } from 'react';
+import { fetchMyStudios, StudioOnboardingProfile } from '../../src/studio-client';
 import { ShopActivatedCard } from './shop-activated-card';
 import { ShopActivationStep } from './shop-activation-step';
 import { ShopCapabilitiesStep } from './shop-capabilities-step';
@@ -27,6 +27,19 @@ export function ShopSetupWizard({
   const [studio, setStudio] = useState<StudioOnboardingProfile | null>(
     initialStudio && 'name' in initialStudio ? (initialStudio as StudioOnboardingProfile) : null
   );
+  useEffect(() => {
+    if (!initialStudio || 'name' in initialStudio) return;
+    let mounted = true;
+    fetchMyStudios()
+      .then((res) => {
+        const match = res.studios.find((s) => s.id === initialStudio.id);
+        if (mounted && match) setStudio(match);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [initialStudio]);
   const [activatedResult, setActivatedResult] = useState<{
     studioId: string;
     status: string;
