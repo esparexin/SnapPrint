@@ -1,12 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { FastifyReply } from 'fastify';
 import { Db } from 'mongodb';
+import { UserMembership } from '@snapprint/contracts';
+import {
+  calculateInitialOperatorSessionExpiries,
+  resolveOperatorSessionPolicy,
+} from '@snapprint/domain';
 import { isOriginAllowed } from './cors.js';
+import { findUserMemberships } from './repositories/membership.repository.js';
 import { createOperatorSession } from './repositories/operator-session.repository.js';
 
 export const OPERATOR_COOKIE_NAME_PROD = '__Host-snapprint_op';
 export const OPERATOR_COOKIE_NAME_DEV = 'snapprint_op';
-export const OPERATOR_SESSION_TTL_HOURS = 24;
 export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -74,6 +79,25 @@ export function checkCsrfOrigin(
 }
 
 /**
+ * Sets the operator HttpOnly session cookie with standardized security attributes.
+ */
+export function setOperatorSessionCookie(
+  reply: FastifyReply,
+  rawToken: string,
+  expiresAt: Date,
+  cookieSecure: boolean
+): void {
+  const cookieName = getOperatorCookieName(cookieSecure);
+  reply.setCookie(cookieName, rawToken, {
+    path: '/',
+    httpOnly: true,
+    secure: cookieSecure,
+    sameSite: cookieSecure ? 'none' : 'lax',
+    expires: expiresAt,
+  });
+}
+
+/**
  * Clears the operator session cookie on the Fastify reply.
  */
 export function clearOperatorSessionCookie(reply: FastifyReply, cookieSecure: boolean): void {
@@ -87,18 +111,22 @@ export function clearOperatorSessionCookie(reply: FastifyReply, cookieSecure: bo
 }
 
 /**
- * Creates an operator session in the database and sets the session cookie on the Fastify reply.
+ * Creates an operator session in the database using role-based lifetime bounds
+ * and sets the HttpOnly session cookie on the Fastify reply.
  */
 export async function issueOperatorSessionCookie(
   db: Db,
   reply: FastifyReply,
   userId: string,
-  cookieSecure: boolean
-): Promise<{ rawToken: string; expiresAt: Date }> {
+  cookieSecure: boolean,
+  memberships?: readonly UserMembership[],
+  now: Date = new Date()
+): Promise<{ rawToken: string; expiresAt: Date; absoluteExpiresAt: Date }> {
   const rawToken = randomBytes(32).toString('hex');
   const sessionId = hashSessionToken(rawToken);
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + OPERATOR_SESSION_TTL_HOURS * 3600 * 1000);
+  const effectiveMemberships = memberships ?? (await findUserMemberships(db, userId));
+  const policy = resolveOperatorSessionPolicy(effectiveMemberships);
+  const { expiresAt, absoluteExpiresAt } = calculateInitialOperatorSessionExpiries(now, policy);
 
   await createOperatorSession(db, {
     sessionId,
@@ -106,17 +134,11 @@ export async function issueOperatorSessionCookie(
     status: 'active',
     createdAt: now.toISOString(),
     expiresAt: expiresAt.toISOString(),
+    absoluteExpiresAt: absoluteExpiresAt.toISOString(),
     lastActiveAt: now.toISOString(),
   });
 
-  const cookieName = getOperatorCookieName(cookieSecure);
-  reply.setCookie(cookieName, rawToken, {
-    path: '/',
-    httpOnly: true,
-    secure: cookieSecure,
-    sameSite: cookieSecure ? 'none' : 'lax',
-    expires: expiresAt,
-  });
+  setOperatorSessionCookie(reply, rawToken, expiresAt, cookieSecure);
 
-  return { rawToken, expiresAt };
+  return { rawToken, expiresAt, absoluteExpiresAt };
 }

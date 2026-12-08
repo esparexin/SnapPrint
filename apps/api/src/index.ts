@@ -58,6 +58,11 @@ const app = fastify({
 
 app.setErrorHandler(handleApiError);
 
+app.decorate('authRuntimeConfig', {
+  cookieSecure: Boolean(config.cookieSecure),
+  corsAllowedOrigins: config.corsAllowedOrigins,
+});
+
 registerSecurityAndCacheHeaders(app, config.nodeEnv);
 
 app.register(cors, buildCorsOptions(config.corsAllowedOrigins));

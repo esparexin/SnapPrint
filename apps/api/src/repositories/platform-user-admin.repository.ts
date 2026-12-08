@@ -6,6 +6,7 @@ import {
   PlatformUserItem,
 } from '@snapprint/contracts';
 import { AUDIT_LOGS_COLLECTION, PlatformAuditLogDocument } from './platform-admin.repository.js';
+import { revokeAllUserSessions } from './operator-session.repository.js';
 
 function toIsoString(val: unknown): string {
   if (val instanceof Date) return val.toISOString();
@@ -163,6 +164,10 @@ export async function updatePlatformUserStatus(
   await db
     .collection('user_memberships')
     .updateMany({ userId }, { $set: { status: newStatus, updatedAt: now } });
+
+  if (newStatus === 'suspended') {
+    await revokeAllUserSessions(db, userId);
+  }
 
   const auditEntry: PlatformAuditLogDocument = {
     id: `audit_${Date.now()}_${randomBytes(6).toString('hex')}`,

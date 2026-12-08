@@ -31,8 +31,17 @@ export function OperatorPortal({
   onClosePortal,
   hideHeaderSignOut = false,
 }: OperatorPortalProps = {}) {
-  const { auth, setAuth, loading, logoutLoading, errorBanner, handleAuthSuccess, handleLogout } =
-    useOperatorSession(onAuthChange);
+  const {
+    auth,
+    setAuth,
+    loading,
+    logoutLoading,
+    errorBanner,
+    sessionError,
+    retrySessionCheck,
+    handleAuthSuccess,
+    handleLogout,
+  } = useOperatorSession(onAuthChange);
   const [selectedStudioId, setSelectedStudioId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<OperatorView>('orders');
   const [showPairingModal, setShowPairingModal] = useState(false);
@@ -54,14 +63,8 @@ export function OperatorPortal({
   const isPcBound = usePcAgentStatus(activeStudioId);
 
   const handleOpenPairingOrDetails = () => {
-    if (isPcBound) {
-      guardNav(() => {
-        setActiveView('printer_setup');
-        setPrinterSetupTab('workstations');
-      });
-    } else {
-      setShowPairingModal(true);
-    }
+    if (!isPcBound) return setShowPairingModal(true);
+    guardNav(() => (setActiveView('printer_setup'), setPrinterSetupTab('workstations')));
   };
 
   useEffect(() => {
@@ -80,6 +83,17 @@ export function OperatorPortal({
     return (
       <div role="status" style={portalStyles.loading}>
         <p style={{ fontSize: '1.125rem', color: '#4b5563' }}>Verifying operator session...</p>
+      </div>
+    );
+  }
+
+  if (!auth && sessionError) {
+    return (
+      <div role="alert" style={{ ...portalStyles.loading, maxWidth: '440px', margin: '2rem auto' }}>
+        <div style={portalStyles.alert}>{sessionError}</div>
+        <button type="button" onClick={retrySessionCheck} className="portal-signout-btn">
+          Retry Connection
+        </button>
       </div>
     );
   }
