@@ -6,49 +6,73 @@ import { AuthApiError, fetchCurrentUser, signOutToHome } from '../../src/auth-cl
 import { isActivePlatformAdmin } from '../../src/studio-authorization';
 
 export function useOperatorSession(onAuthChange?: (auth: AuthResponse | null) => void) {
-  const [auth, setAuth] = useState<AuthResponse | null>(null);
+  const [auth, setAuthState] = useState<AuthResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const mountedRef = useRef(true);
+  const onAuthChangeRef = useRef(onAuthChange);
+  const authRef = useRef<AuthResponse | null>(null);
+  const sessionEpochRef = useRef(0);
+  const redirectingRef = useRef(false);
+
+  onAuthChangeRef.current = onAuthChange;
+  authRef.current = auth;
+
+  const setAuth = useCallback((next: AuthResponse | null) => {
+    sessionEpochRef.current += 1;
+    authRef.current = next;
+    setAuthState(next);
+  }, []);
+
+  const applyAuthenticatedUser = useCallback((user: AuthResponse) => {
+    if (isActivePlatformAdmin(user) && typeof window !== 'undefined') {
+      redirectingRef.current = true;
+      setLoading(true);
+      window.location.replace('/admin');
+      return;
+    }
+    authRef.current = user;
+    setAuthState(user);
+    setErrorBanner(null);
+    setSessionError(null);
+    onAuthChangeRef.current?.(user);
+  }, []);
 
   const handleAuthSuccess = useCallback(
     (user: AuthResponse) => {
-      if (isActivePlatformAdmin(user) && typeof window !== 'undefined') {
-        setLoading(true);
-        window.location.replace('/admin');
-        return;
-      }
-      setAuth(user);
-      setErrorBanner(null);
-      setSessionError(null);
-      onAuthChange?.(user);
+      sessionEpochRef.current += 1;
+      applyAuthenticatedUser(user);
     },
-    [onAuthChange]
+    [applyAuthenticatedUser]
   );
 
   const verifySession = useCallback(async () => {
-    setLoading(true);
+    const reqEpoch = ++sessionEpochRef.current;
+    if (!authRef.current) setLoading(true);
     setSessionError(null);
     try {
       const user = await fetchCurrentUser();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || reqEpoch !== sessionEpochRef.current) return;
       if (user) {
-        handleAuthSuccess(user);
+        applyAuthenticatedUser(user);
       } else {
-        setAuth(null);
-        onAuthChange?.(null);
+        authRef.current = null;
+        setAuthState(null);
+        onAuthChangeRef.current?.(null);
       }
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || reqEpoch !== sessionEpochRef.current) return;
       setSessionError(
         err instanceof AuthApiError ? err.message : 'Unable to reach authentication server.'
       );
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && !redirectingRef.current && reqEpoch === sessionEpochRef.current) {
+        setLoading(false);
+      }
     }
-  }, [handleAuthSuccess, onAuthChange]);
+  }, [applyAuthenticatedUser]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -60,6 +84,7 @@ export function useOperatorSession(onAuthChange?: (auth: AuthResponse | null) =>
 
   const handleLogout = async () => {
     if (logoutLoading) return;
+    sessionEpochRef.current += 1;
     setLogoutLoading(true);
     setErrorBanner(null);
     signOutToHome()

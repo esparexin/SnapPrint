@@ -53,11 +53,32 @@ async function postAuthJson<T>(
   });
 }
 
-export async function fetchCurrentUser(
-  customFetch: typeof fetch = fetch
+let authSessionEpoch = 0;
+let lastAuthMutation: 'none' | 'login' | 'logout' = 'none';
+let inFlightCurrentUser: {
+  epoch: number;
+  promise: Promise<AuthResponse | null>;
+} | null = null;
+
+export function invalidateCurrentUserRequest(kind: 'login' | 'logout' = 'login'): void {
+  authSessionEpoch += 1;
+  lastAuthMutation = kind;
+  inFlightCurrentUser = null;
+}
+
+export function resetAuthClientStateForTests(): void {
+  authSessionEpoch = 0;
+  lastAuthMutation = 'none';
+  inFlightCurrentUser = null;
+}
+
+async function executeCurrentUserRequest(
+  customFetch: typeof fetch,
+  retryCount = 0
 ): Promise<AuthResponse | null> {
+  const requestEpoch = authSessionEpoch;
   try {
-    return await requestApiJson<AuthResponse, AuthApiError>('/auth/me', {
+    const user = await requestApiJson<AuthResponse, AuthApiError>('/auth/me', {
       method: 'GET',
       credentials: 'include',
       cache: 'no-store',
@@ -67,12 +88,42 @@ export async function fetchCurrentUser(
       networkErrorMessage: 'Network failure: unable to communicate with authentication service',
       schema: AuthResponseSchema,
     });
+    if (requestEpoch !== authSessionEpoch) {
+      if (lastAuthMutation === 'logout') return null;
+      return retryCount < 1 ? executeCurrentUserRequest(customFetch, retryCount + 1) : null;
+    }
+    return user;
   } catch (err) {
+    if (requestEpoch !== authSessionEpoch && lastAuthMutation === 'logout') {
+      return null;
+    }
     if (err instanceof AuthApiError && err.statusCode === 401) {
+      if (requestEpoch !== authSessionEpoch && lastAuthMutation === 'login' && retryCount < 1) {
+        return executeCurrentUserRequest(customFetch, retryCount + 1);
+      }
       return null;
     }
     throw err;
   }
+}
+
+export async function fetchCurrentUser(
+  customFetch: typeof fetch = fetch
+): Promise<AuthResponse | null> {
+  if (customFetch !== fetch) {
+    return executeCurrentUserRequest(customFetch);
+  }
+  if (inFlightCurrentUser && inFlightCurrentUser.epoch === authSessionEpoch) {
+    return inFlightCurrentUser.promise;
+  }
+  const requestEpoch = authSessionEpoch;
+  const promise = executeCurrentUserRequest(customFetch).finally(() => {
+    if (inFlightCurrentUser?.promise === promise) {
+      inFlightCurrentUser = null;
+    }
+  });
+  inFlightCurrentUser = { epoch: requestEpoch, promise };
+  return promise;
 }
 
 /**
@@ -85,7 +136,9 @@ export async function loginOperator(
   customFetch: typeof fetch = fetch
 ): Promise<AuthResponse> {
   const validated = LoginRequestSchema.parse(credentials);
-  return postAuthJson('/auth/login', validated, AuthResponseSchema, customFetch);
+  const res = await postAuthJson('/auth/login', validated, AuthResponseSchema, customFetch);
+  invalidateCurrentUserRequest('login');
+  return res;
 }
 
 export async function requestOwnerRegistrationOtp(
@@ -101,7 +154,14 @@ export async function verifyOwnerRegistrationOtp(
   customFetch: typeof fetch = fetch
 ): Promise<AuthResponse> {
   const validated = VerifyOwnerRegistrationOtpRequestSchema.parse(data);
-  return postAuthJson('/auth/register/verify', validated, AuthResponseSchema, customFetch);
+  const res = await postAuthJson(
+    '/auth/register/verify',
+    validated,
+    AuthResponseSchema,
+    customFetch
+  );
+  invalidateCurrentUserRequest('login');
+  return res;
 }
 
 export async function requestOwnerLoginOtp(
@@ -117,10 +177,18 @@ export async function verifyOwnerLoginOtp(
   customFetch: typeof fetch = fetch
 ): Promise<AuthResponse> {
   const validated = VerifyOwnerLoginOtpRequestSchema.parse(data);
-  return postAuthJson('/auth/login/otp/verify', validated, AuthResponseSchema, customFetch);
+  const res = await postAuthJson(
+    '/auth/login/otp/verify',
+    validated,
+    AuthResponseSchema,
+    customFetch
+  );
+  invalidateCurrentUserRequest('login');
+  return res;
 }
 
 export async function logoutOperator(customFetch: typeof fetch = fetch): Promise<void> {
+  invalidateCurrentUserRequest('logout');
   await requestApiVoid('/auth/logout', {
     method: 'POST',
     credentials: 'include',
@@ -131,6 +199,7 @@ export async function logoutOperator(customFetch: typeof fetch = fetch): Promise
     defaultErrorCode: 'LOGOUT_FAILED',
     networkErrorMessage: 'Network failure: unable to reach authentication server to logout',
   });
+  invalidateCurrentUserRequest('logout');
 }
 
 export async function signOutToHome(customFetch: typeof fetch = fetch): Promise<void> {

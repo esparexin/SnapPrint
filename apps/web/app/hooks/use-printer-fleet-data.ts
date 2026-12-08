@@ -9,7 +9,7 @@ import {
   getCachedFleetSnapshot,
   loadFleetSnapshot,
 } from '../../src/printer-fleet-bundle';
-import { STUDIO_FLEET_POLL_INTERVAL_MS } from '../../src/studio-fleet-store';
+import { subscribeStudioFleetStatus } from '../../src/studio-fleet-store';
 
 export interface PrinterConfigPatch {
   isEnabled?: boolean;
@@ -65,13 +65,29 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
   useEffect(() => {
     mountedRef.current = true;
     loadAll(Boolean(getCachedFleetSnapshot(studioId)), false);
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      loadAll(true, false);
-    }, STUDIO_FLEET_POLL_INTERVAL_MS);
+    const unsubscribe = subscribeStudioFleetStatus(studioId, (fleetState) => {
+      if (!mountedRef.current) return;
+      setSnap((prev) => {
+        if (
+          prev.printers === fleetState.printers &&
+          prev.devices === fleetState.devices &&
+          prev.allowance === (fleetState.allowance ?? null) &&
+          prev.adminManagedConfig === Boolean(fleetState.adminManagedConfig)
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          printers: fleetState.printers,
+          devices: fleetState.devices,
+          allowance: fleetState.allowance ?? null,
+          adminManagedConfig: Boolean(fleetState.adminManagedConfig),
+        };
+      });
+    });
     return () => {
       mountedRef.current = false;
-      clearInterval(timer);
+      unsubscribe();
     };
   }, [studioId]);
 

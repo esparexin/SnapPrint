@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearStudioCache,
+  clearStudioMetricsCache,
   fetchStudio,
   fetchStudioMetrics,
   fetchStudioStaff,
@@ -11,6 +13,15 @@ import {
 } from './workspace-client.js';
 
 describe('Workspace Client (apps/web)', () => {
+  beforeEach(() => {
+    clearStudioCache();
+    clearStudioMetricsCache();
+  });
+  afterEach(() => {
+    clearStudioCache();
+    clearStudioMetricsCache();
+    vi.unstubAllGlobals();
+  });
   it('fetchStudioMetrics issues GET /studios/:id/metrics', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -208,5 +219,29 @@ describe('Workspace Client (apps/web)', () => {
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toContain('/studios/std_1/verify-razorpay');
     expect(init.method).toBe('POST');
+  });
+
+  it('deduplicates concurrent fetchStudioMetrics calls and invalidates on clearStudioMetricsCache', async () => {
+    const payload = {
+      todayOrdersCount: 3,
+      todayPaidCollectionsMinor: 4500,
+      pendingOrdersCount: 1,
+      printVolume: { bwPages: 12, colorPages: 2, totalSheets: 7 },
+      currency: 'INR',
+    };
+    const mockFetch = vi.fn().mockImplementation(async () => ({
+      ok: true,
+      json: async () => payload,
+    }));
+    vi.stubGlobal('fetch', mockFetch);
+
+    const [m1, m2] = await Promise.all([fetchStudioMetrics('std_1'), fetchStudioMetrics('std_1')]);
+    expect(m1.todayOrdersCount).toBe(3);
+    expect(m2.todayOrdersCount).toBe(3);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    clearStudioMetricsCache('std_1');
+    await fetchStudioMetrics('std_1');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
