@@ -165,6 +165,8 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         contactPhone: fields.contactPhone,
         address: fields.address,
         isAcceptingOrders: fields.isAcceptingOrders,
+        autoPrintMaxPages: fields.autoPrintMaxPages,
+        isAutoPrintEnabled: fields.isAutoPrintEnabled,
       });
 
       if (!updated) {

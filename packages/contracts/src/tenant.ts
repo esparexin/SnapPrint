@@ -80,6 +80,12 @@ export const ShopPaymentSettingsSchema = PublicPaymentSettingsSchema.extend({
 
 export type ShopPaymentSettings = z.infer<typeof ShopPaymentSettingsSchema>;
 
+export const StudioOrderPrintLimitSchema = z.object({
+  autoPrintMaxPages: z.number().int().min(1).max(500).optional(),
+  isAutoPrintEnabled: z.boolean().optional(),
+});
+export type StudioOrderPrintLimit = z.infer<typeof StudioOrderPrintLimitSchema>;
+
 export const StudioSchema = z.object({
   id: StudioIdSchema,
   slug: StudioSlugSchema,
@@ -88,6 +94,7 @@ export const StudioSchema = z.object({
   tagline: z.string().trim().max(160).optional(),
   address: z.string().trim().max(250).optional(),
   settings: StudioSettingsSchema,
+  capabilities: StudioOrderPrintLimitSchema.optional(),
   payment: ShopPaymentSettingsSchema.optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -121,6 +128,8 @@ export const StudioPublicCapabilitiesSchema = z.object({
   supportedPaperSizes: z.array(z.string()).default(['A4']),
   paperSizeCapabilities: z.record(z.string(), PaperSizeCapabilityMatrixSchema).optional(),
   customPaperSizes: z.array(CustomPaperSizeSummarySchema).optional(),
+  autoPrintMaxPages: z.number().int().min(1).max(500).optional(),
+  isAutoPrintEnabled: z.boolean().optional(),
 });
 export type StudioPublicCapabilities = z.infer<typeof StudioPublicCapabilitiesSchema>;
 

@@ -75,11 +75,11 @@ export function CustomerStudioView({
         }
       } catch (err) {
         if (!mounted) return;
-        setError(
+        const msg =
           err instanceof CustomerApiError
             ? err
-            : new CustomerApiError('Failed to load shop details', 500)
-        );
+            : new CustomerApiError('Failed to load shop details', 500);
+        setError(msg);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -113,6 +113,7 @@ export function CustomerStudioView({
       <DocumentPrintWorkflow
         slug={slug}
         studioName={studio.name}
+        contactPhone={studio.contactPhone}
         sessionId={session?.session.sessionId ?? ''}
         token={session?.token ?? ''}
         isNewSession={isNewSession}
@@ -120,10 +121,7 @@ export function CustomerStudioView({
         isAcceptingOrders={studio.isAcceptingOrders !== false}
         printRates={studio.printRates}
         capabilities={studio.capabilities}
-        onSessionCreated={(fresh) => {
-          setSession(fresh);
-          setIsNewSession(false);
-        }}
+        onSessionCreated={(fresh) => (setSession(fresh), setIsNewSession(false))}
       />
 
       <footer className="sf-footer">

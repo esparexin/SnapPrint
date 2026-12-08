@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   canActivateShop,
   canTransitionShopStatus,
+  calculateOrderTotalSheets,
+  evaluateOrderPrintLimit,
+  formatOrderPrintLimitMessage,
   generateAutoSlug,
   isAutoPrintEligible,
   resolveCustomerPaymentMethods,
+  resolveEffectiveOrderPrintLimit,
   validateSlugSanity,
 } from './shop-lifecycle.js';
 
@@ -151,6 +155,56 @@ describe('Shop Lifecycle & Capability Domain Rules (@snapprint/domain)', () => {
         isRazorpayConfirmed: false,
       });
       expect(methods).toEqual(['counter_cash']);
+    });
+  });
+
+  describe('Prints Allowed limit & sheet calculation (Issue #205)', () => {
+    it('treats undefined legacy capabilities or disabled limits as unlimited', () => {
+      expect(resolveEffectiveOrderPrintLimit(undefined)).toBeUndefined();
+      expect(
+        resolveEffectiveOrderPrintLimit({ isAutoPrintEnabled: false, autoPrintMaxPages: 30 })
+      ).toBeUndefined();
+      expect(evaluateOrderPrintLimit(450, undefined)).toEqual({ allowed: true, totalSheets: 450 });
+      expect(
+        evaluateOrderPrintLimit(450, { isAutoPrintEnabled: false, autoPrintMaxPages: 30 })
+      ).toEqual({ allowed: true, totalSheets: 450 });
+    });
+
+    it('enforces exact sheet boundaries for active limits', () => {
+      const caps = { isAutoPrintEnabled: true, autoPrintMaxPages: 40 };
+      expect(evaluateOrderPrintLimit(40, caps)).toEqual({
+        allowed: true,
+        limit: 40,
+        totalSheets: 40,
+      });
+      expect(evaluateOrderPrintLimit(41, caps)).toEqual({
+        allowed: false,
+        limit: 40,
+        totalSheets: 41,
+      });
+    });
+
+    it('calculates totalSheets across multiple documents, duplex rounding, and copies', () => {
+      const total = calculateOrderTotalSheets([
+        {
+          documentPageCount: 5,
+          config: { pageSelection: 'all', sides: 'double_sided', copies: 2 },
+        }, // ceil(5/2)*2 = 6
+        {
+          documentPageCount: 10,
+          config: { pageSelection: '1-4', sides: 'single_sided', copies: 3 },
+        }, // 4*3 = 12
+      ]);
+      expect(total).toBe(18);
+    });
+
+    it('formats limit message with store contact phone or safe fallback when absent', () => {
+      expect(formatOrderPrintLimitMessage(30, '9876543210')).toBe(
+        'This store allows up to 30 sheets per order. For a larger quantity, please contact the store owner at 9876543210.'
+      );
+      expect(formatOrderPrintLimitMessage(30)).toBe(
+        'This store allows up to 30 sheets per order. For a larger quantity, please contact the store owner.'
+      );
     });
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { canActivateShop } from '@snapprint/domain';
+import { canActivateShop, resolveEffectiveOrderPrintLimit } from '@snapprint/domain';
 import { activateStudio, StudioApiError, StudioOnboardingProfile } from '../../src/studio-client';
 
 interface ShopActivationStepProps {
@@ -38,9 +38,9 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
     }
   };
 
-  const autoPrintLimit = studio.capabilities?.autoPrintMaxPages ?? 30;
+  const autoPrintLimit = resolveEffectiveOrderPrintLimit(studio.capabilities);
+  const limitText = autoPrintLimit !== undefined ? `Up to ${autoPrintLimit} sheets` : 'No limit';
   const isRazorpay = studio.payment?.isRazorpayConfirmed;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div
@@ -78,8 +78,8 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
             <p style={{ margin: '0.125rem 0 0' }}>{studio.location?.city || 'Not specified'}</p>
           </div>
           <div>
-            <strong style={{ color: '#475569' }}>Auto-Print Limit:</strong>
-            <p style={{ margin: '0.125rem 0 0' }}>Up to {autoPrintLimit} pages</p>
+            <strong style={{ color: '#475569' }}>Prints Allowed:</strong>
+            <p style={{ margin: '0.125rem 0 0' }}>{limitText}</p>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <strong style={{ color: '#475569' }}>Active Payment Options:</strong>

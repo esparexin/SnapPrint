@@ -6,6 +6,12 @@ import { validateOptionalIndianMobile } from '../../src/mobile-validator';
 import { updateStudioProfile } from '../../src/workspace-client';
 import { useAutoDismiss } from '../hooks/use-auto-dismiss';
 import { ModalSheetShell } from './modal-sheet-shell';
+import { getNoticeBoxStyle } from './operator-portal-styles';
+import {
+  DEFAULT_PRINTS_ALLOWED,
+  PrintsAllowedField,
+  validatePrintsAllowedInput,
+} from './prints-allowed-field';
 import { ShopProfileFields } from './shop-profile-fields';
 import { ShopProfileModalFooter } from './shop-profile-modal-footer';
 import { ShopProfileModalHeader } from './shop-profile-modal-header';
@@ -28,6 +34,13 @@ export function ShopProfileModal({
   const [tagline, setTagline] = useState(studio.tagline || '');
   const [contactPhone, setContactPhone] = useState(studio.settings?.contactPhone || '');
   const [address, setAddress] = useState(studio.address || '');
+  const hasExplicitLimit = studio.capabilities?.autoPrintMaxPages !== undefined;
+  const [limitEnabled, setLimitEnabled] = useState(
+    hasExplicitLimit ? studio.capabilities?.isAutoPrintEnabled !== false : false
+  );
+  const [maxPrints, setMaxPrints] = useState(
+    String(studio.capabilities?.autoPrintMaxPages ?? DEFAULT_PRINTS_ALLOWED)
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -45,11 +58,19 @@ export function ShopProfileModal({
       setSaving(false);
       return;
     }
+    const limitCheck = validatePrintsAllowedInput(limitEnabled, maxPrints);
+    if (!limitCheck.valid) {
+      setError(limitCheck.error);
+      setSaving(false);
+      return;
+    }
     try {
       const res = await updateStudioProfile(studioId, {
         tagline: tagline.trim(),
         contactPhone: contactPhone.trim(),
         address: address.trim(),
+        isAutoPrintEnabled: limitEnabled,
+        ...(limitCheck.limit !== undefined ? { autoPrintMaxPages: limitCheck.limit } : {}),
       });
       onUpdated(res.studio);
       if (inShell) setSavedNotice(true);
@@ -77,34 +98,12 @@ export function ShopProfileModal({
       />
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            padding: '8px 12px',
-            backgroundColor: '#fef2f2',
-            color: '#b91c1c',
-            borderRadius: '6px',
-            fontSize: '0.8125rem',
-            marginBottom: '16px',
-          }}
-        >
+        <div role="alert" style={getNoticeBoxStyle('error')}>
           {error}
         </div>
       )}
-
       {savedNotice && (
-        <div
-          role="status"
-          style={{
-            padding: '8px 12px',
-            backgroundColor: '#f0fdf4',
-            color: '#166534',
-            border: '1px solid #bbf7d0',
-            borderRadius: '6px',
-            fontSize: '0.8125rem',
-            marginBottom: '16px',
-          }}
-        >
+        <div role="status" style={getNoticeBoxStyle('saved')}>
           ✓ Shop settings saved.
         </div>
       )}
@@ -117,6 +116,19 @@ export function ShopProfileModal({
           setContactPhone={setContactPhone}
           address={address}
           setAddress={setAddress}
+        />
+        <PrintsAllowedField
+          enabled={limitEnabled}
+          value={maxPrints}
+          onToggleEnabled={setLimitEnabled}
+          onValueChange={setMaxPrints}
+          inputId="shop-prints-allowed-input"
+          boxStyle={{
+            padding: '10px 12px',
+            background: '#f8fafc',
+            borderRadius: '6px',
+            border: '1px solid #e2e8f0',
+          }}
         />
 
         <ShopProfileModalFooter saving={saving} onClose={inShell ? undefined : onClose} />

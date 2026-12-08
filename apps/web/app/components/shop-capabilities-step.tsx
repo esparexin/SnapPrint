@@ -8,6 +8,11 @@ import {
   updateStudioProfile,
 } from '../../src/studio-client';
 import { getNoticeBoxStyle, wizardBoxStyle } from './operator-portal-styles';
+import {
+  DEFAULT_PRINTS_ALLOWED,
+  PrintsAllowedField,
+  validatePrintsAllowedInput,
+} from './prints-allowed-field';
 
 const SIZES: { id: PaperSize; label: string }[] = [
   { id: 'A4', label: 'A4 (Default)' },
@@ -35,9 +40,13 @@ export function ShopCapabilitiesStep({
 }: ShopCapabilitiesStepProps) {
   const [supportsColor, setSupportsColor] = useState(initialCapabilities?.supportsColor ?? true);
   const [supportsBw, setSupportsBw] = useState(initialCapabilities?.supportsBlackAndWhite ?? true);
-  const autoPrintEnabled = initialCapabilities?.isAutoPrintEnabled ?? true;
-  const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<number>(
-    initialCapabilities?.autoPrintMaxPages ?? 30
+  const [limitEnabled, setLimitEnabled] = useState(
+    initialCapabilities?.autoPrintMaxPages !== undefined
+      ? initialCapabilities.isAutoPrintEnabled !== false
+      : true
+  );
+  const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<string>(
+    String(initialCapabilities?.autoPrintMaxPages ?? DEFAULT_PRINTS_ALLOWED)
   );
   const [paperSizes, setPaperSizes] = useState<PaperSize[]>(
     initialCapabilities?.supportedPaperSizes && initialCapabilities.supportedPaperSizes.length > 0
@@ -63,6 +72,11 @@ export function ShopCapabilitiesStep({
       setError('You must support at least Color or Black & White printing.');
       return;
     }
+    const limitCheck = validatePrintsAllowedInput(limitEnabled, autoPrintMaxPages);
+    if (!limitCheck.valid) {
+      setError(limitCheck.error);
+      return;
+    }
 
     setLoading(true);
     try {
@@ -71,8 +85,9 @@ export function ShopCapabilitiesStep({
           supportsColor,
           supportsBlackAndWhite: supportsBw,
           supportedPaperSizes: paperSizes,
-          isAutoPrintEnabled: autoPrintEnabled,
-          autoPrintMaxPages,
+          isAutoPrintEnabled: limitEnabled,
+          autoPrintMaxPages:
+            limitCheck.limit ?? initialCapabilities?.autoPrintMaxPages ?? DEFAULT_PRINTS_ALLOWED,
         },
       });
       onSuccess(updated);
@@ -141,38 +156,13 @@ export function ShopCapabilitiesStep({
         </div>
       </div>
 
-      <div style={wizardBoxStyle}>
-        <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.25rem' }}>
-          Direct Auto-Print Page Threshold
-        </h3>
-        <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 0.75rem' }}>
-          Print jobs with page counts within this limit can proceed straight to fulfillment. Larger
-          jobs require operator confirmation at the counter to prevent accidental queue hogging.
-        </p>
-
-        <div
-          style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem 1rem' }}
-        >
-          <label htmlFor="auto-print-threshold" style={{ fontWeight: 500, fontSize: '0.875rem' }}>
-            Maximum Direct Pages:
-          </label>
-          <select
-            id="auto-print-threshold"
-            value={autoPrintMaxPages}
-            onChange={(e) => setAutoPrintMaxPages(Number(e.target.value))}
-            style={{
-              padding: '0.375rem 0.75rem',
-              borderRadius: '0.375rem',
-              border: '1px solid #cbd5e1',
-            }}
-          >
-            <option value={20}>20 Pages</option>
-            <option value={30}>30 Pages (Recommended)</option>
-            <option value={50}>50 Pages</option>
-            <option value={100}>100 Pages</option>
-          </select>
-        </div>
-      </div>
+      <PrintsAllowedField
+        enabled={limitEnabled}
+        value={autoPrintMaxPages}
+        onToggleEnabled={setLimitEnabled}
+        onValueChange={setAutoPrintMaxPages}
+        boxStyle={wizardBoxStyle}
+      />
 
       {error && (
         <div role="alert" style={getNoticeBoxStyle('error')}>
