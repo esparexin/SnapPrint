@@ -1,4 +1,3 @@
-import { PrinterRole } from '@snapprint/contracts';
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 import type {
   AgentDevice,
@@ -79,21 +78,6 @@ export async function fetchStudioPrinters(
     createError: createPrinterError,
     fallbackMessage: 'Failed to fetch studio printers',
   });
-}
-
-export async function updatePrinterRole(
-  studioId: string,
-  printerId: string,
-  role: PrinterRole,
-  fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; printerId: string; role: PrinterRole }> {
-  return mutateStudioJson(
-    'PATCH',
-    `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/role`,
-    'Failed to update printer role',
-    fetchImpl,
-    { role }
-  );
 }
 
 export async function deleteStudioPrinter(

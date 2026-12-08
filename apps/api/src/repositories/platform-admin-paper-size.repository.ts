@@ -17,6 +17,7 @@ import {
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer.repository.js';
+import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 
 export async function recordAdminAudit(
@@ -133,11 +134,20 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
     .findOne({ id: studioId }, { projection: { _id: 0 } })) as StudioDocument | null;
   if (!current) return null;
 
-  const nextSettings = { ...current.settings };
-  if (patch.maxActivePrinters === null) delete nextSettings.maxActivePrinters;
-  else if (patch.maxActivePrinters !== undefined) {
-    nextSettings.maxActivePrinters = patch.maxActivePrinters;
+  const hasEffectiveUpdate =
+    patch.autoApproveOrders !== undefined ||
+    patch.isAcceptingOrders !== undefined ||
+    patch.adminManagedConfig !== undefined ||
+    patch.printRates !== undefined;
+
+  if (!hasEffectiveUpdate) {
+    return {
+      ...current,
+      settings: omitLegacyQuotaSetting(current.settings),
+    };
   }
+
+  const nextSettings = { ...current.settings };
   if (patch.autoApproveOrders !== undefined)
     nextSettings.autoApproveOrders = patch.autoApproveOrders;
   if (patch.isAcceptingOrders !== undefined)
@@ -153,7 +163,12 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
     adminManagedConfig: nextSettings.adminManagedConfig,
   });
 
-  return (await db
+  const updated = (await db
     .collection(STUDIOS_COLLECTION)
     .findOne({ id: studioId }, { projection: { _id: 0 } })) as StudioDocument | null;
+  if (!updated) return null;
+  return {
+    ...updated,
+    settings: omitLegacyQuotaSetting(updated.settings),
+  };
 }

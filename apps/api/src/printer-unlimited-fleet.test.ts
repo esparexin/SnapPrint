@@ -118,30 +118,33 @@ describe('Printer Unlimited Fleet & Multi-Activation API', () => {
     });
     expect(syncRes.statusCode).toBe(200);
 
-    // Activate all 3 printers
-    await app.inject({
-      method: 'PATCH',
-      url: `/studios/${studioId}/printers/prn_c1/role`,
-      headers: { cookie: `${cookie.name}=${cookie.value}` },
-      payload: { role: 'active_color' },
-    });
-    await app.inject({
-      method: 'PATCH',
-      url: `/studios/${studioId}/printers/prn_bw1/role`,
-      headers: { cookie: `${cookie.name}=${cookie.value}` },
-      payload: { role: 'active_bw' },
-    });
-    await app.inject({
-      method: 'PATCH',
-      url: `/studios/${studioId}/printers/prn_bw2/role`,
-      headers: { cookie: `${cookie.name}=${cookie.value}` },
-      payload: { role: 'active_bw' },
-    });
+    const headers = { cookie: `${cookie.name}=${cookie.value}` };
+    const [r1, r2, r3] = await Promise.all([
+      app.inject({
+        method: 'PATCH',
+        url: `/studios/${studioId}/printers/prn_c1/role`,
+        headers,
+        payload: { role: 'active_color' },
+      }),
+      app.inject({
+        method: 'PATCH',
+        url: `/studios/${studioId}/printers/prn_bw1/configuration`,
+        headers,
+        payload: { role: 'primary' },
+      }),
+      app.inject({
+        method: 'PATCH',
+        url: `/studios/${studioId}/printers/prn_bw2/role`,
+        headers,
+        payload: { role: 'active_bw' },
+      }),
+    ]);
+    expect([r1.statusCode, r2.statusCode, r3.statusCode]).toEqual([200, 200, 200]);
 
     const listRes = await app.inject({
       method: 'GET',
       url: `/studios/${studioId}/printers`,
-      headers: { cookie: `${cookie.name}=${cookie.value}` },
+      headers,
     });
     expect(listRes.statusCode).toBe(200);
     const body = listRes.json();
@@ -150,5 +153,86 @@ describe('Printer Unlimited Fleet & Multi-Activation API', () => {
     expect(body.allowance.maxActivePrinters).toBeUndefined();
     expect(body.allowance.remainingActiveCapacity).toBeUndefined();
     expect(body.allowance.isLimitReached).toBe(false);
+  });
+
+  it('keeps Studio read/settings APIs consistent, non-enforcing, and DB-compatible for legacy quotas', async () => {
+    const { app, db, studios, memberships, studioId, userId, cookie } = await seedStudioOwner();
+    const headers = { cookie: `${cookie.name}=${cookie.value}` };
+    const legacyStudioId = 'studio_legacy_quota_consistency';
+
+    studios.push({
+      id: legacyStudioId,
+      slug: 'legacy-quota-studio',
+      name: 'Legacy Quota Studio',
+      status: 'active',
+      settings: {
+        currency: 'INR',
+        maxActivePrinters: 2,
+        autoApproveOrders: false,
+        adminManagedConfig: true,
+      },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    memberships.push({
+      userId,
+      studioId: legacyStudioId,
+      role: 'studio_owner',
+      status: 'active',
+      createdAt: new Date(),
+    });
+
+    // Studio read responses omit stored legacy maxActivePrinters
+    const [studioRes, operatorListRes] = await Promise.all([
+      app.inject({ method: 'GET', url: `/studios/${legacyStudioId}`, headers }),
+      app.inject({ method: 'GET', url: '/operator/studios', headers }),
+    ]);
+    expect(studioRes.statusCode).toBe(200);
+    expect(operatorListRes.statusCode).toBe(200);
+    expect(studioRes.json().studio.settings.maxActivePrinters).toBeUndefined();
+    const listedLegacy = operatorListRes
+      .json()
+      .find((entry: { studio: { id: string } }) => entry.studio.id === legacyStudioId);
+    expect(listedLegacy?.studio.settings.maxActivePrinters).toBeUndefined();
+
+    // PATCH /studios/:id/settings ignores maxActivePrinters on both unbounded & legacy shops
+    const unboundedNoop = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${studioId}/settings`,
+      headers,
+      payload: { maxActivePrinters: 1 },
+    });
+    expect(unboundedNoop.statusCode).toBe(200);
+    expect(unboundedNoop.json().settings.maxActivePrinters).toBeUndefined();
+    const storedUnbounded = await db.collection('studios').findOne({ id: studioId });
+    expect(storedUnbounded?.settings?.maxActivePrinters).toBeUndefined();
+
+    // Mixed valid + legacy quota updates valid settings without overwriting stored legacy value
+    const mixedUpdate = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${legacyStudioId}/settings`,
+      headers,
+      payload: { maxActivePrinters: 1, autoApproveOrders: true },
+    });
+    expect(mixedUpdate.statusCode).toBe(200);
+    expect(mixedUpdate.json().settings.autoApproveOrders).toBe(true);
+    expect(mixedUpdate.json().settings.maxActivePrinters).toBeUndefined();
+    const storedLegacy = await db.collection('studios').findOne({ id: legacyStudioId });
+    expect(storedLegacy?.settings?.autoApproveOrders).toBe(true);
+    expect(storedLegacy?.settings?.maxActivePrinters).toBe(2);
+
+    // Admin-managed protection for printRates remains intact
+    const blockedRates = await app.inject({
+      method: 'PATCH',
+      url: `/studios/${legacyStudioId}/settings`,
+      headers,
+      payload: {
+        printRates: { A4: { black_and_white: { singleSidedMinor: 200, doubleSidedMinor: 300 } } },
+      },
+    });
+    expect(blockedRates.statusCode).toBe(403);
+    expect(blockedRates.json().code).toBe('ADMIN_MANAGED_CONFIG');
+
+    await app.close();
   });
 });

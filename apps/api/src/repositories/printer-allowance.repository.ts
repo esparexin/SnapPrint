@@ -13,8 +13,7 @@ import {
   StudioPrinterDocument,
   listStudioPrintersWithLiveness,
   normalizePrinterDocument,
-} from './printer.repository.js';
-import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
+} from './printer-liveness.repository.js';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 export {
   prepareOrderAdmission,
@@ -33,26 +32,22 @@ export interface StudioFleetAllowance {
 
 /**
  * Pure calculation of studio printer fleet allowance from already-loaded printers.
+ * All studios support unlimited registered, enabled, Primary, and Backup printers regardless of legacy quota fields.
  */
 export function computeStudioFleetAllowance(
-  printers: readonly StudioPrinterDocument[],
-  maxActivePrinters?: number
+  printers: readonly StudioPrinterDocument[]
 ): StudioFleetAllowance {
   const registeredCount = printers.length;
   const enabledPrimaries = printers.filter(
     (p) => p.isEnabled !== false && normalizePrinterRole(p.role) === 'primary'
   );
   const activeCount = enabledPrimaries.length;
-  const remainingActiveCapacity =
-    typeof maxActivePrinters === 'number'
-      ? Math.max(0, maxActivePrinters - activeCount)
-      : undefined;
 
   return {
     registeredCount,
     activeCount,
-    maxActivePrinters,
-    remainingActiveCapacity,
+    maxActivePrinters: undefined,
+    remainingActiveCapacity: undefined,
     activeBwPrinterId: enabledPrimaries.find((p) => {
       const m = resolveEffectivePrintMode(p);
       return m === 'bw_only' || m === 'both';
@@ -61,35 +56,38 @@ export function computeStudioFleetAllowance(
       const m = resolveEffectivePrintMode(p);
       return p.isColorSupported && (m === 'color_only' || m === 'both');
     })?.id,
-    isLimitReached: typeof maxActivePrinters === 'number' ? remainingActiveCapacity === 0 : false,
+    isLimitReached: false,
   };
 }
 
 /**
- * Calculates current studio printer fleet allowance and capacity.
- * Supports unlimited active production printers without arbitrary hardcoded limits.
+ * Strips retained legacy `maxActivePrinters` quota from studio settings objects for read
+ * responses and non-enforcing patch payloads without mutating stored database records.
+ */
+export function omitLegacyQuotaSetting<T extends { maxActivePrinters?: unknown }>(
+  settings: T
+): Omit<T, 'maxActivePrinters'> {
+  const sanitized = { ...settings };
+  delete sanitized.maxActivePrinters;
+  return sanitized;
+}
+
+/**
+ * Calculates current studio printer fleet summary without enforcing artificial quotas.
  */
 export async function getStudioFleetAllowance(
   db: Db,
   studioId: string
 ): Promise<StudioFleetAllowance> {
-  const [studio, printers] = await Promise.all([
-    db
-      .collection<StudioDocument>(STUDIOS_COLLECTION)
-      .findOne({ id: studioId }, { projection: { _id: 0, 'settings.maxActivePrinters': 1 } }),
-    db
-      .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-      .find(
-        { studioId },
-        { projection: { _id: 0, id: 1, role: 1, isEnabled: 1, isColorSupported: 1, printMode: 1 } }
-      )
-      .toArray(),
-  ]);
+  const printers = await db
+    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
+    .find(
+      { studioId },
+      { projection: { _id: 0, id: 1, role: 1, isEnabled: 1, isColorSupported: 1, printMode: 1 } }
+    )
+    .toArray();
 
-  return computeStudioFleetAllowance(
-    printers.map(normalizePrinterDocument),
-    studio?.settings?.maxActivePrinters
-  );
+  return computeStudioFleetAllowance(printers.map(normalizePrinterDocument));
 }
 
 export async function hasActivePrinterAssigned(db: Db, studioId: string): Promise<boolean> {

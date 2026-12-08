@@ -1,11 +1,11 @@
 import { Db } from 'mongodb';
 import { DuplexSupport, PaperSize, PrinterRole } from '@snapprint/contracts';
-import { normalizePrinterRole } from '@snapprint/domain';
 import {
   normalizePrinterDocument,
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer-liveness.repository.js';
+import { updateStudioPrinterConfiguration } from './printer-config.repository.js';
 
 export * from './printer-liveness.repository.js';
 
@@ -23,20 +23,12 @@ export async function updateStudioPrinterRole(
 ): Promise<boolean> {
   const printer = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .findOne({ studioId, id: printerId }, { projection: { _id: 0 } });
+    .findOne({ studioId, id: printerId }, { projection: { _id: 0, isColorSupported: 1 } });
   if (!printer) return false;
   if (role === 'active_color' && !printer.isColorSupported) return false;
 
-  const canonicalRole = normalizePrinterRole(role);
-  const updateData: Partial<StudioPrinterDocument> = {
-    role: canonicalRole,
-    updatedAt: new Date(),
-  };
-
-  const res = await db
-    .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
-    .updateOne({ studioId, id: printerId }, { $set: updateData });
-  return res.matchedCount > 0;
+  const updated = await updateStudioPrinterConfiguration(db, studioId, printerId, { role });
+  return Boolean(updated);
 }
 
 export async function deleteStudioPrinter(

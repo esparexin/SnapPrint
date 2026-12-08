@@ -15,6 +15,7 @@ import {
   StudioStatusSchema,
   z,
 } from '@snapprint/contracts';
+import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
 
 export const STUDIOS_COLLECTION = 'studios';
 
@@ -76,7 +77,9 @@ export function toStudioContract(doc: StudioDocument): Studio {
     status: doc.status,
     tagline: doc.tagline || undefined,
     address: doc.location?.addressLine || undefined,
-    settings: doc.settings ? { ...doc.settings, contactPhone: resolvedPhone } : doc.settings,
+    settings: doc.settings
+      ? { ...omitLegacyQuotaSetting(doc.settings), contactPhone: resolvedPhone }
+      : doc.settings,
     ...(capabilities && Object.keys(capabilities).length > 0 ? { capabilities } : {}),
     payment: doc.payment,
     createdAt: new Date(doc.createdAt).toISOString(),
@@ -147,19 +150,15 @@ export async function updateStudioSettings(
   id: string,
   settings: Partial<StudioSettings>
 ): Promise<Studio | null> {
-  const current = await findStudioById(db, id);
-  if (!current) return null;
+  const currentDoc = await findStudioDocumentById(db, id);
+  if (!currentDoc) return null;
 
-  const mergedSettings = StudioSettingsSchema.parse({
-    ...current.settings,
-    ...settings,
-  });
-
-  const now = new Date();
+  const patch = omitLegacyQuotaSetting(settings);
+  if (Object.keys(patch).length === 0) return toStudioContract(currentDoc);
+  const next = StudioSettingsSchema.parse({ ...currentDoc.settings, ...patch });
   await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
-    .updateOne({ id }, { $set: { settings: mergedSettings, updatedAt: now } });
-
+    .updateOne({ id }, { $set: { settings: next, updatedAt: new Date() } });
   return findStudioById(db, id);
 }
 

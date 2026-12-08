@@ -4,12 +4,11 @@ import {
   UpdateCustomPaperSizeRequestSchema,
   UpdatePrinterConfigurationRequestSchema,
 } from '@snapprint/contracts';
-import { normalizePrinterRole, validatePrinterPrintRatesKeys } from '@snapprint/domain';
+import { validatePrinterPrintRatesKeys } from '@snapprint/domain';
 import { ensureCustomPaperSizeMutable, rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { updateCustomPaperSize } from './repositories/custom-paper-size.repository.js';
-import { getStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
   findStudioPrinterById,
   toOperatorPrinterResponse,
@@ -106,23 +105,6 @@ export async function registerPrinterConfigRoutes(
           code: 'DUPLEX_NOT_SUPPORTED',
           message: 'This printer does not support duplex printing.',
         });
-      }
-
-      // Enforce optional maxActivePrinters allowance when enabling or promoting to primary
-      const nextEnabled = body.data.isEnabled ?? existing.isEnabled !== false;
-      const nextRole = body.data.role ? normalizePrinterRole(body.data.role) : existing.role;
-      const wasActivePrimary =
-        existing.isEnabled !== false && normalizePrinterRole(existing.role) === 'primary';
-      const willBeActivePrimary = nextEnabled && nextRole === 'primary';
-      if (!wasActivePrimary && willBeActivePrimary) {
-        const allowance = await getStudioFleetAllowance(db, request.params.studioId);
-        if (allowance.isLimitReached) {
-          return reply.status(409).send({
-            statusCode: 409,
-            code: 'FLEET_LIMIT_REACHED',
-            message: 'Maximum active primary printer limit reached for this studio.',
-          });
-        }
       }
 
       const updated = await updateStudioPrinterConfiguration(
