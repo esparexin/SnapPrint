@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PaperSize, ShopCapabilitiesConfig } from '@snapprint/contracts';
+import { PaperSize, ShopCapabilitiesConfig, ShopCapabilitiesConfigSchema } from '@snapprint/contracts';
 import {
   StudioApiError,
   StudioOnboardingProfile,
@@ -36,8 +36,8 @@ export function ShopCapabilitiesStep({
   const [supportsColor, setSupportsColor] = useState(initialCapabilities?.supportsColor ?? true);
   const [supportsBw, setSupportsBw] = useState(initialCapabilities?.supportsBlackAndWhite ?? true);
   const autoPrintEnabled = initialCapabilities?.isAutoPrintEnabled ?? true;
-  const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<number>(
-    initialCapabilities?.autoPrintMaxPages ?? 30
+  const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<string>(
+    String(initialCapabilities?.autoPrintMaxPages ?? ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages)
   );
   const [paperSizes, setPaperSizes] = useState<PaperSize[]>(
     initialCapabilities?.supportedPaperSizes && initialCapabilities.supportedPaperSizes.length > 0
@@ -63,6 +63,13 @@ export function ShopCapabilitiesStep({
       setError('You must support at least Color or Black & White printing.');
       return;
     }
+    const parsedLimit = ShopCapabilitiesConfigSchema.shape.autoPrintMaxPages.safeParse(
+      Number(autoPrintMaxPages)
+    );
+    if (!autoPrintMaxPages.trim() || !parsedLimit.success) {
+      setError('Enter a valid whole-number page limit between 1 and 500.');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -72,7 +79,7 @@ export function ShopCapabilitiesStep({
           supportsBlackAndWhite: supportsBw,
           supportedPaperSizes: paperSizes,
           isAutoPrintEnabled: autoPrintEnabled,
-          autoPrintMaxPages,
+          autoPrintMaxPages: parsedLimit.data,
         },
       });
       onSuccess(updated);
@@ -156,21 +163,24 @@ export function ShopCapabilitiesStep({
           <label htmlFor="auto-print-threshold" style={{ fontWeight: 500, fontSize: '0.875rem' }}>
             Maximum Direct Pages:
           </label>
-          <select
+          <input
             id="auto-print-threshold"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={500}
+            step={1}
+            required
             value={autoPrintMaxPages}
-            onChange={(e) => setAutoPrintMaxPages(Number(e.target.value))}
+            onChange={(e) => setAutoPrintMaxPages(e.target.value)}
             style={{
               padding: '0.375rem 0.75rem',
               borderRadius: '0.375rem',
               border: '1px solid #cbd5e1',
+              fontSize: '1rem',
+              maxWidth: '160px',
             }}
-          >
-            <option value={20}>20 Pages</option>
-            <option value={30}>30 Pages (Recommended)</option>
-            <option value={50}>50 Pages</option>
-            <option value={100}>100 Pages</option>
-          </select>
+          />
         </div>
       </div>
 
