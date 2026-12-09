@@ -54,7 +54,9 @@ export function OperatorPortal({
   const authState = auth ? resolveStudioAuthorization(auth, selectedStudioId) : null;
   const isPlatformScope = authState?.selectedStudioId === 'platform_scope';
   const activeStudioId = !isPlatformScope ? authState?.selectedStudioId || undefined : undefined;
-  const activeStudioName = activeStudioId ? studioNames[activeStudioId] : undefined;
+  const activeStudioName =
+    authState?.currentMembership?.studioName?.trim() ||
+    (activeStudioId ? studioNames[activeStudioId] : undefined);
   const showStudioWorkspace = Boolean(
     authState && authState.uiState === 'ready' && !isPlatformScope && activeStudioId
   );
@@ -152,7 +154,7 @@ export function OperatorPortal({
       {(showStudioWorkspace || activeView === 'setup') && (
         <PortalModals
           studioId={activeStudioId}
-          studioName={activeStudioName || (activeStudioId ? `Studio ${activeStudioId}` : undefined)}
+          studioName={activeStudioName}
           user={auth.user}
           operatorRole={authState.effectiveRole ?? undefined}
           activeView={activeView}

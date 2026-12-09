@@ -37,10 +37,13 @@ describe('Studio Names & Context Formatting', () => {
     expect(extractTargetStudioIds(memberships)).toEqual(['studio_abc']);
   });
 
-  it('formatStudioOptionLabel formats studio names accurately', () => {
+  it('formatStudioOptionLabel formats studio names accurately without raw ID fallback', () => {
     expect(formatStudioOptionLabel({ studioId: 'platform_scope' })).toBe('Platform Administration');
     expect(formatStudioOptionLabel({})).toBe('Platform Administration');
-    expect(formatStudioOptionLabel({ studioId: 'studio_123' }, {})).toBe('Studio: studio_123');
+    expect(formatStudioOptionLabel({ studioId: 'studio_123' }, {})).toBe('Unknown Shop');
+    expect(formatStudioOptionLabel({ studioId: 'studio_123', studioName: 'Apex Print' }, {})).toBe(
+      'Apex Print'
+    );
     expect(
       formatStudioOptionLabel({ studioId: 'studio_123' }, { studio_123: 'Vikram Mobiles' })
     ).toBe('Vikram Mobiles');

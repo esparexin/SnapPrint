@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CustomPaperSizeSummary } from '@snapprint/contracts';
-import { getPaperSizeButtonLabel, resolveFormatLabel } from './format-size-label.js';
+import {
+  getPaperSizeButtonLabel,
+  resolveFormatLabel,
+  resolveStudioContextLabel,
+} from './format-size-label.js';
 
 describe('Format Size Label Resolver (@snapprint/domain)', () => {
   const customSummaries: CustomPaperSizeSummary[] = [
@@ -23,6 +27,22 @@ describe('Format Size Label Resolver (@snapprint/domain)', () => {
   it('formats custom size names when summary is absent', () => {
     expect(resolveFormatLabel('cps_poster_12x18')).toBe('Poster 12x18');
     expect(resolveFormatLabel('cps_1234567890abcdef')).toBe('Custom Size');
+  });
+
+  it('prefers explicit paperSizeLabel or paperSizeMeta over opaque cps_* IDs', () => {
+    expect(resolveFormatLabel('cps_1234567890abcdef', undefined, 'Glossy 13x19')).toBe(
+      'Glossy 13x19'
+    );
+    expect(resolveFormatLabel('cps_1234567890abcdef', undefined, { name: 'A3 Heavy' })).toBe(
+      'A3 Heavy'
+    );
+  });
+
+  it('resolves studio context labels without leaking raw studio IDs', () => {
+    expect(resolveStudioContextLabel('platform_scope')).toBe('Platform Administration');
+    expect(resolveStudioContextLabel(null)).toBe('Unassigned');
+    expect(resolveStudioContextLabel('std_123', 'Vikram Xerox')).toBe('Vikram Xerox');
+    expect(resolveStudioContextLabel('std_123', null)).toBe('Unknown Shop');
   });
 
   it('resolves button labels using display names dictionary and custom maps', () => {

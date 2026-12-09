@@ -91,10 +91,40 @@ const studioCache = new Map<
   string,
   { timestamp: number; promise: Promise<{ studio: Studio; role: string; permissions: string[] }> }
 >();
+let operatorStudiosCache: {
+  timestamp: number;
+  promise: Promise<Array<{ studio: Studio; role?: string; status?: string }>>;
+} | null = null;
 
 export function clearStudioCache(studioId?: string): void {
   if (studioId) studioCache.delete(studioId);
   else studioCache.clear();
+  operatorStudiosCache = null;
+}
+
+export async function fetchOperatorStudios(
+  customFetch?: typeof fetch
+): Promise<Array<{ studio: Studio; role?: string; status?: string }>> {
+  if (customFetch) {
+    return requestJson<Array<{ studio: Studio; role?: string; status?: string }>>(
+      '/operator/studios',
+      { method: 'GET' },
+      customFetch
+    );
+  }
+  const now = Date.now();
+  if (operatorStudiosCache && now - operatorStudiosCache.timestamp < 10_000) {
+    return operatorStudiosCache.promise;
+  }
+  const promise = requestJson<Array<{ studio: Studio; role?: string; status?: string }>>(
+    '/operator/studios',
+    { method: 'GET' }
+  ).catch((err) => {
+    if (operatorStudiosCache?.promise === promise) operatorStudiosCache = null;
+    throw err;
+  });
+  operatorStudiosCache = { timestamp: now, promise };
+  return promise;
 }
 
 export async function fetchStudio(
@@ -187,7 +217,7 @@ export function createFallbackStudio(id: string, slug = '', name = ''): Studio {
   return {
     id,
     slug,
-    name: name || `Studio ${id}`,
+    name: name.trim(),
     status: 'active',
     settings: { currency: 'INR', autoApproveOrders: false, isAcceptingOrders: true },
     createdAt: '',

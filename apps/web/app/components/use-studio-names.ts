@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UserMembership } from '@snapprint/contracts';
-import { fetchStudio } from '../../src/workspace-client';
+import { fetchOperatorStudios } from '../../src/workspace-client';
 
 export function extractTargetStudioIds(memberships?: UserMembership[]): string[] {
   if (!memberships || memberships.length === 0) return [];
@@ -17,34 +17,43 @@ export function extractTargetStudioIds(memberships?: UserMembership[]): string[]
 
 export function useStudioNames(memberships?: UserMembership[]): Record<string, string> {
   const [names, setNames] = useState<Record<string, string>>({});
+  const attemptedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const studioIds = extractTargetStudioIds(memberships);
-    if (studioIds.length === 0) return;
+    const seeded: Record<string, string> = {};
+    for (const m of memberships ?? []) {
+      if (m.studioId && m.studioId !== 'platform_scope' && m.studioName?.trim()) {
+        seeded[m.studioId] = m.studioName.trim();
+        attemptedRef.current.add(m.studioId);
+      }
+    }
+    if (Object.keys(seeded).length > 0) {
+      setNames((prev) => ({ ...seeded, ...prev }));
+    }
 
-    let mounted = true;
-    const missingIds = studioIds.filter((id) => !names[id]);
+    const studioIds = extractTargetStudioIds(memberships);
+    const missingIds = studioIds.filter(
+      (id) => !names[id] && !seeded[id] && !attemptedRef.current.has(id)
+    );
     if (missingIds.length === 0) return;
 
-    Promise.all(
-      missingIds.map(async (id) => {
-        try {
-          const res = await fetchStudio(id);
-          return { id, name: res.studio.name };
-        } catch {
-          return { id, name: id };
-        }
+    for (const id of missingIds) attemptedRef.current.add(id);
+
+    let mounted = true;
+    fetchOperatorStudios()
+      .then((entries) => {
+        if (!mounted) return;
+        setNames((prev) => {
+          const next = { ...prev };
+          for (const entry of entries) {
+            if (entry.studio?.id && entry.studio.name?.trim()) {
+              next[entry.studio.id] = entry.studio.name.trim();
+            }
+          }
+          return next;
+        });
       })
-    ).then((results) => {
-      if (!mounted) return;
-      setNames((prev) => {
-        const next = { ...prev };
-        for (const r of results) {
-          if (r.name) next[r.id] = r.name;
-        }
-        return next;
-      });
-    });
+      .catch(() => {});
 
     return () => {
       mounted = false;

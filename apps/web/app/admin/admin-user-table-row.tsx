@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PlatformUserItem } from '@snapprint/contracts';
+import { resolveStudioContextLabel } from '@snapprint/domain';
 import { ADMIN_BADGE_CLASS, AdminBadgeTone, adminTableStyles } from './admin-table-styles';
 
 export interface AdminUserTableRowProps {
@@ -32,16 +33,8 @@ export function AdminUserTableRow({
   return (
     <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
       <td style={adminTableStyles.tdBold}>
-        <div>{user.email}</div>
-        <div
-          style={{
-            fontSize: '0.75rem',
-            color: '#94a3b8',
-            fontFamily: 'monospace',
-            fontWeight: 400,
-          }}
-        >
-          {user.id} {isSelf && <span style={{ color: '#0284c7' }}>(You)</span>}
+        <div>
+          {user.email} {isSelf && <span style={{ color: '#0284c7', fontWeight: 500 }}>(You)</span>}
         </div>
       </td>
       <td style={adminTableStyles.td}>{user.name}</td>
@@ -49,9 +42,12 @@ export function AdminUserTableRow({
         <span className={ADMIN_BADGE_CLASS[roleMeta.tone]}>{roleMeta.label}</span>
       </td>
       <td style={adminTableStyles.td}>
-        <code style={{ fontSize: '0.75rem', color: '#475569' }}>
-          {user.studioId || (user.role === 'platform_admin' ? 'platform_scope' : 'unassigned')}
-        </code>
+        <span style={{ fontSize: '0.8125rem', color: '#475569' }}>
+          {resolveStudioContextLabel(
+            user.role === 'platform_admin' ? 'platform_scope' : user.studioId,
+            user.studioName
+          )}
+        </span>
       </td>
       <td style={adminTableStyles.td}>
         <span className={ADMIN_BADGE_CLASS[statusTone]}>

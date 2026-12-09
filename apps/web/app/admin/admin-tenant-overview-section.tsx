@@ -32,7 +32,7 @@ export function AdminTenantOverviewSection({ owner, studio }: AdminTenantOvervie
             </div>
             {owner.phone && <div style={{ color: '#64748b' }}>Phone: {owner.phone}</div>}
             <div style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '0.2rem' }}>
-              User ID: {owner.id} &bull; Status: {owner.status}
+              Status: {owner.status}
             </div>
           </div>
         ) : (

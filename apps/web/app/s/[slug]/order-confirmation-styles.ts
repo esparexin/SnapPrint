@@ -6,7 +6,7 @@ export function formatPrintSettingsSummary(
   item: OrderRecord['items'][number],
   customSizes?: readonly CustomPaperSizeSummary[]
 ): string {
-  const size = resolveFormatLabel(item.paperSize, customSizes);
+  const size = resolveFormatLabel(item.paperSize, customSizes, item.paperSizeLabel);
   const color = item.colorMode === 'color' ? 'Color' : 'B&W';
   const sides = item.sides === 'double_sided' ? 'Duplex' : 'Single-sided';
   return `${size} · ${color} · ${sides}`;

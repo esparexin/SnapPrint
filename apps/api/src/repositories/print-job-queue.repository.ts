@@ -84,7 +84,7 @@ function enrichJobDoc(
   const ord = orderMap.get(doc.orderId);
   return {
     ...base,
-    orderNumber: ord?.orderNumber ?? doc.orderId.slice(0, 10).toUpperCase(),
+    orderNumber: ord?.orderNumber ?? 'Order Unavailable',
     customerName: ord?.customerName || undefined,
     paymentStatus: ord?.paymentStatus ?? 'UNPAID',
     orderStatus: ord?.status ?? 'processing',

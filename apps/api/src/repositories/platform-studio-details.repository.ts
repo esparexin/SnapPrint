@@ -1,5 +1,6 @@
 import { Db } from 'mongodb';
 import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
+import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import { computeStudioFleetAllowance } from './printer-allowance.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 import { toPlatformStudioItem } from './platform-admin.repository.js';
@@ -23,7 +24,7 @@ export async function getPlatformStudioDetails(
     return null;
   }
 
-  const [owner, rawPrinters, rawDevices, rawSub, report] = await Promise.all([
+  const [owner, rawPrinters, rawDevices, rawSub, report, customSizes] = await Promise.all([
     doc.ownerUserId
       ? db
           .collection('users')
@@ -76,6 +77,7 @@ export async function getPlatformStudioDetails(
       .toArray(),
     db.collection('subscriptions').findOne({ studioId }, { projection: { _id: 0 } }),
     getAdminStudioPrintReportSummary(db, studioId),
+    listCustomPaperSizes(db, studioId),
   ]);
 
   const isSubActive = rawSub?.expiresAt
@@ -134,7 +136,7 @@ export async function getPlatformStudioDetails(
     printStats,
     printers: rawPrinters.map((p) => ({
       id: p.id,
-      name: p.name || p.id,
+      name: p.name || 'Unknown Printer',
       driverName: p.driverName || p.name || 'Generic Driver',
       role: p.role || 'standby',
       isColorSupported: Boolean(p.isColorSupported),
@@ -146,6 +148,7 @@ export async function getPlatformStudioDetails(
       status: p.status || 'online',
       isDefaultOsPrinter: Boolean(p.isDefaultOsPrinter),
       lastSeenAt: toIsoString(p.lastSeenAt),
+      customPaperSizes: customSizes.filter((c) => c.printerId === p.id),
     })),
     devices: rawDevices.map((d) => ({
       deviceId: d.deviceId,

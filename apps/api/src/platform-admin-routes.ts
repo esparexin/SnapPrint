@@ -76,7 +76,7 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
         return reply.status(404).send({
           statusCode: 404,
           code: 'STUDIO_NOT_FOUND',
-          message: `Studio '${studioIdResult.data}' was not found.`,
+          message: 'Requested shop was not found.',
         });
       }
 

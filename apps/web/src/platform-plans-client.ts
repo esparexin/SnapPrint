@@ -6,17 +6,36 @@ import {
 } from '@snapprint/contracts';
 import { adminRequestJson } from './platform-admin-client.js';
 
+let plansCache: {
+  timestamp: number;
+  promise: Promise<{ plans: SubscriptionPlanDefinition[] }>;
+} | null = null;
+
+export function clearPlatformPlansCache(): void {
+  plansCache = null;
+}
+
 export async function listPlatformSubscriptionPlans(): Promise<{
   plans: SubscriptionPlanDefinition[];
 }> {
-  return adminRequestJson<{ plans: SubscriptionPlanDefinition[] }>('/admin/plans', {
+  const now = Date.now();
+  if (plansCache && now - plansCache.timestamp < 10_000) {
+    return plansCache.promise;
+  }
+  const promise = adminRequestJson<{ plans: SubscriptionPlanDefinition[] }>('/admin/plans', {
     method: 'GET',
+  }).catch((err) => {
+    if (plansCache?.promise === promise) plansCache = null;
+    throw err;
   });
+  plansCache = { timestamp: now, promise };
+  return promise;
 }
 
 export async function createPlatformSubscriptionPlan(
   payload: CreateSubscriptionPlanRequest
 ): Promise<{ plan: SubscriptionPlanDefinition }> {
+  clearPlatformPlansCache();
   return adminRequestJson<{ plan: SubscriptionPlanDefinition }>('/admin/plans', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -27,6 +46,7 @@ export async function updatePlatformSubscriptionPlan(
   planId: string,
   payload: UpdateSubscriptionPlanRequest
 ): Promise<{ plan: SubscriptionPlanDefinition }> {
+  clearPlatformPlansCache();
   return adminRequestJson<{ plan: SubscriptionPlanDefinition }>(
     `/admin/plans/${encodeURIComponent(planId)}`,
     {
@@ -39,6 +59,7 @@ export async function updatePlatformSubscriptionPlan(
 export async function deletePlatformSubscriptionPlan(
   planId: string
 ): Promise<{ success: boolean; deletedId: string }> {
+  clearPlatformPlansCache();
   return adminRequestJson<{ success: boolean; deletedId: string }>(
     `/admin/plans/${encodeURIComponent(planId)}`,
     {

@@ -35,8 +35,35 @@ export async function listPlatformUsers(db: Db, limit = 50): Promise<ListPlatfor
     }
   }
 
+  const studioIds = Array.from(
+    new Set(
+      Array.from(membershipMap.values())
+        .map((m) => m.studioId)
+        .filter((id): id is string => Boolean(id && id !== 'platform_scope'))
+    )
+  );
+  const studioNameMap = new Map<string, string>();
+  if (studioIds.length > 0) {
+    const studios = await db
+      .collection('studios')
+      .find({ id: { $in: studioIds } }, { projection: { _id: 0, id: 1, name: 1 } })
+      .toArray();
+    for (const s of studios) {
+      if (typeof s.name === 'string' && s.name.trim()) {
+        studioNameMap.set(s.id as string, s.name.trim());
+      }
+    }
+  }
+
   const result: PlatformUserItem[] = users.map((u) => {
     const mem = membershipMap.get(u.id);
+    const sId = mem?.studioId || null;
+    const studioName =
+      sId === 'platform_scope'
+        ? 'Platform Administration'
+        : sId
+          ? (studioNameMap.get(sId) ?? null)
+          : null;
     return {
       id: u.id,
       email: u.email,
@@ -44,7 +71,8 @@ export async function listPlatformUsers(db: Db, limit = 50): Promise<ListPlatfor
       phone: u.phone,
       status: (u.status || 'active') as 'active' | 'suspended' | 'pending_verification',
       role: (mem?.role || 'studio_owner') as 'platform_admin' | 'studio_owner' | 'studio_staff',
-      studioId: mem?.studioId || null,
+      studioId: sId,
+      studioName,
       createdAt: toIsoString(u.createdAt),
     };
   });

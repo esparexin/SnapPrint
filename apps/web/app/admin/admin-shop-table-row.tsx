@@ -46,8 +46,7 @@ export function AdminShopTableRow({
     >
       <td style={adminTableStyles.tdBold}>{studio.name}</td>
       <td style={adminTableStyles.tdMono}>
-        <div>{studio.id}</div>
-        <div style={{ color: '#94a3b8' }}>/{studio.slug}</div>
+        <div style={{ color: '#64748b' }}>/{studio.slug}</div>
       </td>
       <td style={adminTableStyles.td}>
         <span className={ADMIN_BADGE_CLASS[statusMeta.tone]}>{statusMeta.label}</span>

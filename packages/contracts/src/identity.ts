@@ -85,6 +85,7 @@ export type UserWithPasswordHash = z.infer<typeof UserWithPasswordHashSchema>;
 export const UserMembershipSchema = z.object({
   userId: UserIdSchema,
   studioId: StudioIdSchema.nullable(),
+  studioName: z.string().trim().min(1).max(160).optional(),
   role: UserRoleSchema,
   status: UserStatusSchema,
   createdAt: z.string().datetime(),

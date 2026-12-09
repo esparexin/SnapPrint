@@ -64,8 +64,65 @@ export async function listDeletedUsers(
     }
   }
 
+  const studioIds = Array.from(
+    new Set(
+      Array.from(membershipMap.values())
+        .map((m) => m.studioId)
+        .filter((id): id is string => Boolean(id && id !== 'platform_scope'))
+    )
+  );
+  const actorIds = Array.from(
+    new Set(
+      docs.map((d) => d.deletedBy).filter((id): id is string => Boolean(id && id !== 'system'))
+    )
+  );
+
+  const [studios, actors] = await Promise.all([
+    studioIds.length > 0
+      ? db
+          .collection('studios')
+          .find({ id: { $in: studioIds } }, { projection: { _id: 0, id: 1, name: 1 } })
+          .toArray()
+      : Promise.resolve([]),
+    actorIds.length > 0
+      ? db
+          .collection<UserDocument>(USERS_COLLECTION)
+          .find({ id: { $in: actorIds } }, { projection: { _id: 0, id: 1, name: 1, email: 1 } })
+          .toArray()
+      : Promise.resolve([]),
+  ]);
+
+  const studioNameMap = new Map<string, string>();
+  for (const s of studios) {
+    if (typeof s.name === 'string' && s.name.trim()) {
+      studioNameMap.set(s.id as string, s.name.trim());
+    }
+  }
+  const actorLabelMap = new Map<string, string>();
+  for (const a of actors) {
+    const label = a.name?.trim() || a.email?.trim();
+    if (label) actorLabelMap.set(a.id, label);
+  }
+
   const users: DeletedUserItem[] = docs.map((doc) => {
     const mem = membershipMap.get(doc.id);
+    const sId = mem?.studioId ?? null;
+    const studioName =
+      sId === 'platform_scope'
+        ? 'Global / Platform'
+        : sId
+          ? (studioNameMap.get(sId) ?? null)
+          : null;
+    const deletedBy = doc.deletedBy || doc.id;
+    const deletedByLabel =
+      deletedBy === doc.id
+        ? doc.status === 'closed'
+          ? 'Account owner'
+          : doc.name
+        : deletedBy === 'system'
+          ? 'System'
+          : (actorLabelMap.get(deletedBy) ?? 'Administrator');
+
     return {
       id: doc.id,
       email: doc.email,
@@ -73,9 +130,11 @@ export async function listDeletedUsers(
       phone: doc.phone ?? undefined,
       status: (doc.status === 'deleted' ? 'deleted' : 'closed') as 'deleted' | 'closed',
       role: (mem?.role || 'studio_owner') as 'platform_admin' | 'studio_owner' | 'studio_staff',
-      studioId: mem?.studioId ?? null,
+      studioId: sId,
+      studioName,
       deletedAt: toIsoString(doc.deletedAt ?? doc.updatedAt),
-      deletedBy: doc.deletedBy || doc.id,
+      deletedBy,
+      deletedByLabel,
       deletionReason: doc.deletionReason ?? undefined,
       createdAt: toIsoString(doc.createdAt),
     };

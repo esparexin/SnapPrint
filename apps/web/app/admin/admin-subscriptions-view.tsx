@@ -111,6 +111,7 @@ export function AdminSubscriptionsView({
                   <AdminSubscriptionsTableRow
                     key={studio.id}
                     studio={studio}
+                    plans={s.plans}
                     onInspect={onInspect}
                     onManageSubscription={onManageSubscription}
                     onNotify={s.handleNotify}

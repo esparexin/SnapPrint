@@ -99,8 +99,7 @@ export function AdminTenantDeviceList({ devices, studioId }: AdminTenantDeviceLi
                   )}
                 </div>
                 <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.25rem' }}>
-                  OS: {d.osPlatform} | Agent: v{d.agentVersion} | Device: {d.deviceId.slice(0, 16)}
-                  ...
+                  OS: {d.osPlatform} | Agent: v{d.agentVersion}
                 </div>
               </div>
             );

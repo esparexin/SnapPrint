@@ -17,16 +17,6 @@ export function AdminPlansTableRow({
     <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
       <td style={adminTableStyles.tdBold}>
         <div>{p.name}</div>
-        <div
-          style={{
-            fontSize: '0.75rem',
-            color: '#94a3b8',
-            fontWeight: 400,
-            fontFamily: 'monospace',
-          }}
-        >
-          {p.id}
-        </div>
       </td>
       <td style={adminTableStyles.td}>
         <span

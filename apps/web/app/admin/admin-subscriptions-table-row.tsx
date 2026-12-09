@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { PlatformStudioItem } from '@snapprint/contracts';
+import { PlatformStudioItem, SubscriptionPlanDefinition } from '@snapprint/contracts';
 import {
   formatDaysRemaining,
   formatPlanCategory,
-  formatPlanDetails,
+  formatPlanLabel,
   getSubscriptionStatusLabel,
   SubscriptionBadgeState,
 } from './admin-subscription-helpers';
@@ -13,11 +13,13 @@ import { adminTableStyles } from './admin-table-styles';
 
 export function AdminSubscriptionsTableRow({
   studio,
+  plans,
   onInspect,
   onManageSubscription,
   onNotify,
 }: {
   studio: PlatformStudioItem;
+  plans?: SubscriptionPlanDefinition[];
   onInspect: (studio: PlatformStudioItem) => void;
   onManageSubscription: (studio: PlatformStudioItem) => void;
   onNotify?: (studio: PlatformStudioItem) => void;
@@ -62,7 +64,7 @@ export function AdminSubscriptionsTableRow({
             }}
           >
             <span style={{ fontWeight: 600, color: '#0f172a' }}>
-              {formatPlanDetails(sub?.plan)}
+              {formatPlanLabel(sub?.plan, plans)}
             </span>
             <span
               className={`admin-badge ${

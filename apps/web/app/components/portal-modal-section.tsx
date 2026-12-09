@@ -62,27 +62,28 @@ export function PortalModalSection({
   }
   if (!studioId || !currentStudio) return null;
 
-  const base = { studioId, studioName: currentStudio.name, onClose, inShell };
+  const resolvedStudioName = currentStudio.name?.trim() || undefined;
+  const base = { studioId, studioName: resolvedStudioName, onClose, inShell };
   const studioKey = `${studioId}-${fetchedStudio?.updatedAt || 'init'}`;
   const formProps = { ...base, studio: currentStudio, onUpdated: onUpdatedStudio };
   const qrStudio = {
     id: studioId,
     slug: currentStudio.slug || studioSlug,
-    name: currentStudio.name,
+    name: resolvedStudioName,
   };
 
   const views: Partial<Record<OperatorView, React.ReactNode>> = {
     orders: (
       <OrderFulfillmentView
         studioId={studioId}
-        studioName={currentStudio.name}
+        studioName={resolvedStudioName || 'Current Shop'}
         onClose={inShell ? undefined : onClose}
       />
     ),
     printer_setup: (
       <PrinterPageSetupView
         studioId={studioId}
-        studioName={currentStudio.name}
+        studioName={resolvedStudioName}
         studio={fetchedStudio ?? undefined}
         initialTab={initialPrinterTab}
         navGuardRef={printerNavGuardRef}

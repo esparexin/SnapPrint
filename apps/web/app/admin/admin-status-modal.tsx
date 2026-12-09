@@ -61,8 +61,8 @@ export function AdminStatusModal({ studio, isOpen, onClose, onUpdated }: AdminSt
     >
       <div style={{ padding: '1rem 1.25rem 1.25rem' }}>
         <p style={{ fontSize: '0.8125rem', color: '#475569', margin: '0 0 1rem' }}>
-          Updating status for <strong style={{ color: '#0f172a' }}>{studio.name}</strong> (
-          {studio.id}).
+          Updating status for <strong style={{ color: '#0f172a' }}>{studio.name}</strong> (/
+          {studio.slug}).
         </p>
 
         {error && (
