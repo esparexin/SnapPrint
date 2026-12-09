@@ -82,7 +82,9 @@ export function AdminTenantFleetSection({
                 <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.25rem' }}>
                   Driver: {p.driverName} | Color: {p.isColorSupported ? 'Yes' : 'Monochrome'} |
                   Duplex: {p.duplexSupport === 'supported' ? 'Yes' : 'Single-sided'} | Sizes:{' '}
-                  {p.supportedPaperSizes.map((s) => resolveFormatLabel(s)).join(', ') || 'Standard'}
+                  {p.supportedPaperSizes
+                    .map((s) => resolveFormatLabel(s, p.customPaperSizes))
+                    .join(', ') || 'Standard'}
                 </div>
               </div>
             ))}

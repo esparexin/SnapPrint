@@ -44,7 +44,7 @@ function toAdminPrinterItem(
     id: p.id,
     studioId: p.studioId,
     deviceId: p.deviceId,
-    name: p.name || p.id,
+    name: p.name || 'Unknown Printer',
     driverName: p.driverName || p.name || 'Generic Driver',
     role,
     isColorSupported: isColor,

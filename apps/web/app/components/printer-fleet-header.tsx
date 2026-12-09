@@ -47,7 +47,7 @@ export function PrinterFleetHeader({
           <PrinterStatusBadge studioId={studioId} />
         </div>
         <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: '#64748b' }}>
-          {studioName || `Studio ${studioId}`}
+          {studioName || 'Current Shop'}
           {allowance ? (
             <span>
               {' '}

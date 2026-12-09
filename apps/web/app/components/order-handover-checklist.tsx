@@ -46,8 +46,8 @@ export function OrderHandoverChecklist({ items }: OrderHandoverChecklistProps) {
         >
           <span style={{ fontWeight: 600, color: '#1e293b' }}>{it.filename}</span>
           <span style={{ color: '#475569' }}>
-            {resolveFormatLabel(it.paperSize)} · {it.colorMode === 'color' ? 'Color' : 'B&W'} ·{' '}
-            {it.sheetsCount} sheets × {it.copies}
+            {resolveFormatLabel(it.paperSize, undefined, it.paperSizeLabel)} ·{' '}
+            {it.colorMode === 'color' ? 'Color' : 'B&W'} · {it.sheetsCount} sheets × {it.copies}
           </span>
         </div>
       ))}

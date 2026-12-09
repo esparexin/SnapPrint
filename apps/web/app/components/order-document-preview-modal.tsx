@@ -79,8 +79,8 @@ export function OrderDocumentPreviewModal({
               Preview · Order {order.orderNumber}
             </h2>
             <div style={{ fontSize: '13px', color: '#475569', marginTop: '2px' }}>
-              {item.filename} ({resolveFormatLabel(item.paperSize)} ·{' '}
-              {item.colorMode === 'color' ? 'Color' : 'B&W'} ·{' '}
+              {item.filename} ({resolveFormatLabel(item.paperSize, undefined, item.paperSizeLabel)}{' '}
+              · {item.colorMode === 'color' ? 'Color' : 'B&W'} ·{' '}
               {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'})
             </div>
           </div>

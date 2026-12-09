@@ -84,7 +84,7 @@ export function AdminShopTable({
           <thead style={adminTableStyles.thead}>
             <tr>
               <th style={adminTableStyles.th}>Studio Name</th>
-              <th style={adminTableStyles.th}>Identifier / Slug</th>
+              <th style={adminTableStyles.th}>Storefront Slug</th>
               <th style={adminTableStyles.th}>Status</th>
               <th style={adminTableStyles.th}>Subscription</th>
               <th style={adminTableStyles.th}>Printers &amp; Payments</th>

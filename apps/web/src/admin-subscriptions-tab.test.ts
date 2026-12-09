@@ -72,7 +72,7 @@ describe('Admin Subscriptions Tab View', () => {
     // Vikram Mobiles - Paid Quarterly Plan
     expect(html).toContain('Vikram Mobiles');
     expect(html).toContain('Paid Plan');
-    expect(html).toContain('Quarterly Plan');
+    expect(html).toContain('Quarterly');
     expect(html).toContain('Manage Plan');
     expect(html).toContain('Email');
 

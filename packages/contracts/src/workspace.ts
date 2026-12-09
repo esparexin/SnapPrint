@@ -28,7 +28,7 @@ export const StaffMemberSchema = z.object({
   id: z.string().min(1),
   userId: UserIdSchema,
   studioId: StudioIdSchema,
-  email: EmailSchema,
+  email: EmailSchema.optional(),
   name: z.string().trim().min(1).max(120).optional(),
   role: UserRoleSchema,
   status: StaffMemberStatusSchema,

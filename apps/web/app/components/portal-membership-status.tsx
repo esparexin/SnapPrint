@@ -92,7 +92,9 @@ export function PortalMembershipStatus({
     >
       <h2 style={{ margin: '0 0 0.5rem', color: '#92400e', fontSize: '1.25rem' }}>Access Denied</h2>
       <p style={{ color: '#78350f', margin: '0 0 1rem' }}>
-        You do not have an active membership for studio "{selectedStudioId}".
+        {selectedStudioId
+          ? 'You do not have an active membership for the selected shop.'
+          : 'You do not have an active membership for this shop.'}
       </p>
       <button
         type="button"

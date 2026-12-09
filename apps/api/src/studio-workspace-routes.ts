@@ -127,7 +127,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         return reply.status(404).send({
           statusCode: 404,
           code: 'STAFF_NOT_FOUND',
-          message: `Staff member "${staffId}" was not found or already revoked.`,
+          message: 'Staff member was not found or already revoked.',
         });
       }
 
@@ -173,7 +173,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         return reply.status(404).send({
           statusCode: 404,
           code: 'STUDIO_NOT_FOUND',
-          message: `Studio "${studioId}" was not found.`,
+          message: 'Requested shop was not found.',
         });
       }
 

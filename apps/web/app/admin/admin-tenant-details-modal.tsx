@@ -56,7 +56,7 @@ export function AdminTenantDetailsModal({
               {studio.name}
             </h3>
             <p style={{ margin: '0.2rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-              /{studio.slug} &bull; {studio.id}
+              /{studio.slug}
             </p>
           </div>
         }

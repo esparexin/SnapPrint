@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CustomPaperSize, PaperSize, STANDARD_PAPER_CATALOGUE } from '@snapprint/contracts';
+import { resolveFormatLabel } from '@snapprint/domain';
 import { AdminCustomSizeForm } from './admin-custom-size-form';
 import {
   adminChipBtnStyle,
@@ -121,7 +122,6 @@ export function AdminPrinterSizesPanel({
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {selectedSizes.map((size) => {
-              const cust = customSizes.find((c) => c.id === size);
               const active = selectedDuplexSizes.includes(size);
               return (
                 <button
@@ -131,7 +131,7 @@ export function AdminPrinterSizesPanel({
                   onClick={() => onToggleDuplexSize(size)}
                   style={adminChipBtnStyle(active)}
                 >
-                  <span>{cust ? cust.name : size}</span>
+                  <span>{resolveFormatLabel(size, customSizes)}</span>
                   <span style={{ fontSize: '0.7rem' }}>{active ? 'Duplex On' : 'Auto'}</span>
                 </button>
               );

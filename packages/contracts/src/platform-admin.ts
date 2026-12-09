@@ -6,6 +6,7 @@ import {
   StudioStatusSchema,
 } from './tenant.js';
 import { ShopLocationSchema, ShopPaymentSettingsSchema } from './shop-onboarding.js';
+import { CustomPaperSizeSchema } from './document-print.js';
 import { SubscriptionPlanIdSchema, SubscriptionStatusSchema } from './subscription.js';
 
 export const PlatformMetricsResponseSchema = z.object({
@@ -77,9 +78,11 @@ export const PlatformAuditEntrySchema = z.object({
   id: z.string().min(1),
   timestamp: z.string().datetime(),
   actorId: z.string().min(1),
+  actorLabel: z.string().optional(),
   action: z.string().min(1).max(100),
   targetType: z.string().min(1).max(50),
   targetId: z.string().min(1).max(100),
+  targetLabel: z.string().optional(),
   reason: z.string().max(500).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
@@ -101,6 +104,7 @@ export const PlatformUserItemSchema = z.object({
   status: z.enum(['active', 'suspended', 'pending_verification']),
   role: z.enum(['platform_admin', 'studio_owner', 'studio_staff']),
   studioId: z.string().nullable().optional(),
+  studioName: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
 });
 
@@ -185,6 +189,7 @@ export const PlatformStudioDetailsResponseSchema = z.object({
       status: z.string(),
       isDefaultOsPrinter: z.boolean(),
       lastSeenAt: z.string(),
+      customPaperSizes: z.array(CustomPaperSizeSchema).optional(),
     })
   ),
   devices: z.array(

@@ -34,7 +34,7 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
             <tr>
               <th style={adminTableStyles.th}>Timestamp</th>
               <th style={adminTableStyles.th}>Action</th>
-              <th style={adminTableStyles.th}>Actor ID</th>
+              <th style={adminTableStyles.th}>Actor</th>
               <th style={adminTableStyles.th}>Target</th>
               <th style={adminTableStyles.th}>Reason / Details</th>
             </tr>
@@ -69,9 +69,14 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
                   >
                     {log.action}
                   </td>
-                  <td style={adminTableStyles.tdMono}>{log.actorId}</td>
-                  <td style={adminTableStyles.tdMono}>
-                    <span style={{ color: '#94a3b8' }}>{log.targetType}:</span> {log.targetId}
+                  <td style={adminTableStyles.td}>
+                    {log.actorLabel || (log.actorId === 'system' ? 'System' : 'Unknown Actor')}
+                  </td>
+                  <td style={adminTableStyles.td}>
+                    <span style={{ color: '#94a3b8', textTransform: 'capitalize' }}>
+                      {log.targetType.replace(/_/g, ' ')}:
+                    </span>{' '}
+                    {log.targetLabel || `Unavailable ${log.targetType.replace(/_/g, ' ')}`}
                   </td>
                   <td style={{ ...adminTableStyles.td, fontSize: '0.75rem', color: '#475569' }}>
                     {log.reason ? (

@@ -3,6 +3,7 @@
 import React from 'react';
 import { ControlledNumericInput } from '../components/controlled-numeric-input';
 import { adminLayoutStyles } from './admin-layout-styles';
+import { formatPlanLabel } from './admin-subscription-helpers';
 import { adminTableStyles } from './admin-table-styles';
 import { useAdminSubscriptionOverride } from './use-admin-subscription-override';
 
@@ -58,7 +59,7 @@ export function AdminSubscriptionOverrideForm({
               </option>
             ))
           ) : (
-            <option value={plan}>{plan}</option>
+            <option value={plan}>{formatPlanLabel(plan)}</option>
           )}
         </select>
       </div>

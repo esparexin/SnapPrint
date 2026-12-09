@@ -133,7 +133,7 @@ export function requireStudioPermission(
       reply.status(403).send({
         statusCode: 403,
         code: 'UNAUTHORIZED_STUDIO_ACCESS',
-        message: `Operator is not authorized to access studio '${validStudioId}'.`,
+        message: 'Operator is not authorized to access the requested shop.',
       });
       return;
     }
@@ -143,7 +143,7 @@ export function requireStudioPermission(
       reply.status(404).send({
         statusCode: 404,
         code: 'STUDIO_NOT_FOUND',
-        message: `Studio '${validStudioId}' does not exist.`,
+        message: 'Requested shop does not exist.',
       });
       return;
     }
@@ -152,7 +152,7 @@ export function requireStudioPermission(
       reply.status(403).send({
         statusCode: 403,
         code: 'STUDIO_SUSPENDED',
-        message: `Studio '${validStudioId}' is currently suspended.`,
+        message: `Shop '${studio.name}' is currently suspended.`,
       });
       return;
     }
@@ -161,7 +161,7 @@ export function requireStudioPermission(
       reply.status(403).send({
         statusCode: 403,
         code: 'STUDIO_CLOSED',
-        message: `Studio '${validStudioId}' is permanently closed.`,
+        message: `Shop '${studio.name}' is permanently closed.`,
       });
       return;
     }
@@ -170,7 +170,7 @@ export function requireStudioPermission(
       reply.status(403).send({
         statusCode: 403,
         code: 'INSUFFICIENT_PERMISSIONS',
-        message: `Role '${effectiveMembership.role}' does not have permission '${permission}' on studio '${validStudioId}'.`,
+        message: `Role '${effectiveMembership.role}' does not have permission '${permission}' on shop '${studio.name}'.`,
       });
       return;
     }

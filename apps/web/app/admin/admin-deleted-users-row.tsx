@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { DeletedUserItem } from '@snapprint/contracts';
+import { resolveStudioContextLabel } from '@snapprint/domain';
 import { adminTableStyles } from './admin-table-styles';
 
 export function AdminDeletedUsersRow({ user }: { user: DeletedUserItem }) {
@@ -31,7 +32,10 @@ export function AdminDeletedUsersRow({ user }: { user: DeletedUserItem }) {
       </td>
       <td style={adminTableStyles.td}>
         <span style={{ fontSize: '0.8125rem', color: '#334155' }}>
-          {user.studioId || 'Global / Platform'}
+          {resolveStudioContextLabel(user.studioId, user.studioName, {
+            platformLabel: 'Global / Platform',
+            unassignedLabel: 'Global / Platform',
+          })}
         </span>
       </td>
       <td style={adminTableStyles.td}>
@@ -41,7 +45,15 @@ export function AdminDeletedUsersRow({ user }: { user: DeletedUserItem }) {
       </td>
       <td style={adminTableStyles.td}>
         <div style={{ fontSize: '0.8125rem', color: '#334155' }}>{formattedDate}</div>
-        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>by {user.deletedBy}</div>
+        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+          by{' '}
+          {user.deletedByLabel ||
+            (user.deletedBy === user.id
+              ? user.name
+              : user.deletedBy === 'system'
+                ? 'System'
+                : 'Administrator')}
+        </div>
       </td>
       <td style={adminTableStyles.td}>
         <span

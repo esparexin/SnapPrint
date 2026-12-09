@@ -83,7 +83,8 @@ export function reduceJobAggRows(jobRows: readonly JobAggRow[]) {
     }
 
     const pId = row._id.targetPrinterId || 'unassigned';
-    const pName = row._id.printerName || pId;
+    const pName =
+      row._id.printerName || (row._id.targetPrinterId ? 'Unknown Printer' : 'Unassigned Printer');
     const pEntry = printerMap.get(pId) || {
       printerId: pId,
       printerName: pName,
