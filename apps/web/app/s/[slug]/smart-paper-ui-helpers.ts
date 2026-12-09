@@ -66,11 +66,14 @@ export function getPlacementCanvasBoxStyle(
     overflow: 'hidden',
     cursor: 'grab',
     background: '#f8fafc',
+    borderRadius: '3px',
     left: `${(xMm / paperWidthMm) * 100}%`,
     top: `${(yMm / paperHeightMm) * 100}%`,
     width: `${(widthMm / paperWidthMm) * 100}%`,
     height: `${(heightMm / paperHeightMm) * 100}%`,
-    border: selected ? '2px solid #0284c7' : '1px solid #94a3b8',
+    border: selected ? '2px solid #0284c7' : '1px solid #cbd5e1',
+    boxShadow: selected ? '0 0 0 2px rgba(2, 132, 199, 0.18)' : 'none',
+    touchAction: 'none',
   };
 }
 
@@ -79,10 +82,12 @@ export function getPaperCanvasStyle(paperWidthMm: number, paperHeightMm: number)
   return {
     position: 'relative',
     width: '100%',
-    maxWidth: `min(100%, calc(46dvh * ${ratio.toFixed(4)}))`,
+    maxWidth: `min(100%, calc(38dvh * ${ratio.toFixed(4)}))`,
     margin: '0 auto',
     aspectRatio: `${paperWidthMm} / ${paperHeightMm}`,
-    border: '1px solid #94a3b8',
+    border: '1px solid #cbd5e1',
+    borderRadius: '4px',
+    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.1)',
     background: '#ffffff',
     overflow: 'hidden',
     touchAction: 'none',

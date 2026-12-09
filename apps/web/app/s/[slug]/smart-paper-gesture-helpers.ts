@@ -15,7 +15,7 @@ export interface PointerPoint {
 }
 export type PlacementGestureMode =
   | { kind: 'drag'; index: number; startX: number; startY: number; origX: number; origY: number }
-  | { kind: 'resize'; index: number; startX: number; startY: number; startW: number; boxW: number }
+  | { kind: 'resize'; index: number; startX: number; startY: number; base: PlacementItem }
   | { kind: 'pinch'; index: number; startDist: number; base: PlacementItem };
 
 const ARROW_DELTAS: Record<string, readonly [number, number]> = {
@@ -102,21 +102,20 @@ export function getRotatedPlacementInnerStyle(p: PlacementItem): React.CSSProper
 }
 
 export function computeCornerResizePatch(
-  p: PlacementItem,
+  base: PlacementItem,
   paperW: number,
   paperH: number,
-  startWidthMm: number,
-  startWidthPx: number,
+  canvasWidthPx: number,
+  canvasHeightPx: number,
   dxPx: number,
   dyPx: number
 ): Partial<PlacementItem> {
-  const scale = Math.max(24, startWidthPx + Math.max(dxPx, dyPx)) / Math.max(1, startWidthPx);
-  return resizeVisualPlacement(
-    { ...p, widthMm: startWidthMm, heightMm: p.heightMm },
-    paperW,
-    paperH,
-    scale
-  );
+  const eff = getEffectivePlacementDimensions(base);
+  const dxMm = (dxPx / Math.max(1, canvasWidthPx)) * paperW;
+  const dyMm = (dyPx / Math.max(1, canvasHeightPx)) * paperH;
+  const diagSq = Math.max(1, eff.widthMm * eff.widthMm + eff.heightMm * eff.heightMm);
+  const scale = Math.max(0.05, 1 + (dxMm * eff.widthMm + dyMm * eff.heightMm) / diagSq);
+  return resizeVisualPlacement(base, paperW, paperH, scale);
 }
 
 export function computeCardFramerKeyDelta(key: string, panX: number, panY: number, zoom: number) {
@@ -233,11 +232,11 @@ export function resolvePlacementPointerPatch(
     return {
       index: mode.index,
       patch: computeCornerResizePatch(
-        target,
+        mode.base,
         paperW,
         paperH,
-        mode.startW,
-        mode.boxW,
+        rect.width,
+        rect.height,
         x - mode.startX,
         y - mode.startY
       ),

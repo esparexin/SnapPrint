@@ -14,6 +14,7 @@ import { SmartPaperAdjustmentEditor } from './smart-paper-adjustment-editor';
 interface SmartPaperModalBindings {
   editorOpen: boolean;
   smartPaperLayout?: SmartPaperLayout;
+  editorInitialLayout?: SmartPaperLayout;
   pendingAddAssetId?: string | null;
   initialAddMode?: 'same_page' | 'different_page' | null;
   resolvePendingAdd: (mode: 'same_page' | 'different_page') => void;
@@ -35,6 +36,7 @@ interface Props {
   pageCounts: Record<string, number>;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   previewTarget: { doc: UploadedDocInfo; config: DocumentPrintConfig } | null;
+  uploadStatus?: { uploadingCount: number; error: string | null };
   sp: SmartPaperModalBindings;
 }
 
@@ -47,28 +49,19 @@ export function StorefrontPreviewModals({
   pageCounts,
   customPaperSizes,
   previewTarget,
+  uploadStatus,
   sp,
 }: Props) {
   return (
     <>
       {sp.pendingAddAssetId && !sp.editorOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Add to printable layout"
-          className="dialog-overlay"
-          onClick={sp.cancelPendingAdd}
-        >
-          <div className="dialog-content sf-adjust-dialog" onClick={(e) => e.stopPropagation()}>
-            <SmartPaperAddPrompt
-              activePageNumber={1}
-              title="Add to Printable Layout"
-              confirmLabel="Add to Layout"
-              onCancel={sp.cancelPendingAdd}
-              onConfirm={sp.resolvePendingAdd}
-            />
-          </div>
-        </div>
+        <SmartPaperAddPrompt
+          activePageNumber={1}
+          title="Add to Printable Layout"
+          confirmLabel="Continue"
+          onCancel={sp.cancelPendingAdd}
+          onConfirm={sp.resolvePendingAdd}
+        />
       )}
       {previewTarget && !sp.editorOpen && !sp.pendingAddAssetId && (
         <DocumentPreviewModal
@@ -93,8 +86,9 @@ export function StorefrontPreviewModals({
           configs={configs}
           pageCounts={pageCounts}
           customPaperSizes={customPaperSizes}
-          initialLayout={sp.smartPaperLayout}
+          initialLayout={sp.editorInitialLayout}
           initialAddMode={sp.initialAddMode}
+          uploadStatus={uploadStatus}
           onApply={sp.applyLayout}
           onClearLayout={sp.clearLayout}
           onAddDocument={sp.triggerUpload}

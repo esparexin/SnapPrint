@@ -29,9 +29,11 @@ export function useSmartPaperWorkflow(
     () => `${JSON.stringify(activeConfigs)}:${JSON.stringify(pageCounts)}`,
     [activeConfigs, pageCounts]
   );
+  const selectionKeyRef = useRef(selectionKey);
+  selectionKeyRef.current = selectionKey;
 
   useEffect(() => {
-    if (editorOpen || pendingAddAssetId) return;
+    if (editorOpen || pendingAddAssetId || initialAddMode) return;
     if (layoutSelection && layoutSelection.key !== selectionKey) {
       setLayoutSelection(null);
       setFeedback({
@@ -39,10 +41,12 @@ export function useSmartPaperWorkflow(
         message: 'Print settings or documents changed; custom page layout was cleared.',
       });
     }
-  }, [layoutSelection, selectionKey, editorOpen, pendingAddAssetId, setFeedback]);
+  }, [layoutSelection, selectionKey, editorOpen, pendingAddAssetId, initialAddMode, setFeedback]);
 
   const smartPaperLayout =
     layoutSelection?.key === selectionKey ? layoutSelection.layout : undefined;
+  const editorInitialLayout =
+    editorOpen || pendingAddAssetId || initialAddMode ? layoutSelection?.layout : undefined;
 
   const handleAssetUploaded = useCallback((assetId: string) => {
     if (editorOpenRef.current) {
@@ -57,15 +61,12 @@ export function useSmartPaperWorkflow(
     setPreviewAssetId((current) => current ?? assetId);
   }, []);
 
-  const applyLayout = useCallback(
-    (layout: SmartPaperLayout) => {
-      draftAddedIdsRef.current.clear();
-      setInitialAddMode(null);
-      setLayoutSelection({ key: selectionKey, layout });
-      setEditorOpen(false);
-    },
-    [selectionKey]
-  );
+  const applyLayout = useCallback((layout: SmartPaperLayout) => {
+    draftAddedIdsRef.current.clear();
+    setInitialAddMode(null);
+    setLayoutSelection({ key: selectionKeyRef.current, layout });
+    setEditorOpen(false);
+  }, []);
 
   const closeEditor = useCallback(() => {
     if (draftAddedIdsRef.current.size > 0) {
@@ -89,6 +90,7 @@ export function useSmartPaperWorkflow(
     editorOpen,
     setEditorOpen,
     smartPaperLayout,
+    editorInitialLayout,
     pendingAddAssetId,
     initialAddMode,
     handleAssetUploaded,

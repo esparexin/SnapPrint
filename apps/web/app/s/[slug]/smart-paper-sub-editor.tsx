@@ -6,7 +6,6 @@ import {
   DocumentPrintConfig,
   SmartPaperLayout,
 } from '@snapprint/contracts';
-import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
 import { SmartPaperCardFramer } from './smart-paper-card-framer';
 import { SmartPaperCropOverlay } from './smart-paper-crop-overlay';
 import { resolveAdjustmentTargets } from './smart-paper-layout-mutations';
@@ -33,13 +32,9 @@ interface SubProps {
   docs: UploadedDocInfo[];
   configs: DocumentPrintConfig[];
   customPaperSizes?: readonly CustomPaperSizeSummary[];
-  addPromptOpen: boolean;
-  activePageNumber: number;
   layout: SmartPaperLayout | null;
   subEditor: { kind: 'card'; assetId: string } | { kind: 'crop'; index: number } | null;
   aspectRatios: Map<string, number>;
-  onCancelAdd: () => void;
-  onConfirmAdd: (mode: 'same_page' | 'different_page') => void;
   onCardCropChange: (assetId: string, c: SmartPaperLayout['placements'][number]['crop']) => void;
   onApplyCrop: (c: SmartPaperLayout['placements'][number]['crop']) => void;
   onCloseSubEditor: () => void;
@@ -49,13 +44,9 @@ export function SmartPaperActiveSubEditor(props: SubProps) {
   const {
     docs,
     configs,
-    addPromptOpen,
-    activePageNumber,
     layout,
     subEditor,
     aspectRatios,
-    onCancelAdd,
-    onConfirmAdd,
     onCardCropChange,
     onApplyCrop,
     onCloseSubEditor,
@@ -71,13 +62,6 @@ export function SmartPaperActiveSubEditor(props: SubProps) {
   });
   return (
     <>
-      {addPromptOpen && (
-        <SmartPaperAddPrompt
-          activePageNumber={activePageNumber}
-          onCancel={onCancelAdd}
-          onConfirm={onConfirmAdd}
-        />
-      )}
       {card && (
         <SmartPaperCardFramer
           {...card}

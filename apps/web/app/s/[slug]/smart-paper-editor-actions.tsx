@@ -28,30 +28,16 @@ export function SmartPaperEditorActions({
   return (
     <>
       {confirmExitOpen && (
-        <div
-          role="alertdialog"
-          aria-label="Unsaved layout changes"
-          style={{
-            padding: 12,
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: 6,
-            marginTop: 12,
-          }}
-        >
-          <p style={{ margin: '0 0 8px', fontSize: 13 }}>You have unsaved layout adjustments.</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button
-              type="button"
-              onClick={onContinueEditing}
-              style={{ minHeight: 44, padding: '0 12px' }}
-            >
+        <div role="alertdialog" aria-label="Unsaved layout changes" className="sf-confirm-exit-box">
+          <p className="sf-confirm-exit-text">You have unsaved layout adjustments.</p>
+          <div className="sf-adjust-action-group">
+            <button type="button" onClick={onContinueEditing} className="sf-adjust-btn">
               Continue Editing
             </button>
             <button
               type="button"
               onClick={onDiscardExit}
-              style={{ minHeight: 44, padding: '0 12px' }}
+              className="sf-adjust-btn sf-adjust-btn--danger"
             >
               Discard &amp; Exit
             </button>
@@ -59,56 +45,33 @@ export function SmartPaperEditorActions({
               type="button"
               onClick={onSave}
               disabled={!isValid}
-              style={{ minHeight: 44, padding: '0 12px' }}
+              className="sf-adjust-btn--primary"
             >
               Save &amp; Exit
             </button>
           </div>
         </div>
       )}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginTop: 14,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            type="button"
-            onClick={onResetLayout}
-            style={{ minHeight: 44, padding: '0 12px' }}
-          >
+      <div className="sf-adjust-footer">
+        <div className="sf-adjust-action-group">
+          <button type="button" onClick={onResetLayout} className="sf-adjust-btn">
             Reset Layout
           </button>
           {showUseSeparatePages && onUseSeparatePages && (
-            <button
-              type="button"
-              onClick={onUseSeparatePages}
-              style={{ minHeight: 44, padding: '0 12px' }}
-            >
+            <button type="button" onClick={onUseSeparatePages} className="sf-adjust-btn">
               Use Separate Pages
             </button>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" onClick={onCancel} style={{ minHeight: 44, padding: '0 12px' }}>
+        <div className="sf-adjust-action-group sf-adjust-action-group--primary">
+          <button type="button" onClick={onCancel} className="sf-adjust-btn">
             Cancel
           </button>
           <button
             type="button"
             onClick={onSave}
             disabled={!isValid}
-            style={{
-              minHeight: 44,
-              padding: '0 16px',
-              background: '#0284c7',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 6,
-            }}
+            className="sf-adjust-btn--primary"
           >
             Save &amp; Exit
           </button>

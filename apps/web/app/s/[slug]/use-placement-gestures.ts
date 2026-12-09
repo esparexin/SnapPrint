@@ -18,8 +18,18 @@ export function usePlacementGestures(
   onSelect: (index: number) => void
 ) {
   const canvasRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const pointersRef = useRef<Map<number, PointerPoint>>(new Map());
   const modeRef = useRef<PlacementGestureMode | null>(null);
+  const captureRef = useRef<{ el: Element; pointerId: number } | null>(null);
+
+  const releaseCapture = (pointerId: number) => {
+    if (captureRef.current?.pointerId === pointerId) {
+      safeCapturePointer(captureRef.current.el, pointerId, false);
+      captureRef.current = null;
+    }
+  };
 
   return {
     canvasRef,
@@ -31,7 +41,7 @@ export function usePlacementGestures(
       const res = resolvePlacementPointerPatch(
         modeRef.current,
         pointersRef.current,
-        layout.placements[modeRef.current.index],
+        layoutRef.current.placements[modeRef.current.index],
         paperWidthMm,
         paperHeightMm,
         e.clientX,
@@ -41,6 +51,7 @@ export function usePlacementGestures(
       if (res) updatePlacement(res.index, res.patch);
     },
     handleUp: (e: React.PointerEvent) => {
+      releaseCapture(e.pointerId);
       pointersRef.current.delete(e.pointerId);
       if (pointersRef.current.size < 2 && modeRef.current?.kind === 'pinch') modeRef.current = null;
       if (pointersRef.current.size === 0) modeRef.current = null;
@@ -52,6 +63,7 @@ export function usePlacementGestures(
     ) => {
       onSelect(index);
       safeCapturePointer(e.currentTarget, e.pointerId, true);
+      captureRef.current = { el: e.currentTarget, pointerId: e.pointerId };
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       modeRef.current = createPlacementDragOrPinch(
         pointersRef.current,
@@ -61,16 +73,22 @@ export function usePlacementGestures(
         p
       );
     },
-    onResizeDown: (e: React.PointerEvent, index: number, widthMm: number) => {
+    onResizeDown: (
+      e: React.PointerEvent,
+      index: number,
+      p: SmartPaperLayout['placements'][number]
+    ) => {
       e.stopPropagation();
-      const box = e.currentTarget.parentElement?.getBoundingClientRect();
+      e.preventDefault();
+      safeCapturePointer(e.currentTarget, e.pointerId, true);
+      captureRef.current = { el: e.currentTarget, pointerId: e.pointerId };
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       modeRef.current = {
         kind: 'resize',
         index,
         startX: e.clientX,
         startY: e.clientY,
-        startW: widthMm,
-        boxW: box?.width ?? 100,
+        base: { ...p },
       };
     },
   };

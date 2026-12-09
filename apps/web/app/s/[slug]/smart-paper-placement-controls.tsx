@@ -31,11 +31,11 @@ export function SmartPaperPlacementControls({
 }: Props) {
   const isCard = placement.frameMode === 'standard_card';
   return (
-    <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 12, color: '#475569', marginBottom: 6 }}>
-        Selected item: <strong style={{ color: '#0f172a' }}>{filename}</strong>
+    <div className="sf-placement-controls">
+      <div className="sf-placement-selected-label">
+        Selected: <strong>{filename}</strong>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <div className="sf-placement-btn-row">
         {!isCard && onStartCrop && (
           <button type="button" onClick={onStartCrop} className="sf-adjust-btn">
             Crop
@@ -109,12 +109,13 @@ export function SmartPaperSheetTabs({
 }) {
   if (faces.length <= 1) return null;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+    <div className="sf-sheet-tabs" role="tablist" aria-label="Printable pages">
       {faces.map((f, i) => (
         <button
           key={`${f.groupId}-${f.sheetNumber}-${f.side}`}
           type="button"
-          aria-pressed={i === faceIdx}
+          role="tab"
+          aria-selected={i === faceIdx}
           onClick={() => onSelectFace(i)}
           className={i === faceIdx ? 'sf-adjust-btn sf-adjust-btn--active' : 'sf-adjust-btn'}
         >

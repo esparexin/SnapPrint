@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ModalSheetShell } from '../../components/modal-sheet-shell';
 
 export type AddToLayoutMode = 'same_page' | 'different_page';
 
@@ -14,83 +15,71 @@ interface Props {
 
 export function SmartPaperAddPrompt({
   activePageNumber,
-  title = 'Add Photo or Document',
-  confirmLabel = 'Add Photo / Add Document',
+  title = 'Add Photo / Document',
+  confirmLabel = 'Continue',
   onCancel,
   onConfirm,
 }: Props) {
   const [selected, setSelected] = useState<AddToLayoutMode | null>(null);
 
   return (
-    <div
-      role="region"
-      aria-label={title}
-      style={{
-        padding: 12,
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1',
-        borderRadius: 8,
-        marginBottom: 12,
-      }}
+    <ModalSheetShell
+      isOpen
+      onClose={onCancel}
+      title={title}
+      titleId="sp-add-prompt-title"
+      maxWidth="440px"
     >
-      <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>{title}</div>
-      <p style={{ margin: '0 0 10px', fontSize: 13, color: '#475569' }}>
-        Choose where to place the file you are adding:
-      </p>
-      <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
-        <button
-          type="button"
-          aria-pressed={selected === 'same_page'}
-          onClick={() => setSelected('same_page')}
-          style={{
-            minHeight: 44,
-            padding: '10px 12px',
-            textAlign: 'left',
-            borderRadius: 6,
-            background: selected === 'same_page' ? '#e0f2fe' : '#ffffff',
-            border: `2px solid ${selected === 'same_page' ? '#0284c7' : '#cbd5e1'}`,
-            cursor: 'pointer',
-          }}
-        >
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Same Page</div>
-          <div style={{ fontSize: 12, color: '#475569' }}>
-            Place on Page {activePageNumber} alongside the existing items without changing them.
-          </div>
-        </button>
-        <button
-          type="button"
-          aria-pressed={selected === 'different_page'}
-          onClick={() => setSelected('different_page')}
-          style={{
-            minHeight: 44,
-            padding: '10px 12px',
-            textAlign: 'left',
-            borderRadius: 6,
-            background: selected === 'different_page' ? '#e0f2fe' : '#ffffff',
-            border: `2px solid ${selected === 'different_page' ? '#0284c7' : '#cbd5e1'}`,
-            cursor: 'pointer',
-          }}
-        >
-          <div style={{ fontWeight: 600, fontSize: 13 }}>Different Page</div>
-          <div style={{ fontSize: 12, color: '#475569' }}>
-            Create a new printable page in this layout and keep Page {activePageNumber} unchanged.
-          </div>
-        </button>
+      <div className="sf-add-prompt-body">
+        <p className="sf-add-prompt-desc">
+          Choose where to place the file you are adding to this layout:
+        </p>
+        <div className="sf-add-option-list">
+          <button
+            type="button"
+            aria-pressed={selected === 'same_page'}
+            onClick={() => setSelected('same_page')}
+            className={
+              selected === 'same_page'
+                ? 'sf-add-option-card sf-add-option-card--active'
+                : 'sf-add-option-card'
+            }
+          >
+            <span className="sf-add-option-title">Same Page</span>
+            <span className="sf-add-option-sub">
+              Add to Page {activePageNumber} alongside existing items without changing them.
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={selected === 'different_page'}
+            onClick={() => setSelected('different_page')}
+            className={
+              selected === 'different_page'
+                ? 'sf-add-option-card sf-add-option-card--active'
+                : 'sf-add-option-card'
+            }
+          >
+            <span className="sf-add-option-title">Different Page</span>
+            <span className="sf-add-option-sub">
+              Create a new printable page and keep Page {activePageNumber} unchanged.
+            </span>
+          </button>
+        </div>
+        <div className="sf-add-prompt-actions">
+          <button type="button" onClick={onCancel} className="sf-adjust-btn">
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!selected}
+            onClick={() => selected && onConfirm(selected)}
+            className="sf-adjust-btn--primary"
+          >
+            {confirmLabel}
+          </button>
+        </div>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
-        <button type="button" onClick={onCancel} className="sf-adjust-btn">
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!selected}
-          onClick={() => selected && onConfirm(selected)}
-          className="sf-adjust-btn--primary"
-          style={{ opacity: selected ? 1 : 0.5, cursor: selected ? 'pointer' : 'not-allowed' }}
-        >
-          {confirmLabel}
-        </button>
-      </div>
-    </div>
+    </ModalSheetShell>
   );
 }

@@ -46,33 +46,36 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   );
   const [unplacedIds, setUnplacedIds] = useState<string[]>([]);
   const [incompatibleIds, setIncompatibleIds] = useState<string[]>([]);
-  const [pendingMode, setPendingMode] = useState<'same_page' | 'different_page' | null>(
-    initialAddMode ?? null
-  );
+  const pendingModeRef = useRef<'same_page' | 'different_page' | null>(initialAddMode ?? null);
+  const latestRef = useRef({ input, activeFace });
+  latestRef.current = { input, activeFace };
+  const setPendingMode = (mode: 'same_page' | 'different_page' | null) => {
+    pendingModeRef.current = mode;
+  };
   const aspectSig = computeAspectRatioSignature(aspectRatios);
   const prevAspectRef = useRef(aspectSig);
 
   const applyAddedIds = (ids: readonly string[], mode: 'same_page' | 'different_page') => {
-    if (!layout || ids.length === 0) return;
+    const { input: cur, activeFace: face } = latestRef.current;
+    if (!cur.layout || ids.length === 0) return;
     const plan = planAddDocumentsToLayout({
-      baseLayout: layout,
-      configs,
-      pageCounts,
-      customPaperSizes,
-      aspectRatios,
-      cardIds,
-      cropsByAsset,
+      baseLayout: cur.layout,
+      configs: cur.configs,
+      pageCounts: cur.pageCounts,
+      customPaperSizes: cur.customPaperSizes,
+      aspectRatios: cur.aspectRatios,
+      cardIds: cur.cardIds,
+      cropsByAsset: cur.cropsByAsset,
       newAssetIds: ids,
       mode,
-      targetFace: activeFace,
+      targetFace: face,
     });
     setLayout(plan.layout);
     setUnplacedIds(plan.unplacedAssetIds);
     setIncompatibleIds(plan.incompatibleAssetIds);
     setError(plan.insufficientSpaceMessage);
-    if (plan.unplacedAssetIds.length === 0 && plan.targetFace) {
+    if (plan.unplacedAssetIds.length === 0 && plan.targetFace)
       setFaceIdx(resolveTargetFaceIndex(plan.layout, plan.targetFace));
-    }
   };
 
   useEffect(() => {
@@ -94,26 +97,26 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   }, [aspectSig]);
 
   useEffect(() => {
-    if (!layout) return;
-    if (layout.sources.some((s) => !configs.some((c) => c.assetId === s.assetId))) {
-      const built = tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
+    const cur = latestRef.current.input;
+    if (!cur.layout) return;
+    if (cur.layout.sources.some((s) => !cur.configs.some((c) => c.assetId === s.assetId))) {
+      const built = tryBuildSmartPaperLayout(cur.configs, cur.pageCounts, cur.customPaperSizes, {
         combinedAssetIds: combinedIds,
-        standardCardAssetIds: cardIds,
-        cropsByAsset,
-        aspectRatiosByAsset: aspectRatios,
+        standardCardAssetIds: cur.cardIds,
+        cropsByAsset: cur.cropsByAsset,
+        aspectRatiosByAsset: cur.aspectRatios,
       });
       if (built.layout) setLayout(built.layout);
       setError(built.error);
       setUnplacedIds([]);
-      setIncompatibleIds([]);
-      return;
+      return setIncompatibleIds([]);
     }
-    const added = configs
-      .filter((c) => !layout.sources.some((s) => s.assetId === c.assetId))
+    const added = cur.configs
+      .filter((c) => !cur.layout!.sources.some((s) => s.assetId === c.assetId))
       .map((c) => c.assetId);
     if (added.length > 0) {
-      applyAddedIds(added, pendingMode ?? 'different_page');
-      setPendingMode(null);
+      applyAddedIds(added, pendingModeRef.current ?? 'different_page');
+      pendingModeRef.current = null;
     }
   }, [configs]);
 

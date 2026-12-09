@@ -18,10 +18,10 @@ export function SmartPaperStatusBanner({
   onMoveDifferentPage,
 }: Props) {
   return (
-    <div role="alert" style={{ color: '#b91c1c', fontSize: 13, marginTop: 8 }}>
-      <p style={{ margin: '0 0 6px' }}>{message}</p>
+    <div role="alert" className="sf-adjust-error-banner">
+      <p className="sf-adjust-error-text">{message}</p>
       {hasUnplaced && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className="sf-adjust-action-group">
           {canRetrySamePage && (
             <button type="button" onClick={onRetrySamePage} className="sf-adjust-btn">
               Retry Same Page

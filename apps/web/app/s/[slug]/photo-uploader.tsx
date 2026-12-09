@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { AllowedMimeTypes, UploadLimits } from '@snapprint/contracts';
+import { UploadLimits } from '@snapprint/contracts';
+import { UPLOAD_FILE_ACCEPT } from '@snapprint/domain';
 import {
   getFeedbackBannerStyle,
   UploadedDocInfo,
@@ -59,7 +60,7 @@ export function PhotoUploader({
         ref={fileInputRef}
         type="file"
         multiple
-        accept={AllowedMimeTypes.join(',')}
+        accept={UPLOAD_FILE_ACCEPT}
         onChange={handleFileChange}
         style={{ display: 'none' }}
       />

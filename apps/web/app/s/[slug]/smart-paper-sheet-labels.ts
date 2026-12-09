@@ -1,5 +1,5 @@
 import type { CustomPaperSizeSummary, SmartPaperLayout } from '@snapprint/contracts';
-import { resolveFormatLabel } from '@snapprint/domain';
+import { resolveFormatLabel, resolveSmartPaperOutputGroups } from '@snapprint/domain';
 
 interface SheetGroupInfo {
   groupId: string;
@@ -86,12 +86,7 @@ export function resolveTargetFaceIndex(
   target?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
 ): number {
   if (!target) return 0;
-  const faces = listLayoutSheetFaces(
-    layout.groups?.map((g) => ({
-      ...g,
-      placements: layout.placements.filter((p) => p.groupId === g.groupId),
-    })) ?? [{ groupId: 'default', placements: layout.placements }]
-  );
+  const faces = listLayoutSheetFaces(resolveSmartPaperOutputGroups(layout));
   const idx = faces.findIndex(
     (f) =>
       f.groupId === target.groupId && f.sheetNumber === target.sheetNumber && f.side === target.side

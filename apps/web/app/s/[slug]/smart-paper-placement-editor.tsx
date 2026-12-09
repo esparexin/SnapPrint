@@ -62,37 +62,40 @@ export function SmartPaperPlacementEditor({
   return (
     <div>
       <SmartPaperSheetTabs faces={faces} faceIdx={faceIdx} onSelectFace={onSelectFace} />
-      <div
-        ref={gestures.canvasRef}
-        aria-label={`Page ${activeFace.displayPageNumber ?? activeFace.sheetNumber} preview`}
-        onPointerMove={gestures.handleMove}
-        onPointerUp={gestures.handleUp}
-        onPointerCancel={gestures.handleUp}
-        style={getPaperCanvasStyle(activeGroup.paperWidthMm, activeGroup.paperHeightMm)}
-      >
-        {visible.map(({ p, index }) => {
-          const doc = docs.find((d) => d.assetId === p.assetId);
-          const isPdf = (doc?.filename ?? '').toLowerCase().endsWith('.pdf');
-          const imgSrc = isPdf
-            ? pdfPreviews.pages[`${p.assetId}:${p.pageNumber}`]?.objectUrl
-            : doc?.previewUrl;
-          return (
-            <SmartPaperPlacementTile
-              key={`${p.assetId}-${p.pageNumber}-${p.sourceCopyNumber}-${index}`}
-              placement={p}
-              index={index}
-              filename={doc?.filename ?? 'Document'}
-              imgSrc={imgSrc}
-              paperWidthMm={activeGroup.paperWidthMm}
-              paperHeightMm={activeGroup.paperHeightMm}
-              isSelected={activeEntry?.index === index}
-              onSelect={() => setSelectedIdx(index)}
-              onUpdate={(patch) => updatePlacement(index, patch)}
-              onTilePointerDown={(e) => gestures.onTileDown(e, index, p)}
-              onResizePointerDown={(e) => gestures.onResizeDown(e, index, p.widthMm)}
-            />
-          );
-        })}
+      <div className="sf-paper-stage">
+        <div
+          ref={gestures.canvasRef}
+          className="sf-paper-canvas"
+          aria-label={`Page ${activeFace.displayPageNumber ?? activeFace.sheetNumber} preview`}
+          onPointerMove={gestures.handleMove}
+          onPointerUp={gestures.handleUp}
+          onPointerCancel={gestures.handleUp}
+          style={getPaperCanvasStyle(activeGroup.paperWidthMm, activeGroup.paperHeightMm)}
+        >
+          {visible.map(({ p, index }) => {
+            const doc = docs.find((d) => d.assetId === p.assetId);
+            const isPdf = (doc?.filename ?? '').toLowerCase().endsWith('.pdf');
+            const imgSrc = isPdf
+              ? pdfPreviews.pages[`${p.assetId}:${p.pageNumber}`]?.objectUrl
+              : doc?.previewUrl;
+            return (
+              <SmartPaperPlacementTile
+                key={`${p.assetId}-${p.pageNumber}-${p.sourceCopyNumber}-${index}`}
+                placement={p}
+                index={index}
+                filename={doc?.filename ?? 'Document'}
+                imgSrc={imgSrc}
+                paperWidthMm={activeGroup.paperWidthMm}
+                paperHeightMm={activeGroup.paperHeightMm}
+                isSelected={activeEntry?.index === index}
+                onSelect={() => setSelectedIdx(index)}
+                onUpdate={(patch) => updatePlacement(index, patch)}
+                onTilePointerDown={(e) => gestures.onTileDown(e, index, p)}
+                onResizePointerDown={(e) => gestures.onResizeDown(e, index, p)}
+              />
+            );
+          })}
+        </div>
       </div>
       {activeEntry && (
         <SmartPaperPlacementControls

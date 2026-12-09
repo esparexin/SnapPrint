@@ -8,6 +8,7 @@ import {
 } from '@snapprint/contracts';
 import { useDialog } from '../../hooks/use-dialog';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
+import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
 import { SmartPaperDocSelector } from './smart-paper-doc-selector';
 import { SmartPaperEditorActions } from './smart-paper-editor-actions';
 import { SmartPaperPlacementEditor } from './smart-paper-placement-editor';
@@ -22,6 +23,7 @@ interface Props {
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   initialLayout?: SmartPaperLayout;
   initialAddMode?: 'same_page' | 'different_page' | null;
+  uploadStatus?: { uploadingCount: number; error: string | null };
   onApply: (layout: SmartPaperLayout) => void;
   onClearLayout?: () => void;
   onAddDocument?: () => void;
@@ -29,18 +31,8 @@ interface Props {
 }
 
 export function SmartPaperAdjustmentEditor(props: Props) {
-  const {
-    docs,
-    configs,
-    pageCounts,
-    customPaperSizes,
-    initialLayout,
-    initialAddMode,
-    onApply,
-    onClearLayout,
-    onAddDocument,
-    onClose,
-  } = props;
+  const { docs, configs, pageCounts, customPaperSizes, initialLayout, initialAddMode } = props;
+  const { uploadStatus, onApply, onClearLayout, onAddDocument, onClose } = props;
   const editor = useSmartPaperAdjustment(
     docs,
     configs,
@@ -54,12 +46,29 @@ export function SmartPaperAdjustmentEditor(props: Props) {
   const openConfirmExit = useCallback(() => setConfirmExitOpen(true), []);
   const requestClose = useEditorCloseGuard(editor.isDirty, onClose, openConfirmExit);
   const { handleBackdropClick, swipeHandlers } = useDialog({
-    isOpen: true,
+    isOpen: !addPromptOpen,
     onClose: requestClose,
     enableSwipeDown: !editor.isDirty,
   });
-  const visibleError = editor.error ?? editor.validationError;
+  const visibleError = editor.error ?? editor.validationError ?? uploadStatus?.error ?? null;
   const activePageNum = editor.faces[editor.faceIdx]?.displayPageNumber ?? editor.faceIdx + 1;
+
+  if (addPromptOpen) {
+    return (
+      <SmartPaperAddPrompt
+        activePageNumber={activePageNum}
+        onCancel={() => {
+          editor.setPendingMode(null);
+          setAddPromptOpen(false);
+        }}
+        onConfirm={(mode) => {
+          editor.setPendingMode(mode);
+          setAddPromptOpen(false);
+          onAddDocument?.();
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -71,38 +80,30 @@ export function SmartPaperAdjustmentEditor(props: Props) {
     >
       <div className="dialog-content sf-adjust-dialog" onClick={(e) => e.stopPropagation()}>
         <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        <h2 id="smart-paper-title" style={{ margin: '0 0 10px', fontSize: 18 }}>
-          Adjust Page Layout
-        </h2>
         <SmartPaperDocSelector
           activePageNumber={activePageNum}
           totalPages={Math.max(1, editor.faces.length)}
           onRequestAddDocument={onAddDocument ? () => setAddPromptOpen(true) : undefined}
+          onClose={requestClose}
         />
+        {uploadStatus && uploadStatus.uploadingCount > 0 && (
+          <div role="status" className="sf-upload-inline-note">
+            Uploading file to session...
+          </div>
+        )}
         <SmartPaperActiveSubEditor
-          docs={docs}
-          configs={configs}
-          customPaperSizes={customPaperSizes}
-          addPromptOpen={addPromptOpen}
-          activePageNumber={activePageNum}
+          {...{ docs, configs, customPaperSizes }}
           layout={editor.layout}
           subEditor={editor.subEditor}
           aspectRatios={editor.aspectRatios}
-          onCancelAdd={() => setAddPromptOpen(false)}
-          onConfirmAdd={(mode) => {
-            editor.setPendingMode(mode);
-            setAddPromptOpen(false);
-            onAddDocument?.();
-          }}
           onCardCropChange={editor.setCardCrop}
           onApplyCrop={editor.applyPlacementCrop}
           onCloseSubEditor={() => editor.setSubEditor(null)}
         />
         {editor.layout && (
           <SmartPaperPlacementEditor
+            {...{ docs, customPaperSizes }}
             layout={editor.layout}
-            docs={docs}
-            customPaperSizes={customPaperSizes}
             faceIdx={editor.faceIdx}
             onSelectFace={editor.setFaceIdx}
             updatePlacement={editor.updatePlacement}

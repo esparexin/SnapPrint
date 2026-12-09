@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inferUploadMimeType } from '../app/s/[slug]/document-upload-helpers';
 import {
   computeCardFramerKeyDelta,
   computeCornerResizePatch,
@@ -81,9 +82,17 @@ describe('Smart Paper Gesture Helpers, Visual Crop & Same/Different Page', () =>
 
     expect(computePlacementKeyPatch('ArrowRight', true, placement, 210, 297)?.xMm).toBe(21);
     expect(computePlacementKeyPatch('+', false, placement, 210, 297)?.widthMm).toBeGreaterThan(100);
-    expect(computeCornerResizePatch(placement, 210, 297, 100, 200, 20, 0).widthMm).toBeGreaterThan(
-      100
+    const resizedSmall = computeCornerResizePatch(placement, 210, 297, 420, 594, 20, 10);
+    const resizedLarge = computeCornerResizePatch(placement, 210, 297, 420, 594, 40, 20);
+    expect(resizedSmall.widthMm).toBeGreaterThan(100);
+    expect(resizedLarge.widthMm!).toBeGreaterThan(resizedSmall.widthMm!);
+    expect(resizedLarge.widthMm! / resizedLarge.heightMm!).toBeCloseTo(100 / 60, 2);
+    expect(inferUploadMimeType({ name: 'photo.png', type: 'image/png' })).toBe('image/png');
+    expect(inferUploadMimeType({ name: 'photo.PNG', type: 'image/x-png' })).toBe('image/png');
+    expect(inferUploadMimeType({ name: 'scan.png', type: 'application/octet-stream' })).toBe(
+      'image/png'
     );
+    expect(inferUploadMimeType({ name: 'notes.txt', type: 'text/plain' })).toBeNull();
     expect(computeFirstSelectedPdfPage('2, 4-5', 6)).toBe(2);
     expect(computeCardFramerKeyDelta('+', 0, 0, 1.5)).toEqual({ panX: 0, panY: 0, zoom: 1.7 });
 

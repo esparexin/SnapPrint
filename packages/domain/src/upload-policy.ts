@@ -1,4 +1,46 @@
-import { AllowedMimeTypes, UploadLimits } from '@snapprint/contracts';
+import { AllowedMimeType, AllowedMimeTypes, UploadLimits } from '@snapprint/contracts';
+
+const EXTENSION_MIME_MAP: Record<string, AllowedMimeType> = {
+  '.pdf': 'application/pdf',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.heic': 'image/heic',
+};
+
+const MIME_ALIAS_MAP: Record<string, AllowedMimeType> = {
+  'image/x-png': 'image/png',
+  'image/jpg': 'image/jpeg',
+  'image/pjpeg': 'image/jpeg',
+};
+
+export const UPLOAD_FILE_ACCEPT = `${AllowedMimeTypes.join(',')},.pdf,.jpg,.jpeg,.png,.webp,.heic`;
+
+/** Normalizes browser/OS MIME headers and aliases while treating generic binary headers as undeclared. */
+export function normalizeDeclaredMimeType(rawMimeType?: string): string | null {
+  if (!rawMimeType) return null;
+  const base = rawMimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!base || base === 'application/octet-stream' || base === 'binary/octet-stream') return null;
+  return MIME_ALIAS_MAP[base] ?? base;
+}
+
+/** Resolves an allowed upload MIME type from normalized header or filename extension fallback. */
+export function resolveUploadMimeType(
+  filename: string,
+  rawMimeType?: string
+): AllowedMimeType | null {
+  const normalized = normalizeDeclaredMimeType(rawMimeType);
+  if (normalized) {
+    return (AllowedMimeTypes as readonly string[]).includes(normalized)
+      ? (normalized as AllowedMimeType)
+      : null;
+  }
+  const lower = filename.toLowerCase();
+  const dotIdx = lower.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? lower.slice(dotIdx) : '';
+  return EXTENSION_MIME_MAP[ext] ?? null;
+}
 
 export interface UploadValidationInput {
   mimeType: string;

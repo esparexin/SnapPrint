@@ -5,7 +5,7 @@ import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { useExpandedDocs } from '../../hooks/use-expanded-docs';
 import { CustomerOfflineBanner } from './customer-status-views';
-import { resolvePreviewTarget } from './document-print-workflow-helpers';
+import { resolvePreviewTarget, summarizeUploadStatus } from './document-print-workflow-helpers';
 import { DocumentPrintWorkflowProps } from './document-print-workflow-types';
 import { OrderConfirmationView } from './order-confirmation-view';
 import { OrderSummaryCard } from './order-summary-card';
@@ -140,6 +140,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         pageCounts={pageCounts}
         customPaperSizes={capabilities?.customPaperSizes}
         previewTarget={previewTarget}
+        uploadStatus={summarizeUploadStatus(items, feedback)}
         sp={sp}
       />
     </div>
