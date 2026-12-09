@@ -12,13 +12,7 @@ import {
   QuoteResponse,
   QuoteResponseSchema,
 } from '@snapprint/contracts';
-import {
-  ApiClientError,
-  ErrorFactory,
-  getApiBaseUrl,
-  requestApiBlob,
-  requestApiJson,
-} from './api-client.js';
+import { ApiClientError, ErrorFactory, requestApiBlob, requestApiJson } from './api-client.js';
 
 export class OrderApiError extends ApiClientError {
   constructor(message: string, statusCode: number, code?: string) {
@@ -118,14 +112,6 @@ export async function fetchOperatorOrderQueue(
   );
 }
 
-export function getOperatorDocumentDownloadUrl(
-  studioId: string,
-  orderId: string,
-  assetId: string
-): string {
-  return `${getApiBaseUrl()}/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/download`;
-}
-
 export async function fetchOperatorDocumentBlob(
   studioId: string,
   orderId: string,
@@ -150,15 +136,14 @@ export async function updateOperatorOrderStatus(
   orderId: string,
   status: OrderStatus,
   notes?: string,
-  confirmedHandover?: boolean,
-  confirmUnpaidPrint?: boolean
+  confirmedHandover?: boolean
 ): Promise<OrderRecord> {
   return requestApiJson<OrderRecord, OrderApiError>(
     `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/status`,
     {
       method: 'PATCH',
       credentials: 'include',
-      json: { status, notes, confirmedHandover, confirmUnpaidPrint },
+      json: { status, notes, confirmedHandover },
       createError: createOrderError,
       fallbackMessage: (statusCode) => `Failed to update order status with status ${statusCode}`,
       schema: OrderRecordSchema,

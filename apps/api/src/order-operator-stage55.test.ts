@@ -130,7 +130,7 @@ describe('Stage 5.5 Operator Queue, Document Access & State Machine', () => {
     expect(res.body).toContain('%PDF-1.4');
   });
 
-  it('blocks document download if unpaid and payment_required policy is active', async () => {
+  it('allows authorized operator to preview document for unpaid order under payment_required policy', async () => {
     const { ctx, studioId, assetId, loginOperator } = await seedEnv('payment_required');
     ctx.orders.push(makeOrder('ord_doc_unpaid_123456', 'ORD-102', studioId, 'submitted', 'UNPAID'));
 
@@ -141,8 +141,9 @@ describe('Stage 5.5 Operator Queue, Document Access & State Machine', () => {
       cookies: { [cookie.name]: cookie.value },
     });
 
-    expect(res.statusCode).toBe(403);
-    expect(JSON.parse(res.payload).code).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.body).toContain('%PDF-1.4');
   });
 
   it('allows document download even if order.sessionId differs from asset creation session', async () => {
