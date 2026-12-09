@@ -19,6 +19,7 @@ interface OperatorPortalHeaderProps {
   studioId?: string;
   isBound?: boolean;
   onOpenPairing?: () => void;
+  onNavigateAdmin?: () => void;
 }
 
 export function OperatorPortalHeader({
@@ -31,6 +32,7 @@ export function OperatorPortalHeader({
   studioId,
   isBound = false,
   onOpenPairing,
+  onNavigateAdmin,
 }: OperatorPortalHeaderProps) {
   const headingTitle = studioName || 'SnapPrint Operator Portal';
   const showActions = isPlatformAdmin || !hideSignOut || Boolean(onClosePortal);
@@ -70,6 +72,11 @@ export function OperatorPortalHeader({
           {isPlatformAdmin && (
             <a
               href="/admin"
+              onClick={(e) => {
+                if (!onNavigateAdmin) return;
+                e.preventDefault();
+                onNavigateAdmin();
+              }}
               style={{
                 padding: '0.4rem 0.75rem',
                 backgroundColor: '#0284c7',

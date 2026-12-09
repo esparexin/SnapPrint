@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { PrinterPrintMode } from '@snapprint/contracts';
+import { useUnsavedChangesGuard } from './use-unsaved-changes-guard';
 
 export type PendingPrinterAction =
   | { type: 'collapse' }
@@ -17,15 +18,11 @@ export function usePrinterExpandState({
 }: UsePrinterExpandStateOptions = {}) {
   const [expandedPrinterId, setExpandedPrinterId] = useState<string | null>(initialExpandedId);
   const [draftPrintMode, setDraftPrintMode] = useState<PrinterPrintMode | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingPrinterAction | null>(null);
-  const [savingSwitch, setSavingSwitch] = useState(false);
-  const [switchError, setSwitchError] = useState<string | null>(null);
-  const saveTriggerRef = useRef<(() => Promise<boolean>) | null>(null);
 
-  const applyPendingAction = useCallback((action: PendingPrinterAction) => {
-    setHasUnsavedChanges(false);
-    setSwitchError(null);
+  const guard = useUnsavedChangesGuard();
+
+  const runSwitch = useCallback((action: PendingPrinterAction) => {
     setPendingAction(null);
     if (action.type === 'collapse') {
       setExpandedPrinterId(null);
@@ -40,30 +37,38 @@ export function usePrinterExpandState({
     }
   }, []);
 
+  const queueAction = useCallback(
+    (action: PendingPrinterAction) => {
+      setPendingAction(action);
+      guard.requestAction({
+        type: action.type,
+        run: () => runSwitch(action),
+      });
+    },
+    [guard.requestAction, runSwitch]
+  );
+
   const requestSelectPrinter = useCallback(
     (printerId: string) => {
       if (expandedPrinterId === printerId) {
-        if (hasUnsavedChanges) {
-          setSwitchError(null);
-          setPendingAction({ type: 'collapse' });
-        } else {
+        if (guard.hasUnsavedChanges) queueAction({ type: 'collapse' });
+        else {
           setExpandedPrinterId(null);
           setDraftPrintMode(null);
         }
         return;
       }
 
-      if (expandedPrinterId && hasUnsavedChanges) {
-        setSwitchError(null);
-        setPendingAction({ type: 'printer', printerId });
+      if (expandedPrinterId && guard.hasUnsavedChanges) {
+        queueAction({ type: 'printer', printerId });
         return;
       }
 
-      setHasUnsavedChanges(false);
+      guard.setHasUnsavedChanges(false);
       setDraftPrintMode(null);
       setExpandedPrinterId(printerId);
     },
-    [expandedPrinterId, hasUnsavedChanges]
+    [expandedPrinterId, guard.hasUnsavedChanges, guard.setHasUnsavedChanges, queueAction]
   );
 
   const requestChangePrintMode = useCallback(
@@ -72,76 +77,53 @@ export function usePrinterExpandState({
         setDraftPrintMode(nextPrintMode);
         return;
       }
-      if (expandedPrinterId && hasUnsavedChanges) {
-        setSwitchError(null);
-        setPendingAction({ type: 'printer', printerId, nextPrintMode });
+      if (expandedPrinterId && guard.hasUnsavedChanges) {
+        queueAction({ type: 'printer', printerId, nextPrintMode });
         return;
       }
-      setHasUnsavedChanges(false);
+      guard.setHasUnsavedChanges(false);
       setExpandedPrinterId(printerId);
       setDraftPrintMode(nextPrintMode);
     },
-    [expandedPrinterId, hasUnsavedChanges]
+    [expandedPrinterId, guard.hasUnsavedChanges, guard.setHasUnsavedChanges, queueAction]
   );
 
   const guardNavigation = useCallback(
     (run: () => void) => {
-      if (expandedPrinterId && hasUnsavedChanges) {
-        setSwitchError(null);
-        setPendingAction({ type: 'navigate', run });
+      if (expandedPrinterId && guard.hasUnsavedChanges) {
+        queueAction({ type: 'navigate', run });
         return;
       }
       run();
     },
-    [expandedPrinterId, hasUnsavedChanges]
+    [expandedPrinterId, guard.hasUnsavedChanges, queueAction]
   );
-
-  const handleSaveAndProceed = useCallback(async () => {
-    if (!pendingAction) return;
-    setSavingSwitch(true);
-    setSwitchError(null);
-    try {
-      const ok = saveTriggerRef.current ? await saveTriggerRef.current() : true;
-      if (ok) {
-        applyPendingAction(pendingAction);
-      } else {
-        setSwitchError('Could not save changes. Please review the form and try again.');
-      }
-    } finally {
-      setSavingSwitch(false);
-    }
-  }, [pendingAction, applyPendingAction]);
-
-  const handleDiscardAndProceed = useCallback(() => {
-    if (!pendingAction) return;
-    applyPendingAction(pendingAction);
-  }, [pendingAction, applyPendingAction]);
 
   const handleCancelSwitch = useCallback(() => {
     setPendingAction(null);
-    setSwitchError(null);
-  }, []);
+    guard.handleContinueEditing();
+  }, [guard.handleContinueEditing]);
 
   const closeAfterSave = useCallback(() => {
     setExpandedPrinterId(null);
     setDraftPrintMode(null);
-    setHasUnsavedChanges(false);
-  }, []);
+    guard.setHasUnsavedChanges(false);
+  }, [guard.setHasUnsavedChanges]);
 
   return {
     expandedPrinterId,
     draftPrintMode,
-    hasUnsavedChanges,
-    setHasUnsavedChanges,
-    pendingAction,
-    savingSwitch,
-    switchError,
-    saveTriggerRef,
+    hasUnsavedChanges: guard.hasUnsavedChanges,
+    setHasUnsavedChanges: guard.setHasUnsavedChanges,
+    pendingAction: guard.pendingAction ? pendingAction : null,
+    savingSwitch: guard.saving,
+    switchError: guard.error,
+    saveTriggerRef: guard.saveTriggerRef,
     requestSelectPrinter,
     requestChangePrintMode,
     guardNavigation,
-    handleSaveAndProceed,
-    handleDiscardAndProceed,
+    handleSaveAndProceed: guard.handleSaveAndProceed,
+    handleDiscardAndProceed: guard.handleDiscardAndProceed,
     handleCancelSwitch,
     closeAfterSave,
   };

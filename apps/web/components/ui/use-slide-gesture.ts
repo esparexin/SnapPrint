@@ -7,6 +7,7 @@ import {
 } from './slide-to-pay-styles';
 
 interface UseSlideGestureOptions {
+  enableCounter: boolean;
   enableOnline: boolean;
   loading: boolean;
   disabled: boolean;
@@ -19,6 +20,7 @@ interface UseSlideGestureOptions {
 }
 
 export function useSlideGesture({
+  enableCounter,
   enableOnline,
   loading,
   disabled,
@@ -29,6 +31,8 @@ export function useSlideGesture({
   getEls,
   trackRef,
 }: UseSlideGestureOptions) {
+  const isDual = enableCounter && enableOnline;
+  const singleMethod: 'cash' | 'online' = enableOnline && !enableCounter ? 'online' : 'cash';
   const dragRef = useRef({ active: false, pointerId: null as number | null, startX: 0, dx: 0 });
   const maxDistRef = useRef(150);
   const submittedRef = useRef(false);
@@ -38,9 +42,9 @@ export function useSlideGesture({
   onOnlineRef.current = onSelectOnline;
 
   const measureTrack = useCallback(() => {
-    maxDistRef.current = calcSlideMaxDist(trackRef.current?.clientWidth || 320, enableOnline);
+    maxDistRef.current = calcSlideMaxDist(trackRef.current?.clientWidth || 320, isDual);
     return maxDistRef.current;
-  }, [enableOnline, trackRef]);
+  }, [isDual, trackRef]);
 
   useEffect(() => {
     measureTrack();
@@ -68,12 +72,12 @@ export function useSlideGesture({
     (direction: 'cash' | 'online') => {
       if (submittedRef.current || disabled || loading) return;
       submittedRef.current = true;
-      const dist = direction === 'cash' && enableOnline ? -maxDistRef.current : maxDistRef.current;
-      applySlideTrackVisuals(getEls(), dist, maxDistRef.current, enableOnline, true, reducedMotion);
+      const dist = direction === 'cash' && isDual ? -maxDistRef.current : maxDistRef.current;
+      applySlideTrackVisuals(getEls(), dist, maxDistRef.current, isDual, true, reducedMotion);
       if (direction === 'online' && enableOnline) onOnlineRef.current?.();
       else onCashRef.current();
     },
-    [disabled, enableOnline, getEls, loading, reducedMotion]
+    [disabled, enableOnline, getEls, isDual, loading, reducedMotion]
   );
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -95,10 +99,10 @@ export function useSlideGesture({
     if (!d.active || d.pointerId !== e.pointerId) return;
     const maxDist = maxDistRef.current;
     const rawDx = e.clientX - d.startX;
-    d.dx = enableOnline
+    d.dx = isDual
       ? Math.max(-maxDist, Math.min(maxDist, rawDx))
       : Math.max(0, Math.min(maxDist, rawDx));
-    applySlideTrackVisuals(getEls(), d.dx, maxDist, enableOnline, false, reducedMotion);
+    applySlideTrackVisuals(getEls(), d.dx, maxDist, isDual, false, reducedMotion);
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -114,8 +118,8 @@ export function useSlideGesture({
       /* ignore */
     }
     const thresh = maxDistRef.current * 0.75;
-    if (enableOnline && d.dx <= -thresh) commitSlide('cash');
-    else if (d.dx >= thresh) commitSlide(enableOnline ? 'online' : 'cash');
+    if (isDual && d.dx <= -thresh) commitSlide('cash');
+    else if (d.dx >= thresh) commitSlide(isDual ? 'online' : singleMethod);
     else resetPos();
   };
 
@@ -127,14 +131,14 @@ export function useSlideGesture({
       e.preventDefault();
       const next = Math.min(maxDist, dragRef.current.dx + step);
       dragRef.current.dx = next;
-      if (next >= maxDist * 0.75) commitSlide(enableOnline ? 'online' : 'cash');
-      else applySlideTrackVisuals(getEls(), next, maxDist, enableOnline, true, reducedMotion);
-    } else if (e.key === 'ArrowLeft' && enableOnline) {
+      if (next >= maxDist * 0.75) commitSlide(isDual ? 'online' : singleMethod);
+      else applySlideTrackVisuals(getEls(), next, maxDist, isDual, true, reducedMotion);
+    } else if (e.key === 'ArrowLeft' && isDual) {
       e.preventDefault();
       const next = Math.max(-maxDist, dragRef.current.dx - step);
       dragRef.current.dx = next;
       if (next <= -maxDist * 0.75) commitSlide('cash');
-      else applySlideTrackVisuals(getEls(), next, maxDist, enableOnline, true, reducedMotion);
+      else applySlideTrackVisuals(getEls(), next, maxDist, isDual, true, reducedMotion);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       resetPos();

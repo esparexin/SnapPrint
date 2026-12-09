@@ -1,20 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { MutableRefObject } from 'react';
 import {
   AdminPrinterConfigItem,
   AdminUpdatePrinterRequest,
-  PaperSize,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import { ShopPrintRatesFields } from '../components/shop-print-rates-fields';
-import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
+import { UnsavedChangesModal } from '../components/unsaved-changes-modal';
 import {
-  AdminPrinterCapsState,
-  buildAdminUpdatePayload,
-  buildInitialAdminRates,
-  buildInitialPrinterCaps,
-} from './admin-printer-selects';
+  type NavGuardFn,
+  useRegisterNavGuard,
+  useUnsavedChangesGuard,
+} from '../hooks/use-unsaved-changes-guard';
+import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
 import { AdminPrinterSizesPanel } from './admin-printer-sizes-panel';
 import {
   adminBtnDanger,
@@ -24,13 +23,15 @@ import {
   adminNoticeStyle,
   adminPrinterHeadingStyle,
 } from './admin-printer-styles';
+import { useAdminPrinterConfigForm } from './use-admin-printer-config-form';
 
 interface AdminPrinterConfigPanelProps {
   printer: AdminPrinterConfigItem;
   studioDefaultRates?: StudioPrintRatesContract;
   saving: boolean;
-  onSave: (printerId: string, patch: AdminUpdatePrinterRequest) => Promise<void>;
-  onDelete: (printerId: string) => Promise<void>;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
+  onSave: (printerId: string, patch: AdminUpdatePrinterRequest) => Promise<boolean | void>;
+  onDelete: (printerId: string) => void | Promise<void>;
   onCreateCustomSize: (
     printerId: string,
     payload: { name: string; width: number; height: number; unit: 'mm' | 'in' }
@@ -43,42 +44,34 @@ export function AdminPrinterConfigPanel({
   printer,
   studioDefaultRates,
   saving,
+  navGuardRef,
   onSave,
   onDelete,
   onCreateCustomSize,
   onToggleCustomSize,
   onDeleteCustomSize,
 }: AdminPrinterConfigPanelProps) {
-  const [caps, setCaps] = useState<AdminPrinterCapsState>(() => buildInitialPrinterCaps(printer));
-  const [sizes, setSizes] = useState<PaperSize[]>(printer.supportedPaperSizes);
-  const [duplexSizes, setDuplexSizes] = useState<PaperSize[]>(printer.supportedDuplexSizes);
-  const [rates, setRates] = useState<StudioPrintRatesContract>(() =>
-    buildInitialAdminRates(printer, studioDefaultRates)
-  );
-  const [localError, setLocalError] = useState<string | null>(null);
-
-  const toggleSize = (size: PaperSize) => {
-    setLocalError(null);
-    if (!sizes.includes(size)) return setSizes([...sizes, size]);
-    if (sizes.length <= 1) return setLocalError('At least one paper size must remain enabled.');
-    setSizes(sizes.filter((s) => s !== size));
-    setDuplexSizes(duplexSizes.filter((s) => s !== size));
-  };
-  const toggleDuplex = (s: PaperSize) =>
-    setDuplexSizes((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLocalError(null);
-    await onSave(printer.id, buildAdminUpdatePayload(caps, sizes, duplexSizes, rates));
-  };
+  const form = useAdminPrinterConfigForm({ printer, studioDefaultRates, onSave });
+  const guard = useUnsavedChangesGuard({
+    isDirty: form.hasUnsavedChanges,
+    onDiscard: form.resetDraft,
+    saveTrigger: form.persist,
+  });
+  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
 
   const acceptsColor =
-    caps.isColor && (caps.printMode === 'color_only' || caps.printMode === 'both');
-  const acceptsBw = !caps.isColor || caps.printMode === 'bw_only' || caps.printMode === 'both';
+    form.caps.isColor && (form.caps.printMode === 'color_only' || form.caps.printMode === 'both');
+  const acceptsBw =
+    !form.caps.isColor || form.caps.printMode === 'bw_only' || form.caps.printMode === 'both';
 
   return (
-    <form onSubmit={handleSave} style={adminFormStackStyle}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.persist();
+      }}
+      style={adminFormStackStyle}
+    >
       <div style={adminHeaderBetweenStyle}>
         <div style={{ minWidth: 0 }}>
           <h4 style={adminPrinterHeadingStyle}>{printer.name}</h4>
@@ -89,49 +82,50 @@ export function AdminPrinterConfigPanel({
         <button
           type="button"
           disabled={saving}
-          onClick={() => onDelete(printer.id)}
+          onClick={() => void onDelete(printer.id)}
           style={adminBtnDanger}
         >
           Remove Printer
         </button>
       </div>
-      {localError && (
+      {form.localError && (
         <div role="alert" style={adminNoticeStyle('error')}>
-          {localError}
+          {form.localError}
         </div>
       )}
       <AdminPrinterSelectGrid
         printerId={printer.id}
-        caps={caps}
-        onChange={(patch) => setCaps((prev) => ({ ...prev, ...patch }))}
+        caps={form.caps}
+        onChange={(patch) => form.setCaps((prev) => ({ ...prev, ...patch }))}
       />
       <AdminPrinterSizesPanel
         printerId={printer.id}
-        selectedSizes={sizes}
-        selectedDuplexSizes={duplexSizes}
+        selectedSizes={form.sizes}
+        selectedDuplexSizes={form.duplexSizes}
         customSizes={printer.customPaperSizes}
-        isDuplexSupported={caps.duplexSupport === 'supported'}
+        isDuplexSupported={form.caps.duplexSupport === 'supported'}
         saving={saving}
-        onToggleStandardSize={toggleSize}
-        onToggleDuplexSize={toggleDuplex}
+        onToggleStandardSize={form.toggleSize}
+        onToggleDuplexSize={form.toggleDuplex}
         onCreateCustomSize={(p) => onCreateCustomSize(printer.id, p)}
         onToggleCustomSize={onToggleCustomSize}
         onDeleteCustomSize={onDeleteCustomSize}
       />
       <ShopPrintRatesFields
-        printRates={rates}
-        supportedPaperSizes={sizes}
+        printRates={form.rates}
+        supportedPaperSizes={form.sizes}
         customSizes={printer.customPaperSizes}
         supportsColor={acceptsColor}
         supportsBlackAndWhite={acceptsBw}
-        supportsDuplex={caps.duplexSupport === 'supported'}
-        onChange={setRates}
+        supportsDuplex={form.caps.duplexSupport === 'supported'}
+        onChange={form.setRates}
       />
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="submit" disabled={saving} style={adminBtnPrimary(saving)}>
           {saving ? 'Saving...' : `Save ${printer.name} Configuration`}
         </button>
       </div>
+      <UnsavedChangesModal {...guard.modalProps} />
     </form>
   );
 }

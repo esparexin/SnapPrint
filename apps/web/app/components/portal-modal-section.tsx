@@ -54,6 +54,7 @@ export function PortalModalSection({
       <SetupWizardModal
         studioId={studioId}
         inShell={inShell}
+        navGuardRef={printerNavGuardRef}
         onComplete={(saved) => (onSetupComplete(saved), onClose())}
         onClose={onClose}
       />
@@ -90,14 +91,15 @@ export function PortalModalSection({
     ),
     staff: <StaffManagementModal {...base} />,
     qr: <StudioQrModal studio={qrStudio} onClose={onClose} inShell={inShell} />,
-    profile: <ShopProfileModal key={studioKey} {...formProps} />,
-    payment: <ShopPaymentModal key={studioKey} {...formProps} />,
+    profile: <ShopProfileModal key={studioKey} {...formProps} navGuardRef={printerNavGuardRef} />,
+    payment: <ShopPaymentModal key={studioKey} {...formProps} navGuardRef={printerNavGuardRef} />,
     subscription: <StudioSubscriptionModal {...base} />,
     user_profile: user ? (
       <UserProfileModal
         isOpen
         user={user}
         inShell={inShell}
+        navGuardRef={printerNavGuardRef}
         allowAccountClosure={operatorRole !== 'platform_admin'}
         onClose={onClose}
         onUserUpdated={(u) => onUserUpdated?.(u)}

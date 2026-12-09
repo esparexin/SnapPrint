@@ -50,7 +50,7 @@ describe('ShopProfileFields Accessibility & Labels', () => {
     expect(html).not.toContain('Resume Orders');
   });
 
-  it('renders "Cash Only Accepted" badge when Razorpay is not confirmed', () => {
+  it('renders optional status badge and "Verify & Save" without old Save button', () => {
     const html = renderToStaticMarkup(
       React.createElement(ShopRazorpayForm, {
         studioId: 'std_1',
@@ -61,7 +61,10 @@ describe('ShopProfileFields Accessibility & Labels', () => {
         onError: vi.fn(),
       })
     );
-    expect(html).toContain('Cash Only Accepted');
+    expect(html).toContain('Optional — Not Configured');
+    expect(html).toContain('Verify &amp; Save');
+    expect(html).not.toContain('Verify Gateway Handshake');
+    expect(html).not.toContain('Save Payment Settings');
     expect(html).not.toContain('Unconfirmed (Cash-Only Mode)');
   });
 });

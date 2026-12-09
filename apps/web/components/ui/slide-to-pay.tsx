@@ -9,6 +9,7 @@ export type { SlideToPayProps };
 
 export const SlideToPay = memo(function SlideToPay({
   amountFormatted,
+  enableCounter = true,
   enableOnline = true,
   onSelectCash,
   onSelectOnline,
@@ -23,6 +24,9 @@ export const SlideToPay = memo(function SlideToPay({
   const rightRef = useRef<HTMLDivElement>(null);
   const singleRef = useRef<HTMLDivElement>(null);
 
+  const isDual = enableCounter && enableOnline;
+  const isOnlineOnly = !enableCounter && enableOnline;
+
   const getEls = useCallback(
     () => ({
       handle: handleRef.current,
@@ -34,6 +38,7 @@ export const SlideToPay = memo(function SlideToPay({
   );
 
   const gesture = useSlideGesture({
+    enableCounter,
     enableOnline,
     loading,
     disabled,
@@ -45,18 +50,26 @@ export const SlideToPay = memo(function SlideToPay({
     trackRef,
   });
 
-  const ariaLabel = enableOnline
+  const ariaLabel = isDual
     ? `Slide left for Cash or right for Online to pay ${amountFormatted}`
-    : `Slide right to Pay ${amountFormatted}`;
+    : isOnlineOnly
+      ? `Slide right to Pay Online ${amountFormatted}`
+      : `Slide right to Pay ${amountFormatted} at Counter`;
 
   return (
     <div
       ref={trackRef}
-      className={enableOnline ? 'sf-slide-track sf-slide-track--dual' : 'sf-slide-track'}
+      className={
+        isDual
+          ? 'sf-slide-track sf-slide-track--dual'
+          : isOnlineOnly
+            ? 'sf-slide-track sf-slide-track--online'
+            : 'sf-slide-track'
+      }
       role="region"
       aria-label="Payment Method Selector"
     >
-      {enableOnline ? (
+      {isDual ? (
         <>
           <div className="sf-slide-fill-left" />
           <div className="sf-slide-fill-right" />
@@ -69,9 +82,14 @@ export const SlideToPay = memo(function SlideToPay({
             <div className="sf-slide-amt-blue">{amountFormatted}</div>
           </div>
         </>
+      ) : isOnlineOnly ? (
+        <div ref={singleRef} className="sf-slide-single-label">
+          <span>Pay Online — Slide to Pay {amountFormatted}</span>
+          <span aria-hidden="true">››</span>
+        </div>
       ) : (
         <div ref={singleRef} className="sf-slide-single-label">
-          <span>Slide to Pay {amountFormatted}</span>
+          <span>Slide to Pay {amountFormatted} (Pay at Counter)</span>
           <span aria-hidden="true">››</span>
         </div>
       )}
@@ -83,19 +101,19 @@ export const SlideToPay = memo(function SlideToPay({
         tabIndex={disabled || loading ? -1 : 0}
         disabled={disabled || loading}
         aria-label={ariaLabel}
-        aria-valuemin={enableOnline ? -100 : 0}
+        aria-valuemin={isDual ? -100 : 0}
         aria-valuemax={100}
         aria-valuenow={0}
         aria-valuetext={amountFormatted}
         aria-busy={loading}
         {...gesture}
         style={{
-          left: enableOnline ? 'calc(50% - 22px)' : '4px',
+          left: isDual ? 'calc(50% - 22px)' : '4px',
           cursor: disabled || loading ? 'not-allowed' : 'grab',
           opacity: disabled ? 0.55 : 1,
         }}
       >
-        {loading ? '⟳' : enableOnline ? '↔' : '→'}
+        {loading ? '⟳' : isDual ? '↔' : '→'}
       </button>
     </div>
   );

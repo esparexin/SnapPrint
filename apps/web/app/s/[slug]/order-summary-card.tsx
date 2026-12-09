@@ -53,9 +53,9 @@ export function OrderSummaryCard(props: OrderSummaryCardProps) {
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
   const printLimit = useOrderPrintLimit(configs, pageCounts, quote?.totalSheets, capabilities);
 
-  const enableOnline = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings).includes(
-    'razorpay'
-  );
+  const methods = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings);
+  const enableCounter = methods.includes('counter_cash');
+  const enableOnline = methods.includes('razorpay');
   const configHash = JSON.stringify(configs);
   const pageCountsHash = JSON.stringify(pageCounts ?? {});
 
@@ -176,6 +176,7 @@ export function OrderSummaryCard(props: OrderSummaryCardProps) {
         isAcceptingOrders={isAcceptingOrders}
         limitBlocked={printLimit.isOverLimit}
         limitMessage={printLimit.limitMessage}
+        enableCounter={enableCounter}
         enableOnline={enableOnline}
         sliderResetKey={sliderResetKey}
         onSubmit={handleSubmitOrder}

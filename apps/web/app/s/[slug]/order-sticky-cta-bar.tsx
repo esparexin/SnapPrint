@@ -12,6 +12,7 @@ interface OrderStickyCtaBarProps {
   isAcceptingOrders: boolean;
   limitBlocked?: boolean;
   limitMessage?: string;
+  enableCounter?: boolean;
   enableOnline?: boolean;
   sliderResetKey?: number;
   onSubmit: (method: 'cash' | 'online') => void;
@@ -24,6 +25,7 @@ export function OrderStickyCtaBar({
   isAcceptingOrders,
   limitBlocked = false,
   limitMessage,
+  enableCounter = true,
   enableOnline = true,
   sliderResetKey = 0,
   onSubmit,
@@ -63,6 +65,7 @@ export function OrderStickyCtaBar({
             )}
             <SlideToPay
               amountFormatted={amountFormatted}
+              enableCounter={enableCounter}
               enableOnline={enableOnline}
               onSelectCash={handleCash}
               onSelectOnline={handleOnline}

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AuthResponse, User } from '@snapprint/contracts';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { AdminAuditTable } from './admin-audit-table';
 import { AdminKpiGrid } from './admin-kpi-grid';
 import { adminLayoutStyles } from './admin-layout-styles';
@@ -26,16 +27,19 @@ export function AdminPortalView({
 }) {
   const d = useAdminPortalData();
   const [showAccountSettings, setShowAccountSettings] = useState(false);
+  const activeNavGuardRef = useRef<NavGuardFn | null>(null);
+  const guardNav = (run: () => void) =>
+    activeNavGuardRef.current ? activeNavGuardRef.current(run) : run();
 
   return (
     <div style={adminLayoutStyles.pageWrapper}>
       <AdminPortalHeader
         email={auth.user.email}
         activeTab={d.activeTab}
-        onSelectTab={d.setActiveTab}
-        onRefresh={() => d.loadData()}
-        onOpenAccountSettings={() => setShowAccountSettings(true)}
-        onLogout={onLogout}
+        onSelectTab={(tab) => guardNav(() => d.setActiveTab(tab))}
+        onRefresh={() => guardNav(() => d.loadData())}
+        onOpenAccountSettings={() => guardNav(() => setShowAccountSettings(true))}
+        onLogout={() => guardNav(onLogout)}
       />
       <main style={adminLayoutStyles.main}>
         {d.error && <div style={adminLayoutStyles.errorBanner}>{d.error}</div>}
@@ -55,7 +59,7 @@ export function AdminPortalView({
               onInspect={d.setInspectStudio}
               onManageStatus={d.setSelectedStudio}
               onManageSubscription={d.setOverrideSubStudio}
-              onConfigurePrinters={(s) => d.openPrinterConfig(s.id)}
+              onConfigurePrinters={(s) => guardNav(() => d.openPrinterConfig(s.id))}
               onFilterChange={(st, sc) => {
                 d.setStatusFilter(st || 'all');
                 d.setSearchTerm(sc || '');
@@ -68,6 +72,7 @@ export function AdminPortalView({
           <AdminPrinterPricingView
             studios={d.studios}
             selectedStudioId={d.printerConfigStudioId}
+            navGuardRef={activeNavGuardRef}
             onSelectStudioId={d.setPrinterConfigStudioId}
           />
         )}

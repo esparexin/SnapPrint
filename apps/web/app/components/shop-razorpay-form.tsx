@@ -7,8 +7,17 @@ interface ShopRazorpayFormProps {
   studioId: string;
   isConfirmed: boolean;
   keyId: string;
+  keySecret?: string;
+  verifying?: boolean;
+  verifySuccess?: string | null;
+  hideSubmitButton?: boolean;
+  submitLabel?: string;
+  submitDisabled?: boolean;
   onKeyIdChange: (key: string) => void;
-  onVerificationSuccess: (msg: string) => void;
+  onKeySecretChange?: (secret: string) => void;
+  onVerifyAndSave?: () => Promise<boolean>;
+  onPrimaryAction?: () => void;
+  onVerificationSuccess?: (msg: string) => void;
   onError: (err: string | null) => void;
 }
 
@@ -16,37 +25,55 @@ export function ShopRazorpayForm({
   studioId,
   isConfirmed,
   keyId,
+  keySecret: controlledSecret,
+  verifying: controlledVerifying,
+  verifySuccess: controlledVerifySuccess,
+  hideSubmitButton = false,
+  submitLabel,
+  submitDisabled,
   onKeyIdChange,
+  onKeySecretChange,
+  onVerifyAndSave,
+  onPrimaryAction,
   onVerificationSuccess,
   onError,
 }: ShopRazorpayFormProps) {
-  const [keySecret, setKeySecret] = useState('');
-  const [verifying, setVerifying] = useState(false);
-  const [verifySuccess, setVerifySuccess] = useState<string | null>(null);
+  const [internalSecret, setInternalSecret] = useState('');
+  const [internalVerifying, setInternalVerifying] = useState(false);
+  const [internalSuccess, setInternalSuccess] = useState<string | null>(null);
+
+  const keySecret = controlledSecret ?? internalSecret;
+  const setKeySecret = onKeySecretChange ?? setInternalSecret;
+  const verifying = controlledVerifying ?? internalVerifying;
+  const verifySuccess =
+    controlledVerifySuccess !== undefined ? controlledVerifySuccess : internalSuccess;
 
   const handleVerify = async () => {
+    if (onVerifyAndSave) {
+      await onVerifyAndSave();
+      return;
+    }
     onError(null);
-    setVerifySuccess(null);
+    setInternalSuccess(null);
     if (!keyId.trim() || !keySecret.trim()) {
       onError('Please provide both Razorpay Key ID and Secret.');
       return;
     }
-    setVerifying(true);
+    setInternalVerifying(true);
     try {
       const res = await verifyStudioRazorpay(studioId, {
         keyId: keyId.trim(),
         keySecret: keySecret.trim(),
       });
       if (res.isConfirmed) {
-        setVerifySuccess(
-          '✓ Gateway handshake verified. Click "Save Payment Settings" below to persist.'
-        );
-        onVerificationSuccess(res.message);
+        setInternalSuccess('✓ Razorpay gateway verified and saved. Online payments are enabled.');
+        setKeySecret('');
+        onVerificationSuccess?.(res.message);
       }
     } catch (err) {
       onError(err instanceof StudioApiError ? err.message : 'Gateway handshake failed.');
     } finally {
-      setVerifying(false);
+      setInternalVerifying(false);
     }
   };
 
@@ -55,11 +82,13 @@ export function ShopRazorpayForm({
       <div className="rzp-header">
         <h3 className="rzp-title">Online Payment via Razorpay</h3>
         <span className={`rzp-badge ${isConfirmed ? 'rzp-badge--confirmed' : ''}`}>
-          {isConfirmed ? '✓ Confirmed Active' : 'Cash Only Accepted'}
+          {isConfirmed ? '✓ Verified & Saved' : 'Optional — Not Configured'}
         </span>
       </div>
       <p className="rzp-description">
-        Online payments are strictly enabled only after verifying your Razorpay credentials.
+        {isConfirmed
+          ? 'Your Razorpay credentials are verified. Leave Secret blank unless updating keys.'
+          : 'Optional during onboarding. Configure and verify Razorpay to accept online payments.'}
       </p>
       <div>
         <div className="rzp-grid">
@@ -85,19 +114,21 @@ export function ShopRazorpayForm({
               type="password"
               value={keySecret}
               onChange={(e) => setKeySecret(e.target.value)}
-              placeholder="••••••••••••"
+              placeholder={isConfirmed ? 'Leave blank to keep saved secret' : '••••••••••••'}
               className="rzp-input"
             />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleVerify}
-          disabled={verifying || !keyId || !keySecret}
-          className="rzp-verify-btn"
-        >
-          {verifying ? 'Verifying Gateway...' : 'Verify Gateway Handshake'}
-        </button>
+        {!hideSubmitButton && (
+          <button
+            type="button"
+            onClick={() => (onPrimaryAction ? onPrimaryAction() : void handleVerify())}
+            disabled={submitDisabled ?? (verifying || !keyId.trim() || !keySecret.trim())}
+            className="rzp-verify-btn"
+          >
+            {submitLabel ?? (verifying ? 'Verifying & Saving...' : 'Verify & Save')}
+          </button>
+        )}
       </div>
       {verifySuccess && <p className="rzp-success">{verifySuccess}</p>}
     </div>
