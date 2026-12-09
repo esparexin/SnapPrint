@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { validateUploadRequest } from './upload-policy.js';
+import {
+  normalizeDeclaredMimeType,
+  resolveUploadMimeType,
+  UPLOAD_FILE_ACCEPT,
+  validateUploadRequest,
+} from './upload-policy.js';
 
 describe('Upload Policy Logic', () => {
   it('allows valid image within size and count limits', () => {
@@ -48,5 +53,26 @@ describe('Upload Policy Logic', () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain('reached the limit of 50 uploaded files');
+  });
+
+  it('normalizes MIME aliases, casing, parameters, and generic binary headers', () => {
+    expect(normalizeDeclaredMimeType('image/x-png')).toBe('image/png');
+    expect(normalizeDeclaredMimeType('IMAGE/PNG; charset=utf-8')).toBe('image/png');
+    expect(normalizeDeclaredMimeType('image/jpg')).toBe('image/jpeg');
+    expect(normalizeDeclaredMimeType('image/pjpeg')).toBe('image/jpeg');
+    expect(normalizeDeclaredMimeType('application/octet-stream')).toBeNull();
+    expect(normalizeDeclaredMimeType('binary/octet-stream')).toBeNull();
+    expect(normalizeDeclaredMimeType('')).toBeNull();
+  });
+
+  it('resolves allowed upload MIME types from headers or extension fallback', () => {
+    expect(resolveUploadMimeType('photo.png', 'image/x-png')).toBe('image/png');
+    expect(resolveUploadMimeType('photo.png', 'application/octet-stream')).toBe('image/png');
+    expect(resolveUploadMimeType('scan.JPG', '')).toBe('image/jpeg');
+    expect(resolveUploadMimeType('form.pdf')).toBe('application/pdf');
+    expect(resolveUploadMimeType('script.exe', 'application/octet-stream')).toBeNull();
+    expect(resolveUploadMimeType('photo.png', 'application/x-msdownload')).toBeNull();
+    expect(UPLOAD_FILE_ACCEPT).toContain('.png');
+    expect(UPLOAD_FILE_ACCEPT).toContain('image/png');
   });
 });

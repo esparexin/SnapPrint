@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react';
 import {
   AllowedMimeType,
-  AllowedMimeTypes,
   CustomerSessionResponse,
   PhotoAsset,
   UploadLimits,
 } from '@snapprint/contracts';
+import { resolveUploadMimeType } from '@snapprint/domain';
 import { ensureCustomerSession } from '../../../src/customer-client';
 import {
   deleteSessionPhoto,
@@ -21,25 +21,8 @@ export interface WorkflowFeedback {
   message: string;
 }
 
-const EXTENSION_MIME_MAP: Record<string, AllowedMimeType> = {
-  '.pdf': 'application/pdf',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.heic': 'image/heic',
-};
-
 export function inferUploadMimeType(file: { name: string; type?: string }): AllowedMimeType | null {
-  if (file.type) {
-    return AllowedMimeTypes.includes(file.type as AllowedMimeType)
-      ? (file.type as AllowedMimeType)
-      : null;
-  }
-  const lower = file.name.toLowerCase();
-  const dotIdx = lower.lastIndexOf('.');
-  const ext = dotIdx >= 0 ? lower.slice(dotIdx) : '';
-  return EXTENSION_MIME_MAP[ext] ?? null;
+  return resolveUploadMimeType(file.name, file.type);
 }
 
 export function mapAssetsToUploadItems(

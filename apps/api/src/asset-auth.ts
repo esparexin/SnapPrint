@@ -1,8 +1,16 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { Db } from 'mongodb';
-import { Studio, UploadIntentRequest, UploadIntentRequestSchema } from '@snapprint/contracts';
+import {
+  PhotoAsset,
+  Studio,
+  UploadIntentRequest,
+  UploadIntentRequestSchema,
+} from '@snapprint/contracts';
 import { validateUploadRequest } from '@snapprint/domain';
-import { countPhotoAssetsBySession } from './repositories/photo-asset.repository.js';
+import {
+  countPhotoAssetsBySession,
+  findPhotoAssetById,
+} from './repositories/photo-asset.repository.js';
 import { findStudioBySlug } from './repositories/studio.repository.js';
 import { SessionTokenPayload, verifySessionToken } from './session-token.js';
 
@@ -107,4 +115,22 @@ export async function validateUploadIntent(
   }
 
   return bodyResult.data;
+}
+
+export async function resolveSessionPhotoAsset(
+  db: Db,
+  session: SessionTokenPayload,
+  assetId: string,
+  reply: FastifyReply
+): Promise<PhotoAsset | null> {
+  const asset = await findPhotoAssetById(db, session.studioId, session.sessionId, assetId);
+  if (!asset) {
+    reply.status(404).send({
+      statusCode: 404,
+      code: 'ASSET_NOT_FOUND',
+      message: 'Document asset was not found in this session.',
+    });
+    return null;
+  }
+  return asset;
 }
