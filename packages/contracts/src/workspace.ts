@@ -72,6 +72,8 @@ export const UpdateStudioProfileRequestSchema = z.object({
   contactPhone: z.string().trim().max(25).optional(),
   address: z.string().trim().max(140).optional(),
   isAcceptingOrders: z.boolean().optional(),
+  autoPrintMaxPages: z.number().int().min(1).max(500).optional(),
+  isAutoPrintEnabled: z.boolean().optional(),
 });
 
 export type UpdateStudioProfileRequest = z.infer<typeof UpdateStudioProfileRequestSchema>;

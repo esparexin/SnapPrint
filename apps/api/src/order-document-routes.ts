@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { DocumentDeletionResponseSchema, OrderAuditEvent } from '@snapprint/contracts';
-import { canAuthorizePrint, canDeleteOrderDocument } from '@snapprint/domain';
+import { canAccessOrderDocumentPreview, canDeleteOrderDocument } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById, markOrderDocumentDeleted } from './repositories/order.repository.js';
@@ -10,11 +10,7 @@ import {
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
 } from './repositories/photo-asset.repository.js';
-import {
-  deleteAssetIfUnreferenced,
-  purgeCompletedOrderAssets,
-} from './repositories/photo-asset-cleanup.repository.js';
-import { findStudioById } from './repositories/studio.repository.js';
+
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface OperatorDocumentRouteOptions {
@@ -67,30 +63,6 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       const resolved = await resolveOrderAndItem(db, reply, studioId, orderId, assetId);
       if (!resolved) return reply;
       const { order, orderItem } = resolved;
-
-      if (orderItem.isDeleted) {
-        return sendErr(reply, 410, 'DOCUMENT_DELETED', 'Preview unavailable — document deleted');
-      }
-
-      const studio = await findStudioById(db, studioId);
-      const paymentPolicy = studio?.settings.paymentPolicy ?? 'payment_required';
-      const hasOverride =
-        request.operator?.role === 'studio_owner' || request.operator?.role === 'platform_admin';
-      const authResult = canAuthorizePrint({
-        orderPaymentStatus: order.paymentStatus ?? 'UNPAID',
-        paymentPolicy,
-        hasOverridePermission: hasOverride,
-      });
-
-      if (!authResult.allowed) {
-        return sendErr(
-          reply,
-          403,
-          authResult.reason ?? 'PAYMENT_REQUIRED',
-          'Payment is required before downloading order documents.'
-        );
-      }
-
       const asset =
         (await findPhotoAssetById(db, studioId, order.sessionId, assetId)) ??
         (await findPhotoAssetByStudioAndAssetId(db, studioId, assetId));

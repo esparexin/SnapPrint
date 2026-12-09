@@ -112,9 +112,15 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (app, opts
 
       // Authentication succeeded: reset failed login attempts and issue session
       await resetFailedLogins(db, user.id);
-      await issueOperatorSessionCookie(db, reply, user.id, Boolean(config.cookieSecure));
-
       const memberships = await findUserMemberships(db, user.id);
+      await issueOperatorSessionCookie(
+        db,
+        reply,
+        user.id,
+        Boolean(config.cookieSecure),
+        memberships
+      );
+
       return reply
         .status(200)
         .send(AuthResponseSchema.parse({ user: toPublicUser(user), memberships }));

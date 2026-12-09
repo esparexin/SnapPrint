@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
-import { AuthResponse } from '@snapprint/contracts';
+import React, { useRef, useState } from 'react';
+import { AuthResponse, User } from '@snapprint/contracts';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { AdminAuditTable } from './admin-audit-table';
 import { AdminKpiGrid } from './admin-kpi-grid';
 import { adminLayoutStyles } from './admin-layout-styles';
@@ -15,17 +16,30 @@ import { AdminUserTable } from './admin-user-table';
 import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { useAdminPortalData } from './use-admin-portal-data';
 
-export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogout: () => void }) {
+export function AdminPortalView({
+  auth,
+  onUserUpdated,
+  onLogout,
+}: {
+  auth: AuthResponse;
+  onUserUpdated?: (user: User) => void;
+  onLogout: () => void;
+}) {
   const d = useAdminPortalData();
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
+  const activeNavGuardRef = useRef<NavGuardFn | null>(null);
+  const guardNav = (run: () => void) =>
+    activeNavGuardRef.current ? activeNavGuardRef.current(run) : run();
 
   return (
     <div style={adminLayoutStyles.pageWrapper}>
       <AdminPortalHeader
         email={auth.user.email}
         activeTab={d.activeTab}
-        onSelectTab={d.setActiveTab}
-        onRefresh={() => d.loadData()}
-        onLogout={onLogout}
+        onSelectTab={(tab) => guardNav(() => d.setActiveTab(tab))}
+        onRefresh={() => guardNav(() => d.loadData())}
+        onOpenAccountSettings={() => guardNav(() => setShowAccountSettings(true))}
+        onLogout={() => guardNav(onLogout)}
       />
       <main style={adminLayoutStyles.main}>
         {d.error && <div style={adminLayoutStyles.errorBanner}>{d.error}</div>}
@@ -45,7 +59,7 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
               onInspect={d.setInspectStudio}
               onManageStatus={d.setSelectedStudio}
               onManageSubscription={d.setOverrideSubStudio}
-              onConfigurePrinters={(s) => d.openPrinterConfig(s.id)}
+              onConfigurePrinters={(s) => guardNav(() => d.openPrinterConfig(s.id))}
               onFilterChange={(st, sc) => {
                 d.setStatusFilter(st || 'all');
                 d.setSearchTerm(sc || '');
@@ -58,6 +72,7 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
           <AdminPrinterPricingView
             studios={d.studios}
             selectedStudioId={d.printerConfigStudioId}
+            navGuardRef={activeNavGuardRef}
             onSelectStudioId={d.setPrinterConfigStudioId}
           />
         )}
@@ -89,10 +104,18 @@ export function AdminPortalView({ auth, onLogout }: { auth: AuthResponse; onLogo
           inspectStudio={d.inspectStudio}
           overrideSubStudio={d.overrideSubStudio}
           showCreateAdmin={d.showCreateAdmin}
+          showAccountSettings={showAccountSettings}
+          currentUser={auth.user}
           onCloseSelected={() => d.setSelectedStudio(null)}
           onCloseInspect={() => d.setInspectStudio(null)}
           onCloseOverrideSub={() => d.setOverrideSubStudio(null)}
           onCloseCreate={() => d.setShowCreateAdmin(false)}
+          onCloseAccountSettings={() => setShowAccountSettings(false)}
+          onUserUpdated={onUserUpdated}
+          onEmailChanged={() => {
+            setShowAccountSettings(false);
+            if (typeof window !== 'undefined') window.location.replace('/portal');
+          }}
           onConfigurePrinters={(studioId) => {
             d.setInspectStudio(null);
             d.openPrinterConfig(studioId);

@@ -153,7 +153,7 @@ describe('Unpaid Print Authorization & Confirmation Matrix (payment_required)', 
     expect(jobs).toHaveLength(0);
   });
 
-  it('allows studio_owner with confirmUnpaidPrint: true and dispatches jobs with audit event', async () => {
+  it('blocks studio_owner from printing UNPAID order even with confirmUnpaidPrint: true', async () => {
     const { ctx, ownerCookie } = await seedRoleMatrixEnv();
     await seedUnpaidOrder(ctx, 'ord_owner_confirmed');
 
@@ -163,14 +163,15 @@ describe('Unpaid Print Authorization & Confirmation Matrix (payment_required)', 
       cookies: { [ownerCookie.name]: ownerCookie.value },
       payload: { status: 'processing', confirmUnpaidPrint: true },
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().events[0]?.action).toBe('unpaid_print_override');
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
+    const orderDoc = await ctx.db.collection('orders').findOne({ orderId: 'ord_owner_confirmed' });
+    expect(orderDoc?.status).toBe('submitted');
     const jobs = await ctx.db
       .collection('print_jobs')
       .find({ orderId: 'ord_owner_confirmed' })
       .toArray();
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]?.status).toBe('pending');
+    expect(jobs).toHaveLength(0);
   });
 
   it('records partial dispatch diagnostic when a multi-item order skips an unsupported item', async () => {

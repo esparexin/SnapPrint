@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { Db } from 'mongodb';
-import { OrderRecordSchema, OrderSubmissionRequestSchema } from '@snapprint/contracts';
-import type { PricingMatrix } from '@snapprint/domain';
 import { authenticateCustomerSession, verifyStudioSessionOwnership } from './asset-auth.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -38,8 +36,6 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
 
   // Register operator queue routes
   await app.register(operatorOrderRoutes, { db: opts?.db, storage: opts?.storage });
-
-  await registerCustomerOrderQuoteRoute(app, config, getEffectiveDb);
 
   // 2. Submit Document Print Order (Idempotent)
   app.post<{ Params: { slug: string; sessionId: string } }>(
@@ -80,50 +76,10 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         studio.settings.printRates
       );
       if (admission.error) {
-        return sendError(
-          reply,
-          admission.error.status,
-          admission.error.code,
-          admission.error.message
-        );
+        const { status, code, message } = admission.error;
+        return sendError(reply, status, code, message);
       }
       const itemsWithMeta = admission.items!;
-
-      const nowIso = new Date().toISOString();
-      const orderId = 'ord_' + randomUUID();
-      const orderNumber = 'ORD-' + randomUUID().substring(0, 6).toUpperCase();
-
-      const rates = (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined;
-      let created;
-      try {
-        created = await submitCustomerOrder(
-          db,
-          bodyResult.data.smartPaperLayout ? getEffectiveStorage() : undefined,
-          app.log,
-          {
-            orderId,
-            orderNumber,
-            studioId: studio.id,
-            sessionId: session.sessionId,
-            idempotencyKey: bodyResult.data.idempotencyKey,
-            customerName: bodyResult.data.customerName,
-            customerPhone: bodyResult.data.customerPhone,
-            notes: bodyResult.data.notes,
-            currency: 'INR',
-            status: 'submitted',
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          },
-          itemsWithMeta,
-          rates,
-          bodyResult.data.smartPaperLayout
-        );
-      } catch (err) {
-        if (err instanceof SmartPaperOrderError) {
-          return sendError(reply, err.statusCode, err.code, err.message);
-        }
-        throw err;
-      }
 
       emitOrderCreatedEvent(created);
 

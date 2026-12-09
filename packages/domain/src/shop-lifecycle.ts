@@ -1,4 +1,5 @@
-import { ReservedSlugs, StudioStatus } from '@snapprint/contracts';
+import { DocumentPrintConfig, ReservedSlugs, StudioStatus } from '@snapprint/contracts';
+import { calculateItemSheetsCount } from './print-pricing.js';
 
 export interface SlugValidationResult {
   valid: boolean;
@@ -58,6 +59,74 @@ export function isAutoPrintEligible(
   if (!capabilities.isAutoPrintEnabled) return false;
   if (totalSheets <= 0) return false;
   return totalSheets <= capabilities.autoPrintMaxPages;
+}
+
+export interface OrderPrintLimitCapabilities {
+  isAutoPrintEnabled?: boolean;
+  autoPrintMaxPages?: number | null;
+}
+
+export interface OrderPrintLimitEvaluation {
+  allowed: boolean;
+  limit?: number;
+  totalSheets: number;
+}
+
+/**
+ * Resolves the store's active per-order physical sheet limit.
+ * Undefined/legacy capabilities or explicitly disabled limits impose no cap.
+ */
+export function resolveEffectiveOrderPrintLimit(
+  capabilities?: OrderPrintLimitCapabilities | null
+): number | undefined {
+  if (!capabilities || capabilities.isAutoPrintEnabled === false) return undefined;
+  const limit = capabilities.autoPrintMaxPages;
+  if (typeof limit !== 'number' || !Number.isFinite(limit) || limit < 1) return undefined;
+  return Math.floor(limit);
+}
+
+/**
+ * Evaluates whether an order's total physical sheets fall within the store's saved limit.
+ */
+export function evaluateOrderPrintLimit(
+  totalSheets: number,
+  capabilities?: OrderPrintLimitCapabilities | null
+): OrderPrintLimitEvaluation {
+  const limit = resolveEffectiveOrderPrintLimit(capabilities);
+  if (limit === undefined) return { allowed: true, totalSheets };
+  return { allowed: totalSheets <= limit, limit, totalSheets };
+}
+
+export function calculateOrderTotalSheets(
+  items: ReadonlyArray<{
+    config: Pick<DocumentPrintConfig, 'pageSelection' | 'sides' | 'copies'>;
+    documentPageCount: number;
+  }>
+): number | null {
+  let total = 0;
+  for (const item of items) {
+    if (!Number.isFinite(item.documentPageCount) || item.documentPageCount < 1) return null;
+    try {
+      const { sheetsCount, copies } = calculateItemSheetsCount(
+        item.config.pageSelection,
+        item.documentPageCount,
+        item.config.sides,
+        item.config.copies
+      );
+      total += sheetsCount * copies;
+    } catch {
+      return null;
+    }
+  }
+  return total;
+}
+
+export function formatOrderPrintLimitMessage(limit: number, contactPhone?: string): string {
+  const unitLabel = limit === 1 ? 'sheet' : 'sheets';
+  const contact = contactPhone?.trim()
+    ? `please contact the store owner at ${contactPhone.trim()}.`
+    : 'please contact the store owner.';
+  return `This store allows up to ${limit} ${unitLabel} per order. For a larger quantity, ${contact}`;
 }
 
 export const ALLOWED_STATUS_TRANSITIONS: Record<StudioStatus, readonly StudioStatus[]> = {

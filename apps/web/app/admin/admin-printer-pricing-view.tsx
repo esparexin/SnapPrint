@@ -1,10 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { MutableRefObject, useRef, useState } from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { AdminPrinterConfigPanel } from './admin-printer-config-panel';
 import { AdminPrinterFleetPanel } from './admin-printer-fleet-panel';
-import { adminCardStyle, adminNoticeStyle, adminTabBtn } from './admin-printer-styles';
+import {
+  adminCardStyle,
+  adminModeBarStyle,
+  adminNoticeStyle,
+  adminTabBtn,
+} from './admin-printer-styles';
 import { AdminStudioReportsPanel } from './admin-studio-reports-panel';
 import { AdminStudioSelectorBar } from './admin-studio-selector-bar';
 import { useAdminPrinterConfig } from './use-admin-printer-config';
@@ -12,16 +18,22 @@ import { useAdminPrinterConfig } from './use-admin-printer-config';
 interface AdminPrinterPricingViewProps {
   studios: PlatformStudioItem[];
   selectedStudioId: string | null;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onSelectStudioId: (studioId: string) => void;
 }
 
 export function AdminPrinterPricingView({
   studios,
   selectedStudioId,
+  navGuardRef,
   onSelectStudioId,
 }: AdminPrinterPricingViewProps) {
   const effectiveStudioId = selectedStudioId || studios[0]?.id || null;
   const [subTab, setSubTab] = useState<'config' | 'reports'>('config');
+  const localGuardRef = useRef<NavGuardFn | null>(null);
+  const activeGuardRef = navGuardRef || localGuardRef;
+  const guardAction = (run: () => void) =>
+    activeGuardRef.current ? activeGuardRef.current(run) : run();
   const mgr = useAdminPrinterConfig(effectiveStudioId);
 
   if (studios.length === 0) {
@@ -40,29 +52,18 @@ export function AdminPrinterPricingView({
         selectedStudioId={effectiveStudioId || ''}
         subTab={subTab}
         loading={mgr.loading}
-        onSelectStudio={(id) => {
-          mgr.clearMessages();
-          onSelectStudioId(id);
-        }}
-        onSelectSubTab={setSubTab}
-        onRefresh={mgr.reload}
+        onSelectStudio={(id) =>
+          guardAction(() => {
+            mgr.clearMessages();
+            onSelectStudioId(id);
+          })
+        }
+        onSelectSubTab={(t) => guardAction(() => setSubTab(t))}
+        onRefresh={() => guardAction(mgr.reload)}
       />
 
       {mgr.data && (
-        <div
-          style={{
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
-            padding: '10px 14px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '12px',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.8125rem',
-          }}
-        >
+        <div style={adminModeBarStyle}>
           <div style={{ color: '#334155' }}>
             <strong>{mgr.data.studio.name}</strong> &bull; Mode:{' '}
             <strong>
@@ -75,9 +76,11 @@ export function AdminPrinterPricingView({
             type="button"
             disabled={mgr.saving}
             onClick={() =>
-              mgr.updatePrintSettings({
-                adminManagedConfig: !mgr.data!.studio.adminManagedConfig,
-              })
+              guardAction(() =>
+                mgr.updatePrintSettings({
+                  adminManagedConfig: !mgr.data!.studio.adminManagedConfig,
+                })
+              )
             }
             style={adminTabBtn(false)}
           >
@@ -109,17 +112,18 @@ export function AdminPrinterPricingView({
             printers={mgr.data.printers}
             selectedPrinterId={activePrinter?.id || ''}
             saving={mgr.saving}
-            onSelectPrinter={mgr.setSelectedPrinterId}
+            onSelectPrinter={(id) => guardAction(() => mgr.setSelectedPrinterId(id))}
             onCreatePrinter={mgr.createPrinter}
           />
           {activePrinter && (
             <AdminPrinterConfigPanel
-              key={`${activePrinter.id}-${activePrinter.supportedPaperSizes.join(',')}-${activePrinter.customPaperSizes.length}`}
+              key={activePrinter.id}
               printer={activePrinter}
               studioDefaultRates={mgr.data.studio.printRates}
               saving={mgr.saving}
+              navGuardRef={activeGuardRef}
               onSave={mgr.updatePrinter}
-              onDelete={mgr.deletePrinter}
+              onDelete={(id) => guardAction(() => void mgr.deletePrinter(id))}
               onCreateCustomSize={mgr.createCustomSize}
               onToggleCustomSize={mgr.toggleCustomSize}
               onDeleteCustomSize={mgr.deleteCustomSize}

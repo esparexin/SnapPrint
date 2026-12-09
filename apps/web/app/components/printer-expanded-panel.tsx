@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CustomPaperSize, Studio } from '@snapprint/contracts';
+import { CustomPaperSize, PrinterPrintMode, Studio } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
 import { PrinterAdminManagedCard } from './printer-admin-managed-card';
 import { PrinterConfigEditor } from './printer-config-editor';
@@ -12,6 +12,7 @@ interface PrinterExpandedPanelProps {
   printer: StudioPrinter;
   customSizes: CustomPaperSize[];
   adminManagedConfig: boolean;
+  draftPrintMode?: PrinterPrintMode | null;
   onConfigSaved: () => void | Promise<void>;
   onDirtyChange: (dirty: boolean) => void;
   onCloseAfterSave: () => void;
@@ -24,6 +25,7 @@ export function PrinterExpandedPanel({
   printer,
   customSizes,
   adminManagedConfig,
+  draftPrintMode,
   onConfigSaved,
   onDirtyChange,
   onCloseAfterSave,
@@ -50,6 +52,7 @@ export function PrinterExpandedPanel({
       printer={printer}
       customSizes={printerCustomSizes}
       studioRates={studio.settings?.printRates}
+      draftPrintMode={draftPrintMode}
       onConfigSaved={onConfigSaved}
       onDirtyChange={onDirtyChange}
       onCloseAfterSave={onCloseAfterSave}

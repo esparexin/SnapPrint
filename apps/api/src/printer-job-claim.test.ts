@@ -110,6 +110,23 @@ describe('Atomic Print-Job Claiming & Lease Concurrency (apps/api)', () => {
       updatedAt: nowIso,
     });
 
+    await ctx.db.collection('orders').insertOne({
+      orderId: 'ord_race_12345678',
+      orderNumber: 'ORD-RACE-1',
+      studioId,
+      sessionId: 'sess_race_123456',
+      idempotencyKey: 'idem_race_1234',
+      items: [],
+      totalSheets: 1,
+      totalAmountMinor: 200,
+      paidAmountMinor: 200,
+      currency: 'INR',
+      status: 'processing',
+      paymentStatus: 'PAID',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
     const jobs = await createPrintJobs(ctx.db, [
       {
         jobId: 'job_race_01',

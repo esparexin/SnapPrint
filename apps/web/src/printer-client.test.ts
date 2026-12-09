@@ -10,7 +10,6 @@ import {
   PrinterApiError,
   resetFleetStatusCacheForTests,
   revokeAgentDevice,
-  updatePrinterRole,
 } from './printer-client';
 
 describe('Printer Client (apps/web)', () => {
@@ -68,25 +67,6 @@ describe('Printer Client (apps/web)', () => {
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toContain('/studios/std_1/printers');
     expect(init.method).toBe('GET');
-  });
-
-  it('updatePrinterRole issues PATCH /studios/:id/printers/:printerId/role', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true, printerId: 'prn_1', role: 'active_color' }),
-    });
-
-    const res = await updatePrinterRole(
-      'std_1',
-      'prn_1',
-      'active_color',
-      mockFetch as unknown as typeof fetch
-    );
-    expect(res.role).toBe('active_color');
-    const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toContain('/studios/std_1/printers/prn_1/role');
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body)).toEqual({ role: 'active_color' });
   });
 
   it('handles API errors by throwing PrinterApiError', async () => {

@@ -15,6 +15,8 @@ import {
   StudioStatusSchema,
   z,
 } from '@snapprint/contracts';
+import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
+import { buildSyncedPaymentAndSettingsOnSettingsPatch } from './studio-payment-sync.js';
 
 export const STUDIOS_COLLECTION = 'studios';
 
@@ -58,6 +60,17 @@ function pickValidPhone(phone?: string): string | undefined {
 export function toStudioContract(doc: StudioDocument): Studio {
   const resolvedPhone =
     pickValidPhone(doc.settings?.contactPhone) ?? pickValidPhone(doc.contactPhone);
+  const c = doc.capabilities;
+  const capabilities = c
+    ? {
+        ...(typeof c.autoPrintMaxPages === 'number'
+          ? { autoPrintMaxPages: c.autoPrintMaxPages }
+          : {}),
+        ...(typeof c.isAutoPrintEnabled === 'boolean'
+          ? { isAutoPrintEnabled: c.isAutoPrintEnabled }
+          : {}),
+      }
+    : undefined;
   return StudioSchema.parse({
     id: doc.id,
     slug: doc.slug,
@@ -65,16 +78,13 @@ export function toStudioContract(doc: StudioDocument): Studio {
     status: doc.status,
     tagline: doc.tagline || undefined,
     address: doc.location?.addressLine || undefined,
-    settings: doc.settings ? { ...doc.settings, contactPhone: resolvedPhone } : doc.settings,
+    settings: doc.settings
+      ? { ...omitLegacyQuotaSetting(doc.settings), contactPhone: resolvedPhone }
+      : doc.settings,
+    ...(capabilities && Object.keys(capabilities).length > 0 ? { capabilities } : {}),
     payment: doc.payment,
-    createdAt:
-      doc.createdAt instanceof Date
-        ? doc.createdAt.toISOString()
-        : new Date(doc.createdAt).toISOString(),
-    updatedAt:
-      doc.updatedAt instanceof Date
-        ? doc.updatedAt.toISOString()
-        : new Date(doc.updatedAt).toISOString(),
+    createdAt: new Date(doc.createdAt).toISOString(),
+    updatedAt: new Date(doc.updatedAt).toISOString(),
   });
 }
 
@@ -141,19 +151,15 @@ export async function updateStudioSettings(
   id: string,
   settings: Partial<StudioSettings>
 ): Promise<Studio | null> {
-  const current = await findStudioById(db, id);
-  if (!current) return null;
+  const currentDoc = await findStudioDocumentById(db, id);
+  if (!currentDoc) return null;
 
-  const mergedSettings = StudioSettingsSchema.parse({
-    ...current.settings,
-    ...settings,
-  });
-
-  const now = new Date();
+  const patch = omitLegacyQuotaSetting(settings);
+  if (Object.keys(patch).length === 0) return toStudioContract(currentDoc);
+  const synced = buildSyncedPaymentAndSettingsOnSettingsPatch(currentDoc, patch);
   await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
-    .updateOne({ id }, { $set: { settings: mergedSettings, updatedAt: now } });
-
+    .updateOne({ id }, { $set: { ...synced, updatedAt: new Date() } });
   return findStudioById(db, id);
 }
 
@@ -175,6 +181,8 @@ export interface UpdateStudioProfileFields {
   address?: string;
   isAcceptingOrders?: boolean;
   status?: StudioStatus;
+  autoPrintMaxPages?: number;
+  isAutoPrintEnabled?: boolean;
 }
 
 export async function updateStudioProfile(
@@ -210,6 +218,27 @@ export async function updateStudioProfile(
         cleanPhone.length >= 5 && cleanPhone.length <= 20 ? cleanPhone : undefined;
     }
     updateDoc.settings = nextSettings;
+  }
+  if (fields.autoPrintMaxPages !== undefined || fields.isAutoPrintEnabled !== undefined) {
+    updateDoc.capabilities = {
+      supportsColor: current.capabilities?.supportsColor ?? true,
+      supportsBlackAndWhite: current.capabilities?.supportsBlackAndWhite ?? true,
+      supportedPaperSizes: current.capabilities?.supportedPaperSizes?.length
+        ? current.capabilities.supportedPaperSizes
+        : ['A4'],
+      ...(current.capabilities?.autoPrintMaxPages !== undefined
+        ? { autoPrintMaxPages: current.capabilities.autoPrintMaxPages }
+        : {}),
+      ...(current.capabilities?.isAutoPrintEnabled !== undefined
+        ? { isAutoPrintEnabled: current.capabilities.isAutoPrintEnabled }
+        : {}),
+      ...(fields.autoPrintMaxPages !== undefined
+        ? { autoPrintMaxPages: fields.autoPrintMaxPages }
+        : {}),
+      ...(fields.isAutoPrintEnabled !== undefined
+        ? { isAutoPrintEnabled: fields.isAutoPrintEnabled }
+        : {}),
+    };
   }
 
   await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: updateDoc });

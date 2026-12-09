@@ -3,7 +3,6 @@
 import React from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { resolveFormatLabel } from '@snapprint/domain';
-import { getOperatorDocumentDownloadUrl } from '../../src/order-client';
 import { useDialog } from '../hooks/use-dialog';
 import { useOrderDocumentPreview } from '../hooks/use-order-document-preview';
 import { OrderPreviewActions } from './order-preview-actions';
@@ -35,7 +34,6 @@ export function OrderDocumentPreviewModal({
   const isCompleted = order.status === 'completed';
   const isCancelled = order.status === 'cancelled';
   const isDeleted = Boolean(item.isDeleted);
-  const downloadUrl = getOperatorDocumentDownloadUrl(studioId, order.orderId, item.assetId);
 
   const { blobUrl, mimeType, loading, error, loadPreview } = useOrderDocumentPreview(
     studioId,
@@ -119,14 +117,9 @@ export function OrderDocumentPreviewModal({
         <OrderPreviewActions
           isCompleted={isCompleted}
           isDeleted={isDeleted}
-          isCancelled={isCancelled}
           filename={item.filename}
           orderId={order.orderId}
           assetId={item.assetId}
-          downloadUrl={downloadUrl}
-          blobUrl={blobUrl}
-          hasError={Boolean(error)}
-          isLoading={loading}
           onClose={onClose}
           onDeleteDocument={onDeleteDocument}
         />

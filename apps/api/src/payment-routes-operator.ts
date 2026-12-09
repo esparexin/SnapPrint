@@ -1,29 +1,21 @@
-import crypto from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   CounterPaymentRequestSchema,
   OrderRecordSchema,
   PaymentHistoryResponseSchema,
-  PaymentRecord,
   PaymentRecordSchema,
 } from '@snapprint/contracts';
-import {
-  deriveOrderPaymentStatus,
-  isSubscriptionActive,
-  validatePaymentAttempt,
-} from '@snapprint/domain';
+import { deriveOrderPaymentStatus, isSubscriptionActive } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
+import { executeOperatorCounterPayment } from './counter-payment-helper.js';
 import { getDb } from './db.js';
 import { resolveEffectiveGatewayForStudioId } from './order-status-sync-helper.js';
 import type { PaymentGatewayService } from './payment/gateway-service.js';
-import {
-  reconcileOrderPaymentAndDispatch,
-  syncPendingGatewayPaymentsForOrder,
-} from './payment-sync.js';
+import { syncPendingGatewayPaymentsForOrder } from './payment-sync.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById } from './repositories/order.repository.js';
-import { createPaymentRecord, listPaymentsByOrder } from './repositories/payment.repository.js';
+import { listPaymentsByOrder } from './repositories/payment.repository.js';
 import { getStudioSubscription } from './repositories/subscription.repository.js';
 
 export interface OperatorPaymentRouteOptions {
@@ -64,62 +56,26 @@ export const operatorPaymentRoutes: FastifyPluginAsync<OperatorPaymentRouteOptio
         });
       }
 
-      const order = await findOrderById(db, studioId, request.params.orderId);
-      if (!order) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ORDER_NOT_FOUND',
-          message: 'Order was not found.',
+      const gw = await resolveEffectiveGatewayForStudioId(db, studioId, config, opts?.gateway);
+      const result = await executeOperatorCounterPayment(db, {
+        studioId,
+        orderId: request.params.orderId,
+        operatorUserId: request.operator?.user.id,
+        payload: bodyResult.data,
+        gateway: gw,
+      });
+
+      if (!result.ok) {
+        return reply.status(result.statusCode).send({
+          statusCode: result.statusCode,
+          code: result.code,
+          message: result.message,
         });
       }
-
-      const validation = validatePaymentAttempt(
-        {
-          totalAmountMinor: order.totalAmountMinor,
-          paidAmountMinor: order.paidAmountMinor ?? 0,
-          paymentStatus: order.paymentStatus ?? 'UNPAID',
-          status: order.status,
-        },
-        bodyResult.data.amountMinor
-      );
-      if (!validation.valid) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: validation.error,
-          message: `Payment attempt invalid: ${validation.error}`,
-        });
-      }
-
-      const paymentId = `pay_cnt_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
-      const now = new Date().toISOString();
-      const paymentRecord: PaymentRecord = {
-        paymentId,
-        orderId: order.orderId,
-        studioId,
-        sessionId: order.sessionId,
-        method: bodyResult.data.method,
-        amountMinor: bodyResult.data.amountMinor,
-        currency: 'INR',
-        status: 'SUCCEEDED',
-        recordedByUserId: request.operator?.user.id,
-        notes: bodyResult.data.notes,
-        gatewayCapturedAt: now,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      const createdPayment = await createPaymentRecord(db, paymentRecord);
-      const reconciled = await reconcileOrderPaymentAndDispatch(
-        db,
-        studioId,
-        order.orderId,
-        order.totalAmountMinor,
-        { dispatchIfPaid: true }
-      );
 
       return reply.status(200).send({
-        payment: PaymentRecordSchema.parse(createdPayment),
-        order: reconciled.order ? OrderRecordSchema.parse(reconciled.order) : null,
+        payment: PaymentRecordSchema.parse(result.payment),
+        order: result.order ? OrderRecordSchema.parse(result.order) : null,
       });
     }
   );

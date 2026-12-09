@@ -6,7 +6,11 @@ import {
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
-import { claimEligibleStudioJobs, maybeSweepStalledJobs } from './printer-job-claim-helper.js';
+import {
+  claimEligibleStudioJobs,
+  maybeSweepStalledJobs,
+  verifyAgentJobFulfillmentAccess,
+} from './printer-job-claim-helper.js';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import { findPhotoAssetByStudioAndAssetId } from './repositories/photo-asset.repository.js';
 import {
@@ -15,10 +19,6 @@ import {
   toPrintJobRecord,
   updatePrintJobStatus,
 } from './repositories/printer.repository.js';
-import {
-  getStudioSubscription,
-  isJobEntitledForFulfillment,
-} from './repositories/subscription.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 import {
   closeAllJobWaiters,
@@ -95,14 +95,11 @@ export async function registerPrinterJobRoutes(
       });
     }
 
-    const sub = await getStudioSubscription(db, device.studioId);
-    const entitled = await isJobEntitledForFulfillment(db, device.studioId, job.orderId, sub);
-    if (!entitled) {
-      return reply.status(403).send({
-        statusCode: 403,
-        code: 'SUBSCRIPTION_EXPIRED',
-        message: 'Print job is not entitled for physical spooling under current subscription.',
-      });
+    const access = await verifyAgentJobFulfillmentAccess(db, device.studioId, job.orderId);
+    if (!access.allowed) {
+      return reply
+        .status(403)
+        .send({ statusCode: 403, code: access.code, message: access.message });
     }
 
     const asset = await findPhotoAssetByStudioAndAssetId(db, device.studioId, job.assetId);

@@ -17,7 +17,7 @@ describe('Real MongoDB: Processing Order Recovery When Printer Recovers', () => 
   });
   afterAll(() => stopSharedTestMongoServer());
 
-  it('recovers processing orders with 0 jobs (PAID or unpaid_print_override) when printer comes online', async () => {
+  it('recovers only PAID processing orders with 0 jobs when printer comes online and skips unpaid overrides', async () => {
     ctx = await createRealMongoTestContext();
     await ensureIndexes(ctx.db);
     const now = new Date();
@@ -112,15 +112,12 @@ describe('Real MongoDB: Processing Order Recovery When Printer Recovers', () => 
     ]);
 
     const count = await dispatchWaitingPaidOrders(ctx.db, 'std_recover_proc');
-    expect(count).toBe(2);
+    expect(count).toBe(1);
 
     const jobs = await ctx.db
       .collection('print_jobs')
       .find({ studioId: 'std_recover_proc' })
       .toArray();
-    expect(jobs.map((j) => j.orderId).sort()).toEqual([
-      'ord_proc_override_01',
-      'ord_proc_paid_000001',
-    ]);
+    expect(jobs.map((j) => j.orderId)).toEqual(['ord_proc_paid_000001']);
   });
 });

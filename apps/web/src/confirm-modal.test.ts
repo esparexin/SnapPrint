@@ -188,7 +188,7 @@ describe('ConfirmModal Component', () => {
         onDeleteDocument: vi.fn(),
       })
     );
-    expect(html).toContain('Purge');
+    expect(html).toContain('Delete Now');
     expect(html).toContain('<svg');
   });
 });

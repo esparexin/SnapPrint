@@ -6,11 +6,12 @@ import {
   DocumentPrintConfig,
   OrderRecord,
   PublicPaymentSettings,
-  SmartPaperLayout,
 } from '@snapprint/contracts';
 import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
+import { OrderPrintLimitNotice } from './order-print-limit-notice';
+import { useOrderPrintLimit } from './use-order-print-limit';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
 import { orderSummaryStyles as s, fallbackPaymentSettings } from './order-summary-styles';
 import { useOrderSummary } from './use-order-summary';
@@ -23,37 +24,14 @@ interface OrderSummaryCardProps {
   onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
   isAcceptingOrders?: boolean;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  capabilities?: StudioPublicCapabilities;
+  contactPhone?: string;
   payment?: PublicPaymentSettings;
   pageCounts?: Record<string, number>;
   smartPaperLayout?: SmartPaperLayout;
 }
 
-export function OrderSummaryCard({
-  slug,
-  sessionId,
-  token,
-  configs,
-  onOrderSubmitted,
-  isAcceptingOrders = true,
-  customPaperSizes,
-  payment,
-  pageCounts = {},
-  smartPaperLayout,
-}: OrderSummaryCardProps) {
-  const summary = useOrderSummary({
-    slug,
-    sessionId,
-    token,
-    configs,
-    pageCounts,
-    smartPaperLayout,
-    onOrderSubmitted,
-  });
-  const enableOnline = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings).includes(
-    'razorpay'
-  );
   if (configs.length === 0) return null;
-
   return (
     <div className="sf-order-card">
       <div style={s.header}>
@@ -80,18 +58,14 @@ export function OrderSummaryCard({
           </div>
         </div>
       )}
-      <OrderCustomerForm
-        customerName={summary.customerName}
-        customerPhone={summary.customerPhone}
-        focusPhoneSignal={summary.focusPhoneSignal}
-        onChangeName={summary.setCustomerName}
-        onChangePhone={summary.setCustomerPhone}
-      />
       <OrderStickyCtaBar
         quote={summary.quote}
         loadingQuote={summary.loadingQuote}
         submitting={summary.submitting}
         isAcceptingOrders={isAcceptingOrders}
+        limitBlocked={printLimit.isOverLimit}
+        limitMessage={printLimit.limitMessage}
+        enableCounter={enableCounter}
         enableOnline={enableOnline}
         sliderResetKey={summary.sliderResetKey}
         onSubmit={summary.submitOrder}

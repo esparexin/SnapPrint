@@ -1,13 +1,31 @@
 import {
+  CancelEmailChangeRequest,
+  CancelEmailChangeRequestSchema,
+  CancelEmailChangeResponse,
+  CancelEmailChangeResponseSchema,
   CloseUserAccountRequest,
   CloseUserAccountRequestSchema,
+  ConfirmEmailChangeRequest,
+  ConfirmEmailChangeRequestSchema,
+  ConfirmEmailChangeResponse,
+  ConfirmEmailChangeResponseSchema,
+  RequestCurrentEmailOtpResponse,
+  RequestCurrentEmailOtpResponseSchema,
+  RequestNewEmailOtpRequest,
+  RequestNewEmailOtpRequestSchema,
+  RequestNewEmailOtpResponse,
+  RequestNewEmailOtpResponseSchema,
   UpdateUserProfileRequest,
   UpdateUserProfileRequestSchema,
   User,
   UserSchema,
+  VerifyCurrentEmailOtpRequest,
+  VerifyCurrentEmailOtpRequestSchema,
+  VerifyCurrentEmailOtpResponse,
+  VerifyCurrentEmailOtpResponseSchema,
 } from '@snapprint/contracts';
 import { requestApiJson } from './api-client.js';
-import { AuthApiError } from './auth-client.js';
+import { AuthApiError, invalidateCurrentUserRequest } from './auth-client.js';
 
 const createAuthError = (message: string, statusCode: number, code?: string) =>
   new AuthApiError(message, statusCode, code);
@@ -52,4 +70,89 @@ export async function closeUserAccount(
     networkErrorMessage: 'Network failure: unable to connect to server to close account',
   });
   return { success: true, message: payload?.message || 'Account closed successfully' };
+}
+
+export async function requestCurrentEmailChangeOtp(
+  customFetch: typeof fetch = fetch
+): Promise<RequestCurrentEmailOtpResponse> {
+  return requestApiJson('/auth/profile/email-change/request-current', {
+    method: 'POST',
+    credentials: 'include',
+    json: {},
+    fetchImpl: customFetch,
+    createError: createAuthError,
+    defaultErrorCode: 'EMAIL_CHANGE_ERROR',
+    networkErrorMessage: 'Network failure: unable to request verification code',
+    schema: RequestCurrentEmailOtpResponseSchema,
+  });
+}
+
+export async function verifyCurrentEmailChangeOtp(
+  data: VerifyCurrentEmailOtpRequest,
+  customFetch: typeof fetch = fetch
+): Promise<VerifyCurrentEmailOtpResponse> {
+  const validated = VerifyCurrentEmailOtpRequestSchema.parse(data);
+  return requestApiJson('/auth/profile/email-change/verify-current', {
+    method: 'POST',
+    credentials: 'include',
+    json: validated,
+    fetchImpl: customFetch,
+    createError: createAuthError,
+    defaultErrorCode: 'EMAIL_CHANGE_ERROR',
+    networkErrorMessage: 'Network failure: unable to verify code',
+    schema: VerifyCurrentEmailOtpResponseSchema,
+  });
+}
+
+export async function requestNewEmailChangeOtp(
+  data: RequestNewEmailOtpRequest,
+  customFetch: typeof fetch = fetch
+): Promise<RequestNewEmailOtpResponse> {
+  const validated = RequestNewEmailOtpRequestSchema.parse(data);
+  return requestApiJson('/auth/profile/email-change/request-new', {
+    method: 'POST',
+    credentials: 'include',
+    json: validated,
+    fetchImpl: customFetch,
+    createError: createAuthError,
+    defaultErrorCode: 'EMAIL_CHANGE_ERROR',
+    networkErrorMessage: 'Network failure: unable to send code to replacement email',
+    schema: RequestNewEmailOtpResponseSchema,
+  });
+}
+
+export async function confirmEmailChange(
+  data: ConfirmEmailChangeRequest,
+  customFetch: typeof fetch = fetch
+): Promise<ConfirmEmailChangeResponse> {
+  const validated = ConfirmEmailChangeRequestSchema.parse(data);
+  const res = await requestApiJson('/auth/profile/email-change/confirm', {
+    method: 'POST',
+    credentials: 'include',
+    json: validated,
+    fetchImpl: customFetch,
+    createError: createAuthError,
+    defaultErrorCode: 'EMAIL_CHANGE_ERROR',
+    networkErrorMessage: 'Network failure: unable to confirm email change',
+    schema: ConfirmEmailChangeResponseSchema,
+  });
+  invalidateCurrentUserRequest('logout');
+  return res;
+}
+
+export async function cancelEmailChange(
+  data: CancelEmailChangeRequest,
+  customFetch: typeof fetch = fetch
+): Promise<CancelEmailChangeResponse> {
+  const validated = CancelEmailChangeRequestSchema.parse(data);
+  return requestApiJson('/auth/profile/email-change/cancel', {
+    method: 'POST',
+    credentials: 'include',
+    json: validated,
+    fetchImpl: customFetch,
+    createError: createAuthError,
+    defaultErrorCode: 'EMAIL_CHANGE_ERROR',
+    networkErrorMessage: 'Network failure: unable to cancel email change',
+    schema: CancelEmailChangeResponseSchema,
+  });
 }

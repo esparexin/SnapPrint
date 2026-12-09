@@ -1,8 +1,11 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import { UpdatePrinterRoleRequestSchema } from '@snapprint/contracts';
-import { generatePairingCode, normalizePrinterRole } from '@snapprint/domain';
-import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
+import { generatePairingCode } from '@snapprint/domain';
+import {
+  applyValidatedPrinterRoleUpdate,
+  rejectIfAdminManagedConfig,
+} from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { registerPrinterAgentRegistrationRoutes } from './printer-agent-registration-routes.js';
@@ -13,13 +16,12 @@ import { registerPrinterDeviceRoutes } from './printer-device-routes.js';
 import { registerPrinterJobRoutes } from './printer-job-routes.js';
 import { registerPrinterQueueRoutes } from './printer-queue-routes.js';
 import { emitStudioEvent } from './studio-events.js';
-import { requeuePrintJob } from './repositories/print-job-claim.repository.js';
+import { requeuePaidPrintJob } from './printer-job-claim-helper.js';
 import { computeStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
   createPairingKey,
   deleteStudioPrinter,
   listStudioPrintersWithLiveness,
-  updateStudioPrinterRole,
 } from './repositories/printer.repository.js';
 import { StorageService } from './storage/storage-service.js';
 import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
@@ -75,10 +77,7 @@ export async function printerRoutes(
     async (request, reply) => {
       const db = getEffectiveDb();
       const printers = await listStudioPrintersWithLiveness(db, request.params.studioId);
-      const allowance = computeStudioFleetAllowance(
-        printers,
-        request.operator?.studio?.settings?.maxActivePrinters
-      );
+      const allowance = computeStudioFleetAllowance(printers);
       return reply.send({
         allowance,
         adminManagedConfig: request.operator?.studio?.settings.adminManagedConfig ?? false,
@@ -129,15 +128,15 @@ export async function printerRoutes(
         });
       }
       const { studioId, printerId } = request.params;
-      const updated = await updateStudioPrinterRole(db, studioId, printerId, body.data.role);
-      if (!updated) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'PRINTER_NOT_FOUND',
-          message: 'Printer not found in this studio.',
-        });
-      }
-      return reply.send({ success: true, printerId, role: normalizePrinterRole(body.data.role) });
+      const result = await applyValidatedPrinterRoleUpdate(
+        db,
+        studioId,
+        printerId,
+        body.data.role,
+        request,
+        reply
+      );
+      if (result) return reply.send(result);
     }
   );
 
@@ -166,14 +165,13 @@ export async function printerRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const { studioId, jobId } = request.params;
-      const requeued = await requeuePrintJob(getEffectiveDb(), studioId, jobId);
-      if (!requeued) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'JOB_NOT_REQUEUEABLE',
-          message: 'Job not found or not in stalled/failed state.',
-        });
+      const result = await requeuePaidPrintJob(getEffectiveDb(), studioId, jobId);
+      if (!result.ok) {
+        return reply
+          .status(result.statusCode)
+          .send({ statusCode: result.statusCode, code: result.code, message: result.message });
       }
+      const requeued = result.job;
       notifyStudioPendingJobs(studioId);
       emitStudioEvent({
         type: 'print_job.updated',

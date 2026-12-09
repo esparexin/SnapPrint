@@ -11,9 +11,14 @@ import {
   calculateOtpExpiry,
   generateSecureOtp,
   hashOtpVerifier,
+  isAccountLockedOut,
   verifyOtp,
 } from '@snapprint/domain';
-import { checkCsrfOrigin, issueOperatorSessionCookie } from './auth-utils.js';
+import {
+  checkCsrfOrigin,
+  issueOperatorSessionCookie,
+  MAX_FAILED_LOGIN_ATTEMPTS,
+} from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createEmailService, EmailService } from './email/email-service.js';
@@ -87,6 +92,13 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
           statusCode: 403,
           code: 'USER_INACTIVE',
           message: 'This account is not active. Please contact support.',
+        });
+      }
+      if (isAccountLockedOut(user, MAX_FAILED_LOGIN_ATTEMPTS)) {
+        return reply.status(403).send({
+          statusCode: 403,
+          code: 'ACCOUNT_LOCKED',
+          message: 'Account is temporarily locked. Please try again later.',
         });
       }
 
@@ -164,7 +176,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
         message: 'Invalid email or verification code',
       });
 
-    if (!user || user.status !== 'active') {
+    if (!user || user.status !== 'active' || isAccountLockedOut(user, MAX_FAILED_LOGIN_ATTEMPTS)) {
       return sendInvalidCredentials();
     }
 
@@ -184,8 +196,8 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
       return sendInvalidCredentials();
     }
 
-    await issueOperatorSessionCookie(db, reply, user.id, Boolean(config.cookieSecure));
     const memberships = await findUserMemberships(db, user.id);
+    await issueOperatorSessionCookie(db, reply, user.id, Boolean(config.cookieSecure), memberships);
     return reply
       .status(200)
       .send(AuthResponseSchema.parse({ user: toPublicUser(user), memberships }));

@@ -18,6 +18,7 @@ import { useStorefrontDocuments } from './use-storefront-documents';
 export function DocumentPrintWorkflow({
   slug,
   studioName,
+  contactPhone,
   sessionId = '',
   token = '',
   isNewSession = false,
@@ -29,9 +30,6 @@ export function DocumentPrintWorkflow({
 }: DocumentPrintWorkflowProps) {
   const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
   const [submittedMethod, setSubmittedMethod] = useState<'cash' | 'online'>('cash');
-  const uploadedCbRef = useRef<((assetId: string) => void) | undefined>(undefined);
-  useRestoreActiveOrder(slug, sessionId, token, isNewSession, setSubmittedOrder);
-
   const docState = useStorefrontDocuments(
     slug,
     sessionId,
@@ -50,8 +48,6 @@ export function DocumentPrintWorkflow({
   const sp = useSmartPaperWorkflow(activeConfigs, pageCounts, setFeedback);
   uploadedCbRef.current = sp.handleAssetUploaded;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
-  const previewTarget = resolvePreviewTarget(docs, activeConfigs, sp.previewAssetId);
-
   const handleResetOrder = () => {
     customerStore.clearStoredCustomerActiveOrder(slug);
     customerStore.clearStoredCustomerSession(slug);
@@ -60,7 +56,11 @@ export function DocumentPrintWorkflow({
     sp.resetSmartPaper();
     docState.resetDocuments();
   };
-
+  const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
+    customerStore.storeCustomerActiveOrder(slug, order);
+    setSubmittedMethod(method ?? 'cash');
+    setSubmittedOrder(order);
+  };
   if (submittedOrder) {
     return (
       <OrderConfirmationView
@@ -91,18 +91,6 @@ export function DocumentPrintWorkflow({
           registerUploadTrigger={sp.registerUploadTrigger}
         />
       </section>
-      <StorefrontDocumentList
-        docs={docs}
-        activeConfigs={activeConfigs}
-        printRates={printRates}
-        capabilities={capabilities}
-        removingKeys={removingKeys}
-        expandedIds={expandedIds}
-        onToggleExpand={toggleExpand}
-        onUpdateConfig={docState.handleUpdateConfig}
-        onPreview={sp.setPreviewAssetId}
-        onRemoveAsset={docState.handleRemoveAsset}
-      />
       {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
@@ -111,14 +99,10 @@ export function DocumentPrintWorkflow({
             token={token}
             configs={activeConfigs}
             pageCounts={pageCounts}
-            smartPaperLayout={sp.smartPaperLayout}
-            onOrderSubmitted={(order, method) => {
-              customerStore.storeCustomerActiveOrder(slug, order);
-              setSubmittedMethod(method ?? 'cash');
-              setSubmittedOrder(order);
-            }}
             isAcceptingOrders={isAcceptingOrders}
             customPaperSizes={capabilities?.customPaperSizes}
+            capabilities={capabilities}
+            contactPhone={contactPhone}
             payment={payment}
           />
         </section>

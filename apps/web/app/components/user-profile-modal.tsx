@@ -1,9 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { MutableRefObject } from 'react';
 import { User } from '@snapprint/contracts';
+import { useEmailChange } from '../hooks/use-email-change';
+import {
+  type NavGuardFn,
+  useRegisterNavGuard,
+  useUnsavedChangesGuard,
+} from '../hooks/use-unsaved-changes-guard';
 import { useUserProfile } from '../hooks/use-user-profile';
+import { EmailChangeFlow } from './email-change-flow';
 import { ModalSheetShell } from './modal-sheet-shell';
+import { UnsavedChangesModal } from './unsaved-changes-modal';
 import { UserAccountCloseModal } from './user-account-close-modal';
 import { UserProfileFields } from './user-profile-fields';
 import { profileStyles } from './user-profile-styles';
@@ -13,7 +21,10 @@ export interface UserProfileModalProps {
   user: User;
   onClose: () => void;
   onUserUpdated: (user: User) => void;
+  onEmailChanged?: () => void;
+  allowAccountClosure?: boolean;
   inShell?: boolean;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
 }
 
 export function UserProfileModal({
@@ -21,15 +32,37 @@ export function UserProfileModal({
   user,
   onClose,
   onUserUpdated,
+  onEmailChanged,
+  allowAccountClosure = true,
   inShell = false,
+  navGuardRef,
 }: UserProfileModalProps) {
   const p = useUserProfile({ user, onSuccess: onUserUpdated });
+  const ec = useEmailChange(user.email);
+  const inEmailChange = ec.step !== 'idle';
+  const guard = useUnsavedChangesGuard({
+    isDirty: !inEmailChange && p.hasUnsavedChanges,
+    onDiscard: p.resetDraft,
+    saveTrigger: p.persistProfile,
+  });
+  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
+
+  const handleReAuth = () =>
+    onEmailChanged
+      ? onEmailChanged()
+      : typeof window !== 'undefined' && window.location.replace('/portal');
+
+  const handleCloseModal = () => {
+    if (ec.step === 'completed') return handleReAuth();
+    if (inEmailChange) return void ec.cancel(), onClose();
+    guard.guardNavigation(onClose);
+  };
 
   return (
     <>
       <ModalSheetShell
         isOpen={isOpen}
-        onClose={onClose}
+        onClose={handleCloseModal}
         titleId="user-profile-modal-title"
         maxWidth="560px"
         inShell={inShell}
@@ -38,75 +71,73 @@ export function UserProfileModal({
         <div style={profileStyles.container}>
           <div style={profileStyles.headerRow}>
             <h2 id="user-profile-modal-title" style={profileStyles.title}>
-              My Profile & Account Settings
+              {inEmailChange ? 'Change Login Email' : 'My Profile & Account Settings'}
             </h2>
           </div>
-
-          {p.error && (
+          {!inEmailChange && (ec.error || p.error) && (
             <div role="alert" style={profileStyles.errorBox}>
-              {p.error}
+              {ec.error || p.error}
             </div>
           )}
-
-          {p.successNotice && (
+          {!inEmailChange && p.successNotice && (
             <div role="status" style={profileStyles.successBox}>
               {p.successNotice}
             </div>
           )}
-
-          <form onSubmit={p.handleSubmit}>
-            <UserProfileFields
-              name={p.name}
-              setName={p.setName}
-              email={p.email}
-              setEmail={p.setEmail}
-              phone={p.phone}
-              setPhone={p.setPhone}
-              addressLine1={p.addressLine1}
-              setAddressLine1={p.setAddressLine1}
-              addressLine2={p.addressLine2}
-              setAddressLine2={p.setAddressLine2}
-              city={p.city}
-              setCity={p.setCity}
-              state={p.state}
-              setState={p.setState}
-              pincode={p.pincode}
-              setPincode={p.setPincode}
-              saving={p.saving}
-              onOpenCloseModal={() => p.setShowCloseModal(true)}
+          {inEmailChange ? (
+            <EmailChangeFlow
+              {...ec}
+              onResendCurrent={() => void ec.start()}
+              onVerifyCurrent={ec.verifyCurrent}
+              onSubmitNewEmail={ec.sendNewOtp}
+              onResendNew={() => void ec.sendNewOtp()}
+              onConfirmNew={ec.confirm}
+              onCancel={() => void ec.cancel()}
+              onReAuthenticate={handleReAuth}
             />
-
-            <div style={profileStyles.footerRow}>
-              {!inShell && (
+          ) : (
+            <form onSubmit={p.handleSubmit}>
+              <UserProfileFields
+                {...p}
+                saving={p.saving || ec.submitting}
+                allowAccountClosure={allowAccountClosure}
+                onStartEmailChange={() => guard.guardNavigation(() => void ec.start())}
+                onOpenCloseModal={() => p.setShowCloseModal(true)}
+              />
+              <div style={profileStyles.footerRow}>
+                {!inShell && (
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    disabled={p.saving}
+                    style={profileStyles.cancelBtn}
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
-                  type="button"
-                  onClick={onClose}
+                  type="submit"
                   disabled={p.saving}
-                  style={profileStyles.cancelBtn}
+                  style={{ ...profileStyles.saveBtn, cursor: p.saving ? 'not-allowed' : 'pointer' }}
                 >
-                  Cancel
+                  {p.saving ? 'Saving...' : 'Save Profile'}
                 </button>
-              )}
-              <button
-                type="submit"
-                disabled={p.saving}
-                style={{ ...profileStyles.saveBtn, cursor: p.saving ? 'not-allowed' : 'pointer' }}
-              >
-                {p.saving ? 'Saving...' : 'Save Profile'}
-              </button>
-            </div>
-          </form>
+              </div>
+            </form>
+          )}
         </div>
       </ModalSheetShell>
-
-      <UserAccountCloseModal
-        isOpen={p.showCloseModal}
-        closing={p.closing}
-        error={p.closeError}
-        isNested={!inShell}
-        onClose={() => p.setShowCloseModal(false)}
-        onConfirm={p.handleCloseAccount}
-      />
+      {allowAccountClosure && (
+        <UserAccountCloseModal
+          isOpen={p.showCloseModal}
+          closing={p.closing}
+          error={p.closeError}
+          isNested={!inShell}
+          onClose={() => p.setShowCloseModal(false)}
+          onConfirm={p.handleCloseAccount}
+        />
+      )}
+      <UnsavedChangesModal {...guard.modalProps} isNested={!inShell} />
     </>
   );
 }

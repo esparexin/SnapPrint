@@ -117,8 +117,9 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     );
 
     expect(html).toContain('min-height:32px');
-    expect(html).toContain('Start Printing');
-    expect(html).toContain('Collect Payment');
+    expect(html).toContain('Print Now');
+    expect(html).not.toContain('Start Printing');
+    expect(html).not.toContain('Verify Pay');
   });
 
   it('consolidates preview into Actions 3-dots menu and enables horizontal scroll for narrow viewports', () => {
@@ -188,8 +189,8 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     );
     expect(multiHtml).toContain('Preview: IMG_3836.jpeg');
     expect(multiHtml).toContain('Preview: notes.pdf');
-    expect(multiHtml).toContain('Purge: IMG_3836.jpeg');
-    expect(multiHtml).toContain('Purge: notes.pdf');
+    expect(multiHtml).toContain('Delete: IMG_3836.jpeg');
+    expect(multiHtml).toContain('Delete: notes.pdf');
   });
 
   it('renders Orders as fulfillment queue heading instead of Xerox & Print Fulfillment Queue', () => {

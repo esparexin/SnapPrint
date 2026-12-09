@@ -757,6 +757,15 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   border-color: #cbd5e1;
 }
 
+.sf-slide-track--online {
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+.sf-slide-track--online .sf-slide-single-label {
+  color: #0369a1;
+}
+
 .sf-slide-fill-left,
 .sf-slide-fill-right {
   position: absolute;
@@ -2077,6 +2086,45 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   font-weight: 500;
 }
 
+.pm-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.625rem;
+  margin-top: 6px;
+}
+
+@media (min-width: 640px) {
+  .pm-mode-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pm-mode-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  box-sizing: border-box;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.pm-mode-btn--selected {
+  border: 2px solid #0284c7;
+  background-color: #f0f9ff;
+}
+
+.pm-mode-btn--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Public Website Responsive Utilities */
 .public-desktop-only {
   display: flex !important;
@@ -2275,5 +2323,45 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
     justify-content: flex-start !important;
     flex-wrap: wrap !important;
     margin-top: 4px;
+  }
+}
+
+/* Branded Shop QR Stand Card Preview & Print Isolation */
+.qr-stand-qr-slot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qr-stand-print-sheet {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  body.qr-stand-print-ready > *:not(.qr-stand-print-sheet) {
+    display: none !important;
+  }
+
+  .qr-stand-print-sheet {
+    display: block !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    width: fit-content !important;
+    height: fit-content !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

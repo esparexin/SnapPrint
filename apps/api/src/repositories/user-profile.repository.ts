@@ -5,14 +5,15 @@ import {
   UpdateUserProfileRequestSchema,
   User,
 } from '@snapprint/contracts';
-import { canCloseUserAccount } from '@snapprint/domain';
+import { canCloseUserAccount, isAccountLockedOut } from '@snapprint/domain';
+import { MAX_FAILED_LOGIN_ATTEMPTS } from '../auth-utils.js';
 import { revokeAllUserSessions } from './operator-session.repository.js';
 import { AUDIT_LOGS_COLLECTION, PlatformAuditLogDocument } from './platform-admin.repository.js';
 import { toPublicUser, USERS_COLLECTION, UserDocument } from './user.repository.js';
 
 /**
- * Updates an operator user profile with verified fields.
- * Performs duplicate email check if email is being updated.
+ * Updates non-identity profile fields (name, phone, address) for an active, unlocked operator.
+ * Login email replacement is strictly gated by OTP verification in email-change.repository.ts.
  */
 export async function updateUserProfile(
   db: Db,
@@ -30,26 +31,14 @@ export async function updateUserProfile(
     throw new Error('USER_NOT_FOUND: Operator account not found or is inactive');
   }
 
+  if (isAccountLockedOut(user, MAX_FAILED_LOGIN_ATTEMPTS, now)) {
+    throw new Error('ACCOUNT_LOCKED: Account is temporarily locked');
+  }
+
   const updateFields: Record<string, unknown> = { updatedAt: now };
 
   if (validated.name !== undefined) {
     updateFields.name = validated.name;
-  }
-
-  if (validated.email !== undefined) {
-    const normalizedEmail = validated.email.trim().toLowerCase();
-    if (normalizedEmail !== user.email.toLowerCase()) {
-      const existing = await db
-        .collection<UserDocument>(USERS_COLLECTION)
-        .findOne(
-          { email: normalizedEmail, id: { $ne: userId }, status: { $nin: ['deleted', 'closed'] } },
-          { projection: { _id: 1 } }
-        );
-      if (existing) {
-        throw new Error(`EMAIL_ALREADY_IN_USE: Email "${normalizedEmail}" is already in use`);
-      }
-      updateFields.email = normalizedEmail;
-    }
   }
 
   if (validated.phone !== undefined) {
@@ -62,7 +51,7 @@ export async function updateUserProfile(
 
   await db
     .collection<UserDocument>(USERS_COLLECTION)
-    .updateOne({ id: userId }, { $set: updateFields });
+    .updateOne({ id: userId, status: 'active' }, { $set: updateFields });
 
   const updatedDoc = await db
     .collection<UserDocument>(USERS_COLLECTION)

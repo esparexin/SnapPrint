@@ -1,15 +1,18 @@
 import { CSSProperties } from 'react';
 
-export type OperatorView =
-  | 'orders'
-  | 'printer_setup'
-  | 'qr'
-  | 'profile'
-  | 'payment'
-  | 'staff'
-  | 'setup'
-  | 'subscription'
-  | 'user_profile';
+export const OPERATOR_VIEWS = [
+  'orders',
+  'printer_setup',
+  'qr',
+  'profile',
+  'payment',
+  'staff',
+  'setup',
+  'subscription',
+  'user_profile',
+] as const;
+
+export type OperatorView = (typeof OPERATOR_VIEWS)[number];
 
 export const getNoticeBoxStyle = (kind: 'error' | 'saved'): CSSProperties => ({
   padding: '8px 12px',
@@ -99,3 +102,28 @@ export const printerPill = (bg: string, fg: string, isBtn = false): CSSPropertie
   border: isBtn ? '1px solid #fcd34d' : 'none',
   cursor: isBtn ? 'pointer' : 'default',
 });
+
+export const wizardBackBtnStyle: CSSProperties = {
+  padding: '0.5rem 1rem',
+  background: '#e5e7eb',
+  border: 'none',
+  borderRadius: '0.375rem',
+  cursor: 'pointer',
+};
+
+export const wizardNextBtnStyle = (disabled: boolean): CSSProperties => ({
+  padding: '0.5rem 1.25rem',
+  background: disabled ? '#9ca3af' : '#0284c7',
+  color: '#ffffff',
+  border: 'none',
+  borderRadius: '0.375rem',
+  fontWeight: 600,
+  cursor: disabled ? 'not-allowed' : 'pointer',
+});
+
+export const counterCashCardStyle: CSSProperties = {
+  padding: '1rem',
+  background: '#f0fdf4',
+  border: '1px solid #bbf7d0',
+  borderRadius: '0.5rem',
+};

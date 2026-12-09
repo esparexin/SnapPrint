@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { PlatformStudioItem } from '@snapprint/contracts';
+import { PlatformStudioItem, User } from '@snapprint/contracts';
+import { UserProfileModal } from '../components/user-profile-modal';
 import { AdminCreateUserModal } from './admin-create-user-modal';
 import { AdminStatusModal } from './admin-status-modal';
 import { AdminSubscriptionOverrideModal } from './admin-subscription-override-modal';
@@ -12,10 +13,15 @@ export interface AdminPortalModalsProps {
   inspectStudio: PlatformStudioItem | null;
   overrideSubStudio?: PlatformStudioItem | null;
   showCreateAdmin: boolean;
+  showAccountSettings?: boolean;
+  currentUser?: User;
   onCloseSelected: () => void;
   onCloseInspect: () => void;
   onCloseOverrideSub?: () => void;
   onCloseCreate: () => void;
+  onCloseAccountSettings?: () => void;
+  onUserUpdated?: (user: User) => void;
+  onEmailChanged?: () => void;
   onConfigurePrinters?: (studioId: string) => void;
   onReload: () => void;
 }
@@ -25,10 +31,15 @@ export function AdminPortalModals({
   inspectStudio,
   overrideSubStudio,
   showCreateAdmin,
+  showAccountSettings,
+  currentUser,
   onCloseSelected,
   onCloseInspect,
   onCloseOverrideSub,
   onCloseCreate,
+  onCloseAccountSettings,
+  onUserUpdated,
+  onEmailChanged,
   onConfigurePrinters,
   onReload,
 }: AdminPortalModalsProps) {
@@ -64,6 +75,16 @@ export function AdminPortalModals({
           isOpen={showCreateAdmin}
           onClose={onCloseCreate}
           onCreated={onReload}
+        />
+      )}
+      {showAccountSettings && currentUser && (
+        <UserProfileModal
+          isOpen
+          user={currentUser}
+          allowAccountClosure={false}
+          onClose={onCloseAccountSettings ?? (() => {})}
+          onUserUpdated={(u) => onUserUpdated?.(u)}
+          onEmailChanged={onEmailChanged}
         />
       )}
     </>

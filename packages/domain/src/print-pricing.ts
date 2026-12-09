@@ -49,20 +49,35 @@ export interface CalculateItemQuoteParams {
   rates?: PricingMatrix;
 }
 
+export function calculateItemSheetsCount(
+  pageSelection: string,
+  documentPageCount: number,
+  sides: DocumentPrintConfig['sides'],
+  rawCopies: number
+): { selectedPagesCount: number; sheetsCount: number; copies: number; isDuplex: boolean } {
+  const rangeResult = parsePageRange(pageSelection, documentPageCount);
+  if (!rangeResult.valid) {
+    throw new Error(rangeResult.error || 'Invalid page selection range.');
+  }
+  const selectedPagesCount = rangeResult.pages.length;
+  const isDuplex = sides === 'double_sided';
+  const sheetsCount = isDuplex ? Math.ceil(selectedPagesCount / 2) : selectedPagesCount;
+  const copies = Math.max(1, Math.min(100, rawCopies));
+  return { selectedPagesCount, sheetsCount, copies, isDuplex };
+}
+
 export function calculateItemQuote({
   config,
   filename,
   documentPageCount,
   rates = DEFAULT_DOCUMENT_PRINT_RATES,
 }: CalculateItemQuoteParams): QuoteItemBreakdown {
-  const rangeResult = parsePageRange(config.pageSelection, documentPageCount);
-  if (!rangeResult.valid) {
-    throw new Error(rangeResult.error || 'Invalid page selection range.');
-  }
-
-  const selectedPagesCount = rangeResult.pages.length;
-  const isDuplex = config.sides === 'double_sided';
-  const sheetsCount = isDuplex ? Math.ceil(selectedPagesCount / 2) : selectedPagesCount;
+  const { selectedPagesCount, sheetsCount, copies, isDuplex } = calculateItemSheetsCount(
+    config.pageSelection,
+    documentPageCount,
+    config.sides,
+    config.copies
+  );
 
   const defaultPaperRates =
     DEFAULT_DOCUMENT_PRINT_RATES[config.paperSize] || DEFAULT_DOCUMENT_PRINT_RATES.A4;
@@ -75,7 +90,6 @@ export function calculateItemQuote({
   const doubleSidedRate = colorRates.doubleSidedMinor ?? defaultColorRates.doubleSidedMinor;
   const unitPriceMinor = isDuplex ? doubleSidedRate : singleSidedRate;
 
-  const copies = Math.max(1, Math.min(100, config.copies));
   let costPerCopyMinor: number;
   if (!isDuplex) {
     costPerCopyMinor = selectedPagesCount * singleSidedRate;

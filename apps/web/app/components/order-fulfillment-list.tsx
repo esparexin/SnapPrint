@@ -13,17 +13,9 @@ interface OrderFulfillmentListProps {
   successMessage?: string | null;
   updatingId: string | null;
   unavailableAssetIds?: Set<string>;
-  operatorRole?: string;
-  paymentPolicy?: 'payment_required' | 'pay_at_counter';
-  onStatusChange: (
-    orderId: string,
-    newStatus: OrderStatus,
-    confirmedHandover?: boolean,
-    confirmUnpaidPrint?: boolean
-  ) => void;
+  onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
-  onSyncPayment?: (orderId: string) => void;
   onRequestHandover: (order: OrderRecord) => void;
   onPreviewItem: (order: OrderRecord, item: QuoteItemBreakdown) => void;
   onDeleteDocument: (orderId: string, assetId: string) => Promise<void>;

@@ -17,17 +17,9 @@ interface OrderQueueItemProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
-  operatorRole?: string;
-  paymentPolicy?: 'payment_required' | 'pay_at_counter';
-  onStatusChange: (
-    orderId: string,
-    newStatus: OrderStatus,
-    confirmedHandover?: boolean,
-    confirmUnpaidPrint?: boolean
-  ) => void;
+  onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
-  onSyncPayment?: (orderId: string) => void;
   onRequestHandover?: (order: OrderRecord) => void;
   onPreviewItem: (order: OrderRecord, item: QuoteItemBreakdown) => void;
   onDeleteDocument?: (orderId: string, assetId: string) => Promise<void>;
@@ -38,12 +30,9 @@ export function OrderQueueItem({
   order,
   updating,
   unavailableAssetIds,
-  operatorRole,
-  paymentPolicy,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
-  onSyncPayment,
   onRequestHandover,
   onPreviewItem,
   onDeleteDocument,
@@ -130,12 +119,9 @@ export function OrderQueueItem({
           order={order}
           updating={updating}
           unavailableAssetIds={unavailableAssetIds}
-          operatorRole={operatorRole}
-          paymentPolicy={paymentPolicy}
           onStatusChange={onStatusChange}
           onCollectPayment={onCollectPayment}
           onRecordPayment={onRecordPayment}
-          onSyncPayment={onSyncPayment}
           onRequestHandover={onRequestHandover}
           onRetryPrint={onRetryPrint}
           onPreviewItem={onPreviewItem}

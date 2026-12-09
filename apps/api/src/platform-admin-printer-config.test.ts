@@ -139,4 +139,69 @@ describe('Platform Admin Printer Config, Isolation & Storefront Sync', () => {
 
     await app.close();
   });
+
+  it('treats legacy maxActivePrinters as non-enforcing no-op across Admin read/write APIs and audit logs', async () => {
+    const { app, db, login } = await seedPlatformEnvironment();
+    const adminCookie = await login('superadmin@snapprint.in');
+    const cookies = { [adminCookie.name]: adminCookie.value };
+
+    // 1. Admin read APIs omit stored legacy maxActivePrinters while reporting unbounded capacity
+    const [printersRes, detailsRes] = await Promise.all([
+      app.inject({ method: 'GET', url: '/admin/studios/studio_one/printers', cookies }),
+      app.inject({ method: 'GET', url: '/admin/studios/studio_one/details', cookies }),
+    ]);
+    expect(printersRes.statusCode).toBe(200);
+    expect(detailsRes.statusCode).toBe(200);
+    const printersBody = printersRes.json();
+    const detailsBody = detailsRes.json();
+    expect(printersBody.studio.maxActivePrinters).toBeUndefined();
+    expect(printersBody.allowance.maxActivePrinters).toBeUndefined();
+    expect(printersBody.allowance.remainingActiveCapacity).toBeUndefined();
+    expect(printersBody.allowance.isLimitReached).toBe(false);
+    expect(detailsBody.studio.maxActivePrinters).toBeUndefined();
+
+    // 2. Legacy-only PATCH /print-settings is a 200 no-op: leaves DB untouched and writes no audit log
+    const noopRes = await app.inject({
+      method: 'PATCH',
+      url: '/admin/studios/studio_one/print-settings',
+      cookies,
+      payload: { maxActivePrinters: 5 },
+    });
+    expect(noopRes.statusCode).toBe(200);
+    expect(noopRes.json().settings.maxActivePrinters).toBeUndefined();
+
+    const storedAfterNoop = await db.collection('studios').findOne({ id: 'studio_one' });
+    expect(storedAfterNoop?.settings?.maxActivePrinters).toBe(2);
+    const auditsAfterNoop = await db
+      .collection('platform_audit_logs')
+      .find({ targetId: 'studio_one', action: 'studio.print_settings_updated' })
+      .toArray();
+    expect(auditsAfterNoop).toHaveLength(0);
+
+    // 3. Combined valid settings + legacy quota updates only valid settings without persisting quota
+    const mixedRes = await app.inject({
+      method: 'PATCH',
+      url: '/admin/studios/studio_one/print-settings',
+      cookies,
+      payload: { maxActivePrinters: 5, autoApproveOrders: true, isAcceptingOrders: false },
+    });
+    expect(mixedRes.statusCode).toBe(200);
+    expect(mixedRes.json().settings.maxActivePrinters).toBeUndefined();
+    expect(mixedRes.json().settings.autoApproveOrders).toBe(true);
+    expect(mixedRes.json().settings.isAcceptingOrders).toBe(false);
+
+    const storedAfterMixed = await db.collection('studios').findOne({ id: 'studio_one' });
+    expect(storedAfterMixed?.settings?.autoApproveOrders).toBe(true);
+    expect(storedAfterMixed?.settings?.isAcceptingOrders).toBe(false);
+    expect(storedAfterMixed?.settings?.maxActivePrinters).toBe(2);
+
+    const auditsAfterMixed = await db
+      .collection('platform_audit_logs')
+      .find({ targetId: 'studio_one', action: 'studio.print_settings_updated' })
+      .toArray();
+    expect(auditsAfterMixed).toHaveLength(1);
+    expect(auditsAfterMixed[0]?.metadata).not.toHaveProperty('maxActivePrinters');
+
+    await app.close();
+  });
 });

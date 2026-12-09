@@ -10,6 +10,8 @@ import {
   calculateSessionExpiry,
   evaluateStorefrontCheckoutAvailability,
   isSubscriptionActive,
+  resolveEffectiveOrderPrintLimit,
+  resolveStudioPaymentFlags,
 } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -78,8 +80,13 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
       doc.capabilities?.supportedPaperSizes && doc.capabilities.supportedPaperSizes.length > 0
         ? doc.capabilities.supportedPaperSizes
         : null;
-    const capabilities =
-      printerData.activePrinters.length > 0
+    const effectivePrintLimit = resolveEffectiveOrderPrintLimit(doc.capabilities);
+    const limitFields =
+      effectivePrintLimit !== undefined
+        ? { autoPrintMaxPages: effectivePrintLimit, isAutoPrintEnabled: true }
+        : { isAutoPrintEnabled: false };
+    const capabilities = {
+      ...(printerData.activePrinters.length > 0
         ? printerData.capabilities
         : {
             supportsColor: doc.capabilities?.supportsColor ?? false,
@@ -88,7 +95,9 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
             supportedDuplexSizes: [],
             supportedPaperSizes: studioSizes ?? ['A4'],
             customPaperSizes: printerData.capabilities.customPaperSizes || [],
-          };
+          }),
+      ...limitFields,
+    };
 
     const publicStudio = PublicStudioSchema.parse({
       id: studio.id,
@@ -106,11 +115,14 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
       ),
       capabilities,
       payment: doc.payment
-        ? {
-            enableCounterPayment: doc.payment.enableCounterPayment ?? true,
-            enableOnlinePayment: doc.payment.enableOnlinePayment ?? false,
-            isRazorpayConfirmed: doc.payment.isRazorpayConfirmed ?? false,
-          }
+        ? (() => {
+            const flags = resolveStudioPaymentFlags(doc);
+            return {
+              enableCounterPayment: flags.enableCounterPayment,
+              enableOnlinePayment: flags.enableOnlinePayment,
+              isRazorpayConfirmed: flags.isRazorpayConfirmed,
+            };
+          })()
         : undefined,
     });
 

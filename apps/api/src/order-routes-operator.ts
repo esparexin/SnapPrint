@@ -8,7 +8,6 @@ import {
 import {
   canAuthorizePrint,
   canConfirmCustomerHandover,
-  canOperatorOverrideUnpaidPrint,
   canTransitionOrderStatus,
 } from '@snapprint/domain';
 import { getDb } from './db.js';
@@ -22,7 +21,6 @@ import {
   OrderQueryFilterStatus,
   updateOrderStatus,
 } from './repositories/order.repository.js';
-import { findStudioById } from './repositories/studio.repository.js';
 import {
   buildOrderStatusAuditEvent,
   dispatchPaidOrderPrintJobsWithDiagnostic,
@@ -115,14 +113,8 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
       }
 
       if (bodyResult.data.status === 'processing') {
-        const studio = await findStudioById(db, request.studioId!);
-        const paymentPolicy = studio?.settings.paymentPolicy ?? 'payment_required';
         const authResult = canAuthorizePrint({
           orderPaymentStatus: existingOrder.paymentStatus ?? 'UNPAID',
-          paymentPolicy,
-          hasOverridePermission: canOperatorOverrideUnpaidPrint(request.operator?.role),
-          confirmUnpaidPrint: bodyResult.data.confirmUnpaidPrint === true,
-          requireConfirmForUnpaidOverride: paymentPolicy === 'payment_required',
         });
         if (!authResult.allowed) {
           return reply.status(403).send({
@@ -139,10 +131,6 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
         operatorUserId: request.operator?.user.id,
         operatorName: request.operator?.user.name,
         notes: bodyResult.data.notes,
-        isUnpaidOverride:
-          bodyResult.data.status === 'processing' &&
-          bodyResult.data.confirmUnpaidPrint === true &&
-          (existingOrder.paymentStatus ?? 'UNPAID') !== 'PAID',
       });
 
       if (bodyResult.data.status === 'cancelled') {
@@ -181,8 +169,7 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
               request.studioId!,
               request.params.orderId,
               updated,
-              request.log,
-              { allowUnpaidOverride: bodyResult.data.confirmUnpaidPrint === true }
+              request.log
             )
           : updated;
       emitStudioEvent({

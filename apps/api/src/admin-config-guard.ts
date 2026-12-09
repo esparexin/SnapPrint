@@ -1,7 +1,9 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { Db } from 'mongodb';
+import { PrinterRole } from '@snapprint/contracts';
 import { findCustomPaperSizeById } from './repositories/custom-paper-size.repository.js';
 import { findStudioPrinterById } from './repositories/printer.repository.js';
+import { updateStudioPrinterConfiguration } from './repositories/printer-config.repository.js';
 
 /**
  * Blocks studio-level configuration mutations by non-admin operators once Platform Admin
@@ -71,4 +73,26 @@ export async function resolveMutablePrinter(
     return null;
   }
   return printer;
+}
+
+export async function applyValidatedPrinterRoleUpdate(
+  db: Db,
+  studioId: string,
+  printerId: string,
+  role: PrinterRole,
+  request: FastifyRequest,
+  reply: FastifyReply
+): Promise<{ success: true; printerId: string; role: PrinterRole } | null> {
+  const existing = await resolveMutablePrinter(db, studioId, printerId, request, reply);
+  if (!existing) return null;
+  if (role === 'active_color' && !existing.isColorSupported) {
+    reply.status(404).send({
+      statusCode: 404,
+      code: 'PRINTER_NOT_FOUND',
+      message: 'Printer not found in this studio.',
+    });
+    return null;
+  }
+  const updated = await updateStudioPrinterConfiguration(db, studioId, printerId, { role });
+  return updated ? { success: true, printerId, role: updated.role } : null;
 }

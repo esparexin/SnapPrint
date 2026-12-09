@@ -170,7 +170,7 @@ describe('Operator Start Printing Auto-Dispatch Lifecycle', () => {
     expect(jobsSecond[0].jobId).toBe(jobsFirst[0].jobId);
   });
 
-  it('skips print job dispatch for UNPAID order when confirmUnpaidPrint is not set', async () => {
+  it('rejects processing transition and print dispatch for UNPAID order even under pay_at_counter', async () => {
     const { ctx, studioId, cookie } = await seedTestEnvironment();
     const orderId = 'ord_unpaid_skip_103';
 
@@ -198,13 +198,13 @@ describe('Operator Start Printing Auto-Dispatch Lifecycle', () => {
       payload: { status: 'processing' },
     });
 
-    expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.payload).status).toBe('processing');
+    expect(res.statusCode).toBe(403);
+    expect(JSON.parse(res.payload).code).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
     const jobs = await ctx.db.collection('print_jobs').find({ orderId }).toArray();
     expect(jobs).toHaveLength(0);
   });
 
-  it('dispatches print jobs for UNPAID order when operator confirms confirmUnpaidPrint: true', async () => {
+  it('rejects processing transition for PARTIALLY_PAID order even when confirmUnpaidPrint: true is sent', async () => {
     const { ctx, studioId, cookie } = await seedTestEnvironment();
     const orderId = 'ord_unpaid_override_104';
 
@@ -232,14 +232,12 @@ describe('Operator Start Printing Auto-Dispatch Lifecycle', () => {
       payload: { status: 'processing', confirmUnpaidPrint: true },
     });
 
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.payload);
-    expect(body.status).toBe('processing');
-    expect(body.events[0].action).toBe('unpaid_print_override');
+    expect(res.statusCode).toBe(403);
+    expect(JSON.parse(res.payload).code).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
+    const orderDoc = await ctx.db.collection('orders').findOne({ orderId });
+    expect(orderDoc?.status).toBe('submitted');
 
     const jobs = await ctx.db.collection('print_jobs').find({ orderId }).toArray();
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].status).toBe('pending');
-    expect(jobs[0].targetPrinterId).toBe('prn_test_laser');
+    expect(jobs).toHaveLength(0);
   });
 });

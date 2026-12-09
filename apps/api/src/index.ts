@@ -32,6 +32,7 @@ import { platformAdminPaperRoutes } from './platform-admin-paper-routes.js';
 import { platformAdminReportsRoutes } from './platform-admin-reports-routes.js';
 import { platformAdminDeletedUsersRoutes } from './platform-admin-deleted-users-routes.js';
 import { userProfileRoutes } from './user-profile-routes.js';
+import { emailChangeRoutes } from './email-change-routes.js';
 import { subscriptionRoutes } from './subscription-routes.js';
 import { initializeStorageService } from './storage/storage-service.js';
 import { registerSecurityAndCacheHeaders } from './security-headers.js';
@@ -57,6 +58,11 @@ const app = fastify({
 });
 
 app.setErrorHandler(handleApiError);
+
+app.decorate('authRuntimeConfig', {
+  cookieSecure: Boolean(config.cookieSecure),
+  corsAllowedOrigins: config.corsAllowedOrigins,
+});
 
 registerSecurityAndCacheHeaders(app, config.nodeEnv);
 
@@ -112,6 +118,7 @@ app.register(platformAdminPaperRoutes);
 app.register(platformAdminReportsRoutes);
 app.register(platformAdminDeletedUsersRoutes);
 app.register(userProfileRoutes);
+app.register(emailChangeRoutes, { emailService });
 app.register(subscriptionRoutes);
 app.register(webhookRoutes);
 app.register(nativeServiceDownloadRoutes);

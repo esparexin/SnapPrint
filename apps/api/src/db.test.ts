@@ -122,6 +122,24 @@ describe('Database Indexes & Connection State', () => {
       name: 'ttl_email_otp_expiry',
     });
 
+    // Verify email_change_challenges indexes
+    expect(createdIndexes['email_change_challenges']).toBeDefined();
+    expect(createdIndexes['email_change_challenges']).toHaveLength(3);
+    expect(createdIndexes['email_change_challenges']).toContainEqual({
+      key: { id: 1 },
+      unique: true,
+      name: 'uid_email_change_challenge_id',
+    });
+    expect(createdIndexes['email_change_challenges']).toContainEqual({
+      key: { userId: 1, status: 1 },
+      name: 'idx_email_change_user_status',
+    });
+    expect(createdIndexes['email_change_challenges']).toContainEqual({
+      key: { expiresAt: 1 },
+      expireAfterSeconds: 0,
+      name: 'ttl_email_change_expiry',
+    });
+
     // Verify print_jobs indexes
     expect(createdIndexes['print_jobs']).toBeDefined();
     expect(createdIndexes['print_jobs']).toContainEqual({

@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { MutableRefObject } from 'react';
 import { Studio } from '@snapprint/contracts';
-import { updateStudioProfile as updateProfileApi } from '../../src/studio-client';
-import { updateStudioSettings } from '../../src/workspace-client';
-import { useAutoDismiss } from '../hooks/use-auto-dismiss';
+import { useRazorpaySettingsForm } from '../hooks/use-razorpay-settings-form';
+import {
+  type NavGuardFn,
+  useRegisterNavGuard,
+  useUnsavedChangesGuard,
+} from '../hooks/use-unsaved-changes-guard';
 import { ModalSheetShell } from './modal-sheet-shell';
 import { getNoticeBoxStyle } from './operator-portal-styles';
-import { ShopPaymentModalFooter } from './shop-payment-modal-footer';
+import { ShopPaymentMethodSelector } from './shop-payment-method-selector';
 import { ShopPaymentModalHeader } from './shop-payment-modal-header';
 import { ShopRazorpayForm } from './shop-razorpay-form';
+import { UnsavedChangesModal } from './unsaved-changes-modal';
 
 interface ShopPaymentModalProps {
   studioId: string;
@@ -17,6 +21,7 @@ interface ShopPaymentModalProps {
   onClose: () => void;
   onUpdated: (updated: Studio) => void;
   inShell?: boolean;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
 }
 
 export function ShopPaymentModal({
@@ -25,93 +30,89 @@ export function ShopPaymentModal({
   onClose,
   onUpdated,
   inShell = false,
+  navGuardRef,
 }: ShopPaymentModalProps) {
-  const p = studio.payment;
-  const [keyId, setKeyId] = useState(p?.razorpayKeyId || '');
-  const [isConfirmed, setIsConfirmed] = useState(p?.isRazorpayConfirmed ?? false);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
+  const form = useRazorpaySettingsForm({
+    studioId,
+    studio,
+    onStudioSynced: (updated) => onUpdated(updated),
+  });
+  const guard = useUnsavedChangesGuard({
+    isDirty: form.hasUnsavedChanges,
+    onDiscard: form.resetDraft,
+    saveTrigger: form.saveAllChanges,
+  });
+  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
+  const guardedClose = () => guard.guardNavigation(onClose);
 
-  useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setNotice(null);
-    try {
-      const payment = {
-        enableCounterPayment: true,
-        enableOnlinePayment: isConfirmed,
-        isRazorpayConfirmed: isConfirmed,
-        ...(keyId.trim() ? { razorpayKeyId: keyId.trim() } : {}),
-      };
-      await updateProfileApi(studioId, { payment });
-      const updated = await updateStudioSettings(studioId, {
-        paymentPolicy: 'payment_required',
-        onlinePaymentEnabled: isConfirmed,
-        counterPaymentEnabled: true,
-      });
-      const mergedStudio: Studio = { ...updated, payment };
-      onUpdated(mergedStudio);
-      if (inShell) setNotice({ kind: 'saved', text: '✓ Payment settings saved.' });
-      else onClose();
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof Error ? err.message : 'Failed to update payment settings.',
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const isVerifyAction = form.hasCredentialChanges || !form.isConfirmed;
+  const submitLabel = isVerifyAction
+    ? form.saving
+      ? 'Verifying & Saving...'
+      : 'Verify & Save'
+    : form.saving
+      ? 'Saving...'
+      : 'Save Changes';
+  const submitDisabled = isVerifyAction
+    ? form.saving || !form.keyId.trim() || !form.keySecret.trim()
+    : form.saving;
 
   return (
-    <ModalSheetShell
-      onClose={onClose}
-      titleId="payment-modal-title"
-      maxWidth="520px"
-      inShell={inShell}
-      hideCloseButton={true}
-      contentStyle={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-    >
-      <ShopPaymentModalHeader
-        studioName={studio.name}
-        studioSlug={studio.slug}
-        onClose={inShell ? undefined : onClose}
-      />
-      <div style={{ padding: '20px', overflowY: inShell ? 'visible' : 'auto' }}>
-        {notice && (
-          <div
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            style={getNoticeBoxStyle(notice.kind)}
+    <>
+      <ModalSheetShell
+        onClose={guardedClose}
+        titleId="payment-modal-title"
+        maxWidth="520px"
+        inShell={inShell}
+        hideCloseButton
+        contentStyle={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      >
+        <ShopPaymentModalHeader
+          studioName={studio.name}
+          studioSlug={studio.slug}
+          onClose={inShell ? undefined : guardedClose}
+        />
+        <div style={{ padding: '20px', overflowY: inShell ? 'visible' : 'auto' }}>
+          {form.notice && (
+            <div
+              role={form.notice.kind === 'error' ? 'alert' : 'status'}
+              style={getNoticeBoxStyle(form.notice.kind)}
+            >
+              {form.notice.text}
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!submitDisabled) void form.saveAllChanges();
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
           >
-            {notice.text}
-          </div>
-        )}
-        <form
-          onSubmit={handleSave}
-          style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
-        >
-          <ShopRazorpayForm
-            studioId={studioId}
-            isConfirmed={isConfirmed}
-            keyId={keyId}
-            onKeyIdChange={(newKey) => {
-              setKeyId(newKey);
-              if (newKey !== p?.razorpayKeyId) setIsConfirmed(false);
-            }}
-            onVerificationSuccess={() => {
-              setIsConfirmed(true);
-              setNotice({
-                kind: 'saved',
-                text: '✓ Gateway verified. Click "Save Payment Settings" to persist.',
-              });
-            }}
-            onError={(msg) => setNotice(msg ? { kind: 'error', text: msg } : null)}
-          />
-          <ShopPaymentModalFooter saving={saving} onClose={inShell ? undefined : onClose} />
-        </form>
-      </div>
-    </ModalSheetShell>
+            <ShopPaymentMethodSelector
+              mode={form.selectedMode}
+              isRazorpayConfirmed={form.isConfirmed}
+              disabled={form.saving}
+              onChange={form.setSelectedMode}
+            />
+            <ShopRazorpayForm
+              studioId={studioId}
+              isConfirmed={form.isConfirmed}
+              keyId={form.keyId}
+              keySecret={form.keySecret}
+              verifying={form.saving}
+              verifySuccess={null}
+              submitLabel={submitLabel}
+              submitDisabled={submitDisabled}
+              onKeyIdChange={form.setKeyId}
+              onKeySecretChange={form.setKeySecret}
+              onVerifyAndSave={form.verifyAndSave}
+              onPrimaryAction={() => void form.saveAllChanges()}
+              onError={(msg) => form.setNotice(msg ? { kind: 'error', text: msg } : null)}
+            />
+          </form>
+        </div>
+      </ModalSheetShell>
+      <UnsavedChangesModal {...guard.modalProps} isNested={!inShell} />
+    </>
   );
 }

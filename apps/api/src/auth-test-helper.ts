@@ -27,6 +27,7 @@ import { platformAdminPaperRoutes } from './platform-admin-paper-routes.js';
 import { platformAdminReportsRoutes } from './platform-admin-reports-routes.js';
 import { platformAdminDeletedUsersRoutes } from './platform-admin-deleted-users-routes.js';
 import { userProfileRoutes } from './user-profile-routes.js';
+import { emailChangeRoutes } from './email-change-routes.js';
 import { subscriptionRoutes } from './subscription-routes.js';
 import { webhookRoutes } from './webhook-routes.js';
 import { MemoryStorageService, StorageService } from './storage/storage-service.js';
@@ -70,6 +71,10 @@ export async function createTestApp(
   };
 
   const app = fastify();
+  app.decorate('authRuntimeConfig', {
+    cookieSecure: Boolean(testConfig.cookieSecure),
+    corsAllowedOrigins: testConfig.corsAllowedOrigins,
+  });
   registerSecurityAndCacheHeaders(app, testConfig.nodeEnv);
   await app.register(fastifyCookie, { secret: testConfig.cookieSecret });
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024 } });
@@ -85,7 +90,7 @@ export async function createTestApp(
   await app.register(assetRoutes, { db: mock.db, config: testConfig, storage });
   await app.register(orderRoutes, { db: mock.db, config: testConfig, storage });
   await app.register(paymentRoutes, { db: mock.db, config: testConfig, gateway });
-  await app.register(operatorPaymentRoutes, { db: mock.db });
+  await app.register(operatorPaymentRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(platformAdminRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminPlansRoutes, {
     getCustomDb: () => mock.db,
@@ -97,6 +102,7 @@ export async function createTestApp(
   await app.register(platformAdminReportsRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminDeletedUsersRoutes, { getCustomDb: () => mock.db });
   await app.register(userProfileRoutes, { db: mock.db, config: testConfig });
+  await app.register(emailChangeRoutes, { db: mock.db, config: testConfig, emailService });
   await app.register(subscriptionRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(webhookRoutes, { db: mock.db, config: testConfig, gateway });
   await app.ready();

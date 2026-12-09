@@ -1,5 +1,6 @@
 export interface SlideToPayProps {
   amountFormatted: string;
+  enableCounter?: boolean;
   enableOnline?: boolean;
   onSelectCash: () => void;
   onSelectOnline?: () => void;

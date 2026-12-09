@@ -12,6 +12,7 @@ interface PortalScopeContainerProps {
   studioNames: Record<string, string>;
   onResetStudio: () => void;
   onOpenWizard: () => void;
+  onOpenAccountSettings?: () => void;
   onSelectStudio: (id: string | null) => void;
   children: React.ReactNode;
 }
@@ -22,6 +23,7 @@ export function PortalScopeContainer({
   studioNames,
   onResetStudio,
   onOpenWizard,
+  onOpenAccountSettings,
   onSelectStudio,
   children,
 }: PortalScopeContainerProps) {
@@ -32,6 +34,7 @@ export function PortalScopeContainer({
         selectedStudioId={selectedStudioId}
         onResetStudio={onResetStudio}
         onOpenWizard={onOpenWizard}
+        onOpenAccountSettings={onOpenAccountSettings}
       />
     );
   }

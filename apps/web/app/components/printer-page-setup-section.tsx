@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { MutableRefObject } from 'react';
 import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { normalizePrinterRole } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { usePrinterExpandState } from '../hooks/use-printer-expand-state';
+import { type NavGuardFn, useRegisterNavGuard } from '../hooks/use-unsaved-changes-guard';
 import { PrinterAdminManagedCard } from './printer-admin-managed-card';
 import { PrinterConfigEditor } from './printer-config-editor';
 import { getPrinterTabStyle } from './printer-config-styles';
@@ -19,6 +20,7 @@ interface PrinterPageSetupSectionProps {
   enabledSizes?: string[];
   adminManagedConfig?: boolean;
   defaultExpandedPrinterId?: string | null;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onRefresh?: () => void;
 }
 
@@ -30,9 +32,11 @@ export function PrinterPageSetupSection({
   enabledSizes,
   adminManagedConfig = false,
   defaultExpandedPrinterId = null,
+  navGuardRef,
   onRefresh,
 }: PrinterPageSetupSectionProps) {
   const expand = usePrinterExpandState({ initialExpandedId: defaultExpandedPrinterId });
+  useRegisterNavGuard(printers.length > 0 ? navGuardRef : undefined, expand.guardNavigation);
 
   if (printers.length === 0) {
     return (
@@ -41,6 +45,7 @@ export function PrinterPageSetupSection({
         studio={studio}
         customSizes={customSizes}
         enabledSizes={enabledSizes}
+        navGuardRef={navGuardRef}
         onSaved={onRefresh}
       />
     );

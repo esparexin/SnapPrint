@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { MutableRefObject } from 'react';
 import { StudioOnboardingProfile } from '../../src/studio-client';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { ModalSheetShell } from './modal-sheet-shell';
 import { ShopSetupWizard } from './shop-setup-wizard';
 
@@ -10,6 +11,7 @@ export interface SetupWizardModalProps {
   onComplete: (saved: StudioOnboardingProfile | null) => void;
   onClose: () => void;
   inShell?: boolean;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
 }
 
 export function SetupWizardModal({
@@ -17,10 +19,15 @@ export function SetupWizardModal({
   onComplete,
   onClose,
   inShell = false,
+  navGuardRef,
 }: SetupWizardModalProps) {
+  const guardedClose = navGuardRef
+    ? () => (navGuardRef.current ? navGuardRef.current(onClose) : onClose())
+    : onClose;
+
   return (
     <ModalSheetShell
-      onClose={onClose}
+      onClose={guardedClose}
       titleId="wizard-title"
       maxWidth="620px"
       enableSwipeDown={false}
@@ -33,6 +40,7 @@ export function SetupWizardModal({
         onComplete={onComplete}
         onCancel={inShell ? undefined : onClose}
         inShell={inShell}
+        navGuardRef={navGuardRef}
       />
     </ModalSheetShell>
   );

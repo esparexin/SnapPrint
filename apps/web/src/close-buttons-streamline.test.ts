@@ -6,7 +6,6 @@ import { OrderFulfillmentHeader } from '../app/components/order-fulfillment-head
 import { PrinterFleetFooter } from '../app/components/printer-fleet-footer.js';
 import { PrinterFleetHeader } from '../app/components/printer-fleet-header.js';
 import { SetupWizardModal } from '../app/components/setup-wizard-modal.js';
-import { ShopPaymentModalFooter } from '../app/components/shop-payment-modal-footer.js';
 import { ShopPaymentModalHeader } from '../app/components/shop-payment-modal-header.js';
 import { ShopProfileModalFooter } from '../app/components/shop-profile-modal-footer.js';
 import { ShopProfileModalHeader } from '../app/components/shop-profile-modal-header.js';
@@ -152,10 +151,5 @@ describe('Close Buttons Streamline & Deduplication', () => {
       React.createElement(ShopProfileModalFooter, { saving: false })
     );
     expect(profileFooterInline).not.toContain('Cancel');
-
-    const paymentFooterInline = renderToStaticMarkup(
-      React.createElement(ShopPaymentModalFooter, { saving: false })
-    );
-    expect(paymentFooterInline).not.toContain('Cancel');
   });
 });

@@ -7,6 +7,7 @@ export interface SendEmailParams {
   html: string;
   text: string;
   otp?: string;
+  kind?: 'otp' | 'notification';
   variables?: Record<string, string>;
 }
 

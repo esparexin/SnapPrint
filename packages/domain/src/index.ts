@@ -1,6 +1,7 @@
 export * from './tenancy.js';
 export * from './permissions.js';
 export * from './session.js';
+export * from './operator-session-policy.js';
 export * from './upload-policy.js';
 export * from './password.js';
 export * from './studio-url.js';
@@ -20,7 +21,9 @@ export * from './print-authorization.js';
 export * from './order-state-machine.js';
 export * from './signature-verification.js';
 export * from './otp.js';
+export * from './email-change.js';
 export * from './shop-lifecycle.js';
+export * from './payment-modes.js';
 export * from './printer-eligibility.js';
 export * from './printer-rate-sanitizer.js';
 export * from './storefront-capabilities.js';

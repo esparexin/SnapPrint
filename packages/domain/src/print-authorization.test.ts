@@ -1,82 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { canAuthorizePrint, canOperatorOverrideUnpaidPrint } from './print-authorization.js';
+import type { OrderPaymentStatus } from '@snapprint/contracts';
+import {
+  canAccessOrderDocumentPreview,
+  canAuthorizePrint,
+  isOrderPaymentDispatchable,
+  isOrderStartPrintAllowed,
+} from './print-authorization.js';
 
-describe('Print Authorization Policy', () => {
-  it('allows printing when order is fully PAID under payment_required policy', () => {
-    const res = canAuthorizePrint({
-      orderPaymentStatus: 'PAID',
-      paymentPolicy: 'payment_required',
-    });
-    expect(res.allowed).toBe(true);
+describe('Print Authorization Policy (Strict Payment-Before-Print)', () => {
+  it('allows printing and dispatch only when orderPaymentStatus is PAID', () => {
+    expect(canAuthorizePrint({ orderPaymentStatus: 'PAID' })).toEqual({ allowed: true });
+    expect(isOrderPaymentDispatchable('PAID')).toBe(true);
+    expect(isOrderStartPrintAllowed('PAID')).toBe(true);
   });
 
-  it('rejects printing when order is UNPAID under payment_required policy', () => {
-    const res = canAuthorizePrint({
-      orderPaymentStatus: 'UNPAID',
-      paymentPolicy: 'payment_required',
-    });
-    expect(res.allowed).toBe(false);
-    expect(res.reason).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
+  it('rejects printing and dispatch for all non-PAID statuses', () => {
+    const blockedStatuses: OrderPaymentStatus[] = [
+      'UNPAID',
+      'PARTIALLY_PAID',
+      'PAYMENT_FAILED',
+      'REFUNDED',
+    ];
+
+    for (const status of blockedStatuses) {
+      expect(canAuthorizePrint({ orderPaymentStatus: status })).toEqual({
+        allowed: false,
+        reason: 'PAYMENT_REQUIRED_BEFORE_PRINT',
+      });
+      expect(isOrderPaymentDispatchable(status)).toBe(false);
+      expect(isOrderStartPrintAllowed(status)).toBe(false);
+    }
+
+    expect(isOrderPaymentDispatchable(undefined)).toBe(false);
+    expect(isOrderStartPrintAllowed(undefined)).toBe(false);
   });
 
-  it('rejects printing when order is PARTIALLY_PAID under payment_required policy', () => {
-    const res = canAuthorizePrint({
-      orderPaymentStatus: 'PARTIALLY_PAID',
-      paymentPolicy: 'payment_required',
+  it('separates document preview access from payment status', () => {
+    expect(canAccessOrderDocumentPreview({ isDeleted: false })).toEqual({ allowed: true });
+    expect(canAccessOrderDocumentPreview({})).toEqual({ allowed: true });
+    expect(canAccessOrderDocumentPreview({ isDeleted: true })).toEqual({
+      allowed: false,
+      reason: 'DOCUMENT_DELETED',
     });
-    expect(res.allowed).toBe(false);
-    expect(res.reason).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
-  });
-
-  it('allows printing when policy is pay_at_counter regardless of payment status', () => {
-    const resUnpaid = canAuthorizePrint({
-      orderPaymentStatus: 'UNPAID',
-      paymentPolicy: 'pay_at_counter',
-    });
-    expect(resUnpaid.allowed).toBe(true);
-
-    const resFailed = canAuthorizePrint({
-      orderPaymentStatus: 'PAYMENT_FAILED',
-      paymentPolicy: 'pay_at_counter',
-    });
-    expect(resFailed.allowed).toBe(true);
-  });
-
-  it('allows printing when operator has override permission', () => {
-    const res = canAuthorizePrint({
-      orderPaymentStatus: 'UNPAID',
-      paymentPolicy: 'payment_required',
-      hasOverridePermission: true,
-    });
-    expect(res.allowed).toBe(true);
-  });
-
-  it('requires explicit confirmUnpaidPrint when requireConfirmForUnpaidOverride is enabled', () => {
-    const denied = canAuthorizePrint({
-      orderPaymentStatus: 'UNPAID',
-      paymentPolicy: 'payment_required',
-      hasOverridePermission: true,
-      confirmUnpaidPrint: false,
-      requireConfirmForUnpaidOverride: true,
-    });
-    expect(denied.allowed).toBe(false);
-    expect(denied.reason).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
-
-    const allowed = canAuthorizePrint({
-      orderPaymentStatus: 'UNPAID',
-      paymentPolicy: 'payment_required',
-      hasOverridePermission: true,
-      confirmUnpaidPrint: true,
-      requireConfirmForUnpaidOverride: true,
-    });
-    expect(allowed.allowed).toBe(true);
-  });
-
-  it('grants unpaid override only to studio_owner and platform_admin roles', () => {
-    expect(canOperatorOverrideUnpaidPrint('studio_owner')).toBe(true);
-    expect(canOperatorOverrideUnpaidPrint('platform_admin')).toBe(true);
-    expect(canOperatorOverrideUnpaidPrint('studio_staff')).toBe(false);
-    expect(canOperatorOverrideUnpaidPrint(null)).toBe(false);
-    expect(canOperatorOverrideUnpaidPrint(undefined)).toBe(false);
   });
 });

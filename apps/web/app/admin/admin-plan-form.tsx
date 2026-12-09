@@ -1,57 +1,54 @@
 'use client';
 
-import React from 'react';
+import React, { MutableRefObject } from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
 import { ControlledNumericInput } from '../components/controlled-numeric-input';
+import { UnsavedChangesModal } from '../components/unsaved-changes-modal';
+import {
+  type NavGuardFn,
+  useRegisterNavGuard,
+  useUnsavedChangesGuard,
+} from '../hooks/use-unsaved-changes-guard';
 import { adminTableStyles as styles } from './admin-table-styles';
 import { useAdminPlanForm } from './use-admin-plan-form';
 
 export function AdminPlanForm({
   plan,
+  navGuardRef,
   onClose,
   onSaved,
 }: {
   plan: SubscriptionPlanDefinition | null;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const {
-    isEditing,
-    id,
-    setId,
-    name,
-    setName,
-    durationDays,
-    setDurationDays,
-    priceRupees,
-    setPriceRupees,
-    category,
-    setCategory,
-    intervalMonths,
-    setIntervalMonths,
-    isActive,
-    setIsActive,
-    loading,
-    error,
-    handleSubmit,
-  } = useAdminPlanForm({ plan, onSaved });
+  const form = useAdminPlanForm({ plan, onSaved });
+  const guard = useUnsavedChangesGuard({
+    isDirty: form.hasUnsavedChanges,
+    onDiscard: form.resetDraft,
+    saveTrigger: form.persistPlan,
+  });
+  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
 
   return (
     <form
-      onSubmit={handleSubmit}
+      onSubmit={form.handleSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
     >
-      {error && (
-        <div style={{ color: '#dc2626', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{error}</div>
+      {form.error && (
+        <div style={{ color: '#dc2626', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
+          {form.error}
+        </div>
       )}
-      {!isEditing && (
+      {!form.isEditing && (
         <div>
           <label style={styles.formLabel}>Plan Identifier (ID)</label>
           <input
             required
             placeholder="e.g. starter_32"
-            value={id}
-            onChange={(e) => setId(e.target.value)}
+            value={form.id}
+            onChange={(e) => form.setId(e.target.value)}
             style={styles.formControl}
           />
         </div>
@@ -61,8 +58,8 @@ export function AdminPlanForm({
         <input
           required
           placeholder="e.g. 32-Day Free Trial"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          value={form.name}
+          onChange={(e) => form.setName(e.target.value)}
           style={styles.formControl}
         />
       </div>
@@ -73,8 +70,8 @@ export function AdminPlanForm({
             min={1}
             max={3650}
             required
-            value={durationDays}
-            onChange={(val) => setDurationDays(String(val))}
+            value={form.durationDays}
+            onChange={(val) => form.setDurationDays(String(val))}
             style={styles.formControl}
           />
         </div>
@@ -83,8 +80,8 @@ export function AdminPlanForm({
           <ControlledNumericInput
             min={0}
             required
-            value={priceRupees}
-            onChange={(val) => setPriceRupees(String(val))}
+            value={form.priceRupees}
+            onChange={(val) => form.setPriceRupees(String(val))}
             style={styles.formControl}
           />
         </div>
@@ -93,8 +90,8 @@ export function AdminPlanForm({
         <div>
           <label style={styles.formLabel}>Category</label>
           <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value as 'free' | 'paid')}
+            value={form.category}
+            onChange={(e) => form.setCategory(e.target.value as 'free' | 'paid')}
             style={styles.formControl}
           >
             <option value="paid">Paid Plan</option>
@@ -104,8 +101,8 @@ export function AdminPlanForm({
         <div>
           <label style={styles.formLabel}>Interval</label>
           <select
-            value={intervalMonths}
-            onChange={(e) => setIntervalMonths(e.target.value)}
+            value={form.intervalMonths}
+            onChange={(e) => form.setIntervalMonths(e.target.value)}
             style={styles.formControl}
           >
             <option value="1">1 Month</option>
@@ -124,17 +121,22 @@ export function AdminPlanForm({
           fontSize: '0.85rem',
         }}
       >
-        <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-        <span>Active & Visible to Studio Operators</span>
+        <input
+          type="checkbox"
+          checked={form.isActive}
+          onChange={(e) => form.setIsActive(e.target.checked)}
+        />
+        <span>Active &amp; Visible to Studio Operators</span>
       </label>
       <div style={styles.modalActions}>
         <button type="button" onClick={onClose} style={styles.btnCancel}>
           Cancel
         </button>
-        <button type="submit" disabled={loading} style={styles.btnPrimary}>
-          {loading ? 'Saving...' : isEditing ? 'Update Plan' : 'Create Plan'}
+        <button type="submit" disabled={form.loading} style={styles.btnPrimary}>
+          {form.loading ? 'Saving...' : form.isEditing ? 'Update Plan' : 'Create Plan'}
         </button>
       </div>
+      <UnsavedChangesModal {...guard.modalProps} isNested />
     </form>
   );
 }

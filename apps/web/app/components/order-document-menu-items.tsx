@@ -84,12 +84,12 @@ export function OrderDocumentMenuItems({
                   onRequestPurge(item);
                 }}
                 style={purgeMenuItemStyle}
-                title={`Purge ${item.filename} from storage`}
-                aria-label={`Purge ${item.filename} from storage`}
+                title={`Delete ${item.filename} from storage`}
+                aria-label={`Delete ${item.filename} from storage`}
               >
                 <TrashIcon size={12} style={{ flexShrink: 0 }} />
                 <span style={filenameSpanStyle}>
-                  {isMulti ? `Purge: ${item.filename}` : 'Purge'}
+                  {isMulti ? `Delete: ${item.filename}` : 'Delete Now'}
                 </span>
               </button>
             )}

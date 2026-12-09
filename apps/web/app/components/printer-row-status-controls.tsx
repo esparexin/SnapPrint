@@ -8,16 +8,18 @@ import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
 import { ROLE_COLORS } from './operator-portal-styles';
 import {
   compactControlRowStyle,
-  getCompactEnableBtnStyle,
   getPrinterRemoveBtnStyle,
   getPrinterStatusSelectStyle,
 } from './printer-compact-styles';
+import { getCompactEnableSwitchStyles } from './printer-switch-styles';
 
 interface PrinterRowStatusControlsProps {
   printer: StudioPrinter;
   isOnline: boolean;
   isLocked: boolean;
   isUpdating: boolean;
+  draftPrintMode?: PrinterPrintMode;
+  onPrintModeChange?: (printerId: string, printMode: PrinterPrintMode) => void;
   onConfigPatch?: (printerId: string, patch: PrinterConfigPatch) => void;
   onDeletePrinter?: (printerId: string) => void;
 }
@@ -27,16 +29,22 @@ export function PrinterRowStatusControls({
   isOnline,
   isLocked,
   isUpdating,
+  draftPrintMode,
+  onPrintModeChange,
   onConfigPatch,
   onDeletePrinter,
 }: PrinterRowStatusControlsProps) {
   const isEnabled = printer.isEnabled !== false;
   const role = normalizePrinterRole(printer.role);
-  const printMode = resolveEffectivePrintMode(printer);
+  const printMode = draftPrintMode ?? resolveEffectivePrintMode(printer);
   const roleTheme = ROLE_COLORS[role] || { bg: '#f8fafc', color: '#475569' };
   const modeId = `printer-mode-${printer.id}`;
   const roleId = `printer-role-${printer.id}`;
+  const switchId = `printer-enabled-${printer.id}`;
   const controlsDisabled = isUpdating || isLocked || !onConfigPatch;
+  const printModeDisabled =
+    isUpdating || isLocked || !printer.isColorSupported || !onPrintModeChange;
+  const switchStyles = getCompactEnableSwitchStyles(isEnabled, controlsDisabled);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
@@ -48,15 +56,13 @@ export function PrinterRowStatusControls({
           id={modeId}
           aria-label={`Print Type for ${printer.name}`}
           value={printMode}
-          disabled={controlsDisabled || !printer.isColorSupported}
+          disabled={printModeDisabled}
           title={
             !printer.isColorSupported
               ? 'Monochrome hardware supports B&W Only'
               : `Print Type for ${printer.name}`
           }
-          onChange={(e) =>
-            onConfigPatch?.(printer.id, { printMode: e.target.value as PrinterPrintMode })
-          }
+          onChange={(e) => onPrintModeChange?.(printer.id, e.target.value as PrinterPrintMode)}
           style={{
             minHeight: '34px',
             ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a'),
@@ -89,16 +95,30 @@ export function PrinterRowStatusControls({
           <option value="backup">Backup</option>
         </select>
 
-        <button
-          type="button"
-          aria-pressed={isEnabled}
-          aria-label={`${isEnabled ? 'Disable' : 'Enable'} ${printer.name}`}
-          disabled={controlsDisabled}
-          onClick={() => onConfigPatch?.(printer.id, { isEnabled: !isEnabled })}
-          style={getCompactEnableBtnStyle(isEnabled, controlsDisabled)}
-        >
-          {isEnabled ? 'Enabled' : 'Disabled'}
-        </button>
+        <div style={switchStyles.wrapper}>
+          <label htmlFor={switchId} style={switchStyles.label}>
+            Printer enabled
+          </label>
+          <button
+            id={switchId}
+            type="button"
+            role="switch"
+            aria-checked={isEnabled}
+            aria-label={`Printer enabled for ${printer.name}`}
+            disabled={controlsDisabled}
+            onClick={() => {
+              if (!controlsDisabled) onConfigPatch?.(printer.id, { isEnabled: !isEnabled });
+            }}
+            style={switchStyles.button}
+          >
+            <span aria-hidden="true" style={switchStyles.track}>
+              <span style={switchStyles.thumb} />
+            </span>
+            <span aria-hidden="true" style={switchStyles.stateText}>
+              {isEnabled ? 'On' : 'Off'}
+            </span>
+          </button>
+        </div>
       </div>
 
       {onDeletePrinter && (

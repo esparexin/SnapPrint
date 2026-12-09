@@ -110,6 +110,19 @@ describe('Permanent Counter QR Modal & Read-only Slug SSOT', () => {
       expect(element).toBeDefined();
       expect(fetchSpy).toHaveBeenCalledWith('studio_xyz_999');
     });
+
+    it('renders inline portal card when inShell is true and passes preset selector & actions', () => {
+      const onClose = vi.fn();
+      const studio = {
+        id: 'studio_abc_123',
+        slug: 'koramangala-xerox',
+        name: 'Koramangala Xerox',
+      };
+
+      const element = StudioQrModal({ studio, onClose, inShell: true });
+      expect(element).toBeDefined();
+      expect(element.props['className']).toBe('portal-section-card');
+    });
   });
 
   describe('ShopDetailsFormFields Slug Immutability', () => {

@@ -7,7 +7,7 @@ export const compactSizeGridStyle: React.CSSProperties = {
   gap: '6px',
 };
 
-export const getCompactSizeBtnStyle = (selected: boolean): React.CSSProperties => ({
+export const getCompactSizeBtnStyle = (selected: boolean, active = false): React.CSSProperties => ({
   minHeight: '44px',
   padding: '5px 8px',
   borderRadius: '6px',
@@ -19,26 +19,9 @@ export const getCompactSizeBtnStyle = (selected: boolean): React.CSSProperties =
   gap: '1px',
   textAlign: 'left',
   transition: 'all 0.12s ease-in-out',
-  backgroundColor: selected ? '#e0f2fe' : '#f8fafc',
-  border: `1px solid ${selected ? '#0284c7' : '#cbd5e1'}`,
-  color: selected ? '#0369a1' : '#475569',
-});
-
-export const getCompactSaveBtnStyle = (
-  saving: boolean,
-  hasChanges: boolean
-): React.CSSProperties => ({
-  minHeight: '44px',
-  padding: '6px 14px',
-  borderRadius: '6px',
-  border: 'none',
-  backgroundColor: saving ? '#94a3b8' : hasChanges ? '#0284c7' : '#0f172a',
-  color: '#ffffff',
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: saving ? 'not-allowed' : 'pointer',
-  alignSelf: 'stretch',
-  whiteSpace: 'nowrap',
+  backgroundColor: active ? '#bae6fd' : selected ? '#e0f2fe' : '#f8fafc',
+  border: active ? '2px solid #0284c7' : `1px solid ${selected ? '#0284c7' : '#cbd5e1'}`,
+  color: active ? '#0c4a6e' : selected ? '#0369a1' : '#475569',
 });
 
 export const getPrinterNameBtnStyle = (expanded: boolean): React.CSSProperties => ({
@@ -105,21 +88,6 @@ export const compactControlRowStyle: React.CSSProperties = {
   justifyContent: 'flex-end',
   gap: '6px',
 };
-
-export const getCompactEnableBtnStyle = (
-  enabled: boolean,
-  disabled: boolean
-): React.CSSProperties => ({
-  minHeight: '34px',
-  padding: '0 10px',
-  borderRadius: '6px',
-  border: `1px solid ${enabled ? '#bbf7d0' : '#fecaca'}`,
-  backgroundColor: enabled ? '#f0fdf4' : '#fef2f2',
-  color: enabled ? '#166534' : '#b91c1c',
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  cursor: disabled ? 'not-allowed' : 'pointer',
-});
 
 export const customSizeAddToggleStyle = (open: boolean): React.CSSProperties => ({
   minHeight: '44px',

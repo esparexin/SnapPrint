@@ -59,8 +59,8 @@ export function useAdminPrinterConfig(studioId: string | null) {
     loadStudio();
   }, [loadStudio]);
 
-  const runMutation = async (fn: () => Promise<void>, successMessage: string) => {
-    if (!studioId) return;
+  const runMutation = async (fn: () => Promise<void>, successMessage: string): Promise<boolean> => {
+    if (!studioId) return false;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -68,8 +68,10 @@ export function useAdminPrinterConfig(studioId: string | null) {
       await fn();
       await loadStudio();
       setNotice(successMessage);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Operation failed');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -95,7 +97,7 @@ export function useAdminPrinterConfig(studioId: string | null) {
       runMutation(async () => {
         const res = await api.adminCreatePrinter(studioId!, p);
         setSelectedPrinterId(res.printer.id);
-      }, `Printer "${p.name}" added to studio.`),
+      }, `Printer "${p.name}" added to studio.`).then(() => {}),
     updatePrinter: (printerId: string, patch: AdminUpdatePrinterRequest) =>
       runMutation(
         () => api.adminUpdatePrinter(studioId!, printerId, patch).then(() => {}),
@@ -105,7 +107,7 @@ export function useAdminPrinterConfig(studioId: string | null) {
       runMutation(
         () => api.adminDeletePrinter(studioId!, printerId).then(() => {}),
         'Printer removed from studio fleet.'
-      ),
+      ).then(() => {}),
     createCustomSize: (
       printerId: string,
       payload: Omit<CreateCustomPaperSizeRequest, 'printerId'>
@@ -113,22 +115,22 @@ export function useAdminPrinterConfig(studioId: string | null) {
       runMutation(
         () => api.adminCreateCustomPaperSize(studioId!, printerId, payload).then(() => {}),
         `Custom size "${payload.name}" added.`
-      ),
+      ).then(() => {}),
     toggleCustomSize: (sizeId: string, isEnabled: boolean) =>
       runMutation(
         () => api.adminUpdateCustomPaperSize(studioId!, sizeId, { isEnabled }).then(() => {}),
         `Custom paper size ${isEnabled ? 'enabled' : 'disabled'}.`
-      ),
+      ).then(() => {}),
     deleteCustomSize: (sizeId: string) =>
       runMutation(
         () => api.adminDeleteCustomPaperSize(studioId!, sizeId).then(() => {}),
         'Custom paper size deleted.'
-      ),
+      ).then(() => {}),
     updatePrintSettings: (patch: AdminStudioPrintSettingsRequest) =>
       runMutation(
         () => api.adminUpdateStudioPrintSettings(studioId!, patch).then(() => {}),
         'Studio print settings updated.'
-      ),
+      ).then(() => {}),
     loadOrdersPage: async (skip: number, status?: string) => {
       if (!studioId) return;
       const res = await api.listAdminStudioOrders(studioId, { limit: 10, skip, status });
