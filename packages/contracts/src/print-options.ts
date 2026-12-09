@@ -87,4 +87,4 @@ export const PrintableMarginsMmSchema = z.object({
 });
 export type PrintableMarginsMm = z.infer<typeof PrintableMarginsMmSchema>;
 
-export const MIN_PRINT_SCALING_AGENT_VERSION = '0.2.7';
+export const MIN_PRINT_SCALING_AGENT_VERSION = '0.2.8';

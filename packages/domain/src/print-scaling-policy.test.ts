@@ -121,6 +121,7 @@ describe('Print scaling policy, DPI parsing, asymmetric margins & geometry', () 
 
   it('enforces minimum agent version for strict physical jobs without blocking Auto normal jobs', () => {
     expect(isAgentVersionAtLeast('0.2.6')).toBe(false);
+    expect(isAgentVersionAtLeast('0.2.7')).toBe(false);
     expect(isAgentVersionAtLeast(MIN_PRINT_SCALING_AGENT_VERSION)).toBe(true);
     expect(isAgentVersionAtLeast('0.3.0')).toBe(true);
 

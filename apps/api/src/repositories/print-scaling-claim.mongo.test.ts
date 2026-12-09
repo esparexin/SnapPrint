@@ -71,7 +71,7 @@ describe('Real MongoDB: Print Scaling Admission & Legacy Agent Claim Filtering',
     await ensureIndexes(ctx.db);
     const studioId = 'std_scale_claim';
     const deviceId = 'dev_scale_1';
-    await seedStudio(studioId, deviceId, '0.2.7');
+    await seedStudio(studioId, deviceId, '0.2.8');
     const now = new Date();
 
     await ctx.db.collection('orders').insertMany([
@@ -154,10 +154,10 @@ describe('Real MongoDB: Print Scaling Admission & Legacy Agent Claim Filtering',
     expect(legacyClaim).toHaveLength(1);
     expect(legacyClaim[0]!.orderId).toBe('ord_legacy_scale_0001');
 
-    // Upgrade to 0.2.7 -> claims queued strict job immediately with scaling and orientation
-    await updateDeviceHeartbeat(ctx.db, deviceId, '0.2.7');
+    // Upgrade to 0.2.8 -> claims queued strict job immediately with scaling and orientation
+    await updateDeviceHeartbeat(ctx.db, deviceId, '0.2.8');
     const modernClaim = await atomicClaimNextPendingJobs(ctx.db, studioId, deviceId, 5, {
-      deviceAgentVersion: '0.2.7',
+      deviceAgentVersion: '0.2.8',
     });
     expect(modernClaim).toHaveLength(1);
     expect(modernClaim[0]!.orderId).toBe('ord_strict_scale_0001');
@@ -170,7 +170,7 @@ describe('Real MongoDB: Print Scaling Admission & Legacy Agent Claim Filtering',
     await ensureIndexes(ctx.db);
     const studioId = 'std_admit_bounds';
     const sessionId = 'ses_admit_1234567890';
-    await seedStudio(studioId, 'dev_mod', '0.2.7');
+    await seedStudio(studioId, 'dev_mod', '0.2.8');
 
     const dummyPdf = await PDFDocument.create();
     dummyPdf.addPage([600, 842]);
