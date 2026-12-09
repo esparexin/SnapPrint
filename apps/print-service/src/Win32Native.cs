@@ -157,6 +157,9 @@ namespace SnapPrint.Service
         [DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        public static extern int RegisterWindowMessage(string lpString);
+
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 

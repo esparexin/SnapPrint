@@ -9,7 +9,7 @@ import type {
 export * from './printer-fleet-types.js';
 export { getApiBaseUrl };
 
-export const DEFAULT_SERVICE_VERSION = process.env.NEXT_PUBLIC_SERVICE_VERSION || '0.2.8';
+export const DEFAULT_SERVICE_VERSION = process.env.NEXT_PUBLIC_SERVICE_VERSION || '0.2.9';
 export const DEFAULT_SERVICE_BINARY_NAME = `SnapPrintService-v${DEFAULT_SERVICE_VERSION}.exe`;
 
 export function getServiceDownloadUrl(): string {
