@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PaperSizeSchema } from './document-print.js';
+import { PaperSizeSchema, PrintOrientationSchema, PrintScalingSchema } from './document-print.js';
 import { DiscoveredPrinterSchema, PrinterIdSchema, PrinterRoleSchema } from './printer-core.js';
 import { StudioIdSchema } from './tenant.js';
 
@@ -72,6 +72,8 @@ export const PrintJobRecordSchema = z.object({
   paperSize: PaperSizeSchema,
   paperSizeMeta: PrintJobPaperSizeMetaSchema.optional(),
   sides: z.enum(['single', 'double']),
+  orientation: PrintOrientationSchema.optional(),
+  scaling: PrintScalingSchema.optional(),
   copies: z.number().int().min(1).max(100).default(1),
   filename: z.string().trim().min(1).max(256),
   pageRange: z.string().optional(),

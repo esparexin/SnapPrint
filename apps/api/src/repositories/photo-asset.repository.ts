@@ -12,6 +12,11 @@ export interface PhotoAssetDocument {
   fileSizeBytes: number;
   widthPx?: number | null;
   heightPx?: number | null;
+  dpiX?: number | null;
+  dpiY?: number | null;
+  hasReliablePhysicalSize?: boolean | null;
+  physicalWidthMm?: number | null;
+  physicalHeightMm?: number | null;
   pageCount?: number | null;
   storageKey: string;
   createdAt: Date;
@@ -27,6 +32,11 @@ export function toPhotoAssetContract(doc: PhotoAssetDocument): PhotoAsset {
     fileSizeBytes: doc.fileSizeBytes,
     widthPx: doc.widthPx ?? undefined,
     heightPx: doc.heightPx ?? undefined,
+    dpiX: doc.dpiX ?? undefined,
+    dpiY: doc.dpiY ?? undefined,
+    hasReliablePhysicalSize: doc.hasReliablePhysicalSize ?? undefined,
+    physicalWidthMm: doc.physicalWidthMm ?? undefined,
+    physicalHeightMm: doc.physicalHeightMm ?? undefined,
     pageCount: doc.pageCount ?? undefined,
     storageKey: doc.storageKey,
     createdAt:
@@ -51,6 +61,13 @@ export async function createPhotoAssetRecord(db: Db, asset: PhotoAsset): Promise
     createdAt: Number.isNaN(now.getTime()) ? new Date() : now,
     ...(parsed.widthPx !== undefined ? { widthPx: parsed.widthPx } : {}),
     ...(parsed.heightPx !== undefined ? { heightPx: parsed.heightPx } : {}),
+    ...(parsed.dpiX !== undefined ? { dpiX: parsed.dpiX } : {}),
+    ...(parsed.dpiY !== undefined ? { dpiY: parsed.dpiY } : {}),
+    ...(parsed.hasReliablePhysicalSize !== undefined
+      ? { hasReliablePhysicalSize: parsed.hasReliablePhysicalSize }
+      : {}),
+    ...(parsed.physicalWidthMm !== undefined ? { physicalWidthMm: parsed.physicalWidthMm } : {}),
+    ...(parsed.physicalHeightMm !== undefined ? { physicalHeightMm: parsed.physicalHeightMm } : {}),
     ...(parsed.pageCount !== undefined ? { pageCount: parsed.pageCount } : {}),
   };
 
@@ -145,17 +162,37 @@ export async function resolveItemsWithMeta<T extends { assetId: string }>(
   studioId: string,
   sessionId: string,
   items: readonly T[]
-): Promise<Array<{ config: T; filename: string; documentPageCount: number }> | null> {
+): Promise<Array<{
+  config: T;
+  filename: string;
+  mimeType: AllowedMimeType;
+  documentPageCount: number;
+  hasReliablePhysicalSize?: boolean;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
+}> | null> {
   const assetIds = Array.from(new Set(items.map((i) => i.assetId)));
   const assetMap = await findPhotoAssetsByIds(db, studioId, sessionId, assetIds);
-  const result: Array<{ config: T; filename: string; documentPageCount: number }> = [];
+  const result: Array<{
+    config: T;
+    filename: string;
+    mimeType: AllowedMimeType;
+    documentPageCount: number;
+    hasReliablePhysicalSize?: boolean;
+    physicalWidthMm?: number;
+    physicalHeightMm?: number;
+  }> = [];
   for (const item of items) {
     const asset = assetMap.get(item.assetId);
     if (!asset) return null;
     result.push({
       config: item,
       filename: asset.originalFilename,
+      mimeType: asset.mimeType,
       documentPageCount: asset.pageCount || 1,
+      hasReliablePhysicalSize: asset.hasReliablePhysicalSize,
+      physicalWidthMm: asset.physicalWidthMm,
+      physicalHeightMm: asset.physicalHeightMm,
     });
   }
   return result;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PrintableMarginsMmSchema, PrintScalingSchema } from './print-options.js';
 
 export const StudioIdSchema = z
   .string()
@@ -121,6 +122,7 @@ export const PaperSizeCapabilityMatrixSchema = z.object({
   supportsDuplex: z.boolean(),
   supportsBwDuplex: z.boolean().optional(),
   supportsColorDuplex: z.boolean().optional(),
+  printableMarginsMm: PrintableMarginsMmSchema.optional(),
 });
 export type PaperSizeCapabilityMatrix = z.infer<typeof PaperSizeCapabilityMatrixSchema>;
 
@@ -134,6 +136,9 @@ export const StudioPublicCapabilitiesSchema = z.object({
   customPaperSizes: z.array(CustomPaperSizeSummarySchema).optional(),
   autoPrintMaxPages: z.number().int().min(1).max(500).optional(),
   isAutoPrintEnabled: z.boolean().optional(),
+  supportsAdvancedScaling: z.boolean().optional(),
+  supportedScalings: z.array(PrintScalingSchema).optional(),
+  printableMarginsMm: PrintableMarginsMmSchema.optional(),
 });
 export type StudioPublicCapabilities = z.infer<typeof StudioPublicCapabilitiesSchema>;
 

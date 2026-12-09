@@ -139,3 +139,18 @@ export function calculatePrintDpi(
     guidance: 'Lower resolution: may appear soft or pixelated at this print size.',
   };
 }
+
+export function computeImagePhysicalMm(
+  widthPx?: number,
+  heightPx?: number,
+  dpiX?: number,
+  dpiY?: number
+): { widthMm: number; heightMm: number } | undefined {
+  if (!widthPx || !heightPx || !dpiX || !dpiY || dpiX <= 0 || dpiY <= 0) return undefined;
+  return {
+    widthMm: Math.round((widthPx / dpiX) * 25.4 * 100) / 100,
+    heightMm: Math.round((heightPx / dpiY) * 25.4 * 100) / 100,
+  };
+}
+
+export { extractImagePhysicalDpi } from './image-dpi-parser.js';

@@ -85,6 +85,8 @@ function getMissingRoutingItems(
       paperSizeMeta: customMetaById.get(it.paperSize),
       colorMode: it.colorMode,
       sides: it.sides,
+      orientation: it.orientation,
+      scaling: it.scaling,
       copies: it.copies,
       pageSelection: it.pageSelection,
       itemId,

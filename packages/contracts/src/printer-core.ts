@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
-import { PaperSizeSchema } from './document-print.js';
+import { PaperSizeSchema, PrintableMarginsMmSchema } from './print-options.js';
 import { PrinterAssignmentTypeSchema, PrinterConfigLockSchema } from './printer-lock.js';
 
 export const PrinterIdSchema = z
@@ -99,6 +99,7 @@ export const DiscoveredPrinterSchema = z.object({
   assignmentType: PrinterAssignmentTypeSchema.optional(),
   configLock: PrinterConfigLockSchema.optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printableMarginsMm: PrintableMarginsMmSchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
 });
@@ -127,6 +128,7 @@ export const AssignedStudioPrinterSchema = z.object({
   isDefaultOsPrinter: z.boolean().default(false),
   isOsInstalled: z.boolean().default(true).optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printableMarginsMm: PrintableMarginsMmSchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
   createdAt: z.string().datetime(),

@@ -3,6 +3,14 @@ using System.Runtime.InteropServices;
 
 namespace SnapPrint.Service
 {
+    public class PrintableMarginsMmInfo
+    {
+        public double topMm { get; set; }
+        public double rightMm { get; set; }
+        public double bottomMm { get; set; }
+        public double leftMm { get; set; }
+    }
+
     public class PrinterTelemetryInfo
     {
         public string PrinterId { get; set; }
@@ -22,6 +30,7 @@ namespace SnapPrint.Service
         public System.Collections.Generic.List<string> SupportedPaperSizes { get; set; }
         public bool IsDefault { get; set; }
         public string ConnectionType { get; set; }
+        public PrintableMarginsMmInfo PrintableMarginsMm { get; set; }
     }
 
     public class RegisteredPrinterInfo
@@ -157,6 +166,24 @@ namespace SnapPrint.Service
             try { SetProcessDPIAware(); }
             catch { }
         }
+
+        public const int HORZRES = 8;
+        public const int VERTRES = 10;
+        public const int LOGPIXELSX = 88;
+        public const int LOGPIXELSY = 90;
+        public const int PHYSICALWIDTH = 110;
+        public const int PHYSICALHEIGHT = 111;
+        public const int PHYSICALOFFSETX = 112;
+        public const int PHYSICALOFFSETY = 113;
+
+        [DllImport("gdi32.dll", CharSet = CharSet.Auto)]
+        public static extern IntPtr CreateDC(string lpszDriver, string lpszDevice, string lpszOutput, IntPtr lpInitData);
+
+        [DllImport("gdi32.dll")]
+        public static extern bool DeleteDC(IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        public static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
 
         public const int SW_RESTORE = 9;
 
