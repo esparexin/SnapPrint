@@ -12,6 +12,12 @@ interface DocumentPreviewHeaderProps {
   onClose: () => void;
 }
 
+function formatOrientationLabel(orientation: DocumentPrintConfig['orientation']): string {
+  if (orientation === 'landscape') return 'Landscape';
+  if (orientation === 'auto') return 'Auto';
+  return 'Portrait';
+}
+
 export function DocumentPreviewHeader({
   filename,
   config,
@@ -22,12 +28,13 @@ export function DocumentPreviewHeader({
   return (
     <div
       style={{
-        padding: '16px 20px',
+        padding: '14px 18px',
         borderBottom: '1px solid #e2e8f0',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         gap: '12px',
+        flexShrink: 0,
       }}
     >
       <div style={{ minWidth: 0, flex: 1 }}>
@@ -36,7 +43,7 @@ export function DocumentPreviewHeader({
           title={filename}
           style={{
             margin: 0,
-            fontSize: '16px',
+            fontSize: '15px',
             fontWeight: 700,
             color: '#0f172a',
             overflow: 'hidden',
@@ -44,7 +51,7 @@ export function DocumentPreviewHeader({
             whiteSpace: 'nowrap',
           }}
         >
-          Document Preview: {filename}
+          Print Preview: {filename}
         </h3>
         <div
           style={{
@@ -56,7 +63,7 @@ export function DocumentPreviewHeader({
             whiteSpace: 'nowrap',
           }}
         >
-          {`${resolveFormatLabel(config.paperSize, customPaperSizes)} · ${config.colorMode === 'color' ? 'Color' : 'B&W'} · ${config.sides === 'double_sided' ? 'Duplex' : 'Single-Sided'} · ${pageCount} Pages`}
+          {`${resolveFormatLabel(config.paperSize, customPaperSizes)} · ${formatOrientationLabel(config.orientation)} · ${config.colorMode === 'color' ? 'Colour' : 'Black & White'} · ${config.sides === 'double_sided' ? 'Duplex' : 'Single-Sided'} · ${pageCount} ${pageCount === 1 ? 'Page' : 'Pages'}`}
         </div>
       </div>
       <button

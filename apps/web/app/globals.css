@@ -914,20 +914,39 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   font-weight: 500;
 }
 
+.sf-preview-dialog {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+@media (max-width: 768px) {
+  .sf-preview-dialog {
+    padding: 0 !important;
+  }
+
+  .sf-preview-dialog .dialog-drag-handle {
+    margin-top: 10px;
+    margin-bottom: 4px;
+  }
+}
+
 .sf-preview-body {
   flex: 1;
-  min-height: 320px;
-  background-color: #f8fafc;
+  min-height: 300px;
+  background-color: #f1f5f9;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   position: relative;
+  padding: 16px;
 }
 
 .sf-preview-status {
-  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -935,6 +954,171 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   color: #64748b;
   font-size: 13px;
   font-weight: 500;
+}
+
+.sf-preview-error-box {
+  text-align: center;
+  color: #475569;
+  font-size: 13px;
+  max-width: 360px;
+}
+
+.sf-preview-error-text {
+  margin: 0 0 12px;
+  color: #b91c1c;
+}
+
+.sf-preview-retry-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sf-preview-surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: #e2e8f0;
+  overflow: hidden;
+}
+
+.sf-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.sf-preview-page-indicator {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.sf-preview-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-preview-nav-btn {
+  min-height: 44px;
+  min-width: 60px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sf-preview-nav-btn:disabled {
+  color: #94a3b8;
+  background-color: #f8fafc;
+  cursor: not-allowed;
+}
+
+.sf-preview-range-notice {
+  padding: 6px 16px;
+  background-color: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.sf-preview-scroll {
+  flex: 1;
+  min-height: 240px;
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.sf-preview-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sf-preview-canvas,
+.sf-preview-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.sf-preview-page-chip {
+  position: absolute;
+  bottom: 6px;
+  right: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.sf-preview-page-error {
+  font-size: 12px;
+  color: #b91c1c;
+  text-align: center;
+}
+
+.sf-preview-caption {
+  padding: 6px 16px;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.sf-preview-footer {
+  padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #475569;
+  font-weight: 500;
+  flex-shrink: 0;
 }
 
 /* Order Confirmation Compact Layout */
