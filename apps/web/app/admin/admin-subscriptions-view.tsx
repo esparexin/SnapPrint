@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
-import { adminTableStyles as styles } from './admin-table-styles';
+import { AdminSubscriptionNotifyModals } from './admin-subscription-notify-modals';
+import { SUBSCRIPTION_COLUMNS, subFilterStyles } from './admin-subscription-helpers';
 import { AdminSubscriptionTierCards } from './admin-subscription-tier-cards';
 import { AdminSubscriptionsTableRow } from './admin-subscriptions-table-row';
-import { SUBSCRIPTION_COLUMNS, subFilterStyles } from './admin-subscription-helpers';
+import { adminTableStyles } from './admin-table-styles';
 import { useAdminSubscriptions } from './use-admin-subscriptions';
-import { AdminSubscriptionNotifyModals } from './admin-subscription-notify-modals';
 
 export interface AdminSubscriptionsViewProps {
   studios: PlatformStudioItem[];
@@ -22,118 +22,112 @@ export function AdminSubscriptionsView({
   onInspect,
   onManageSubscription,
 }: AdminSubscriptionsViewProps) {
-  const {
-    query,
-    setQuery,
-    planFilter,
-    setPlanFilter,
-    sortCol,
-    sortDir,
-    handleSort,
-    notifyMsg,
-    pendingNotifyStudio,
-    notifyError,
-    notifying,
-    counts,
-    sorted,
-    handleNotify,
-    confirmNotify,
-    cancelNotify,
-    clearNotifyError,
-  } = useAdminSubscriptions(studios);
+  const s = useAdminSubscriptions(studios);
 
   return (
-    <div style={styles.container}>
-      <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem' }}>
-        Tenant Subscriptions
-      </h2>
-      <AdminSubscriptionTierCards counts={counts} />
-      {notifyMsg && <div style={subFilterStyles.notify}>{notifyMsg}</div>}
-
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-        <input
-          type="text"
-          placeholder="Filter by studio name or slug..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={subFilterStyles.input}
-        />
-        <select
-          value={planFilter}
-          onChange={(e) => setPlanFilter(e.target.value)}
-          style={subFilterStyles.select}
-        >
-          <option value="all">All Tenants ({counts.total})</option>
-          <option value="free">Free Plan Users ({counts.free})</option>
-          <option value="paid">Paid Plan Users ({counts.paid})</option>
-          <option value="none">Not Enrolled ({counts.none})</option>
-          <option value="expired">Expired ({counts.expired})</option>
-        </select>
-      </div>
-
-      <div style={styles.tableResponsive}>
-        <table style={styles.table}>
-          <thead>
-            <tr style={styles.tableHeader}>
-              {SUBSCRIPTION_COLUMNS.map((col) => {
-                const isCurrent = sortCol === col.key;
-                const icon = isCurrent ? (sortDir === 'asc' ? '▲' : '▼') : '↕';
-                return (
-                  <th
-                    key={col.key}
-                    style={{ ...styles.th, cursor: 'pointer', userSelect: 'none' }}
-                    onClick={() => handleSort(col.key)}
-                    title={`Sort by ${col.label}`}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                      {col.label}
+    <div>
+      <AdminSubscriptionTierCards counts={s.counts} />
+      <section aria-label="Tenant Subscriptions" className="admin-card">
+        <div className="admin-card-header">
+          <div>
+            <h2 className="admin-card-title">Tenant Subscriptions</h2>
+            <p className="admin-card-subtext">
+              Plan enrollment, expiry tracking, and subscription notifications
+            </p>
+          </div>
+          <div className="admin-filter-row">
+            <input
+              type="search"
+              aria-label="Filter subscriptions by studio name or slug"
+              placeholder="Filter by studio name or slug..."
+              value={s.query}
+              onChange={(e) => s.setQuery(e.target.value)}
+              style={adminTableStyles.searchInput}
+            />
+            <select
+              aria-label="Filter subscriptions by plan category"
+              value={s.planFilter}
+              onChange={(e) => s.setPlanFilter(e.target.value)}
+              style={adminTableStyles.input}
+            >
+              <option value="all">All Tenants ({s.counts.total})</option>
+              <option value="free">Free Plan Users ({s.counts.free})</option>
+              <option value="paid">Paid Plan Users ({s.counts.paid})</option>
+              <option value="none">Not Enrolled ({s.counts.none})</option>
+              <option value="expired">Expired ({s.counts.expired})</option>
+            </select>
+          </div>
+        </div>
+        {s.notifyMsg && (
+          <div role="status" style={{ ...subFilterStyles.notify, margin: '0.75rem 1.25rem 0' }}>
+            {s.notifyMsg}
+          </div>
+        )}
+        <div className="admin-table-wrap">
+          <table style={adminTableStyles.table}>
+            <thead style={adminTableStyles.thead}>
+              <tr>
+                {SUBSCRIPTION_COLUMNS.map((col) => {
+                  const isCurrent = s.sortCol === col.key;
+                  const icon = isCurrent ? (s.sortDir === 'asc' ? '▲' : '▼') : '↕';
+                  return (
+                    <th
+                      key={col.key}
+                      style={{ ...adminTableStyles.th, cursor: 'pointer', userSelect: 'none' }}
+                      onClick={() => s.handleSort(col.key)}
+                      title={`Sort by ${col.label}`}
+                    >
                       <span
-                        style={{ fontSize: '0.7rem', color: isCurrent ? '#0284c7' : '#94a3b8' }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                       >
-                        {icon}
+                        {col.label}
+                        <span
+                          style={{ fontSize: '0.7rem', color: isCurrent ? '#0284c7' : '#94a3b8' }}
+                        >
+                          {icon}
+                        </span>
                       </span>
-                    </span>
-                  </th>
-                );
-              })}
-              <th style={styles.th}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={7} style={styles.tdEmpty}>
-                  Loading subscriptions...
-                </td>
+                    </th>
+                  );
+                })}
+                <th style={adminTableStyles.thRight}>Actions</th>
               </tr>
-            ) : sorted.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={styles.tdEmpty}>
-                  No subscriptions matching filters.
-                </td>
-              </tr>
-            ) : (
-              sorted.map((s) => (
-                <AdminSubscriptionsTableRow
-                  key={s.id}
-                  studio={s}
-                  onInspect={onInspect}
-                  onManageSubscription={onManageSubscription}
-                  onNotify={handleNotify}
-                />
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} style={adminTableStyles.emptyCell}>
+                    Loading subscriptions...
+                  </td>
+                </tr>
+              ) : s.sorted.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={adminTableStyles.emptyCell}>
+                    No subscriptions matching filters.
+                  </td>
+                </tr>
+              ) : (
+                s.sorted.map((studio) => (
+                  <AdminSubscriptionsTableRow
+                    key={studio.id}
+                    studio={studio}
+                    onInspect={onInspect}
+                    onManageSubscription={onManageSubscription}
+                    onNotify={s.handleNotify}
+                  />
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <AdminSubscriptionNotifyModals
-        pendingStudio={pendingNotifyStudio}
-        notifying={notifying}
-        notifyError={notifyError}
-        onConfirmNotify={confirmNotify}
-        onCancelNotify={cancelNotify}
-        onClearError={clearNotifyError}
+        pendingStudio={s.pendingNotifyStudio}
+        notifying={s.notifying}
+        notifyError={s.notifyError}
+        onConfirmNotify={s.confirmNotify}
+        onCancelNotify={s.cancelNotify}
+        onClearError={s.clearNotifyError}
       />
     </div>
   );

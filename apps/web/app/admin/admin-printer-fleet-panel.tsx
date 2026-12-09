@@ -104,14 +104,9 @@ export function AdminPrinterFleetPanel({
                     {p.name}
                   </strong>
                   <span
-                    style={{
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      backgroundColor: p.isEnabled ? '#dcfce7' : '#fee2e2',
-                      color: p.isEnabled ? '#166534' : '#991b1b',
-                    }}
+                    className={`admin-badge ${
+                      p.isEnabled ? 'admin-badge--success' : 'admin-badge--danger'
+                    }`}
                   >
                     {p.isEnabled ? 'Enabled' : 'Disabled'}
                   </span>

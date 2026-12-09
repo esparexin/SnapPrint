@@ -2,16 +2,17 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
-import { adminTableStyles as styles } from './admin-table-styles';
 import {
   deletePlatformSubscriptionPlan,
   listPlatformSubscriptionPlans,
 } from '../../src/platform-plans-client';
+import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminPlanModal } from './admin-plan-modal';
-import { AdminPlansTableRow } from './admin-plans-table-row';
 import { AdminPlanRetireModal } from './admin-plan-retire-modal';
+import { AdminPlansTableRow } from './admin-plans-table-row';
+import { adminTableStyles } from './admin-table-styles';
 
-const HEADERS = ['PLAN NAME', 'CATEGORY', 'DURATION', 'PRICE', 'STATUS', 'ACTIONS'];
+const HEADERS = ['PLAN NAME', 'CATEGORY', 'DURATION', 'PRICE', 'STATUS'];
 
 export function AdminPlansView() {
   const [plans, setPlans] = useState<SubscriptionPlanDefinition[]>([]);
@@ -35,7 +36,7 @@ export function AdminPlansView() {
   }, []);
 
   useEffect(() => {
-    loadPlans();
+    void loadPlans();
   }, [loadPlans]);
 
   const confirmDelete = async () => {
@@ -53,55 +54,51 @@ export function AdminPlansView() {
   };
 
   return (
-    <div style={styles.container}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '1rem',
-        }}
-      >
+    <section aria-label="Subscription Plans Catalog" className="admin-card">
+      <div className="admin-card-header">
         <div>
-          <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-            Subscription Plans Catalog
-          </h2>
-          <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0.25rem 0 0' }}>
-            Configure, edit days (30, 31, 32+), and set pricing for tenant tiers
+          <h2 className="admin-card-title">Subscription Plans Catalog</h2>
+          <p className="admin-card-subtext">
+            Configure plan durations and pricing for tenant tiers
           </p>
         </div>
-        <button type="button" onClick={() => setSelectedPlan('new')} style={styles.btnAssign}>
+        <button
+          type="button"
+          onClick={() => setSelectedPlan('new')}
+          className="admin-btn admin-btn--primary"
+        >
           + Add New Plan
         </button>
       </div>
 
       {error && (
-        <div style={{ color: '#dc2626', fontSize: '0.875rem', marginBottom: '0.75rem' }}>
+        <div role="alert" style={{ ...adminLayoutStyles.errorBanner, margin: '0.75rem 1.25rem 0' }}>
           {error}
         </div>
       )}
 
-      <div style={styles.tableWrapper}>
-        <table style={styles.table}>
-          <thead>
+      <div className="admin-table-wrap">
+        <table style={adminTableStyles.table}>
+          <thead style={adminTableStyles.thead}>
             <tr>
               {HEADERS.map((h) => (
-                <th key={h} style={styles.th}>
+                <th key={h} style={adminTableStyles.th}>
                   {h}
                 </th>
               ))}
+              <th style={adminTableStyles.thRight}>ACTIONS</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} style={styles.tdEmpty}>
+                <td colSpan={6} style={adminTableStyles.emptyCell}>
                   Loading plans catalog...
                 </td>
               </tr>
             ) : plans.length === 0 ? (
               <tr>
-                <td colSpan={6} style={styles.tdEmpty}>
+                <td colSpan={6} style={adminTableStyles.emptyCell}>
                   No plans configured.
                 </td>
               </tr>
@@ -125,7 +122,7 @@ export function AdminPlansView() {
           onClose={() => setSelectedPlan(null)}
           onSaved={() => {
             setSelectedPlan(null);
-            loadPlans();
+            void loadPlans();
           }}
         />
       )}
@@ -138,6 +135,6 @@ export function AdminPlansView() {
           onClose={() => !deleting && setPlanToDelete(null)}
         />
       )}
-    </div>
+    </section>
   );
 }

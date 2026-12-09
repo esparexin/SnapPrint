@@ -36,7 +36,11 @@ export function AdminSubscriptionOverrideForm({
       onSubmit={handleSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
-      {error && <div style={adminLayoutStyles.errorBanner}>{error}</div>}
+      {error && (
+        <div role="alert" style={adminLayoutStyles.errorBanner}>
+          {error}
+        </div>
+      )}
       <div>
         <label htmlFor="override-target-plan" style={adminTableStyles.formLabel}>
           Target Plan
@@ -59,11 +63,12 @@ export function AdminSubscriptionOverrideForm({
         </select>
       </div>
       <div>
-        <label style={adminTableStyles.formLabel}>
+        <label htmlFor="override-custom-days" style={adminTableStyles.formLabel}>
           Custom Duration (Days){' '}
           <span style={{ color: '#94a3b8', fontWeight: 400 }}>(Optional)</span>
         </label>
         <ControlledNumericInput
+          id="override-custom-days"
           min={1}
           max={3650}
           placeholder={
@@ -90,32 +95,16 @@ export function AdminSubscriptionOverrideForm({
           style={adminTableStyles.formTextarea}
         />
       </div>
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          justifyContent: 'flex-end',
-          marginTop: '0.5rem',
-        }}
-      >
+      <div style={adminLayoutStyles.modalActions}>
         <button
           type="button"
           onClick={onCancel}
           disabled={submitting}
-          style={{ ...adminTableStyles.actionBtn, minHeight: '44px', padding: '0 1rem' }}
+          className="admin-btn admin-btn--secondary"
         >
           Cancel
         </button>
-        <button
-          type="submit"
-          disabled={submitting}
-          style={{
-            ...adminTableStyles.primaryBtn,
-            minHeight: '44px',
-            padding: '0 1.25rem',
-            cursor: submitting ? 'not-allowed' : 'pointer',
-          }}
-        >
+        <button type="submit" disabled={submitting} className="admin-btn admin-btn--primary">
           {submitting ? 'Applying...' : 'Apply Subscription'}
         </button>
       </div>

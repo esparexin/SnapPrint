@@ -15,15 +15,11 @@ export function AdminStatusActions({ submitting, onClose }: AdminStatusActionsPr
         type="button"
         onClick={onClose}
         disabled={submitting}
-        style={adminLayoutStyles.btnSecondary}
+        className="admin-btn admin-btn--secondary"
       >
         Cancel
       </button>
-      <button
-        type="submit"
-        disabled={submitting}
-        style={{ ...adminLayoutStyles.btnPrimary, opacity: submitting ? 0.6 : 1 }}
-      >
+      <button type="submit" disabled={submitting} className="admin-btn admin-btn--primary">
         {submitting ? 'Updating...' : 'Save Status'}
       </button>
     </div>

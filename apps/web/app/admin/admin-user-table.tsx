@@ -32,36 +32,27 @@ export function AdminUserTable({
   });
 
   return (
-    <div style={adminTableStyles.card}>
-      <div style={adminTableStyles.cardHeader}>
+    <section aria-label="Users and RBAC Directory" className="admin-card">
+      <div className="admin-card-header">
         <div>
-          <h2 style={adminTableStyles.cardTitle}>Users & RBAC Directory</h2>
-          <p style={adminTableStyles.cardSubtext}>
+          <h2 className="admin-card-title">Users &amp; RBAC Directory</h2>
+          <p className="admin-card-subtext">
             Distinct governance for platform administrators and tenant/studio operators
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="admin-filter-row">
           <AdminUserFilterTabs users={users} filter={filter} onSelect={setFilter} />
           <button
             type="button"
             onClick={onOpenCreateAdmin}
-            style={{
-              padding: '0.45rem 0.85rem',
-              backgroundColor: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="admin-btn admin-btn--primary"
           >
             + Create Platform Admin
           </button>
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
+      <div className="admin-table-wrap">
         <table style={adminTableStyles.table}>
           <thead style={adminTableStyles.thead}>
             <tr>
@@ -101,6 +92,6 @@ export function AdminUserTable({
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 }
