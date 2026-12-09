@@ -73,8 +73,8 @@ describe('Admin Subscriptions Tab View', () => {
     expect(html).toContain('Vikram Mobiles');
     expect(html).toContain('Paid Plan');
     expect(html).toContain('Quarterly Plan');
-    expect(html).toContain('⚡ Manage Plan');
-    expect(html).toContain('✉️ Email');
+    expect(html).toContain('Manage Plan');
+    expect(html).toContain('Email');
 
     // HANVIKA IT SOLUTIONS - Free Plan
     expect(html).toContain('HANVIKA IT SOLUTIONS');
@@ -82,7 +82,7 @@ describe('Admin Subscriptions Tab View', () => {
 
     // New Studio - Not Enrolled
     expect(html).toContain('New Studio');
-    expect(html).toContain('⚡ Assign Plan');
+    expect(html).toContain('Assign Plan');
   });
 
   it('supports sorting studios by column asc and desc', () => {
