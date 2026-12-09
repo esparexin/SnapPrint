@@ -9,23 +9,14 @@ import {
   StudioStatus,
 } from '@snapprint/contracts';
 import * as adminClient from '../../src/platform-admin-client';
-import { AdminTabType } from './admin-portal-header';
+import type { TabNavGuardRef } from '../hooks/tab-route-store';
+import { AdminTabType, getTabFetchRequirements } from './admin-tab-route';
+import { useAdminTabRoute } from './use-admin-tab-route';
 
-export function getTabFetchRequirements(tab: AdminTabType) {
-  return {
-    needsMetrics: tab === 'overview' || tab === 'studios',
-    needsStudios:
-      tab === 'overview' ||
-      tab === 'studios' ||
-      tab === 'subscriptions' ||
-      tab === 'printers_pricing',
-    needsAudit: tab === 'overview' || tab === 'audit',
-    needsUsers: tab === 'users',
-  };
-}
+export { getTabFetchRequirements };
 
-export function useAdminPortalData() {
-  const [activeTab, setActiveTab] = useState<AdminTabType>('overview');
+export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
+  const { activeTab, setActiveTab } = useAdminTabRoute(navGuardRef);
   const [metrics, setMetrics] = useState<PlatformMetricsResponse | null>(null);
   const [studios, setStudios] = useState<PlatformStudioItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<PlatformAuditEntry[]>([]);
@@ -50,12 +41,10 @@ export function useAdminPortalData() {
         const req = getTabFetchRequirements(tab);
         const tasks: Promise<unknown>[] = [];
         if (req.needsMetrics) tasks.push(adminClient.getPlatformMetrics().then(setMetrics));
-        if (req.needsStudios)
-          tasks.push(
-            adminClient
-              .listPlatformStudios({ status: stFilter, search: scFilter })
-              .then((r) => setStudios(r.studios))
-          );
+        if (req.needsStudios) {
+          const query = tab === 'overview' ? { status: stFilter, search: scFilter } : {};
+          tasks.push(adminClient.listPlatformStudios(query).then((r) => setStudios(r.studios)));
+        }
         if (req.needsAudit)
           tasks.push(adminClient.listPlatformAuditLogs(50).then((r) => setAuditLogs(r.auditLogs)));
         if (req.needsUsers)
@@ -74,16 +63,23 @@ export function useAdminPortalData() {
   );
 
   const loadData = useCallback(
-    (stFilter?: StudioStatus, scFilter?: string) => loadDataForTab(activeTab, stFilter, scFilter),
-    [activeTab, loadDataForTab]
+    (stFilter?: StudioStatus, scFilter?: string) => {
+      const effectiveStatus =
+        stFilter ?? (statusFilter === 'all' ? undefined : (statusFilter as StudioStatus));
+      const effectiveSearch = scFilter !== undefined ? scFilter : searchTerm || undefined;
+      return loadDataForTab(activeTab, effectiveStatus, effectiveSearch);
+    },
+    [activeTab, loadDataForTab, statusFilter, searchTerm]
   );
 
   useEffect(() => {
     if (!loadedTabsRef.current.has(activeTab)) {
-      loadDataForTab(
+      void loadDataForTab(
         activeTab,
-        statusFilter === 'all' ? undefined : (statusFilter as StudioStatus),
-        searchTerm || undefined
+        activeTab === 'overview' && statusFilter !== 'all'
+          ? (statusFilter as StudioStatus)
+          : undefined,
+        activeTab === 'overview' ? searchTerm || undefined : undefined
       );
     }
   }, [activeTab, loadDataForTab, statusFilter, searchTerm]);
@@ -101,10 +97,15 @@ export function useAdminPortalData() {
     }
   };
 
-  const handleKpiFilter = (flt: StudioStatus | 'all') => {
-    setStatusFilter(flt);
-    loadDataForTab(activeTab, flt === 'all' ? undefined : flt, searchTerm || undefined);
+  const handleDirectoryFilter = (nextStatus: string, nextSearch: string) => {
+    setStatusFilter(nextStatus || 'all');
+    setSearchTerm(nextSearch);
+    const apiStatus =
+      !nextStatus || nextStatus === 'all' ? undefined : (nextStatus as StudioStatus);
+    void loadDataForTab('overview', apiStatus, nextSearch.trim() || undefined);
   };
+
+  const handleKpiFilter = (flt: StudioStatus | 'all') => handleDirectoryFilter(flt, searchTerm);
 
   const openPrinterConfig = (studioId: string) => {
     setPrinterConfigStudioId(studioId);
@@ -130,11 +131,10 @@ export function useAdminPortalData() {
     setShowCreateAdmin,
     togglingUserId,
     statusFilter,
-    setStatusFilter,
     searchTerm,
-    setSearchTerm,
     loadData,
     handleToggleStatus,
+    handleDirectoryFilter,
     handleKpiFilter,
     printerConfigStudioId,
     setPrinterConfigStudioId,

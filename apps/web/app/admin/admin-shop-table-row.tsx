@@ -7,7 +7,7 @@ import {
   AdminShopTablePrintersCell,
   AdminShopTableSubscriptionCell,
 } from './admin-shop-table-cells';
-import { adminTableStyles, statusBadges } from './admin-table-styles';
+import { ADMIN_BADGE_CLASS, adminTableStyles, STUDIO_STATUS_META } from './admin-table-styles';
 
 export interface AdminShopTableRowProps {
   studio: PlatformStudioItem;
@@ -24,7 +24,10 @@ export function AdminShopTableRow({
   onManageSubscription,
   onConfigurePrinters,
 }: AdminShopTableRowProps) {
-  const b = statusBadges[studio.status] || statusBadges.closed;
+  const statusMeta = STUDIO_STATUS_META[studio.status] || {
+    label: studio.status,
+    tone: 'neutral' as const,
+  };
 
   return (
     <tr
@@ -47,20 +50,7 @@ export function AdminShopTableRow({
         <div style={{ color: '#94a3b8' }}>/{studio.slug}</div>
       </td>
       <td style={adminTableStyles.td}>
-        <span
-          style={{
-            display: 'inline-block',
-            padding: '0.2rem 0.6rem',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            borderRadius: '9999px',
-            backgroundColor: b.bg,
-            color: b.color,
-            border: `1px solid ${b.border}`,
-          }}
-        >
-          {studio.status}
-        </span>
+        <span className={ADMIN_BADGE_CLASS[statusMeta.tone]}>{statusMeta.label}</span>
       </td>
       <td style={adminTableStyles.td}>
         <AdminShopTableSubscriptionCell subscription={studio.subscription} />
