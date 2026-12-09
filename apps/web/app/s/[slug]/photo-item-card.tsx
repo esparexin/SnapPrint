@@ -12,6 +12,9 @@ export interface UploadItem {
   assetId?: string;
   widthPx?: number;
   heightPx?: number;
+  hasReliablePhysicalSize?: boolean;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
   pageCount?: number;
   abortController?: AbortController;
 }

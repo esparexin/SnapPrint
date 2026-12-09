@@ -68,10 +68,18 @@ export async function maybeSweepStalledJobs(db: Db, studioId: string): Promise<v
   await sweepStalledPrintJobs(db, studioId);
 }
 
+export async function claimDevicePendingJobs(
+  db: Db,
+  device: { studioId: string; deviceId: string; agentVersion?: string }
+): Promise<PrintJobDocument[]> {
+  return claimEligibleStudioJobs(db, device.studioId, device.deviceId, device.agentVersion);
+}
+
 export async function claimEligibleStudioJobs(
   db: Db,
   studioId: string,
-  deviceId: string
+  deviceId: string,
+  deviceAgentVersion?: string
 ): Promise<PrintJobDocument[]> {
   const pendingAvailable = await hasPendingPrintJobs(db, studioId);
   if (!pendingAvailable) return [];
@@ -88,6 +96,7 @@ export async function claimEligibleStudioJobs(
   const claimedJobs = await atomicClaimNextPendingJobs(db, studioId, deviceId, 5, {
     skipStalledSweep: true,
     eligibleOrderIds,
+    deviceAgentVersion,
   });
 
   const eligibleJobs: PrintJobDocument[] = [];
@@ -109,6 +118,7 @@ export async function claimEligibleStudioJobs(
     const retryClaimed = await atomicClaimNextPendingJobs(db, studioId, deviceId, 5, {
       skipStalledSweep: true,
       eligibleOrderIds: filteredOrderIds,
+      deviceAgentVersion,
     });
     for (const job of retryClaimed) {
       if (await isJobEntitledForFulfillment(db, studioId, job.orderId, sub)) {

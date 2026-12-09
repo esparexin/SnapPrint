@@ -35,6 +35,8 @@ namespace SnapPrint.Service
         public string filename { get; set; }
         public int copies { get; set; }
         public string sides { get; set; }
+        public string orientation { get; set; }
+        public string scaling { get; set; }
         public string paperSize { get; set; }
         public PaperSizeMetaInfo paperSizeMeta { get; set; }
         public string colorMode { get; set; }

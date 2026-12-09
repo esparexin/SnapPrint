@@ -1,4 +1,137 @@
-import { PaperSize, PrintOrientation } from '@snapprint/contracts';
+import {
+  CustomPaperUnit,
+  PaperSize,
+  PrintableMarginsMm,
+  PrintOrientation,
+  PrintScaling,
+  STANDARD_PAPER_CATALOGUE,
+} from '@snapprint/contracts';
+
+export function convertLengthToMillimetres(value: number, unit: CustomPaperUnit): number {
+  const factor = unit === 'in' ? 25.4 : unit === 'cm' ? 10 : 1;
+  return Math.round(value * factor * 100) / 100;
+}
+
+export const ZERO_PRINTABLE_MARGINS_MM: PrintableMarginsMm = Object.freeze({
+  topMm: 0,
+  rightMm: 0,
+  bottomMm: 0,
+  leftMm: 0,
+});
+
+export function resolveEffectiveOrientation(
+  requested: PrintOrientation,
+  contentWidth: number,
+  contentHeight: number
+): 'portrait' | 'landscape' {
+  if (requested === 'landscape') return 'landscape';
+  if (requested === 'auto' && contentWidth > contentHeight) return 'landscape';
+  return 'portrait';
+}
+
+export function rotateMarginsClockwiseForLandscape(
+  margins: PrintableMarginsMm
+): PrintableMarginsMm {
+  return {
+    leftMm: margins.bottomMm,
+    topMm: margins.leftMm,
+    rightMm: margins.topMm,
+    bottomMm: margins.rightMm,
+  };
+}
+
+export function getPrintableAreaMm(
+  basePaperWidthMm: number,
+  basePaperHeightMm: number,
+  orientation: 'portrait' | 'landscape',
+  portraitMargins: PrintableMarginsMm = ZERO_PRINTABLE_MARGINS_MM
+): {
+  sheetWidthMm: number;
+  sheetHeightMm: number;
+  printableWidthMm: number;
+  printableHeightMm: number;
+  margins: PrintableMarginsMm;
+} {
+  const shortSide = Math.min(basePaperWidthMm, basePaperHeightMm);
+  const longSide = Math.max(basePaperWidthMm, basePaperHeightMm);
+  const sheetWidthMm = orientation === 'landscape' ? longSide : shortSide;
+  const sheetHeightMm = orientation === 'landscape' ? shortSide : longSide;
+  const margins =
+    orientation === 'landscape'
+      ? rotateMarginsClockwiseForLandscape(portraitMargins)
+      : portraitMargins;
+  return {
+    sheetWidthMm,
+    sheetHeightMm,
+    printableWidthMm: Math.max(1, sheetWidthMm - margins.leftMm - margins.rightMm),
+    printableHeightMm: Math.max(1, sheetHeightMm - margins.topMm - margins.bottomMm),
+    margins,
+  };
+}
+
+export interface ScaledDrawBoxResult {
+  orientation: 'portrait' | 'landscape';
+  sheetWidthMm: number;
+  sheetHeightMm: number;
+  scaleFactor: number;
+  drawWidthMm: number;
+  drawHeightMm: number;
+  offsetXFromPaperMm: number;
+  offsetYFromPaperMm: number;
+  exceedsPrintableBounds: boolean;
+}
+
+export function computeScaledDrawBoxMm(input: {
+  contentWidthMm: number;
+  contentHeightMm: number;
+  basePaperWidthMm: number;
+  basePaperHeightMm: number;
+  orientation: PrintOrientation;
+  scaling: PrintScaling;
+  portraitMargins?: PrintableMarginsMm;
+}): ScaledDrawBoxResult {
+  const orientation = resolveEffectiveOrientation(
+    input.orientation,
+    input.contentWidthMm,
+    input.contentHeightMm
+  );
+  const area = getPrintableAreaMm(
+    input.basePaperWidthMm,
+    input.basePaperHeightMm,
+    orientation,
+    input.portraitMargins ?? ZERO_PRINTABLE_MARGINS_MM
+  );
+  const fitRatio = Math.min(
+    area.printableWidthMm / Math.max(0.01, input.contentWidthMm),
+    area.printableHeightMm / Math.max(0.01, input.contentHeightMm)
+  );
+  const scaleFactor =
+    input.scaling === 'actual_size'
+      ? 1
+      : input.scaling === 'shrink_to_fit'
+        ? Math.min(1, fitRatio)
+        : fitRatio;
+  const drawWidthMm = Math.round(input.contentWidthMm * scaleFactor * 100) / 100;
+  const drawHeightMm = Math.round(input.contentHeightMm * scaleFactor * 100) / 100;
+  const offsetXFromPaperMm =
+    Math.round((area.margins.leftMm + (area.printableWidthMm - drawWidthMm) / 2) * 100) / 100;
+  const offsetYFromPaperMm =
+    Math.round((area.margins.topMm + (area.printableHeightMm - drawHeightMm) / 2) * 100) / 100;
+  const eps = 0.05;
+  const exceedsPrintableBounds =
+    drawWidthMm > area.printableWidthMm + eps || drawHeightMm > area.printableHeightMm + eps;
+  return {
+    orientation,
+    sheetWidthMm: area.sheetWidthMm,
+    sheetHeightMm: area.sheetHeightMm,
+    scaleFactor,
+    drawWidthMm,
+    drawHeightMm,
+    offsetXFromPaperMm,
+    offsetYFromPaperMm,
+    exceedsPrintableBounds,
+  };
+}
 
 export interface PhysicalDimensions {
   widthMm: number;
@@ -7,16 +140,17 @@ export interface PhysicalDimensions {
   heightInches: number;
 }
 
-export const PAPER_DIMENSIONS: Record<string, PhysicalDimensions> = {
-  A4: { widthMm: 210, heightMm: 297, widthInches: 8.27, heightInches: 11.69 },
-  A3: { widthMm: 297, heightMm: 420, widthInches: 11.69, heightInches: 16.54 },
-  A5: { widthMm: 148, heightMm: 210, widthInches: 5.83, heightInches: 8.27 },
-  A6: { widthMm: 105, heightMm: 148, widthInches: 4.13, heightInches: 5.83 },
-  legal: { widthMm: 215.9, heightMm: 355.6, widthInches: 8.5, heightInches: 14.0 },
-  letter: { widthMm: 215.9, heightMm: 279.4, widthInches: 8.5, heightInches: 11.0 },
-  '4x6': { widthMm: 101.6, heightMm: 152.4, widthInches: 4.0, heightInches: 6.0 },
-  '5x7': { widthMm: 127.0, heightMm: 177.8, widthInches: 5.0, heightInches: 7.0 },
-};
+export const PAPER_DIMENSIONS: Record<string, PhysicalDimensions> = Object.fromEntries(
+  STANDARD_PAPER_CATALOGUE.map((size) => [
+    size.id,
+    {
+      widthMm: size.widthMm,
+      heightMm: size.heightMm,
+      widthInches: size.widthIn,
+      heightInches: size.heightIn,
+    },
+  ])
+);
 
 export interface FitGeometryResult {
   paperSize: PaperSize;
