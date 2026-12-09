@@ -1,16 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { MutableRefObject, useMemo, useState } from 'react';
 import { PaperSize } from '@snapprint/contracts';
 import { generateAutoSlug, validateSlugSanity } from '@snapprint/domain';
 import { validateOptionalIndianMobile } from '../../src/mobile-validator';
+import { buildShopDetailsBaseline, isShopDetailsDirty } from '../../src/shop-wizard-dirty-helpers';
 import {
   createStudio,
   StudioApiError,
   StudioOnboardingProfile,
   updateStudioProfile,
 } from '../../src/studio-client';
+import {
+  type NavGuardFn,
+  useRegisterNavGuard,
+  useUnsavedChangesGuard,
+} from '../hooks/use-unsaved-changes-guard';
 import { ShopDetailsFormFields } from './shop-details-form-fields';
+import { UnsavedChangesModal } from './unsaved-changes-modal';
 
 const DEFAULT_SHOP_PAYLOAD = {
   capabilities: {
@@ -20,22 +27,14 @@ const DEFAULT_SHOP_PAYLOAD = {
     supportsBlackAndWhite: true,
     supportedPaperSizes: ['A4'] as PaperSize[],
   },
-  payment: {
-    enableCounterPayment: true,
-    enableOnlinePayment: false,
-    isRazorpayConfirmed: false,
-  },
+  payment: { enableCounterPayment: true, enableOnlinePayment: false, isRazorpayConfirmed: false },
 };
 
 interface ShopDetailsStepProps {
   studioId?: string;
-  initialValues?: {
-    name?: string;
-    slug?: string;
-    tagline?: string;
-    city?: string;
-    phone?: string;
-  };
+  initialValues?: { name?: string; slug?: string; tagline?: string; city?: string; phone?: string };
+  inShell?: boolean;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onSuccess: (studio: StudioOnboardingProfile) => void;
   onCancel?: () => void;
 }
@@ -43,94 +42,81 @@ interface ShopDetailsStepProps {
 export function ShopDetailsStep({
   studioId,
   initialValues,
+  inShell = false,
+  navGuardRef,
   onSuccess,
   onCancel,
 }: ShopDetailsStepProps) {
-  const [name, setName] = useState(initialValues?.name || '');
-  const [slug, setSlug] = useState(initialValues?.slug || '');
-  const [isSlugTouched, setIsSlugTouched] = useState(Boolean(initialValues?.slug));
-  const [tagline, setTagline] = useState(initialValues?.tagline || '');
-  const [city, setCity] = useState(initialValues?.city || '');
-  const [phone, setPhone] = useState(initialValues?.phone || '');
+  const initial = useMemo(() => buildShopDetailsBaseline(initialValues), [initialValues]);
+  const [name, setName] = useState(initial.name);
+  const [slug, setSlug] = useState(initial.slug);
+  const [isSlugTouched, setIsSlugTouched] = useState(Boolean(initial.slug));
+  const [tagline, setTagline] = useState(initial.tagline);
+  const [city, setCity] = useState(initial.city);
+  const [phone, setPhone] = useState(initial.phone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const slugSanity = slug ? validateSlugSanity(slug) : null;
+  const hasUnsavedChanges = isShopDetailsDirty({ name, slug, tagline, city, phone }, initial);
 
-  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setName(val);
-    if (!studioId) {
-      setSlug(generateAutoSlug(val));
-    }
-  };
-
-  const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!studioId) {
-      setIsSlugTouched(true);
-      setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
-    }
-  };
-
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
-    setPhone(digits);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const resetDraft = () => {
+    setName(initial.name);
+    setSlug(initial.slug);
+    setIsSlugTouched(Boolean(initial.slug));
+    setTagline(initial.tagline);
+    setCity(initial.city);
+    setPhone(initial.phone);
     setError(null);
+  };
 
-    if (name.trim().length < 2) {
-      setError('Shop name must be at least 2 characters.');
-      return;
-    }
-    if (!slugSanity?.valid) {
-      setError(
-        slugSanity?.reason || 'Please provide a valid slug (lowercase, letters and numbers).'
+  const persistDetails = async (advanceOnSave: boolean): Promise<boolean> => {
+    setError(null);
+    if (name.trim().length < 2) return setError('Shop name must be at least 2 characters.'), false;
+    if (!slugSanity?.valid)
+      return (
+        setError(
+          slugSanity?.reason || 'Please provide a valid slug (lowercase, letters and numbers).'
+        ),
+        false
       );
-      return;
-    }
-    if (city.trim().length < 2) {
-      setError('City is required to activate your shop.');
-      return;
-    }
+    if (city.trim().length < 2) return setError('City is required to activate your shop.'), false;
     const phoneError = validateOptionalIndianMobile(phone);
-    if (phoneError) {
-      setError(phoneError);
-      return;
-    }
+    if (phoneError) return setError(phoneError), false;
 
     setLoading(true);
     try {
-      const commonFields = {
+      const common = {
         name: name.trim(),
         slug: slug.trim(),
         tagline: tagline.trim() || undefined,
         contactPhone: phone.trim() || undefined,
         location: { city: city.trim() },
       };
-
-      if (studioId) {
-        const updated = await updateStudioProfile(studioId, commonFields);
-        onSuccess(updated);
-      } else {
-        const created = await createStudio({
-          ...commonFields,
-          capabilities: DEFAULT_SHOP_PAYLOAD.capabilities,
-          payment: DEFAULT_SHOP_PAYLOAD.payment,
-        });
-        onSuccess(created);
-      }
+      const saved = studioId
+        ? await updateStudioProfile(studioId, common)
+        : await createStudio({ ...common, ...DEFAULT_SHOP_PAYLOAD });
+      if (advanceOnSave) onSuccess(saved);
+      return true;
     } catch (err) {
       setError(err instanceof StudioApiError ? err.message : 'Failed to save shop details.');
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
+  const guard = useUnsavedChangesGuard({
+    isDirty: hasUnsavedChanges,
+    onDiscard: resetDraft,
+    saveTrigger: () => persistDetails(false),
+  });
+  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
+
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <form
+      onSubmit={(e) => (e.preventDefault(), void persistDetails(true))}
+      style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+    >
       <ShopDetailsFormFields
         name={name}
         slug={slug}
@@ -139,14 +125,18 @@ export function ShopDetailsStep({
         tagline={tagline}
         isSlugTouched={isSlugTouched}
         slugSanity={slugSanity}
-        onNameChange={handleNameChange}
-        onSlugChange={handleSlugChange}
+        onNameChange={(e) => (
+          setName(e.target.value), !studioId && setSlug(generateAutoSlug(e.target.value))
+        )}
+        onSlugChange={(e) =>
+          !studioId &&
+          (setIsSlugTouched(true), setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')))
+        }
         onAutoGenerateSlug={() => setSlug(generateAutoSlug(name))}
         onCityChange={setCity}
-        onPhoneChange={handlePhoneChange}
+        onPhoneChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
         onTaglineChange={setTagline}
       />
-
       {error && (
         <div
           role="alert"
@@ -161,7 +151,6 @@ export function ShopDetailsStep({
           {error}
         </div>
       )}
-
       <div
         style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}
       >
@@ -196,6 +185,7 @@ export function ShopDetailsStep({
           {loading ? 'Saving...' : 'Save & Continue →'}
         </button>
       </div>
+      <UnsavedChangesModal {...guard.modalProps} isNested={!inShell} />
     </form>
   );
 }

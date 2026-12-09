@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
 import {
   createPlatformSubscriptionPlan,
@@ -15,28 +15,58 @@ export function useAdminPlanForm({
   onSaved: () => void;
 }) {
   const isEditing = Boolean(plan);
-  const [id, setId] = useState(plan?.id || '');
-  const [name, setName] = useState(plan?.name || '');
-  const [durationDays, setDurationDays] = useState(
-    plan?.durationDays ? String(plan.durationDays) : '30'
+  const initial = useMemo(
+    () => ({
+      id: plan?.id || '',
+      name: plan?.name || '',
+      durationDays: plan?.durationDays ? String(plan.durationDays) : '30',
+      priceRupees: plan ? String(plan.priceRupees) : '0',
+      category: (plan?.category || 'paid') as 'free' | 'paid',
+      intervalMonths: plan?.intervalMonths ? String(plan.intervalMonths) : '1',
+      isActive: plan ? plan.isActive : true,
+    }),
+    [plan]
   );
-  const [priceRupees, setPriceRupees] = useState(plan ? String(plan.priceRupees) : '0');
-  const [category, setCategory] = useState<'free' | 'paid'>(plan?.category || 'paid');
-  const [intervalMonths, setIntervalMonths] = useState(
-    plan?.intervalMonths ? String(plan.intervalMonths) : '1'
-  );
-  const [isActive, setIsActive] = useState(plan ? plan.isActive : true);
+
+  const [id, setId] = useState(initial.id);
+  const [name, setName] = useState(initial.name);
+  const [durationDays, setDurationDays] = useState(initial.durationDays);
+  const [priceRupees, setPriceRupees] = useState(initial.priceRupees);
+  const [category, setCategory] = useState<'free' | 'paid'>(initial.category);
+  const [intervalMonths, setIntervalMonths] = useState(initial.intervalMonths);
+  const [isActive, setIsActive] = useState(initial.isActive);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const hasUnsavedChanges =
+    id !== initial.id ||
+    name !== initial.name ||
+    durationDays !== initial.durationDays ||
+    priceRupees !== initial.priceRupees ||
+    category !== initial.category ||
+    intervalMonths !== initial.intervalMonths ||
+    isActive !== initial.isActive;
+
+  const resetDraft = () => {
+    setId(initial.id);
+    setName(initial.name);
+    setDurationDays(initial.durationDays);
+    setPriceRupees(initial.priceRupees);
+    setCategory(initial.category);
+    setIntervalMonths(initial.intervalMonths);
+    setIsActive(initial.isActive);
+    setError(null);
+  };
+
+  const persistPlan = async (): Promise<boolean> => {
     const days = parseInt(durationDays, 10);
     const price = parseInt(priceRupees, 10);
-    if (!name.trim()) return setError('Plan name is required.');
+    if (!name.trim()) return setError('Plan name is required.'), false;
     if (isNaN(days) || days <= 0 || days > 3650)
-      return setError('Duration must be between 1 and 3650 days.');
-    if (isNaN(price) || price < 0) return setError('Price must be 0 or positive.');
+      return setError('Duration must be between 1 and 3650 days.'), false;
+    if (isNaN(price) || price < 0) return setError('Price must be 0 or positive.'), false;
+    if (!isEditing && !id.trim()) return setError('Plan identifier is required.'), false;
+
     setLoading(true);
     setError(null);
     try {
@@ -48,18 +78,21 @@ export function useAdminPlanForm({
         intervalMonths: intervalMonths ? parseInt(intervalMonths, 10) : undefined,
         isActive,
       };
-      if (isEditing) {
-        await updatePlatformSubscriptionPlan(plan!.id, payload);
-      } else {
-        if (!id.trim()) return setError('Plan identifier is required.');
-        await createPlatformSubscriptionPlan({ ...payload, id: id.trim().toLowerCase() });
-      }
+      if (isEditing) await updatePlatformSubscriptionPlan(plan!.id, payload);
+      else await createPlatformSubscriptionPlan({ ...payload, id: id.trim().toLowerCase() });
       onSaved();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save plan');
+      return false;
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void persistPlan();
   };
 
   return {
@@ -80,6 +113,9 @@ export function useAdminPlanForm({
     setIsActive,
     loading,
     error,
+    hasUnsavedChanges,
+    resetDraft,
+    persistPlan,
     handleSubmit,
   };
 }

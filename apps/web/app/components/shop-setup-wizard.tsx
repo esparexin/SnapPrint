@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { MutableRefObject, useEffect, useRef, useState } from 'react';
 import { fetchMyStudios, StudioOnboardingProfile } from '../../src/studio-client';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { ShopActivatedCard } from './shop-activated-card';
 import { ShopActivationStep } from './shop-activation-step';
 import { ShopCapabilitiesStep } from './shop-capabilities-step';
@@ -15,6 +16,7 @@ interface ShopSetupWizardProps {
   onComplete: (activatedStudio: StudioOnboardingProfile | null) => void;
   onCancel?: () => void;
   inShell?: boolean;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
 }
 
 export function ShopSetupWizard({
@@ -22,11 +24,17 @@ export function ShopSetupWizard({
   onComplete,
   onCancel,
   inShell = false,
+  navGuardRef,
 }: ShopSetupWizardProps) {
   const [currentStep, setCurrentStep] = useState<number>(initialStudio ? 2 : 1);
   const [studio, setStudio] = useState<StudioOnboardingProfile | null>(
     initialStudio && 'name' in initialStudio ? (initialStudio as StudioOnboardingProfile) : null
   );
+  const localGuardRef = useRef<NavGuardFn | null>(null);
+  const activeGuardRef = navGuardRef || localGuardRef;
+  const runGuarded = (fn: () => void) =>
+    activeGuardRef.current ? activeGuardRef.current(fn) : fn();
+
   useEffect(() => {
     if (!initialStudio || 'name' in initialStudio) return;
     let mounted = true;
@@ -78,10 +86,8 @@ export function ShopSetupWizard({
         width: '100%',
       }}
     >
-      <ShopSetupHeader onCancel={onCancel} />
-
+      <ShopSetupHeader onCancel={onCancel ? () => runGuarded(onCancel) : undefined} />
       <ShopSetupStepper currentStep={currentStep} steps={steps} />
-
       {currentStep === 1 && (
         <ShopDetailsStep
           studioId={studio?.id}
@@ -92,38 +98,33 @@ export function ShopSetupWizard({
             city: studio?.location?.city,
             phone: studio?.contactPhone,
           }}
-          onSuccess={(saved) => {
-            setStudio(saved);
-            setCurrentStep(2);
-          }}
-          onCancel={onCancel}
+          inShell={inShell}
+          navGuardRef={activeGuardRef}
+          onSuccess={(saved) => (setStudio(saved), setCurrentStep(2))}
+          onCancel={onCancel ? () => runGuarded(onCancel) : undefined}
         />
       )}
-
       {currentStep === 2 && studio && (
         <ShopCapabilitiesStep
           studioId={studio.id}
           initialCapabilities={studio.capabilities}
-          onSuccess={(saved) => {
-            setStudio(saved);
-            setCurrentStep(3);
-          }}
-          onBack={() => setCurrentStep(1)}
+          inShell={inShell}
+          navGuardRef={activeGuardRef}
+          onSuccess={(saved) => (setStudio(saved), setCurrentStep(3))}
+          onBack={() => runGuarded(() => setCurrentStep(1))}
         />
       )}
-
       {currentStep === 3 && studio && (
         <ShopPaymentStep
           studioId={studio.id}
           initialPayment={studio.payment}
-          onSuccess={(saved) => {
-            setStudio(saved);
-            setCurrentStep(4);
-          }}
-          onBack={() => setCurrentStep(2)}
+          initialSettings={studio.settings}
+          inShell={inShell}
+          navGuardRef={activeGuardRef}
+          onSuccess={(saved) => (setStudio(saved), setCurrentStep(4))}
+          onBack={() => runGuarded(() => setCurrentStep(2))}
         />
       )}
-
       {currentStep === 4 && studio && (
         <ShopActivationStep
           studio={studio}

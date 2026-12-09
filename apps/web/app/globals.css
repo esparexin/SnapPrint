@@ -757,6 +757,15 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   border-color: #cbd5e1;
 }
 
+.sf-slide-track--online {
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+.sf-slide-track--online .sf-slide-single-label {
+  color: #0369a1;
+}
+
 .sf-slide-fill-left,
 .sf-slide-fill-right {
   position: absolute;
@@ -1928,6 +1937,45 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   font-size: 0.8125rem;
   margin: 8px 0 0 0;
   font-weight: 500;
+}
+
+.pm-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.625rem;
+  margin-top: 6px;
+}
+
+@media (min-width: 640px) {
+  .pm-mode-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pm-mode-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  box-sizing: border-box;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.pm-mode-btn--selected {
+  border: 2px solid #0284c7;
+  background-color: #f0f9ff;
+}
+
+.pm-mode-btn--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Public Website Responsive Utilities */

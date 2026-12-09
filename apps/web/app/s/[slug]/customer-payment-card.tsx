@@ -38,6 +38,7 @@ export function CustomerPaymentCard({
   const autoTriggeredRef = useRef(false);
 
   const methods = resolveCustomerPaymentMethods(payment ?? fallbackSettings);
+  const enableCounter = methods.includes('counter_cash');
   const enableOnline = methods.includes('razorpay');
   const paidAmount = order.paidAmountMinor ?? 0;
   const remainingMinor = Math.max(0, order.totalAmountMinor - paidAmount);
@@ -106,20 +107,23 @@ export function CustomerPaymentCard({
 
   return (
     <div style={styles.card}>
-      <div>
-        <span
-          style={{
-            display: 'inline-flex',
-            verticalAlign: 'middle',
-            marginRight: '6px',
-            color: '#92400e',
-          }}
-        >
-          <BanknoteIcon size={15} />
-        </span>
-        <strong>Pay at Counter (Cash or UPI)</strong>: Show Order #{order.orderNumber} at the desk
-        to pay via cash or counter UPI QR stand.
-      </div>
+      {enableCounter ? (
+        <div>
+          <span style={styles.inlineIcon('#92400e')}>
+            <BanknoteIcon size={15} />
+          </span>
+          <strong>Pay at Counter (Cash or UPI)</strong>: Show Order #{order.orderNumber} at the desk
+          to pay via cash or counter UPI QR stand.
+        </div>
+      ) : (
+        <div>
+          <span style={styles.inlineIcon('#0369a1')}>
+            <CreditCardIcon size={15} />
+          </span>
+          <strong>Pay Online Only</strong>: Complete online payment via Razorpay for Order #
+          {order.orderNumber} to print your order.
+        </div>
+      )}
       {error && (
         <div role="alert" style={styles.error}>
           {error}

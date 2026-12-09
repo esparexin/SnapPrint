@@ -42,12 +42,7 @@ export function processPortalPopState(ctx: PortalRouteContext | null = activeCon
   const targetView = parseOperatorTab(window.location.search);
   const targetHref = getCurrentHref();
 
-  if (
-    ctx &&
-    ctx.committedView === 'printer_setup' &&
-    targetView !== 'printer_setup' &&
-    ctx.guardRef.current
-  ) {
+  if (ctx && targetView !== ctx.committedView && ctx.guardRef.current) {
     let ranSync = false;
     ctx.guardRef.current(() => {
       ranSync = true;

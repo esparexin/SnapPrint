@@ -1,33 +1,40 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { MutableRefObject, useMemo, useState } from 'react';
 import { PaperSize, ShopCapabilitiesConfig } from '@snapprint/contracts';
+import {
+  buildShopCapabilitiesBaseline,
+  isShopCapabilitiesDirty,
+  WIZARD_PAPER_SIZES,
+} from '../../src/shop-wizard-dirty-helpers';
 import {
   StudioApiError,
   StudioOnboardingProfile,
   updateStudioProfile,
 } from '../../src/studio-client';
-import { getNoticeBoxStyle, wizardBoxStyle } from './operator-portal-styles';
+import {
+  type NavGuardFn,
+  useRegisterNavGuard,
+  useUnsavedChangesGuard,
+} from '../hooks/use-unsaved-changes-guard';
+import {
+  getNoticeBoxStyle,
+  wizardBackBtnStyle,
+  wizardBoxStyle,
+  wizardNextBtnStyle,
+} from './operator-portal-styles';
 import {
   DEFAULT_PRINTS_ALLOWED,
   PrintsAllowedField,
   validatePrintsAllowedInput,
 } from './prints-allowed-field';
-
-const SIZES: { id: PaperSize; label: string }[] = [
-  { id: 'A4', label: 'A4 (Default)' },
-  { id: 'A3', label: 'A3' },
-  { id: 'A5', label: 'A5' },
-  { id: 'A6', label: 'A6' },
-  { id: 'legal', label: 'Legal' },
-  { id: 'letter', label: 'Letter' },
-  { id: '4x6', label: '4×6″' },
-  { id: '5x7', label: '5×7″' },
-];
+import { UnsavedChangesModal } from './unsaved-changes-modal';
 
 interface ShopCapabilitiesStepProps {
   studioId: string;
   initialCapabilities?: ShopCapabilitiesConfig;
+  inShell?: boolean;
+  navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onSuccess: (updatedStudio: StudioOnboardingProfile) => void;
   onBack: () => void;
 }
@@ -35,48 +42,48 @@ interface ShopCapabilitiesStepProps {
 export function ShopCapabilitiesStep({
   studioId,
   initialCapabilities,
+  inShell = false,
+  navGuardRef,
   onSuccess,
   onBack,
 }: ShopCapabilitiesStepProps) {
-  const [supportsColor, setSupportsColor] = useState(initialCapabilities?.supportsColor ?? true);
-  const [supportsBw, setSupportsBw] = useState(initialCapabilities?.supportsBlackAndWhite ?? true);
-  const [limitEnabled, setLimitEnabled] = useState(
-    initialCapabilities?.autoPrintMaxPages !== undefined
-      ? initialCapabilities.isAutoPrintEnabled !== false
-      : true
+  const initial = useMemo(
+    () => buildShopCapabilitiesBaseline(initialCapabilities),
+    [initialCapabilities]
   );
-  const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<string>(
-    String(initialCapabilities?.autoPrintMaxPages ?? DEFAULT_PRINTS_ALLOWED)
-  );
-  const [paperSizes, setPaperSizes] = useState<PaperSize[]>(
-    initialCapabilities?.supportedPaperSizes && initialCapabilities.supportedPaperSizes.length > 0
-      ? (initialCapabilities.supportedPaperSizes as PaperSize[])
-      : ['A4']
-  );
+  const [supportsColor, setSupportsColor] = useState(initial.supportsColor);
+  const [supportsBw, setSupportsBw] = useState(initial.supportsBw);
+  const [limitEnabled, setLimitEnabled] = useState(initial.limitEnabled);
+  const [autoPrintMaxPages, setAutoPrintMaxPages] = useState<string>(initial.autoPrintMaxPages);
+  const [paperSizes, setPaperSizes] = useState<PaperSize[]>(initial.paperSizes);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasUnsavedChanges = isShopCapabilitiesDirty(
+    { supportsColor, supportsBw, limitEnabled, autoPrintMaxPages, paperSizes },
+    initial
+  );
+
+  const resetDraft = () => {
+    setSupportsColor(initial.supportsColor);
+    setSupportsBw(initial.supportsBw);
+    setLimitEnabled(initial.limitEnabled);
+    setAutoPrintMaxPages(initial.autoPrintMaxPages);
+    setPaperSizes(initial.paperSizes);
+    setError(null);
+  };
 
   const togglePaperSize = (size: PaperSize) => {
     if (paperSizes.includes(size)) {
-      if (paperSizes.length === 1) return; // Keep at least one
-      setPaperSizes(paperSizes.filter((s) => s !== size));
-    } else {
-      setPaperSizes([...paperSizes, size]);
-    }
+      if (paperSizes.length > 1) setPaperSizes(paperSizes.filter((s) => s !== size));
+    } else setPaperSizes([...paperSizes, size]);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const persistCapabilities = async (advanceOnSave: boolean): Promise<boolean> => {
     setError(null);
-    if (!supportsColor && !supportsBw) {
-      setError('You must support at least Color or Black & White printing.');
-      return;
-    }
+    if (!supportsColor && !supportsBw)
+      return setError('You must support at least Color or Black & White printing.'), false;
     const limitCheck = validatePrintsAllowedInput(limitEnabled, autoPrintMaxPages);
-    if (!limitCheck.valid) {
-      setError(limitCheck.error);
-      return;
-    }
+    if (!limitCheck.valid) return setError(limitCheck.error), false;
 
     setLoading(true);
     try {
@@ -90,17 +97,26 @@ export function ShopCapabilitiesStep({
             limitCheck.limit ?? initialCapabilities?.autoPrintMaxPages ?? DEFAULT_PRINTS_ALLOWED,
         },
       });
-      onSuccess(updated);
+      if (advanceOnSave) onSuccess(updated);
+      return true;
     } catch (err) {
       setError(err instanceof StudioApiError ? err.message : 'Failed to update capabilities.');
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
+  const guard = useUnsavedChangesGuard({
+    isDirty: hasUnsavedChanges,
+    onDiscard: resetDraft,
+    saveTrigger: () => persistCapabilities(false),
+  });
+  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
+
   return (
     <form
-      onSubmit={handleSubmit}
+      onSubmit={(e) => (e.preventDefault(), void persistCapabilities(true))}
       style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
     >
       <div>
@@ -116,7 +132,7 @@ export function ShopCapabilitiesStep({
               checked={supportsBw}
               onChange={(e) => setSupportsBw(e.target.checked)}
             />
-            <span>Black & White (B/W Xerox)</span>
+            <span>Black &amp; White (B/W Xerox)</span>
           </label>
           <label
             style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
@@ -130,7 +146,6 @@ export function ShopCapabilitiesStep({
           </label>
         </div>
       </div>
-
       <div>
         <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.25rem' }}>
           Supported Paper Sizes
@@ -140,7 +155,7 @@ export function ShopCapabilitiesStep({
           remain selected.
         </p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-          {SIZES.map((size) => (
+          {WIZARD_PAPER_SIZES.map((size) => (
             <label
               key={size.id}
               style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', cursor: 'pointer' }}
@@ -155,7 +170,6 @@ export function ShopCapabilitiesStep({
           ))}
         </div>
       </div>
-
       <PrintsAllowedField
         enabled={limitEnabled}
         value={autoPrintMaxPages}
@@ -163,43 +177,20 @@ export function ShopCapabilitiesStep({
         onValueChange={setAutoPrintMaxPages}
         boxStyle={wizardBoxStyle}
       />
-
       {error && (
         <div role="alert" style={getNoticeBoxStyle('error')}>
           {error}
         </div>
       )}
-
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{
-            padding: '0.5rem 1rem',
-            background: '#e5e7eb',
-            border: 'none',
-            borderRadius: '0.375rem',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={onBack} style={wizardBackBtnStyle}>
           ← Back
         </button>
-        <button
-          type="submit"
-          disabled={loading}
-          style={{
-            padding: '0.5rem 1.25rem',
-            background: loading ? '#9ca3af' : '#0284c7',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '0.375rem',
-            fontWeight: 600,
-            cursor: loading ? 'not-allowed' : 'pointer',
-          }}
-        >
+        <button type="submit" disabled={loading} style={wizardNextBtnStyle(loading)}>
           {loading ? 'Saving...' : 'Save Capabilities & Next →'}
         </button>
       </div>
+      <UnsavedChangesModal {...guard.modalProps} isNested={!inShell} />
     </form>
   );
 }

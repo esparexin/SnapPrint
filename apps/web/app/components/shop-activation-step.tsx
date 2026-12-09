@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { canActivateShop, resolveEffectiveOrderPrintLimit } from '@snapprint/domain';
+import {
+  canActivateShop,
+  formatAcceptedPaymentModeSummary,
+  resolveEffectiveOrderPrintLimit,
+} from '@snapprint/domain';
 import { activateStudio, StudioApiError, StudioOnboardingProfile } from '../../src/studio-client';
 
 interface ShopActivationStepProps {
@@ -40,7 +44,6 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
 
   const autoPrintLimit = resolveEffectiveOrderPrintLimit(studio.capabilities);
   const limitText = autoPrintLimit !== undefined ? `Up to ${autoPrintLimit} sheets` : 'No limit';
-  const isRazorpay = studio.payment?.isRazorpayConfirmed;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div
@@ -83,10 +86,7 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <strong style={{ color: '#475569' }}>Active Payment Options:</strong>
-            <p style={{ margin: '0.125rem 0 0' }}>
-              ✓ Pay at Counter (Cash / UPI)
-              {isRazorpay ? ' + ✓ Online Payment (Razorpay Confirmed)' : ' (Cash Only)'}
-            </p>
+            <p style={{ margin: '0.125rem 0 0' }}>{formatAcceptedPaymentModeSummary(studio)}</p>
           </div>
         </div>
       </div>

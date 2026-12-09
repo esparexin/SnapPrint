@@ -97,7 +97,7 @@ export function PrinterFleetTabContent({
             adminManagedConfig={adminManagedConfig}
             loading={loading}
             updatingId={updatingId}
-            navGuardRef={activeGuardRef}
+            navGuardRef={printers.length > 0 ? activeGuardRef : undefined}
             onConfigPatch={onConfigPatch}
             onPairAgent={onPairAgent}
             onConfirmDuplex={onConfirmDuplex}
@@ -111,6 +111,7 @@ export function PrinterFleetTabContent({
               studio={studio}
               customSizes={customSizes}
               enabledSizes={enabledSizes}
+              navGuardRef={activeGuardRef}
               onSaved={onRefreshSizes}
             />
           )}

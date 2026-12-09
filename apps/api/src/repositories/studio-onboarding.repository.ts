@@ -1,6 +1,8 @@
 import { Db } from 'mongodb';
 import { CreateShopRequest, ShopPaymentSettings } from '@snapprint/contracts';
+import { resolveStudioPaymentFlags } from '@snapprint/domain';
 import { createUserMembership } from './membership.repository.js';
+import { buildSyncedPaymentAndSettingsForProfile } from './studio-payment-sync.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 
 export async function createStudioWithOnboarding(
@@ -11,6 +13,7 @@ export async function createStudioWithOnboarding(
   const now = new Date();
   const id = `studio_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
+  const initialFlags = resolveStudioPaymentFlags({ payment: input.payment });
   const doc: StudioDocument = {
     id,
     slug: input.slug,
@@ -27,6 +30,9 @@ export async function createStudioWithOnboarding(
     settings: {
       currency: 'INR',
       autoApproveOrders: false,
+      counterPaymentEnabled: initialFlags.enableCounterPayment,
+      onlinePaymentEnabled: initialFlags.enableOnlinePayment,
+      paymentPolicy: initialFlags.paymentPolicy,
     },
     createdAt: now,
     updatedAt: now,
@@ -95,10 +101,9 @@ export async function updateStudioOnboardingProfile(
     } as NonNullable<StudioDocument['capabilities']>;
   }
   if (updates.payment) {
-    setPayload.payment = {
-      ...current.payment,
-      ...updates.payment,
-    } as NonNullable<StudioDocument['payment']>;
+    const synced = buildSyncedPaymentAndSettingsForProfile(current, updates.payment);
+    setPayload.payment = synced.payment;
+    setPayload.settings = synced.settings;
   }
 
   await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: setPayload });
@@ -116,17 +121,29 @@ export async function updateStudioRazorpayVerification(
   const current = await findStudioDocumentById(db, id);
   if (!current) return false;
 
+  const currentFlags = resolveStudioPaymentFlags({
+    payment: current.payment,
+    settings: current.settings,
+  });
+
   const payment: ShopPaymentSettings = {
-    enableCounterPayment: true,
     ...current.payment,
-    enableOnlinePayment: isConfirmed,
+    enableCounterPayment: currentFlags.enableCounterPayment,
+    enableOnlinePayment: currentFlags.enableOnlinePayment,
     isRazorpayConfirmed: isConfirmed,
     ...(keyId ? { razorpayKeyId: keyId } : {}),
   };
 
   const updateFields: Record<string, unknown> = {
     payment,
-    'settings.onlinePaymentEnabled': isConfirmed,
+    settings: {
+      ...current.settings,
+      currency: current.settings?.currency ?? 'INR',
+      autoApproveOrders: current.settings?.autoApproveOrders ?? false,
+      paymentPolicy: currentFlags.paymentPolicy,
+      onlinePaymentEnabled: currentFlags.enableOnlinePayment,
+      counterPaymentEnabled: currentFlags.enableCounterPayment,
+    },
     updatedAt: new Date(),
   };
   if (keySecret) {

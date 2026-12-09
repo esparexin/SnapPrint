@@ -16,6 +16,7 @@ import {
   z,
 } from '@snapprint/contracts';
 import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
+import { buildSyncedPaymentAndSettingsOnSettingsPatch } from './studio-payment-sync.js';
 
 export const STUDIOS_COLLECTION = 'studios';
 
@@ -155,10 +156,10 @@ export async function updateStudioSettings(
 
   const patch = omitLegacyQuotaSetting(settings);
   if (Object.keys(patch).length === 0) return toStudioContract(currentDoc);
-  const next = StudioSettingsSchema.parse({ ...currentDoc.settings, ...patch });
+  const synced = buildSyncedPaymentAndSettingsOnSettingsPatch(currentDoc, patch);
   await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
-    .updateOne({ id }, { $set: { settings: next, updatedAt: new Date() } });
+    .updateOne({ id }, { $set: { ...synced, updatedAt: new Date() } });
   return findStudioById(db, id);
 }
 

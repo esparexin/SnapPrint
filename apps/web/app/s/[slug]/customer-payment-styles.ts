@@ -29,6 +29,8 @@ export const customerPaymentStyles = {
     color: '#78350f',
     lineHeight: 1.4,
   } as const,
+  inlineIcon: (color: string) =>
+    ({ display: 'inline-flex', verticalAlign: 'middle', marginRight: '6px', color }) as const,
   error: {
     marginTop: '8px',
     padding: '8px',

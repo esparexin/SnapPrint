@@ -1,10 +1,15 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { PaperSizeSchema, StudioSettingsSchema } from '@snapprint/contracts';
+import { resolveStudioPaymentFlags, validateExplicitPaymentFlags } from '@snapprint/domain';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireOperatorAuth, requireStudioPermission } from './plugins/authorization.js';
-import { findStudiosByIds, updateStudioSettings } from './repositories/studio.repository.js';
+import {
+  findStudioDocumentById,
+  findStudiosByIds,
+  updateStudioSettings,
+} from './repositories/studio.repository.js';
 
 export interface StudioRouteOptions {
   db?: Db;
@@ -96,6 +101,33 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
               }
             }
           }
+        }
+      }
+
+      if (
+        parseResult.data.counterPaymentEnabled !== undefined ||
+        parseResult.data.onlinePaymentEnabled !== undefined
+      ) {
+        const currentDoc = await findStudioDocumentById(db, request.studioId!);
+        if (!currentDoc) {
+          return reply.status(404).send({
+            statusCode: 404,
+            code: 'STUDIO_NOT_FOUND',
+            message: 'Studio not found.',
+          });
+        }
+        const curFlags = resolveStudioPaymentFlags(currentDoc);
+        const check = validateExplicitPaymentFlags({
+          counterEnabled: parseResult.data.counterPaymentEnabled ?? curFlags.enableCounterPayment,
+          onlineEnabled: parseResult.data.onlinePaymentEnabled ?? curFlags.enableOnlinePayment,
+          isRazorpayConfirmed: currentDoc.payment
+            ? Boolean(currentDoc.payment.isRazorpayConfirmed)
+            : undefined,
+        });
+        if (!check.valid) {
+          return reply
+            .status(400)
+            .send({ statusCode: 400, code: check.code, message: check.message });
         }
       }
 

@@ -84,6 +84,19 @@ export const adminTabBtn = (active: boolean): React.CSSProperties => ({
   cursor: 'pointer',
 });
 
+export const adminModeBarStyle: React.CSSProperties = {
+  backgroundColor: '#f8fafc',
+  border: '1px solid #e2e8f0',
+  borderRadius: '8px',
+  padding: '10px 14px',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '12px',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  fontSize: '0.8125rem',
+};
+
 export const adminThStyle: React.CSSProperties = {
   textAlign: 'left',
   padding: '8px 10px',

@@ -1,59 +1,52 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AuthResponse } from '@snapprint/contracts';
-import { AuthApiError, signOutToHome } from '../../src/auth-client';
 import { OperatorPortal } from '../components/operator-portal';
 import { portalStyles } from '../components/operator-portal-styles';
 import { PortalTopbarActions } from '../components/portal-topbar-actions';
+import { usePortalPageState } from '../hooks/use-portal-page';
 import { useStudioOrderAcceptance } from '../hooks/use-studio-order-acceptance';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 
 export default function PortalPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [studioReady, setStudioReady] = useState({
-    canPair: false,
-    isBound: false,
-    studioId: undefined as string | undefined,
-  });
-  const [pairSignal, setPairSignal] = useState(0);
-  const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<string | null>(null);
-  const [initialMode, setInitialMode] = useState<'email_otp' | 'register'>('email_otp');
+  const s = usePortalPageState();
+  const navGuardRef = useRef<NavGuardFn | null>(null);
+  const guardRun = (run: () => void) => (navGuardRef.current ? navGuardRef.current(run) : run());
   const orderToggle = useStudioOrderAcceptance(
-    studioReady.canPair ? studioReady.studioId : undefined
+    s.studioReady.canPair ? s.studioReady.studioId : undefined
   );
-
-  useEffect(() => {
-    const search = typeof window !== 'undefined' ? window.location.search : '';
-    if (new URLSearchParams(search).get('action') === 'register') setInitialMode('register');
-  }, []);
-  const handleStudioReadyChange = useCallback((ready: boolean, bound?: boolean, id?: string) => {
-    setStudioReady({ canPair: ready, isBound: Boolean(bound), studioId: ready ? id : undefined });
-  }, []);
-  const handleAuthChange = useCallback((u: AuthResponse | null) => {
-    setIsAuthenticated(Boolean(u));
-    if (!u) setStudioReady({ canPair: false, isBound: false, studioId: undefined });
-  }, []);
-  const handleSignOut = async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-    setSignOutError(null);
-    try {
-      await signOutToHome();
-      setIsAuthenticated(false);
-    } catch (err) {
-      setSignOutError(err instanceof AuthApiError ? err.message : 'Sign out encountered an error.');
-    } finally {
-      setSigningOut(false);
-    }
-  };
+  const handleStudioReadyChange = useCallback(
+    (ready: boolean, bound?: boolean, id?: string) =>
+      s.setStudioReady({
+        canPair: ready,
+        isBound: Boolean(bound),
+        studioId: ready ? id : undefined,
+      }),
+    [s.setStudioReady]
+  );
+  const handleAuthChange = useCallback(
+    (u: AuthResponse | null) => {
+      s.setIsAuthenticated(Boolean(u));
+      if (!u) s.setStudioReady({ canPair: false, isBound: false, studioId: undefined });
+    },
+    [s.setIsAuthenticated, s.setStudioReady]
+  );
 
   return (
     <div style={{ minHeight: '100dvh', backgroundColor: '#f8fafc', color: '#0f172a' }}>
       <header className="portal-topbar">
         <div className="portal-container portal-topbar-inner">
-          <Link href="/" className="portal-brand-link">
+          <Link
+            href="/"
+            className="portal-brand-link"
+            onClick={(e) => {
+              if (!navGuardRef.current) return;
+              e.preventDefault();
+              navGuardRef.current(() => window.location.assign('/'));
+            }}
+          >
             <img
               src="/favicon.png"
               alt="SnapPrint"
@@ -62,15 +55,15 @@ export default function PortalPage() {
             <span style={{ fontSize: '1.125rem', fontWeight: 700 }}>SnapPrint</span>
             <span className="portal-badge">Shop Portal</span>
           </Link>
-          {isAuthenticated && (
+          {s.isAuthenticated && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {/* Topbar actions: PC Agent pairing and Sign Out */}
+              {/* Topbar actions: PC Agent pairing and Sign Out (signOutToHome) */}
               <PortalTopbarActions
-                canPair={studioReady.canPair}
-                isBound={studioReady.isBound}
-                onPairClick={() => setPairSignal((n) => n + 1)}
-                onSignOut={handleSignOut}
-                signingOut={signingOut}
+                canPair={s.studioReady.canPair}
+                isBound={s.studioReady.isBound}
+                onPairClick={() => s.setPairSignal((n) => n + 1)}
+                onSignOut={() => guardRun(s.handleSignOut)}
+                signingOut={s.signingOut}
                 isAcceptingOrders={orderToggle.isAcceptingOrders}
                 ordersToggleLoading={orderToggle.toggling}
                 onToggleOrders={orderToggle.toggleAcceptingOrders}
@@ -80,15 +73,16 @@ export default function PortalPage() {
         </div>
       </header>
       <main className="portal-container" style={{ paddingBlock: '1.25rem 2.5rem' }}>
-        {(signOutError || orderToggle.toggleError) && (
+        {(s.signOutError || orderToggle.toggleError) && (
           <div role="alert" style={portalStyles.alert}>
-            {signOutError || orderToggle.toggleError}
+            {s.signOutError || orderToggle.toggleError}
           </div>
         )}
         <OperatorPortal
-          initialMode={initialMode}
+          initialMode={s.initialMode}
           hideHeaderSignOut
-          openPairingSignal={pairSignal}
+          openPairingSignal={s.pairSignal}
+          externalNavGuardRef={navGuardRef}
           onStudioReadyChange={handleStudioReadyChange}
           onAuthChange={handleAuthChange}
         />

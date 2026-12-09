@@ -4,12 +4,13 @@ import {
   UpdateShopProfileRequestSchema,
   VerifyRazorpayConfigRequestSchema,
 } from '@snapprint/contracts';
-import { validateSlugSanity } from '@snapprint/domain';
+import { validateExplicitPaymentFlags, validateSlugSanity } from '@snapprint/domain';
 import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import {
+  findStudioDocumentById,
   updateStudioOnboardingProfile,
   updateStudioRazorpayVerification,
 } from './repositories/studio-onboarding.repository.js';
@@ -67,6 +68,29 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
         return;
       }
 
+      if (parsed.data.payment) {
+        const current = await findStudioDocumentById(db, studioId);
+        if (!current) {
+          return reply.status(404).send({
+            statusCode: 404,
+            code: 'STUDIO_NOT_FOUND',
+            message: 'Studio not found.',
+          });
+        }
+        const check = validateExplicitPaymentFlags({
+          counterEnabled: parsed.data.payment.enableCounterPayment,
+          onlineEnabled: parsed.data.payment.enableOnlinePayment,
+          isRazorpayConfirmed: Boolean(current.payment?.isRazorpayConfirmed),
+        });
+        if (!check.valid) {
+          return reply.status(400).send({
+            statusCode: 400,
+            code: check.code,
+            message: check.message,
+          });
+        }
+      }
+
       const updated = await updateStudioOnboardingProfile(db, studioId, parsed.data);
       if (!updated) {
         return reply.status(404).send({
@@ -119,7 +143,6 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
       }
 
       if (!isVerified) {
-        await updateStudioRazorpayVerification(db, studioId, false);
         return reply.status(400).send({
           statusCode: 400,
           code: 'RAZORPAY_VERIFICATION_FAILED',
@@ -131,7 +154,7 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
       await updateStudioRazorpayVerification(db, studioId, true, keyId, keySecret);
       return reply.status(200).send({
         isConfirmed: true,
-        message: 'Razorpay credentials verified successfully. Online payments are now enabled.',
+        message: 'Razorpay credentials verified and saved successfully.',
       });
     }
   );

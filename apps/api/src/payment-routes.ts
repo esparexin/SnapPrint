@@ -14,7 +14,10 @@ import { createPaymentGatewayService, PaymentGatewayService } from './payment/ga
 import { createPaymentRecord, listPaymentsByOrder } from './repositories/payment.repository.js';
 import { findOrderBySessionAndId } from './repositories/order.repository.js';
 import { verifyAndReconcilePayment } from './payment-verification-guards.js';
-import { resolvePaymentCustomerContext } from './payment-studio-gateway.js';
+import {
+  ensureOnlinePaymentEnabled,
+  resolvePaymentCustomerContext,
+} from './payment-studio-gateway.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 
 export interface PaymentRouteOptions {
@@ -56,6 +59,8 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRouteOptions> = async (app
           `Studio checkout is currently unavailable: ${avail.reason}`
         );
       }
+
+      if (!ensureOnlinePaymentEnabled(ctx.doc, reply)) return;
 
       const bodyResult = PaymentInitiateRequestSchema.safeParse(request.body);
       if (!bodyResult.success || bodyResult.data.orderId !== request.params.orderId) {

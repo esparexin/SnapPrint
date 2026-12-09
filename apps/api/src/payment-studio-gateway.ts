@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from 'mongodb';
+import { resolveStudioPaymentFlags } from '@snapprint/domain';
 import type { AppConfig } from './config.js';
 import type { PaymentGatewayService } from './payment/gateway-service.js';
 import { resolveEffectiveGateway } from './payment/gateway-service.js';
@@ -56,4 +57,20 @@ export async function resolvePaymentCustomerContext(
     return null;
   }
   return { ...ctx, sessionId };
+}
+
+export function ensureOnlinePaymentEnabled(
+  doc: NonNullable<Awaited<ReturnType<typeof findStudioDocumentBySlug>>>,
+  reply: FastifyReply
+): boolean {
+  const paymentFlags = resolveStudioPaymentFlags({ payment: doc.payment, settings: doc.settings });
+  if (!paymentFlags.enableOnlinePayment) {
+    reply.status(403).send({
+      statusCode: 403,
+      code: 'ONLINE_PAYMENT_DISABLED',
+      message: 'Online payment is not enabled for this shop.',
+    });
+    return false;
+  }
+  return true;
 }

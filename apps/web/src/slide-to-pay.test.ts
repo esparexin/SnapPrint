@@ -200,4 +200,38 @@ describe('CustomerPaymentCard Component', () => {
     expect(mockLeft.style.opacity).toBe('1');
     expect(mockRight.style.opacity).toBe('1');
   });
+
+  it('renders Online Only slider and CustomerPaymentCard without counter-cash prompts', () => {
+    const onlineSlider = renderToStaticMarkup(
+      React.createElement(SlideToPay, {
+        amountFormatted: '₹180.00',
+        enableCounter: false,
+        enableOnline: true,
+        onSelectCash: vi.fn(),
+        onSelectOnline: vi.fn(),
+      })
+    );
+    expect(onlineSlider).toContain('Pay Online — Slide to Pay ₹180.00');
+    expect(onlineSlider).not.toContain('CASH');
+    expect(onlineSlider).not.toContain('Pay at Counter');
+
+    const onlineCard = renderToStaticMarkup(
+      React.createElement(CustomerPaymentCard, {
+        order: {
+          ...mockOrder,
+          paymentStatus: 'UNPAID',
+        },
+        slug: 'online-shop',
+        payment: {
+          enableCounterPayment: false,
+          enableOnlinePayment: true,
+          isRazorpayConfirmed: true,
+        },
+        onPaymentSuccess: vi.fn(),
+      })
+    );
+    expect(onlineCard).toContain('Pay Online Only');
+    expect(onlineCard).toContain('Pay Online (UPI / Card)');
+    expect(onlineCard).not.toContain('Pay at Counter (Cash or UPI)');
+  });
 });

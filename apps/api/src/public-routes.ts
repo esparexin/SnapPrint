@@ -11,6 +11,7 @@ import {
   evaluateStorefrontCheckoutAvailability,
   isSubscriptionActive,
   resolveEffectiveOrderPrintLimit,
+  resolveStudioPaymentFlags,
 } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -114,11 +115,14 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
       ),
       capabilities,
       payment: doc.payment
-        ? {
-            enableCounterPayment: doc.payment.enableCounterPayment ?? true,
-            enableOnlinePayment: doc.payment.enableOnlinePayment ?? false,
-            isRazorpayConfirmed: doc.payment.isRazorpayConfirmed ?? false,
-          }
+        ? (() => {
+            const flags = resolveStudioPaymentFlags(doc);
+            return {
+              enableCounterPayment: flags.enableCounterPayment,
+              enableOnlinePayment: flags.enableOnlinePayment,
+              isRazorpayConfirmed: flags.isRazorpayConfirmed,
+            };
+          })()
         : undefined,
     });
 
