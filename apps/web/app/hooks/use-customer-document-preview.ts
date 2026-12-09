@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchSessionDocumentBlob } from '../../src/upload-client';
 
 export function useCustomerDocumentPreview(
@@ -9,13 +9,22 @@ export function useCustomerDocumentPreview(
   assetId: string,
   token: string
 ) {
+  const [blob, setBlob] = useState<Blob | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [mimeType, setMimeType] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!slug || !sessionId || !assetId || !token) {
+      setBlob(null);
       setBlobUrl(null);
+      setMimeType(null);
       setLoading(false);
       setError('Session preview credentials are missing.');
       return;
@@ -25,13 +34,17 @@ export function useCustomerDocumentPreview(
     let activeObjectUrl: string | null = null;
     setLoading(true);
     setError(null);
+    setBlob(null);
     setBlobUrl(null);
+    setMimeType(null);
 
     fetchSessionDocumentBlob(slug, sessionId, assetId, token, controller.signal)
       .then((res) => {
         if (controller.signal.aborted) return;
         activeObjectUrl = URL.createObjectURL(res.blob);
+        setBlob(res.blob);
         setBlobUrl(activeObjectUrl);
+        setMimeType(res.mimeType);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -47,7 +60,7 @@ export function useCustomerDocumentPreview(
       controller.abort();
       if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
     };
-  }, [slug, sessionId, assetId, token]);
+  }, [slug, sessionId, assetId, token, attempt]);
 
-  return { blobUrl, loading, error };
+  return { blob, blobUrl, mimeType, loading, error, retry };
 }
