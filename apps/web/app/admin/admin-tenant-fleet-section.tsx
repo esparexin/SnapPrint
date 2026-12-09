@@ -38,17 +38,7 @@ export function AdminTenantFleetSection({
             <button
               type="button"
               onClick={() => onConfigurePrinters(studioId)}
-              style={{
-                minHeight: '36px',
-                padding: '0 10px',
-                borderRadius: '6px',
-                border: '1px solid #0284c7',
-                backgroundColor: '#f0f9ff',
-                color: '#0369a1',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="admin-btn admin-btn--sm admin-btn--info"
             >
               Manage Printers &amp; Pricing
             </button>
@@ -76,14 +66,14 @@ export function AdminTenantFleetSection({
                 >
                   <strong style={{ color: '#0f172a' }}>{p.name}</strong>
                   <span
+                    className={`admin-badge ${
+                      p.status === 'online' || p.status === 'idle'
+                        ? 'admin-badge--success'
+                        : 'admin-badge--danger'
+                    }`}
                     style={{
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      padding: '0.1rem 0.4rem',
-                      borderRadius: '0.25rem',
                       backgroundColor:
                         p.status === 'online' || p.status === 'idle' ? '#ecfdf5' : '#fef2f2',
-                      color: p.status === 'online' || p.status === 'idle' ? '#065f46' : '#991b1b',
                     }}
                   >
                     {p.status}
@@ -92,7 +82,9 @@ export function AdminTenantFleetSection({
                 <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.25rem' }}>
                   Driver: {p.driverName} | Color: {p.isColorSupported ? 'Yes' : 'Monochrome'} |
                   Duplex: {p.duplexSupport === 'supported' ? 'Yes' : 'Single-sided'} | Sizes:{' '}
-                  {p.supportedPaperSizes.map((s) => resolveFormatLabel(s)).join(', ') || 'Standard'}
+                  {p.supportedPaperSizes
+                    .map((s) => resolveFormatLabel(s, p.customPaperSizes))
+                    .join(', ') || 'Standard'}
                 </div>
               </div>
             ))}

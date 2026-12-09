@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { buildAdminTabUrl, normalizeAdminTab, parseAdminTab } from '../app/admin/admin-tab-route';
 import { getTabFetchRequirements } from '../app/admin/use-admin-portal-data';
 
-describe('Admin Portal Tab-Aware Lazy Loading Requirements', () => {
-  it('requires metrics, studios, and audit logs for overview tab, but skips users', () => {
+describe('Admin Portal Tab-Aware Lazy Loading & Consolidation Requirements', () => {
+  it('requires metrics and studios for overview tab, skipping audit logs and users', () => {
     const req = getTabFetchRequirements('overview');
-    expect(req).toEqual({
-      needsMetrics: true,
-      needsStudios: true,
-      needsAudit: true,
-      needsUsers: false,
-    });
-  });
-
-  it('requires metrics and studios for studios tab, skipping audit and users', () => {
-    const req = getTabFetchRequirements('studios');
     expect(req).toEqual({
       needsMetrics: true,
       needsStudios: true,
@@ -22,9 +13,14 @@ describe('Admin Portal Tab-Aware Lazy Loading Requirements', () => {
     });
   });
 
-  it('requires only studios for subscriptions tab, skipping metrics, audit, and users', () => {
-    const req = getTabFetchRequirements('subscriptions');
-    expect(req).toEqual({
+  it('requires only studios for subscriptions and printers_pricing tabs', () => {
+    expect(getTabFetchRequirements('subscriptions')).toEqual({
+      needsMetrics: false,
+      needsStudios: true,
+      needsAudit: false,
+      needsUsers: false,
+    });
+    expect(getTabFetchRequirements('printers_pricing')).toEqual({
       needsMetrics: false,
       needsStudios: true,
       needsAudit: false,
@@ -60,5 +56,15 @@ describe('Admin Portal Tab-Aware Lazy Loading Requirements', () => {
       needsAudit: true,
       needsUsers: false,
     });
+  });
+
+  it('maps legacy ?tab=studios deep links to consolidated overview tab and preserves valid tabs', () => {
+    expect(normalizeAdminTab('studios')).toBe('overview');
+    expect(normalizeAdminTab('overview')).toBe('overview');
+    expect(normalizeAdminTab('audit')).toBe('audit');
+    expect(normalizeAdminTab('unknown')).toBe('overview');
+    expect(parseAdminTab('?tab=studios')).toBe('overview');
+    expect(parseAdminTab('?tab=subscriptions')).toBe('subscriptions');
+    expect(buildAdminTabUrl('/admin', '?tab=studios', '', 'overview')).toBe('/admin?tab=overview');
   });
 });

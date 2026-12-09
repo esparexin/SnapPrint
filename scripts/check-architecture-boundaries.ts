@@ -1,5 +1,6 @@
 import { readdirSync, statSync, readFileSync } from 'fs';
 import { join, relative } from 'path';
+import { findDisplayGovernanceViolations } from './display-governance-rules';
 
 const ROOT = process.cwd();
 let failed = false;
@@ -113,14 +114,17 @@ for (const file of [...contractFiles, ...apiRepoFiles]) {
   }
 }
 
-// 6. Paper format resolution governance in UI components.
-//    UI components must not perform raw .toUpperCase() on paperSize/size without resolving format labels.
-const webComponentFiles = readSourceFiles(join(ROOT, 'apps/web/app/components'));
-for (const file of webComponentFiles) {
-  if (/(paperSize|currentSize|size)\.toUpperCase\(\)/.test(file.content)) {
-    console.error(
-      `HARDCODING VIOLATION: ${file.relativePath} calls .toUpperCase() directly on a paper size identifier. Use resolveFormatLabel to prevent raw ID leaks.`
-    );
+// 6. Centralized display & paper format governance across frontend UI and API repositories.
+const displayCheckedFiles = [
+  ...readSourceFiles(join(ROOT, 'apps/web/app/components')),
+  ...readSourceFiles(join(ROOT, 'apps/web/app/admin')),
+  ...readSourceFiles(join(ROOT, 'apps/web/app/s')),
+  ...readSourceFiles(join(ROOT, 'apps/web/src')),
+  ...apiRepoFiles,
+];
+for (const file of displayCheckedFiles) {
+  for (const violation of findDisplayGovernanceViolations(file.relativePath, file.content)) {
+    console.error(`HARDCODING VIOLATION [${violation.rule}]: ${violation.message}`);
     failed = true;
   }
 }

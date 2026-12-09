@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import { PlatformAuditEntry } from '@snapprint/contracts';
-import { adminTableStyles } from './admin-table-styles';
 import { AdminTablePagination } from './admin-table-pagination';
+import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminAuditTableProps {
   logs: PlatformAuditEntry[];
@@ -14,26 +14,27 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
   const totalPages = Math.max(1, Math.ceil(logs.length / pageSize));
-  const displayedLogs = logs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const safePage = Math.min(currentPage, totalPages);
+  const displayedLogs = logs.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div style={adminTableStyles.card}>
-      <div style={adminTableStyles.cardHeader}>
+    <section aria-label="Audit Trail" className="admin-card">
+      <div className="admin-card-header">
         <div>
-          <h2 style={adminTableStyles.cardTitle}>Immutable Audit Trail</h2>
-          <p style={adminTableStyles.cardSubtext}>
-            Cryptographically recorded actions, status modifications, and operator interventions
+          <h2 className="admin-card-title">Immutable Audit Trail</h2>
+          <p className="admin-card-subtext">
+            Recorded platform governance actions, status changes, and operator interventions
           </p>
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
+      <div className="admin-table-wrap">
         <table style={adminTableStyles.table}>
           <thead style={adminTableStyles.thead}>
             <tr>
               <th style={adminTableStyles.th}>Timestamp</th>
               <th style={adminTableStyles.th}>Action</th>
-              <th style={adminTableStyles.th}>Actor ID</th>
+              <th style={adminTableStyles.th}>Actor</th>
               <th style={adminTableStyles.th}>Target</th>
               <th style={adminTableStyles.th}>Reason / Details</th>
             </tr>
@@ -41,29 +42,13 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
           <tbody>
             {loading ? (
               <tr>
-                <td
-                  colSpan={5}
-                  style={{
-                    ...adminTableStyles.td,
-                    textAlign: 'center',
-                    color: '#64748b',
-                    padding: '2rem',
-                  }}
-                >
+                <td colSpan={5} style={adminTableStyles.emptyCell}>
                   Loading audit logs...
                 </td>
               </tr>
             ) : logs.length === 0 ? (
               <tr>
-                <td
-                  colSpan={5}
-                  style={{
-                    ...adminTableStyles.td,
-                    textAlign: 'center',
-                    color: '#64748b',
-                    padding: '2rem',
-                  }}
-                >
+                <td colSpan={5} style={adminTableStyles.emptyCell}>
                   No audit logs recorded yet.
                 </td>
               </tr>
@@ -76,7 +61,7 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
                   <td
                     style={{
                       ...adminTableStyles.td,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       fontSize: '0.75rem',
                       color: '#0369a1',
                       fontFamily: 'monospace',
@@ -84,13 +69,18 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
                   >
                     {log.action}
                   </td>
-                  <td style={adminTableStyles.tdMono}>{log.actorId}</td>
-                  <td style={adminTableStyles.tdMono}>
-                    <span style={{ color: '#94a3b8' }}>{log.targetType}:</span> {log.targetId}
+                  <td style={adminTableStyles.td}>
+                    {log.actorLabel || (log.actorId === 'system' ? 'System' : 'Unknown Actor')}
+                  </td>
+                  <td style={adminTableStyles.td}>
+                    <span style={{ color: '#94a3b8', textTransform: 'capitalize' }}>
+                      {log.targetType.replace(/_/g, ' ')}:
+                    </span>{' '}
+                    {log.targetLabel || `Unavailable ${log.targetType.replace(/_/g, ' ')}`}
                   </td>
                   <td style={{ ...adminTableStyles.td, fontSize: '0.75rem', color: '#475569' }}>
                     {log.reason ? (
-                      <span style={{ fontStyle: 'italic' }}>{log.reason}</span>
+                      <span>{log.reason}</span>
                     ) : (
                       <span style={{ color: '#94a3b8' }}>None provided</span>
                     )}
@@ -102,11 +92,11 @@ export function AdminAuditTable({ logs, loading }: AdminAuditTableProps) {
         </table>
       </div>
       <AdminTablePagination
-        currentPage={currentPage}
+        currentPage={safePage}
         totalPages={totalPages}
         totalItems={logs.length}
         onPageChange={setCurrentPage}
       />
-    </div>
+    </section>
   );
 }

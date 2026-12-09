@@ -31,7 +31,7 @@ export function ShopProfileModalHeader({
           Shop Profile & Operations
         </h2>
         <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-          {studioName}
+          {studioName || 'Current Shop'}
           {studioSlug ? ` (${studioSlug})` : ''}
         </div>
       </div>

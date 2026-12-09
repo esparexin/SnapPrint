@@ -8,8 +8,10 @@ export const DeletedUserItemSchema = z.object({
   status: z.enum(['deleted', 'closed']),
   role: z.enum(['platform_admin', 'studio_owner', 'studio_staff']),
   studioId: z.string().nullable().optional(),
+  studioName: z.string().nullable().optional(),
   deletedAt: z.string().datetime(),
   deletedBy: z.string().min(1),
+  deletedByLabel: z.string().optional(),
   deletionReason: z.string().optional(),
   createdAt: z.string().datetime(),
 });

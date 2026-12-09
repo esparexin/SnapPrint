@@ -60,7 +60,8 @@ export function OrderQueueDocumentRow({
         <div
           style={{ color: '#64748b', fontSize: '11px', marginTop: '1px', overflowWrap: 'anywhere' }}
         >
-          {resolveFormatLabel(item.paperSize)}, {item.colorMode === 'color' ? 'Color' : 'B&W'},{' '}
+          {resolveFormatLabel(item.paperSize, undefined, item.paperSizeLabel)},{' '}
+          {item.colorMode === 'color' ? 'Color' : 'B&W'},{' '}
           {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'}, {item.sheetsCount} sh ×{' '}
           {item.copies}
           {order.items.length > 1 && (

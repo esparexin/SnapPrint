@@ -4,16 +4,16 @@ import React, { useRef, useState } from 'react';
 import { AuthResponse, User } from '@snapprint/contracts';
 import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { AdminAuditTable } from './admin-audit-table';
+import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { AdminKpiGrid } from './admin-kpi-grid';
 import { adminLayoutStyles } from './admin-layout-styles';
+import { AdminPlansView } from './admin-plans-view';
 import { AdminPortalHeader } from './admin-portal-header';
 import { AdminPortalModals } from './admin-portal-modals';
 import { AdminPrinterPricingView } from './admin-printer-pricing-view';
 import { AdminShopTable } from './admin-shop-table';
-import { AdminPlansView } from './admin-plans-view';
 import { AdminSubscriptionsView } from './admin-subscriptions-view';
 import { AdminUserTable } from './admin-user-table';
-import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { useAdminPortalData } from './use-admin-portal-data';
 
 export function AdminPortalView({
@@ -25,25 +25,29 @@ export function AdminPortalView({
   onUserUpdated?: (user: User) => void;
   onLogout: () => void;
 }) {
-  const d = useAdminPortalData();
-  const [showAccountSettings, setShowAccountSettings] = useState(false);
   const activeNavGuardRef = useRef<NavGuardFn | null>(null);
+  const d = useAdminPortalData(activeNavGuardRef);
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
   const guardNav = (run: () => void) =>
     activeNavGuardRef.current ? activeNavGuardRef.current(run) : run();
 
   return (
-    <div style={adminLayoutStyles.pageWrapper}>
+    <div className="admin-shell">
       <AdminPortalHeader
         email={auth.user.email}
         activeTab={d.activeTab}
         onSelectTab={(tab) => guardNav(() => d.setActiveTab(tab))}
-        onRefresh={() => guardNav(() => d.loadData())}
+        onRefresh={() => guardNav(() => void d.loadData())}
         onOpenAccountSettings={() => guardNav(() => setShowAccountSettings(true))}
         onLogout={() => guardNav(onLogout)}
       />
-      <main style={adminLayoutStyles.main}>
-        {d.error && <div style={adminLayoutStyles.errorBanner}>{d.error}</div>}
-        {(d.activeTab === 'overview' || d.activeTab === 'studios') && (
+      <main className="portal-container admin-main">
+        {d.error && (
+          <div role="alert" style={adminLayoutStyles.errorBanner}>
+            {d.error}
+          </div>
+        )}
+        {d.activeTab === 'overview' && (
           <>
             <AdminKpiGrid
               metrics={d.metrics}
@@ -55,16 +59,12 @@ export function AdminPortalView({
               studios={d.studios}
               loading={d.loading}
               statusFilter={d.statusFilter}
-              onStatusFilterChange={d.setStatusFilter}
+              searchTerm={d.searchTerm}
+              onFilterChange={d.handleDirectoryFilter}
               onInspect={d.setInspectStudio}
               onManageStatus={d.setSelectedStudio}
               onManageSubscription={d.setOverrideSubStudio}
               onConfigurePrinters={(s) => guardNav(() => d.openPrinterConfig(s.id))}
-              onFilterChange={(st, sc) => {
-                d.setStatusFilter(st || 'all');
-                d.setSearchTerm(sc || '');
-                d.loadData(st, sc);
-              }}
             />
           </>
         )}
@@ -96,9 +96,7 @@ export function AdminPortalView({
           />
         )}
         {d.activeTab === 'deleted_users' && <AdminDeletedUsersView />}
-        {(d.activeTab === 'overview' || d.activeTab === 'audit') && (
-          <AdminAuditTable logs={d.auditLogs} loading={d.loading} />
-        )}
+        {d.activeTab === 'audit' && <AdminAuditTable logs={d.auditLogs} loading={d.loading} />}
         <AdminPortalModals
           selectedStudio={d.selectedStudio}
           inspectStudio={d.inspectStudio}
@@ -120,7 +118,7 @@ export function AdminPortalView({
             d.setInspectStudio(null);
             d.openPrinterConfig(studioId);
           }}
-          onReload={() => d.loadData()}
+          onReload={() => void d.loadData()}
         />
       </main>
     </div>

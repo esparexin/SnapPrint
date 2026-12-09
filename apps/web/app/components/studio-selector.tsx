@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { UserMembership, UserRole } from '@snapprint/contracts';
+import { resolveStudioContextLabel } from '@snapprint/domain';
 
 interface StudioSelectorProps {
   activeMemberships: UserMembership[];
@@ -12,16 +13,16 @@ interface StudioSelectorProps {
 }
 
 export function formatStudioOptionLabel(
-  membership: { studioId?: string | null },
+  membership: { studioId?: string | null; studioName?: string | null },
   studioNames: Record<string, string> = {},
   options?: { includeId?: boolean }
 ): string {
   if (!membership.studioId || membership.studioId === 'platform_scope') {
     return 'Platform Administration';
   }
-  const friendlyName = studioNames[membership.studioId];
+  const friendlyName = membership.studioName?.trim() || studioNames[membership.studioId]?.trim();
   if (!friendlyName) {
-    return `Studio: ${membership.studioId}`;
+    return resolveStudioContextLabel(membership.studioId, null);
   }
   return options?.includeId ? `${friendlyName} (${membership.studioId})` : friendlyName;
 }

@@ -25,8 +25,8 @@ export async function listStudioStaff(db: Db, studioId: string): Promise<StaffMe
   const staffList: StaffMember[] = [];
   for (const m of memberships) {
     const user = userMap.get(m.userId);
-    const email = user?.email || `${m.userId}@local.snapprint`;
-    const name = user?.name || undefined;
+    const email = user?.email || undefined;
+    const name = user?.name || (email ? undefined : 'Unknown Staff Member');
 
     // Map internal membership/user status to StaffMember status
     let status: 'active' | 'invited' | 'revoked' = 'active';

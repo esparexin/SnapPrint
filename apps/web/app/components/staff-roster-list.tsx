@@ -60,10 +60,10 @@ export function StaffRosterList({ staff, loading, revokingId, onRevoke }: StaffR
         >
           <div>
             <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}>
-              {member.name || member.email}
+              {member.name || member.email || 'Unknown Staff Member'}
             </div>
             <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-              {member.email} •{' '}
+              {member.email ? `${member.email} • ` : 'Email unavailable • '}
               <span
                 style={{
                   textTransform: 'capitalize',

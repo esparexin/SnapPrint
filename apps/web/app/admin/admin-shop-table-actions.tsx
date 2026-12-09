@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
-import { adminTableStyles } from './admin-table-styles';
 
 export function AdminShopTableActionsCell({
   studio,
@@ -32,13 +31,7 @@ export function AdminShopTableActionsCell({
           e.stopPropagation();
           onInspect(studio);
         }}
-        style={{
-          ...adminTableStyles.input,
-          cursor: 'pointer',
-          backgroundColor: '#f8fafc',
-          fontWeight: 500,
-          padding: '0.35rem 0.55rem',
-        }}
+        className="admin-btn admin-btn--sm admin-btn--secondary"
       >
         Details
       </button>
@@ -49,15 +42,7 @@ export function AdminShopTableActionsCell({
             e.stopPropagation();
             onConfigurePrinters(studio);
           }}
-          style={{
-            ...adminTableStyles.input,
-            cursor: 'pointer',
-            backgroundColor: '#f0f9ff',
-            color: '#0369a1',
-            borderColor: '#bae6fd',
-            fontWeight: 600,
-            padding: '0.35rem 0.55rem',
-          }}
+          className="admin-btn admin-btn--sm admin-btn--info"
         >
           Printers
         </button>
@@ -72,18 +57,10 @@ export function AdminShopTableActionsCell({
             onInspect(studio);
           }
         }}
-        style={{
-          ...adminTableStyles.input,
-          cursor: 'pointer',
-          backgroundColor: '#eff6ff',
-          color: '#1d4ed8',
-          borderColor: '#bfdbfe',
-          fontWeight: 600,
-          padding: '0.35rem 0.55rem',
-        }}
+        className="admin-btn admin-btn--sm admin-btn--info"
         title="Extend or override subscription"
       >
-        ⚡ Plan
+        Plan
       </button>
       <button
         type="button"
@@ -91,13 +68,7 @@ export function AdminShopTableActionsCell({
           e.stopPropagation();
           onManageStatus(studio);
         }}
-        style={{
-          ...adminTableStyles.input,
-          cursor: 'pointer',
-          backgroundColor: '#ffffff',
-          fontWeight: 500,
-          padding: '0.35rem 0.55rem',
-        }}
+        className="admin-btn admin-btn--sm admin-btn--secondary"
       >
         Status
       </button>

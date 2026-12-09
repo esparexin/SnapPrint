@@ -72,7 +72,9 @@ export function AdminJobsReportTable({ jobs }: { jobs: PrintJobRecord[] }) {
             <tr key={j.jobId}>
               <td style={adminTdStyle}>{j.filename}</td>
               <td style={adminTdStyle}>{j.printerName}</td>
-              <td style={adminTdStyle}>{resolveFormatLabel(j.paperSize)}</td>
+              <td style={adminTdStyle}>
+                {resolveFormatLabel(j.paperSize, undefined, j.paperSizeMeta)}
+              </td>
               <td style={adminTdStyle}>
                 {j.colorMode === 'color' ? 'Color' : 'B&W'} /{' '}
                 {j.sides === 'double' ? 'Duplex' : 'Single'}

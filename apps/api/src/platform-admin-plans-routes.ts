@@ -84,7 +84,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
         return reply.status(404).send({
           statusCode: 404,
           code: 'PLAN_NOT_FOUND',
-          message: `Plan with ID "${request.params.planId}" not found.`,
+          message: 'Requested subscription plan was not found.',
         });
       }
       return reply.status(200).send({ plan: updated });
@@ -103,7 +103,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
         return reply.status(404).send({
           statusCode: 404,
           code: 'PLAN_NOT_FOUND',
-          message: `Plan with ID "${request.params.planId}" not found.`,
+          message: 'Requested subscription plan was not found.',
         });
       }
       return reply.status(200).send({ success: true, deletedId: request.params.planId });

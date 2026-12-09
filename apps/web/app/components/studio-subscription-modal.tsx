@@ -44,7 +44,7 @@ export function StudioSubscriptionModal({
               Subscription & Billing
             </h2>
             <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.125rem' }}>
-              {studioName || `Studio ${studioId}`}
+              {studioName || 'Current Shop'}
             </div>
           </div>
           {!inShell && (

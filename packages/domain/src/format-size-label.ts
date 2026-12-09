@@ -21,13 +21,21 @@ export function getPaperSizeButtonLabel(
 
 /**
  * Resolves a paper size string or ID to a human-readable display label.
- * Custom paper sizes (`cps_*`) are looked up against active custom size summaries.
+ * Prefers explicit stored metadata (`paperSizeLabel` or `paperSizeMeta.name`) when provided,
+ * then looks up custom paper sizes (`cps_*`) against active custom size summaries.
  * Standard sizes return uppercase format (e.g. "A4", "A3", "LEGAL").
  */
 export function resolveFormatLabel(
   size: PaperSize | string,
-  customSizes?: readonly CustomPaperSizeSummary[]
+  customSizes?: readonly CustomPaperSizeSummary[],
+  explicitLabelOrMeta?: string | { name?: string | null } | null
 ): string {
+  const explicitName =
+    typeof explicitLabelOrMeta === 'string'
+      ? explicitLabelOrMeta.trim()
+      : explicitLabelOrMeta?.name?.trim();
+  if (explicitName) return explicitName;
+
   if (size.startsWith('cps_')) {
     const match = customSizes?.find((c) => c.id === size);
     if (match) return match.name;
@@ -36,4 +44,27 @@ export function resolveFormatLabel(
     return raw.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
   return size.toUpperCase();
+}
+
+/**
+ * Resolves a studio/context display label without exposing raw internal studio IDs.
+ */
+export function resolveStudioContextLabel(
+  studioId?: string | null,
+  studioName?: string | null,
+  options?: {
+    platformLabel?: string;
+    unassignedLabel?: string;
+    missingNameLabel?: string;
+  }
+): string {
+  if (studioId === 'platform_scope') {
+    return options?.platformLabel ?? 'Platform Administration';
+  }
+  if (!studioId) {
+    return options?.unassignedLabel ?? 'Unassigned';
+  }
+  const trimmed = studioName?.trim();
+  if (trimmed) return trimmed;
+  return options?.missingNameLabel ?? 'Unknown Shop';
 }

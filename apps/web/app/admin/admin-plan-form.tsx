@@ -9,6 +9,8 @@ import {
   useRegisterNavGuard,
   useUnsavedChangesGuard,
 } from '../hooks/use-unsaved-changes-guard';
+import { adminLayoutStyles } from './admin-layout-styles';
+import { AdminPlanSelectRow } from './admin-plan-select-row';
 import { adminTableStyles as styles } from './admin-table-styles';
 import { useAdminPlanForm } from './use-admin-plan-form';
 
@@ -34,17 +36,20 @@ export function AdminPlanForm({
   return (
     <form
       onSubmit={form.handleSubmit}
-      style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
     >
       {form.error && (
-        <div style={{ color: '#dc2626', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
+        <div role="alert" style={adminLayoutStyles.errorBanner}>
           {form.error}
         </div>
       )}
       {!form.isEditing && (
         <div>
-          <label style={styles.formLabel}>Plan Identifier (ID)</label>
+          <label htmlFor="admin-plan-id" style={styles.formLabel}>
+            Plan Identifier (ID)
+          </label>
           <input
+            id="admin-plan-id"
             required
             placeholder="e.g. starter_32"
             value={form.id}
@@ -54,8 +59,11 @@ export function AdminPlanForm({
         </div>
       )}
       <div>
-        <label style={styles.formLabel}>Plan Name</label>
+        <label htmlFor="admin-plan-name" style={styles.formLabel}>
+          Plan Name
+        </label>
         <input
+          id="admin-plan-name"
           required
           placeholder="e.g. 32-Day Free Trial"
           value={form.name}
@@ -65,8 +73,11 @@ export function AdminPlanForm({
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
         <div>
-          <label style={styles.formLabel}>Duration (Days)</label>
+          <label htmlFor="admin-plan-days" style={styles.formLabel}>
+            Duration (Days)
+          </label>
           <ControlledNumericInput
+            id="admin-plan-days"
             min={1}
             max={3650}
             required
@@ -76,8 +87,11 @@ export function AdminPlanForm({
           />
         </div>
         <div>
-          <label style={styles.formLabel}>Price (₹)</label>
+          <label htmlFor="admin-plan-price" style={styles.formLabel}>
+            Price (₹)
+          </label>
           <ControlledNumericInput
+            id="admin-plan-price"
             min={0}
             required
             value={form.priceRupees}
@@ -86,53 +100,36 @@ export function AdminPlanForm({
           />
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-        <div>
-          <label style={styles.formLabel}>Category</label>
-          <select
-            value={form.category}
-            onChange={(e) => form.setCategory(e.target.value as 'free' | 'paid')}
-            style={styles.formControl}
-          >
-            <option value="paid">Paid Plan</option>
-            <option value="free">Free Plan</option>
-          </select>
-        </div>
-        <div>
-          <label style={styles.formLabel}>Interval</label>
-          <select
-            value={form.intervalMonths}
-            onChange={(e) => form.setIntervalMonths(e.target.value)}
-            style={styles.formControl}
-          >
-            <option value="1">1 Month</option>
-            <option value="3">3 Months</option>
-            <option value="6">6 Months</option>
-            <option value="12">12 Months</option>
-          </select>
-        </div>
-      </div>
+      <AdminPlanSelectRow
+        category={form.category}
+        intervalMonths={form.intervalMonths}
+        onCategoryChange={form.setCategory}
+        onIntervalChange={form.setIntervalMonths}
+      />
       <label
+        htmlFor="admin-plan-active"
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem',
           cursor: 'pointer',
-          fontSize: '0.85rem',
+          fontSize: '0.8125rem',
+          color: '#334155',
         }}
       >
         <input
+          id="admin-plan-active"
           type="checkbox"
           checked={form.isActive}
           onChange={(e) => form.setIsActive(e.target.checked)}
         />
         <span>Active &amp; Visible to Studio Operators</span>
       </label>
-      <div style={styles.modalActions}>
-        <button type="button" onClick={onClose} style={styles.btnCancel}>
+      <div style={adminLayoutStyles.modalActions}>
+        <button type="button" onClick={onClose} className="admin-btn admin-btn--secondary">
           Cancel
         </button>
-        <button type="submit" disabled={form.loading} style={styles.btnPrimary}>
+        <button type="submit" disabled={form.loading} className="admin-btn admin-btn--primary">
           {form.loading ? 'Saving...' : form.isEditing ? 'Update Plan' : 'Create Plan'}
         </button>
       </div>

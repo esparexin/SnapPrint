@@ -1,8 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useDialog } from '../hooks/use-dialog';
-import { adminLayoutStyles } from './admin-layout-styles';
+import { ModalSheetShell } from '../components/modal-sheet-shell';
 import { AdminSubscriptionOverrideForm } from './admin-subscription-override-form';
 
 export interface AdminSubscriptionOverrideModalProps {
@@ -20,41 +19,16 @@ export function AdminSubscriptionOverrideModal({
   onClose,
   onUpdated,
 }: AdminSubscriptionOverrideModalProps) {
-  const { handleBackdropClick, swipeHandlers } = useDialog({
-    isOpen,
-    onClose,
-    enableSwipeDown: true,
-  });
-  if (!isOpen) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sub-override-title"
-      className="dialog-overlay"
-      onClick={handleBackdropClick}
+    <ModalSheetShell
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="sub-override-title"
+      title="Extend / Override Subscription"
+      maxWidth="28rem"
     >
-      <div
-        className="dialog-content"
-        style={{ ...adminLayoutStyles.dialogBox, maxWidth: '28rem' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        <div style={adminLayoutStyles.modalHeader}>
-          <h3 id="sub-override-title" style={adminLayoutStyles.modalTitle}>
-            Extend / Override Subscription
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            style={adminLayoutStyles.modalCloseBtn}
-            aria-label="Close"
-          >
-            &times;
-          </button>
-        </div>
-        <p style={{ fontSize: '0.8125rem', color: '#475569', marginBottom: '1rem' }}>
+      <div style={{ padding: '1rem 1.25rem 1.25rem' }}>
+        <p style={{ fontSize: '0.8125rem', color: '#475569', margin: '0 0 1rem' }}>
           Granting active period or extending plan for{' '}
           <strong style={{ color: '#0f172a' }}>{studioName}</strong>.
         </p>
@@ -67,6 +41,6 @@ export function AdminSubscriptionOverrideModal({
           onCancel={onClose}
         />
       </div>
-    </div>
+    </ModalSheetShell>
   );
 }

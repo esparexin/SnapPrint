@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearPlatformPlansCache,
   createPlatformSubscriptionPlan,
   deletePlatformSubscriptionPlan,
   listPlatformSubscriptionPlans,
@@ -11,6 +12,7 @@ describe('platform-plans-client', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
+    clearPlatformPlansCache();
     vi.restoreAllMocks();
   });
 

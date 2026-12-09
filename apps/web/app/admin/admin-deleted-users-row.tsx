@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { DeletedUserItem } from '@snapprint/contracts';
+import { resolveStudioContextLabel } from '@snapprint/domain';
 import { adminTableStyles } from './admin-table-styles';
 
 export function AdminDeletedUsersRow({ user }: { user: DeletedUserItem }) {
@@ -14,50 +15,45 @@ export function AdminDeletedUsersRow({ user }: { user: DeletedUserItem }) {
   });
 
   return (
-    <tr style={adminTableStyles.tr}>
+    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
       <td style={adminTableStyles.td}>
         <div style={{ fontWeight: 600, color: '#0f172a' }}>{user.name}</div>
         <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{user.email}</div>
-        {user.phone && <div style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>{user.phone}</div>}
+        {user.phone && <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{user.phone}</div>}
       </td>
       <td style={adminTableStyles.td}>
         <span
-          style={{
-            display: 'inline-block',
-            padding: '2px 8px',
-            borderRadius: '4px',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            backgroundColor: user.role === 'platform_admin' ? '#f3e8ff' : '#e0f2fe',
-            color: user.role === 'platform_admin' ? '#6b21a8' : '#0369a1',
-          }}
+          className={`admin-badge ${
+            user.role === 'platform_admin' ? 'admin-badge--purple' : 'admin-badge--info'
+          }`}
         >
           {user.role}
         </span>
       </td>
       <td style={adminTableStyles.td}>
         <span style={{ fontSize: '0.8125rem', color: '#334155' }}>
-          {user.studioId || 'Global / Platform'}
+          {resolveStudioContextLabel(user.studioId, user.studioName, {
+            platformLabel: 'Global / Platform',
+            unassignedLabel: 'Global / Platform',
+          })}
         </span>
       </td>
       <td style={adminTableStyles.td}>
-        <span
-          style={{
-            display: 'inline-block',
-            padding: '2px 8px',
-            borderRadius: '4px',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            backgroundColor: '#fee2e2',
-            color: '#991b1b',
-          }}
-        >
+        <span className="admin-badge admin-badge--danger">
           {user.status === 'closed' ? 'Closed' : 'Deleted'}
         </span>
       </td>
       <td style={adminTableStyles.td}>
         <div style={{ fontSize: '0.8125rem', color: '#334155' }}>{formattedDate}</div>
-        <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>by {user.deletedBy}</div>
+        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+          by{' '}
+          {user.deletedByLabel ||
+            (user.deletedBy === user.id
+              ? user.name
+              : user.deletedBy === 'system'
+                ? 'System'
+                : 'Administrator')}
+        </div>
       </td>
       <td style={adminTableStyles.td}>
         <span

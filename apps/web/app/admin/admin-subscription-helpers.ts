@@ -13,19 +13,8 @@ export function formatPlanLabel(plan?: string, catalog?: SubscriptionPlanDefinit
   if (!plan) return 'No Plan';
   const match = catalog?.find((item) => item.id === plan);
   if (match) return match.name;
-  return PLAN_LABELS[plan] || plan;
+  return PLAN_LABELS[plan] || 'Custom Plan';
 }
-
-export function formatPlanDetails(plan?: string): string {
-  if (!plan) return '—';
-  if (plan === 'free') return 'Free Plan';
-  if (plan === 'quarterly') return 'Quarterly Plan';
-  if (plan === 'half_yearly') return 'Half-Yearly Plan';
-  if (plan === 'yearly') return 'Yearly Plan';
-  return plan;
-}
-
-export const formatPlanIntervalDetails = formatPlanDetails;
 
 export function formatPlanCategory(plan?: string): 'free' | 'paid' | 'none' {
   if (!plan) return 'none';
@@ -193,8 +182,8 @@ export function sortStudios(
       return mult * catA.localeCompare(catB);
     }
     if (column === 'plan') {
-      const planA = formatPlanDetails(a.subscription?.plan);
-      const planB = formatPlanDetails(b.subscription?.plan);
+      const planA = formatPlanLabel(a.subscription?.plan);
+      const planB = formatPlanLabel(b.subscription?.plan);
       return mult * planA.localeCompare(planB);
     }
     if (column === 'startsAt') {

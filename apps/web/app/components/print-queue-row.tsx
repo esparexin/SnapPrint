@@ -22,25 +22,12 @@ export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
   const badge = JOB_LABELS[job.status] || JOB_LABELS.pending;
   const isPaid = job.paymentStatus === 'PAID';
   const canRequeue = job.status === 'failed' || job.status === 'stalled';
-  const sizeLabel = resolveFormatLabel(
-    job.paperSize,
-    job.paperSizeMeta
-      ? [
-          {
-            id: job.paperSize,
-            name: job.paperSizeMeta.name,
-            width: job.paperSizeMeta.widthMm,
-            height: job.paperSizeMeta.heightMm,
-            unit: 'mm' as const,
-          },
-        ]
-      : undefined
-  );
+  const sizeLabel = resolveFormatLabel(job.paperSize, undefined, job.paperSizeMeta);
 
   return (
     <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
       <td style={{ padding: '10px 16px', fontWeight: 700, color: '#0f172a' }}>
-        #{job.orderNumber}
+        {job.orderNumber === 'Order Unavailable' ? job.orderNumber : `#${job.orderNumber}`}
         {job.customerName && (
           <div style={{ fontSize: '12px', fontWeight: 400, color: '#64748b' }}>
             {job.customerName}

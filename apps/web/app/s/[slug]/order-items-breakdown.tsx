@@ -100,7 +100,7 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
               }}
             />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {resolveFormatLabel(item.paperSize, customPaperSizes)} ·{' '}
+              {resolveFormatLabel(item.paperSize, customPaperSizes, item.paperSizeLabel)} ·{' '}
               {item.colorMode === 'color' ? 'Color' : 'B&W'} ·{' '}
               {item.sides === 'double_sided' ? 'Duplex' : '1-Sided'} · {item.sheetsCount}{' '}
               {item.sheetsCount === 1 ? 'sheet' : 'sheets'} × {item.copies}{' '}

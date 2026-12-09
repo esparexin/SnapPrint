@@ -73,7 +73,7 @@ async function renderPdfPageOnce(
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas 2D context is unavailable.');
 
-      const renderTask = page.render({ canvasContext: ctx, viewport });
+      const renderTask = page.render({ canvasContext: ctx, viewport, canvas });
       const onAbortRender = () => renderTask.cancel();
       signal?.addEventListener('abort', onAbortRender, { once: true });
       try {
@@ -101,7 +101,8 @@ async function renderPdfPageOnce(
     }
   } finally {
     signal?.removeEventListener('abort', abortHandler);
-    await pdf.destroy().catch(() => {});
+    await pdf.cleanup().catch(() => {});
+    await loadingTask.destroy().catch(() => {});
   }
 }
 

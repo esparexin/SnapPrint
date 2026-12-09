@@ -30,10 +30,15 @@ export const CreateUserMembershipInputSchema = z.object({
 
 export type CreateUserMembershipInput = z.input<typeof CreateUserMembershipInputSchema>;
 
-export function toMembershipContract(doc: UserMembershipDocument): UserMembership {
+export function toMembershipContract(
+  doc: UserMembershipDocument,
+  studioName?: string
+): UserMembership {
+  const validStudioName = typeof studioName === 'string' ? studioName.trim() : '';
   return UserMembershipSchema.parse({
     userId: doc.userId,
     studioId: doc.studioId,
+    ...(validStudioName ? { studioName: validStudioName } : {}),
     role: doc.role,
     status: doc.status,
     createdAt:
@@ -68,7 +73,27 @@ export async function findUserMemberships(db: Db, userId: string): Promise<UserM
     .find({ userId, status: 'active' }, { projection: { _id: 0 } })
     .toArray();
 
-  return docs.map(toMembershipContract);
+  const studioIds = Array.from(
+    new Set(
+      docs
+        .map((d) => d.studioId)
+        .filter((id): id is string => Boolean(id && id !== 'platform_scope'))
+    )
+  );
+  const studioNameMap = new Map<string, string>();
+  if (studioIds.length > 0) {
+    const studios = await db
+      .collection<{ id: string; name?: string }>('studios')
+      .find({ id: { $in: studioIds } }, { projection: { _id: 0, id: 1, name: 1 } })
+      .toArray();
+    for (const s of studios) {
+      if (s.name?.trim()) studioNameMap.set(s.id, s.name.trim());
+    }
+  }
+
+  return docs.map((d) =>
+    toMembershipContract(d, d.studioId ? studioNameMap.get(d.studioId) : undefined)
+  );
 }
 
 export async function findUserMembershipForStudio(
@@ -89,7 +114,7 @@ export async function findMembershipsByStudio(db: Db, studioId: string): Promise
     .find({ studioId }, { projection: { _id: 0 } })
     .toArray();
 
-  return docs.map(toMembershipContract);
+  return docs.map((d) => toMembershipContract(d));
 }
 
 export async function updateMembershipStatus(

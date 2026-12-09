@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PlatformStudioItem, StudioStatus } from '@snapprint/contracts';
+import { PlatformStudioItem } from '@snapprint/contracts';
 import { AdminShopTableRow } from './admin-shop-table-row';
-import { adminTableStyles } from './admin-table-styles';
 import { AdminTablePagination } from './admin-table-pagination';
+import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminShopTableProps {
   studios: PlatformStudioItem[];
@@ -13,9 +13,9 @@ export interface AdminShopTableProps {
   onManageStatus: (studio: PlatformStudioItem) => void;
   onManageSubscription?: (studio: PlatformStudioItem) => void;
   onConfigurePrinters?: (studio: PlatformStudioItem) => void;
-  onFilterChange: (status?: StudioStatus, search?: string) => void;
+  onFilterChange: (status: string, search: string) => void;
   statusFilter?: string;
-  onStatusFilterChange?: (status: string) => void;
+  searchTerm?: string;
 }
 
 export function AdminShopTable({
@@ -27,46 +27,44 @@ export function AdminShopTable({
   onConfigurePrinters,
   onFilterChange,
   statusFilter = 'all',
-  onStatusFilterChange,
+  searchTerm = '',
 }: AdminShopTableProps) {
-  const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(studios.length / pageSize));
-  const displayedStudios = studios.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const safePage = Math.min(currentPage, totalPages);
+  const displayedStudios = studios.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const onSearch = (val: string) => {
-    setSearchTerm(val);
     setCurrentPage(1);
-    const filter = statusFilter === 'all' ? undefined : (statusFilter as StudioStatus);
-    onFilterChange(filter, val.trim() || undefined);
+    onFilterChange(statusFilter, val);
   };
 
   const onStatus = (val: string) => {
-    onStatusFilterChange?.(val);
     setCurrentPage(1);
-    const filter = val === 'all' ? undefined : (val as StudioStatus);
-    onFilterChange(filter, searchTerm.trim() || undefined);
+    onFilterChange(val, searchTerm);
   };
 
   return (
-    <div style={adminTableStyles.card}>
-      <div style={adminTableStyles.cardHeader}>
+    <section aria-label="Tenants Directory" className="admin-card">
+      <div className="admin-card-header">
         <div>
-          <h2 style={adminTableStyles.cardTitle}>Tenant Directory</h2>
-          <p style={adminTableStyles.cardSubtext}>
-            Overview and compliance governance across all registered print studios
+          <h2 className="admin-card-title">Tenants Directory</h2>
+          <p className="admin-card-subtext">
+            Registered print studios, subscriptions, and operational status
           </p>
         </div>
-        <div style={adminTableStyles.filterGroup}>
+        <div className="admin-filter-row">
           <input
-            type="text"
+            type="search"
+            aria-label="Search studios by name, slug, or owner"
             placeholder="Search by name, slug, or owner..."
             value={searchTerm}
             onChange={(e) => onSearch(e.target.value)}
             style={adminTableStyles.searchInput}
           />
           <select
+            aria-label="Filter studios by status"
             value={statusFilter}
             onChange={(e) => onStatus(e.target.value)}
             style={adminTableStyles.input}
@@ -81,25 +79,25 @@ export function AdminShopTable({
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
+      <div className="admin-table-wrap">
         <table style={adminTableStyles.table}>
           <thead style={adminTableStyles.thead}>
             <tr>
               <th style={adminTableStyles.th}>Studio Name</th>
-              <th style={adminTableStyles.th}>Identifier / Slug</th>
+              <th style={adminTableStyles.th}>Storefront Slug</th>
               <th style={adminTableStyles.th}>Status</th>
               <th style={adminTableStyles.th}>Subscription</th>
-              <th style={adminTableStyles.th}>Printers & Payments</th>
-              <th style={adminTableStyles.th}>Owner & Contact</th>
+              <th style={adminTableStyles.th}>Printers &amp; Payments</th>
+              <th style={adminTableStyles.th}>Owner &amp; Contact</th>
               <th style={adminTableStyles.th}>Created</th>
-              <th style={adminTableStyles.thRight}>Action</th>
+              <th style={adminTableStyles.thRight}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
                 <td colSpan={8} style={adminTableStyles.emptyCell}>
-                  Loading studios directory...
+                  Loading tenants directory...
                 </td>
               </tr>
             ) : studios.length === 0 ? (
@@ -124,11 +122,11 @@ export function AdminShopTable({
         </table>
       </div>
       <AdminTablePagination
-        currentPage={currentPage}
+        currentPage={safePage}
         totalPages={totalPages}
         totalItems={studios.length}
         onPageChange={setCurrentPage}
       />
-    </div>
+    </section>
   );
 }
