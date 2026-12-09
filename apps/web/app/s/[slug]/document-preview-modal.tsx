@@ -7,6 +7,7 @@ import { useCustomerDocumentPreview } from '../../hooks/use-customer-document-pr
 import { useDialog } from '../../hooks/use-dialog';
 import { DocumentPreviewFooter } from './document-preview-footer';
 import { DocumentPreviewHeader } from './document-preview-header';
+import { DocumentPreviewStage } from './document-preview-stage';
 import { FileTextIcon } from './storefront-icons';
 
 interface DocumentPreviewModalProps {
@@ -16,8 +17,10 @@ interface DocumentPreviewModalProps {
   filename: string;
   pageCount: number;
   config: DocumentPrintConfig;
+  localPreviewUrl?: string;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   onClose: () => void;
+  onAdjust?: () => void;
 }
 
 export function DocumentPreviewModal({
@@ -27,8 +30,10 @@ export function DocumentPreviewModal({
   filename,
   pageCount,
   config,
+  localPreviewUrl,
   customPaperSizes,
   onClose,
+  onAdjust,
 }: DocumentPreviewModalProps) {
   const fallbackPreviewUrl = getPhotoPreviewUrl(slug, sessionId, config.assetId, token);
   const isPdf = filename.toLowerCase().endsWith('.pdf');
@@ -36,14 +41,14 @@ export function DocumentPreviewModal({
     slug,
     sessionId,
     config.assetId,
-    token
+    token,
+    localPreviewUrl
   );
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: true,
     onClose,
     enableSwipeDown: true,
   });
-  const activeUrl = blobUrl || fallbackPreviewUrl;
 
   return (
     <div
@@ -89,39 +94,18 @@ export function DocumentPreviewModal({
               </a>
             </div>
           )}
-          {!loading && !error && blobUrl && isPdf && (
-            <>
-              <iframe
-                src={blobUrl}
-                title={filename}
-                style={{
-                  width: '100%',
-                  height: '460px',
-                  maxHeight: 'min(460px, 56vh)',
-                  border: 'none',
-                }}
-              />
-              <div style={{ padding: '6px 12px', fontSize: '11.5px', color: '#64748b' }}>
-                <a
-                  href={activeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: '#0284c7', fontWeight: 600 }}
-                >
-                  Open PDF in new tab
-                </a>
-              </div>
-            </>
-          )}
-          {!loading && !error && blobUrl && !isPdf && (
-            <img
-              src={blobUrl}
-              alt={filename}
-              style={{ maxWidth: '100%', maxHeight: 'min(500px, 60vh)', objectFit: 'contain' }}
+          {!loading && !error && blobUrl && (
+            <DocumentPreviewStage
+              blobUrl={blobUrl}
+              fallbackPreviewUrl={fallbackPreviewUrl}
+              filename={filename}
+              isPdf={isPdf}
+              pageCount={pageCount}
+              pageSelection={config.pageSelection}
             />
           )}
         </div>
-        <DocumentPreviewFooter config={config} onClose={onClose} />
+        <DocumentPreviewFooter config={config} onClose={onClose} onAdjust={onAdjust} />
       </div>
     </div>
   );

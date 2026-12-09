@@ -10,11 +10,41 @@ import {
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
 } from './repositories/photo-asset.repository.js';
+import {
+  deleteAssetIfUnreferenced,
+  purgeCompletedOrderAssets,
+} from './repositories/photo-asset-cleanup.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface OperatorDocumentRouteOptions {
   db?: Db;
   storage?: StorageService;
+}
+
+type ErrReply = { status: (code: number) => { send: (body: unknown) => unknown } };
+
+function sendErr(reply: ErrReply, statusCode: number, code: string, message: string) {
+  return reply.status(statusCode).send({ statusCode, code, message });
+}
+
+async function resolveOrderAndItem(
+  db: Db,
+  reply: ErrReply,
+  studioId: string,
+  orderId: string,
+  assetId: string
+) {
+  const order = await findOrderById(db, studioId, orderId);
+  if (!order) {
+    sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order was not found.');
+    return null;
+  }
+  const orderItem = order.items.find((item) => item.assetId === assetId);
+  if (!orderItem) {
+    sendErr(reply, 404, 'ASSET_NOT_FOUND', 'Document asset does not belong to this order.');
+    return null;
+  }
+  return { order, orderItem };
 }
 
 export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOptions> = async (
@@ -33,23 +63,9 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       const studioId = request.studioId!;
       const { orderId, assetId } = request.params;
 
-      const order = await findOrderById(db, studioId, orderId);
-      if (!order) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ORDER_NOT_FOUND',
-          message: 'Order was not found.',
-        });
-      }
-
-      const orderItem = order.items.find((item) => item.assetId === assetId);
-      if (!orderItem) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ASSET_NOT_FOUND',
-          message: 'Document asset does not belong to this order.',
-        });
-      }
+      const resolved = await resolveOrderAndItem(db, reply, studioId, orderId, assetId);
+      if (!resolved) return reply;
+      const { order, orderItem } = resolved;
 
       const previewCheck = canAccessOrderDocumentPreview({ isDeleted: orderItem.isDeleted });
       if (!previewCheck.allowed) {
@@ -64,27 +80,26 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
         (await findPhotoAssetById(db, studioId, order.sessionId, assetId)) ??
         (await findPhotoAssetByStudioAndAssetId(db, studioId, assetId));
       if (!asset) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ASSET_NOT_FOUND',
-          message: 'Document asset record was not found.',
-        });
+        return sendErr(reply, 404, 'ASSET_NOT_FOUND', 'Document asset record was not found.');
       }
 
       const item = await getEffectiveStorage().get(asset.storageKey);
       if (!item) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'FILE_NOT_FOUND',
-          message: 'Asset binary was not found in private storage.',
-        });
+        return sendErr(
+          reply,
+          404,
+          'FILE_NOT_FOUND',
+          'Asset binary was not found in private storage.'
+        );
       }
 
-      const safeFilename = (asset.originalFilename || 'document.pdf').replace(/["\r\n\\]/g, '_');
+      const rawName = (asset.originalFilename || 'document.pdf').replace(/[\r\n]/g, '_');
+      const asciiName = rawName.replace(/[^\x20-\x7e]|["\\]/g, '_');
+      const disposition = `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(rawName)}`;
       return reply
         .header('Content-Type', item.mimeType)
         .header('Cache-Control', 'private, no-store')
-        .header('Content-Disposition', `inline; filename="${safeFilename}"`)
+        .header('Content-Disposition', disposition)
         .send(Buffer.from(item.data));
     }
   );
@@ -98,39 +113,30 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       const studioId = request.studioId!;
       const { orderId, assetId } = request.params;
 
-      const order = await findOrderById(db, studioId, orderId);
-      if (!order) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ORDER_NOT_FOUND',
-          message: 'Order was not found.',
-        });
-      }
-
-      const orderItem = order.items.find((item) => item.assetId === assetId);
-      if (!orderItem) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ASSET_NOT_FOUND',
-          message: 'Document asset does not belong to this order.',
-        });
-      }
+      const resolved = await resolveOrderAndItem(db, reply, studioId, orderId, assetId);
+      if (!resolved) return reply;
+      const { order, orderItem } = resolved;
 
       const deletionCheck = canDeleteOrderDocument(order.status, orderItem.isDeleted);
       if (!deletionCheck.allowed) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: deletionCheck.error,
-          message: deletionCheck.message,
-        });
+        return sendErr(
+          reply,
+          400,
+          deletionCheck.error ?? 'DOCUMENT_DELETION_NOT_ALLOWED',
+          deletionCheck.message ?? 'Document deletion is not permitted for this order.'
+        );
       }
 
-      const asset =
-        (await findPhotoAssetById(db, studioId, order.sessionId, assetId)) ??
-        (await findPhotoAssetByStudioAndAssetId(db, studioId, assetId));
-      if (asset) {
-        await getEffectiveStorage().delete(asset.storageKey);
-      }
+      const storage = getEffectiveStorage();
+      await deleteAssetIfUnreferenced(
+        db,
+        storage,
+        studioId,
+        order.sessionId,
+        assetId,
+        request.log,
+        orderId
+      );
 
       const nowIso = new Date().toISOString();
       const event: OrderAuditEvent = {
@@ -147,12 +153,20 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
 
       const updated = await markOrderDocumentDeleted(db, studioId, orderId, assetId, event);
       if (!updated) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ORDER_NOT_FOUND',
-          message: 'Order was not found.',
-        });
+        return sendErr(reply, 404, 'ORDER_NOT_FOUND', 'Order was not found.');
       }
+
+      await purgeCompletedOrderAssets(
+        db,
+        storage,
+        studioId,
+        updated.sessionId,
+        orderId,
+        assetId,
+        updated.smartPaperLayout?.layout.sources,
+        updated.items.every((item) => Boolean(item.isDeleted)),
+        request.log
+      );
 
       return reply.status(200).send(
         DocumentDeletionResponseSchema.parse({

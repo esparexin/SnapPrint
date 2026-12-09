@@ -13,6 +13,10 @@ export interface UploadedDocInfo {
   assetId: string;
   filename: string;
   pageCount: number;
+  previewUrl?: string;
+  mimeType?: string;
+  widthPx?: number;
+  heightPx?: number;
 }
 
 export const createDefaultConfig = (
@@ -46,6 +50,10 @@ export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
       assetId: i.assetId!,
       filename: i.file.name,
       pageCount: i.pageCount || 1,
+      previewUrl: i.previewUrl,
+      mimeType: i.file.type || undefined,
+      widthPx: i.widthPx,
+      heightPx: i.heightPx,
     }));
 }
 

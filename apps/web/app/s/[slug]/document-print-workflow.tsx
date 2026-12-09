@@ -1,44 +1,39 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { useExpandedDocs } from '../../hooks/use-expanded-docs';
 import { CustomerOfflineBanner } from './customer-status-views';
-import { DocumentConfigForm } from './document-config-form';
-import { DocumentPreviewModal } from './document-preview-modal';
-import { createDefaultConfig, resolvePreviewTarget } from './document-print-workflow-helpers';
+import { resolvePreviewTarget } from './document-print-workflow-helpers';
 import { DocumentPrintWorkflowProps } from './document-print-workflow-types';
 import { OrderConfirmationView } from './order-confirmation-view';
 import { OrderSummaryCard } from './order-summary-card';
 import { PhotoUploader } from './photo-uploader';
+import { StorefrontDocumentList } from './storefront-document-list';
+import { StorefrontPreviewModals } from './storefront-preview-modals';
+import { useRestoreActiveOrder } from './use-restore-active-order';
+import { useSmartPaperWorkflow } from './use-smart-paper-workflow';
 import { useStorefrontDocuments } from './use-storefront-documents';
 
-export function DocumentPrintWorkflow({
-  slug,
-  studioName,
-  contactPhone,
-  sessionId = '',
-  token = '',
-  isNewSession = false,
-  payment,
-  isAcceptingOrders = true,
-  printRates,
-  capabilities,
-  onSessionCreated,
-}: DocumentPrintWorkflowProps) {
-  const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
+export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
+  const {
+    slug,
+    studioName,
+    contactPhone,
+    sessionId = '',
+    token = '',
+    isNewSession = false,
+    payment,
+    isAcceptingOrders = true,
+    printRates,
+    capabilities,
+    onSessionCreated,
+  } = props;
   const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
   const [submittedMethod, setSubmittedMethod] = useState<'cash' | 'online'>('cash');
-
-  useEffect(() => {
-    if (isNewSession) {
-      return customerStore.clearStoredCustomerActiveOrder(slug), setSubmittedOrder(null);
-    }
-    const ord = customerStore.getStoredCustomerActiveOrder(slug);
-    if (ord && ord.status !== 'completed' && ord.status !== 'cancelled') setSubmittedOrder(ord);
-    customerStore.getValidStoredCustomerActiveOrder(slug, sessionId, token).then(setSubmittedOrder);
-  }, [slug, sessionId, token, isNewSession]);
+  const uploadedCbRef = useRef<((assetId: string) => void) | undefined>(undefined);
+  useRestoreActiveOrder(slug, sessionId, token, isNewSession, setSubmittedOrder);
   const docState = useStorefrontDocuments(
     slug,
     sessionId,
@@ -46,18 +41,29 @@ export function DocumentPrintWorkflow({
     isNewSession,
     Boolean(submittedOrder),
     onSessionCreated,
-    capabilities
+    capabilities,
+    (id) => uploadedCbRef.current?.(id)
   );
   const { items, docs, activeConfigs, removingKeys, feedback, setFeedback } = docState;
+  const pageCounts = useMemo(
+    () => Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount])),
+    [docs]
+  );
+  const sp = useSmartPaperWorkflow(
+    activeConfigs,
+    pageCounts,
+    setFeedback,
+    docState.handleRemoveAsset
+  );
+  uploadedCbRef.current = sp.handleAssetUploaded;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
-  const previewTarget = resolvePreviewTarget(docs, activeConfigs, previewAssetId);
-  const pageCounts = Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount]));
+  const previewTarget = resolvePreviewTarget(docs, activeConfigs, sp.previewAssetId);
   const handleResetOrder = () => {
     customerStore.clearStoredCustomerActiveOrder(slug);
     customerStore.clearStoredCustomerSession(slug);
     resetExpanded();
     setSubmittedOrder(null);
-    setPreviewAssetId(null);
+    sp.resetSmartPaper();
     docState.resetDocuments();
   };
   const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
@@ -92,28 +98,21 @@ export function DocumentPrintWorkflow({
           onRetry={docState.handleRetryUpload}
           onCancel={docState.handleCancelUpload}
           onDelete={docState.handleDeleteItem}
+          registerUploadTrigger={sp.registerUploadTrigger}
         />
       </section>
-      {docs.length > 0 && (
-        <section className="sf-section">
-          {docs.map((doc, idx) => (
-            <DocumentConfigForm
-              key={doc.assetId}
-              config={activeConfigs[idx] || createDefaultConfig(doc.assetId, capabilities)}
-              filename={doc.filename}
-              pageCount={doc.pageCount}
-              printRates={printRates}
-              capabilities={capabilities}
-              isRemoving={removingKeys.includes(doc.assetId)}
-              isExpanded={expandedIds.includes(doc.assetId)}
-              onToggleExpand={() => toggleExpand(doc.assetId)}
-              onUpdate={(u) => docState.handleUpdateConfig(doc.assetId, u)}
-              onPreview={() => setPreviewAssetId(doc.assetId)}
-              onRemove={() => docState.handleRemoveAsset(doc.assetId)}
-            />
-          ))}
-        </section>
-      )}
+      <StorefrontDocumentList
+        docs={docs}
+        activeConfigs={activeConfigs}
+        printRates={printRates}
+        capabilities={capabilities}
+        removingKeys={removingKeys}
+        expandedIds={expandedIds}
+        onToggleExpand={toggleExpand}
+        onUpdateConfig={docState.handleUpdateConfig}
+        onPreview={sp.setPreviewAssetId}
+        onRemoveAsset={docState.handleRemoveAsset}
+      />
       {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
@@ -122,6 +121,7 @@ export function DocumentPrintWorkflow({
             token={token}
             configs={activeConfigs}
             pageCounts={pageCounts}
+            smartPaperLayout={sp.smartPaperLayout}
             onOrderSubmitted={handleOrderSubmitted}
             isAcceptingOrders={isAcceptingOrders}
             customPaperSizes={capabilities?.customPaperSizes}
@@ -131,18 +131,17 @@ export function DocumentPrintWorkflow({
           />
         </section>
       )}
-      {previewTarget && (
-        <DocumentPreviewModal
-          slug={slug}
-          sessionId={sessionId}
-          token={token}
-          filename={previewTarget.doc.filename}
-          pageCount={previewTarget.doc.pageCount}
-          config={previewTarget.config}
-          customPaperSizes={capabilities?.customPaperSizes}
-          onClose={() => setPreviewAssetId(null)}
-        />
-      )}
+      <StorefrontPreviewModals
+        slug={slug}
+        sessionId={sessionId}
+        token={token}
+        docs={docs}
+        configs={activeConfigs}
+        pageCounts={pageCounts}
+        customPaperSizes={capabilities?.customPaperSizes}
+        previewTarget={previewTarget}
+        sp={sp}
+      />
     </div>
   );
 }

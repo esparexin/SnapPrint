@@ -11,6 +11,7 @@ import {
   QuoteRequestSchema,
   QuoteResponse,
   QuoteResponseSchema,
+  SmartPaperLayout,
 } from '@snapprint/contracts';
 import { ApiClientError, ErrorFactory, requestApiBlob, requestApiJson } from './api-client.js';
 
@@ -29,16 +30,18 @@ export async function requestPrintQuote(
   sessionId: string,
   token: string,
   items: DocumentPrintConfig[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  smartPaperLayout?: SmartPaperLayout
 ): Promise<QuoteResponse> {
-  QuoteRequestSchema.parse({ items });
+  const payload = { items, ...(smartPaperLayout ? { smartPaperLayout } : {}) };
+  QuoteRequestSchema.parse(payload);
 
   return requestApiJson<QuoteResponse, OrderApiError>(
     `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/quote`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-      json: { items },
+      json: payload,
       signal,
       rethrowAbort: true,
       createError: createOrderError,

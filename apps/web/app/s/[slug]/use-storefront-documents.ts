@@ -19,7 +19,8 @@ export function useStorefrontDocuments(
   isNewSession = false,
   hasActiveOrder = false,
   onSessionCreated?: (session: CustomerSessionResponse) => void,
-  capabilities?: StudioPublicCapabilities
+  capabilities?: StudioPublicCapabilities,
+  onAssetUploaded?: (assetId: string) => void
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [configs, setConfigs] = useState<DocumentPrintConfig[]>([]);
@@ -67,6 +68,7 @@ export function useStorefrontDocuments(
         );
         patch(docHelpers.makeCompletedUploadPatch(asset));
         setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
+        onAssetUploaded?.(asset.assetId);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Upload failed';
         patch({ status: 'failed', error: msg });

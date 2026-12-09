@@ -1,0 +1,162 @@
+import { degrees, PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
+import { SmartPaperLayout, SmartPaperPlacement, UploadLimits } from '@snapprint/contracts';
+
+export interface SmartPaperSourceBinary {
+  mimeType: string;
+  data: Uint8Array;
+}
+
+const POINTS_PER_MM = 72 / 25.4;
+
+function getTargetFrame(placement: SmartPaperPlacement) {
+  const quarterTurn = placement.rotationDegrees === 90 || placement.rotationDegrees === 270;
+  const widthMm = quarterTurn ? placement.heightMm : placement.widthMm;
+  const heightMm = quarterTurn ? placement.widthMm : placement.heightMm;
+  return {
+    x: placement.xMm * POINTS_PER_MM,
+    y: placement.yMm * POINTS_PER_MM,
+    width: widthMm * POINTS_PER_MM,
+    height: heightMm * POINTS_PER_MM,
+  };
+}
+
+function getRotatedOrigin(
+  centerX: number,
+  centerY: number,
+  drawWidth: number,
+  drawHeight: number,
+  rotationDegrees: SmartPaperPlacement['rotationDegrees']
+) {
+  if (rotationDegrees === 90) return { x: centerX + drawHeight / 2, y: centerY - drawWidth / 2 };
+  if (rotationDegrees === 180) return { x: centerX + drawWidth / 2, y: centerY + drawHeight / 2 };
+  if (rotationDegrees === 270) return { x: centerX - drawHeight / 2, y: centerY + drawWidth / 2 };
+  return { x: centerX - drawWidth / 2, y: centerY - drawHeight / 2 };
+}
+
+async function drawPlacement(
+  output: PDFDocument,
+  page: ReturnType<PDFDocument['addPage']>,
+  layout: SmartPaperLayout,
+  placement: SmartPaperPlacement,
+  source: SmartPaperSourceBinary,
+  pdfSources: Map<string, Promise<PDFDocument>>
+): Promise<void> {
+  const frame = getTargetFrame(placement);
+  const frameBottom = layout.paperHeightMm * POINTS_PER_MM - frame.y - frame.height;
+  let drawable: { width: number; height: number };
+  let draw: (x: number, y: number, width: number, height: number) => void;
+
+  if (source.mimeType === 'application/pdf') {
+    let sourceDocument = pdfSources.get(placement.assetId);
+    if (!sourceDocument) {
+      sourceDocument = PDFDocument.load(source.data);
+      pdfSources.set(placement.assetId, sourceDocument);
+    }
+    const sourcePage = (await sourceDocument).getPage(placement.pageNumber - 1);
+    if (!sourcePage.node.Contents()) return;
+    const cropBox = sourcePage.getCropBox();
+    const crop = placement.crop;
+    const embedded = crop
+      ? await output.embedPage(sourcePage, {
+          left: cropBox.x + crop.xRatio * cropBox.width,
+          right: cropBox.x + (crop.xRatio + crop.widthRatio) * cropBox.width,
+          top: cropBox.y + (1 - crop.yRatio) * cropBox.height,
+          bottom: cropBox.y + (1 - (crop.yRatio + crop.heightRatio)) * cropBox.height,
+        })
+      : await output.embedPage(sourcePage);
+    if (!embedded) throw new Error('The selected source page could not be embedded.');
+    drawable = { width: embedded.width, height: embedded.height };
+    draw = (x, y, width, height) =>
+      page.drawPage(embedded, {
+        x,
+        y,
+        width,
+        height,
+        rotate: degrees(placement.rotationDegrees),
+      });
+  } else if (source.mimeType.startsWith('image/')) {
+    const orientedBuffer = await sharp(source.data).rotate().toBuffer();
+    let pipeline = sharp(orientedBuffer);
+    if (placement.crop) {
+      const meta = await pipeline.metadata();
+      const imgW = meta.width ?? 1;
+      const imgH = meta.height ?? 1;
+      const left = Math.max(0, Math.min(imgW - 1, Math.round(placement.crop.xRatio * imgW)));
+      const top = Math.max(0, Math.min(imgH - 1, Math.round(placement.crop.yRatio * imgH)));
+      const width = Math.max(
+        1,
+        Math.min(imgW - left, Math.round(placement.crop.widthRatio * imgW))
+      );
+      const height = Math.max(
+        1,
+        Math.min(imgH - top, Math.round(placement.crop.heightRatio * imgH))
+      );
+      pipeline = pipeline.extract({ left, top, width, height });
+    }
+    const normalized = await pipeline.png().toBuffer();
+    const embedded = await output.embedPng(normalized);
+    drawable = { width: embedded.width, height: embedded.height };
+    draw = (x, y, width, height) =>
+      page.drawImage(embedded, {
+        x,
+        y,
+        width,
+        height,
+        rotate: degrees(placement.rotationDegrees),
+      });
+  } else {
+    throw new Error('Smart Paper composition only supports PDF and image source files.');
+  }
+
+  const quarterTurn = placement.rotationDegrees === 90 || placement.rotationDegrees === 270;
+  const sourceWidth = quarterTurn ? drawable.height : drawable.width;
+  const sourceHeight = quarterTurn ? drawable.width : drawable.height;
+  const scale = Math.min(frame.width / sourceWidth, frame.height / sourceHeight);
+  const drawWidth = drawable.width * scale;
+  const drawHeight = drawable.height * scale;
+  const centerX = frame.x + frame.width / 2;
+  const centerY = frameBottom + frame.height / 2;
+  const origin = getRotatedOrigin(
+    centerX,
+    centerY,
+    drawWidth,
+    drawHeight,
+    placement.rotationDegrees
+  );
+  draw(origin.x, origin.y, drawWidth, drawHeight);
+}
+
+export async function composeSmartPaperPdf(
+  layout: SmartPaperLayout,
+  sources: ReadonlyMap<string, SmartPaperSourceBinary>
+): Promise<Uint8Array> {
+  const output = await PDFDocument.create();
+  const pdfSources = new Map<string, Promise<PDFDocument>>();
+  const maxSheetNumber = Math.max(...layout.placements.map((placement) => placement.sheetNumber));
+  const pointWidth = layout.paperWidthMm * POINTS_PER_MM;
+  const pointHeight = layout.paperHeightMm * POINTS_PER_MM;
+
+  for (let sheetNumber = 1; sheetNumber <= maxSheetNumber; sheetNumber++) {
+    for (const side of ['front', 'back'] as const) {
+      if (side === 'back' && layout.sides === 'single_sided') continue;
+      const placements = layout.placements.filter(
+        (placement) => placement.sheetNumber === sheetNumber && placement.side === side
+      );
+      if (side === 'back' && placements.length === 0) continue;
+
+      const page = output.addPage([pointWidth, pointHeight]);
+      for (const placement of placements) {
+        const source = sources.get(placement.assetId);
+        if (!source) throw new Error('A source asset is unavailable for composition.');
+        await drawPlacement(output, page, layout, placement, source, pdfSources);
+      }
+    }
+  }
+
+  const composed = await output.save();
+  if (composed.byteLength > UploadLimits.maxFileSize) {
+    throw new Error('Composed PDF exceeds the maximum supported file size.');
+  }
+  return composed;
+}

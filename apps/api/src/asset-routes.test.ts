@@ -193,20 +193,50 @@ describe('Secure Document & Photo Upload Lifecycle', () => {
     expect(listRes.statusCode).toBe(200);
     expect(JSON.parse(listRes.payload).assets).toHaveLength(1);
 
-    // Cross-session delete must be rejected
-    const forbiddenDel = await ctx.app.inject({
-      method: 'DELETE',
-      url: `/public/studios/${slug}/sessions/sess_other_12345678/assets/${uploaded.assetId}`,
-      headers: { authorization: `Bearer ${token}` },
-    });
-    expect(forbiddenDel.statusCode).toBe(403);
+    const del = (sid: string) =>
+      ctx.app.inject({
+        method: 'DELETE',
+        url: `/public/studios/${slug}/sessions/${sid}/assets/${uploaded.assetId}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
 
-    // Authorized delete removes asset cleanly
-    const deleteRes = await ctx.app.inject({
-      method: 'DELETE',
-      url: `/public/studios/${slug}/sessions/${sessionId}/assets/${uploaded.assetId}`,
-      headers: { authorization: `Bearer ${token}` },
+    // Cross-session delete must be rejected
+    expect((await del('sess_other_12345678')).statusCode).toBe(403);
+
+    // Referenced asset cannot be deleted while active order exists
+    ctx.orders.push({
+      orderId: 'ord_active_ref_1',
+      orderNumber: 'ORD-REF1',
+      studioId,
+      sessionId,
+      idempotencyKey: 'idem_ref_1',
+      items: [
+        {
+          assetId: uploaded.assetId,
+          filename: 'doc.pdf',
+          paperSize: 'A4',
+          colorMode: 'black_and_white',
+          sides: 'single_sided',
+          pageSelection: 'all',
+          copies: 1,
+          sheetsCount: 1,
+          subtotalMinor: 200,
+        },
+      ],
+      totalSheets: 1,
+      totalAmountMinor: 200,
+      currency: 'INR',
+      status: 'submitted',
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
+    const blockedDel = await del(sessionId);
+    expect(blockedDel.statusCode).toBe(409);
+    expect(JSON.parse(blockedDel.payload).code).toBe('ASSET_IN_USE');
+    ctx.orders.length = 0;
+
+    // Authorized delete removes asset cleanly once unreferenced
+    const deleteRes = await del(sessionId);
     expect(deleteRes.statusCode).toBe(200);
     expect(JSON.parse(deleteRes.payload)).toEqual({ success: true, assetId: uploaded.assetId });
     expect(ctx.photoAssets).toHaveLength(0);
