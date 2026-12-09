@@ -16,7 +16,7 @@ import { registerPrinterDeviceRoutes } from './printer-device-routes.js';
 import { registerPrinterJobRoutes } from './printer-job-routes.js';
 import { registerPrinterQueueRoutes } from './printer-queue-routes.js';
 import { emitStudioEvent } from './studio-events.js';
-import { requeuePrintJob } from './repositories/print-job-claim.repository.js';
+import { requeuePaidPrintJob } from './printer-job-claim-helper.js';
 import { computeStudioFleetAllowance } from './repositories/printer-allowance.repository.js';
 import {
   createPairingKey,
@@ -165,14 +165,13 @@ export async function printerRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const { studioId, jobId } = request.params;
-      const requeued = await requeuePrintJob(getEffectiveDb(), studioId, jobId);
-      if (!requeued) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'JOB_NOT_REQUEUEABLE',
-          message: 'Job not found or not in stalled/failed state.',
-        });
+      const result = await requeuePaidPrintJob(getEffectiveDb(), studioId, jobId);
+      if (!result.ok) {
+        return reply
+          .status(result.statusCode)
+          .send({ statusCode: result.statusCode, code: result.code, message: result.message });
       }
+      const requeued = result.job;
       notifyStudioPendingJobs(studioId);
       emitStudioEvent({
         type: 'print_job.updated',

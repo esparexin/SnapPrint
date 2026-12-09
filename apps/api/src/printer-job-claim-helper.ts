@@ -1,13 +1,16 @@
 import { Db } from 'mongodb';
 import { isSubscriptionActive } from '@snapprint/domain';
+import { findOrderById } from './repositories/order.repository.js';
 import {
   atomicClaimNextPendingJobs,
   hasPendingPrintJobs,
   releaseClaimedPrintJobToPending,
+  requeuePrintJob,
   sweepStalledPrintJobs,
 } from './repositories/print-job-claim.repository.js';
 import {
   findPendingPrintJobsByStudio,
+  findPrintJobById,
   PrintJobDocument,
 } from './repositories/print-job.repository.js';
 import {
@@ -88,10 +91,89 @@ export async function claimEligibleStudioJobs(
   });
 
   const eligibleJobs: PrintJobDocument[] = [];
+  let releasedUnentitled = false;
   for (const job of claimedJobs) {
     const entitled = await isJobEntitledForFulfillment(db, studioId, job.orderId, sub);
     if (entitled) eligibleJobs.push(job);
-    else await releaseClaimedPrintJobToPending(db, studioId, job.jobId);
+    else {
+      releasedUnentitled = true;
+      await releaseClaimedPrintJobToPending(db, studioId, job.jobId);
+    }
+  }
+
+  // If a queued unpaid/unentitled job was released while subscription is active, retry with filtered order IDs
+  // so an unentitled head-of-line job cannot starve paid jobs behind it.
+  if (releasedUnentitled && eligibleOrderIds === undefined && eligibleJobs.length === 0) {
+    const filteredOrderIds = await findEntitledPendingOrderIds(db, studioId, deviceId, sub, 5);
+    if (filteredOrderIds.length === 0) return [];
+    const retryClaimed = await atomicClaimNextPendingJobs(db, studioId, deviceId, 5, {
+      skipStalledSweep: true,
+      eligibleOrderIds: filteredOrderIds,
+    });
+    for (const job of retryClaimed) {
+      if (await isJobEntitledForFulfillment(db, studioId, job.orderId, sub)) {
+        eligibleJobs.push(job);
+      } else {
+        await releaseClaimedPrintJobToPending(db, studioId, job.jobId);
+      }
+    }
   }
   return eligibleJobs;
+}
+
+export async function verifyAgentJobFulfillmentAccess(
+  db: Db,
+  studioId: string,
+  orderId: string
+): Promise<{ allowed: true } | { allowed: false; code: string; message: string }> {
+  const order = await findOrderById(db, studioId, orderId);
+  if (!order || order.paymentStatus !== 'PAID') {
+    return {
+      allowed: false,
+      code: 'PAYMENT_REQUIRED_BEFORE_PRINT',
+      message: 'Confirmed payment is required before downloading print job documents.',
+    };
+  }
+  const sub = await getStudioSubscription(db, studioId);
+  const entitled = await isJobEntitledForFulfillment(db, studioId, orderId, sub);
+  if (!entitled) {
+    return {
+      allowed: false,
+      code: 'SUBSCRIPTION_EXPIRED',
+      message: 'Print job is not entitled for physical spooling under current subscription.',
+    };
+  }
+  return { allowed: true };
+}
+
+export async function requeuePaidPrintJob(
+  db: Db,
+  studioId: string,
+  jobId: string
+): Promise<
+  | { ok: true; job: PrintJobDocument }
+  | { ok: false; statusCode: 403 | 404; code: string; message: string }
+> {
+  const existingJob = await findPrintJobById(db, studioId, jobId);
+  if (existingJob) {
+    const order = await findOrderById(db, studioId, existingJob.orderId);
+    if (!order || order.paymentStatus !== 'PAID') {
+      return {
+        ok: false,
+        statusCode: 403,
+        code: 'PAYMENT_REQUIRED_BEFORE_PRINT',
+        message: 'Confirmed payment is required before requeuing a print job.',
+      };
+    }
+  }
+  const requeued = await requeuePrintJob(db, studioId, jobId);
+  if (!requeued) {
+    return {
+      ok: false,
+      statusCode: 404,
+      code: 'JOB_NOT_REQUEUEABLE',
+      message: 'Job not found or not in stalled/failed state.',
+    };
+  }
+  return { ok: true, job: requeued };
 }

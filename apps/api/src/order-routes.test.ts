@@ -205,6 +205,8 @@ describe('Document Print Orders & Quotation Routes', () => {
       items: [],
       totalSheets: 5,
       totalAmountMinor: 1500,
+      paidAmountMinor: 1500,
+      paymentStatus: 'PAID',
       currency: 'INR',
       status: 'submitted',
       createdAt: new Date(),

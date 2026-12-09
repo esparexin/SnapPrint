@@ -115,7 +115,23 @@ describe('Agent Pending Jobs Idle Pre-Check & Stalled Sweep Throttle', () => {
       'stalled'
     );
 
-    // Once a pending job is added, the next poll immediately claims and returns it
+    // Once a pending job for a PAID order is added, the next poll immediately claims and returns it
+    await db.collection('orders').insertOne({
+      orderId: 'ord_ready_1',
+      orderNumber: 'ORD-OPT-1',
+      studioId,
+      sessionId: 'sess_opt_123456',
+      idempotencyKey: 'idem_opt_1234',
+      items: [],
+      totalSheets: 1,
+      totalAmountMinor: 200,
+      paidAmountMinor: 200,
+      currency: 'INR',
+      status: 'processing',
+      paymentStatus: 'PAID',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     await db.collection('print_jobs').insertOne({
       jobId: 'job_ready_1',
       studioId,

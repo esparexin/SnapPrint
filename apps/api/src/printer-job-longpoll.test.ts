@@ -157,6 +157,12 @@ describe('Agent Pending Jobs Event-Driven Long-Polling', () => {
     expect(blockedStart.statusCode).toBe(403);
     expect((await unpaidPoll).json()).toEqual({ jobs: [] });
 
+    await db
+      .collection('orders')
+      .insertOne(buildOrderDoc(studioId, 'ord_paid_longpoll_02', 'PAID'));
+    await db
+      .collection('orders')
+      .insertOne(buildOrderDoc(studioId, 'ord_paid_longpoll_02', 'PAID'));
     await db.collection('print_jobs').insertOne({
       jobId: 'job_failed_requeue',
       studioId,

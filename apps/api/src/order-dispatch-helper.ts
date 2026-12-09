@@ -21,7 +21,6 @@ export function buildOrderStatusAuditEvent(params: {
   operatorUserId?: string;
   operatorName?: string;
   notes?: string;
-  isUnpaidOverride?: boolean;
 }): OrderAuditEvent {
   return {
     eventId: `evt_${Date.now()}_${randomBytes(4).toString('hex')}`,
@@ -31,12 +30,7 @@ export function buildOrderStatusAuditEvent(params: {
     operatorName: params.operatorName,
     timestamp: new Date().toISOString(),
     reason: params.notes,
-    action:
-      params.toStatus === 'completed'
-        ? ORDER_AUDIT_ACTIONS.HANDOVER_CONFIRMED
-        : params.isUnpaidOverride
-          ? ORDER_AUDIT_ACTIONS.UNPAID_PRINT_OVERRIDE
-          : undefined,
+    action: params.toStatus === 'completed' ? ORDER_AUDIT_ACTIONS.HANDOVER_CONFIRMED : undefined,
   };
 }
 
@@ -45,17 +39,13 @@ export async function dispatchPaidOrderPrintJobsWithDiagnostic(
   studioId: string,
   orderId: string,
   updatedOrder: OrderRecord,
-  log: FastifyBaseLogger,
-  options?: { allowUnpaidOverride?: boolean }
+  log: FastifyBaseLogger
 ): Promise<OrderRecord> {
-  const isPaid = (updatedOrder.paymentStatus ?? 'UNPAID') === 'PAID';
-  if (!isPaid && !options?.allowUnpaidOverride) {
+  if ((updatedOrder.paymentStatus ?? 'UNPAID') !== 'PAID') {
     return updatedOrder;
   }
   try {
-    const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId, {
-      allowUnpaidOverride: options?.allowUnpaidOverride,
-    });
+    const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId);
     if (dispatched.some((j) => j.status === 'pending')) notifyStudioPendingJobs(studioId);
     const expectedCount = updatedOrder.items?.length ?? 0;
     if (dispatched.length >= expectedCount) {

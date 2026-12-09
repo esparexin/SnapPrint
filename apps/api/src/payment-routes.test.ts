@@ -229,12 +229,12 @@ describe('Payment Routes & Authorization Policy', () => {
     expect(JSON.parse(printRes.body).status).toBe('processing');
   });
 
-  it('allows print authorization when studio policy is pay_at_counter even if UNPAID', async () => {
+  it('rejects print authorization even when studio policy is pay_at_counter if UNPAID', async () => {
     const { studio, patchStatus } = await setupBaseFixture();
     studio.settings.paymentPolicy = 'pay_at_counter';
     const printRes = await patchStatus('processing');
-    expect(printRes.statusCode).toBe(200);
-    expect(JSON.parse(printRes.body).status).toBe('processing');
+    expect(printRes.statusCode).toBe(403);
+    expect(JSON.parse(printRes.body).code).toBe('PAYMENT_REQUIRED_BEFORE_PRINT');
   });
 
   it('rejects recording counter payment for a cancelled order', async () => {
