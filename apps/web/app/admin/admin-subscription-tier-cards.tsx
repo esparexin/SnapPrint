@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { adminTableStyles } from './admin-table-styles';
 
 export interface TierCounts {
   total: number;
@@ -13,38 +14,19 @@ export interface TierCounts {
 
 export function AdminSubscriptionTierCards({ counts }: { counts: TierCounts }) {
   const cards = [
-    { label: 'Total Tenants', value: counts.total, color: '#0f172a', bg: '#f8fafc' },
-    { label: 'Free Plan Users', value: counts.free, color: '#0284c7', bg: '#f0f9ff' },
-    { label: 'Paid Plan Users', value: counts.paid, color: '#4f46e5', bg: '#eef2ff' },
-    { label: 'Not Enrolled', value: counts.none, color: '#d97706', bg: '#fffbeb' },
-    { label: 'Expired', value: counts.expired, color: '#dc2626', bg: '#fef2f2' },
+    { label: 'Total Tenants', value: counts.total, color: '#0f172a' },
+    { label: 'Free Plan Users', value: counts.free, color: '#0284c7' },
+    { label: 'Paid Plan Users', value: counts.paid, color: '#4f46e5' },
+    { label: 'Not Enrolled', value: counts.none, color: '#b45309' },
+    { label: 'Expired', value: counts.expired, color: '#dc2626' },
   ];
 
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-        gap: '0.75rem',
-        marginBottom: '1rem',
-      }}
-    >
+    <div className="admin-kpi-grid admin-kpi-grid--compact">
       {cards.map((c) => (
-        <div
-          key={c.label}
-          style={{
-            backgroundColor: c.bg,
-            border: '1px solid #e2e8f0',
-            borderRadius: '0.5rem',
-            padding: '0.75rem 1rem',
-          }}
-        >
-          <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>{c.label}</div>
-          <div
-            style={{ fontSize: '1.5rem', fontWeight: 800, color: c.color, marginTop: '0.25rem' }}
-          >
-            {c.value}
-          </div>
+        <div key={c.label} className="admin-kpi-card">
+          <div style={adminTableStyles.kpiTitle}>{c.label}</div>
+          <div style={{ ...adminTableStyles.kpiValue, color: c.color }}>{c.value}</div>
         </div>
       ))}
     </div>

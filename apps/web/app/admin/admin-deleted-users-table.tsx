@@ -35,31 +35,16 @@ export function AdminDeletedUsersTable({
   };
 
   return (
-    <div style={adminTableStyles.card}>
-      <div style={adminTableStyles.cardHeader}>
+    <section aria-label="Deleted and Closed Accounts" className="admin-card">
+      <div className="admin-card-header">
         <div>
-          <h2 style={adminTableStyles.cardTitle}>Deleted & Closed Accounts ({total})</h2>
-          <p style={adminTableStyles.cardSubtext}>
+          <h2 className="admin-card-title">Deleted &amp; Closed Accounts ({total})</h2>
+          <p className="admin-card-subtext">
             Historical registry of deactivated operators and platform staff
           </p>
         </div>
-        <form
-          onSubmit={handleSearchSubmit}
-          style={{ display: 'flex', gap: '8px', alignItems: 'center' }}
-        >
-          <label
-            htmlFor="admin-deleted-search"
-            style={{
-              position: 'absolute',
-              width: '1px',
-              height: '1px',
-              padding: 0,
-              margin: '-1px',
-              overflow: 'hidden',
-              clip: 'rect(0, 0, 0, 0)',
-              border: 0,
-            }}
-          >
+        <form onSubmit={handleSearchSubmit} className="admin-filter-row">
+          <label htmlFor="admin-deleted-search" className="sr-only">
             Search deleted users
           </label>
           <input
@@ -70,26 +55,13 @@ export function AdminDeletedUsersTable({
             placeholder="Search email or name..."
             style={adminTableStyles.searchInput}
           />
-          <button
-            type="submit"
-            style={{
-              minHeight: '38px',
-              padding: '0.45rem 0.85rem',
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '0.5rem',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
+          <button type="submit" className="admin-btn admin-btn--primary">
             Search
           </button>
         </form>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
+      <div className="admin-table-wrap">
         <table style={adminTableStyles.table}>
           <thead style={adminTableStyles.thead}>
             <tr>
@@ -127,6 +99,6 @@ export function AdminDeletedUsersTable({
         totalItems={total}
         onPageChange={onPageChange}
       />
-    </div>
+    </section>
   );
 }

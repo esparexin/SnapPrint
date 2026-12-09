@@ -76,14 +76,13 @@ export function AdminTenantDeviceList({ devices, studioId }: AdminTenantDeviceLi
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <strong style={{ color: '#0f172a' }}>{d.hostname}</strong>
                     <span
-                      style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        padding: '0.1rem 0.4rem',
-                        borderRadius: '0.25rem',
-                        backgroundColor: isRevoked ? '#f1f5f9' : isOnline ? '#ecfdf5' : '#fffbeb',
-                        color: isRevoked ? '#64748b' : isOnline ? '#065f46' : '#b45309',
-                      }}
+                      className={`admin-badge ${
+                        isRevoked
+                          ? 'admin-badge--neutral'
+                          : isOnline
+                            ? 'admin-badge--success'
+                            : 'admin-badge--warning'
+                      }`}
                     >
                       {displayStatus}
                     </span>
@@ -93,17 +92,7 @@ export function AdminTenantDeviceList({ devices, studioId }: AdminTenantDeviceLi
                       type="button"
                       onClick={() => handleRevoke(d.deviceId)}
                       disabled={revokingId === d.deviceId}
-                      style={{
-                        padding: '4px 10px',
-                        minHeight: '36px',
-                        backgroundColor: '#fee2e2',
-                        color: '#991b1b',
-                        border: '1px solid #fca5a5',
-                        borderRadius: '4px',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: revokingId === d.deviceId ? 'not-allowed' : 'pointer',
-                      }}
+                      className="admin-btn admin-btn--sm admin-btn--danger"
                     >
                       {revokingId === d.deviceId ? 'Revoking...' : 'Unbind / Revoke'}
                     </button>

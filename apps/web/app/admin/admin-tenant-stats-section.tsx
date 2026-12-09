@@ -25,16 +25,6 @@ const cardStyle: React.CSSProperties = {
   fontSize: '0.8125rem',
 };
 
-const getBadgeStyle = (active: boolean): React.CSSProperties => ({
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  padding: '0.125rem 0.5rem',
-  borderRadius: '9999px',
-  backgroundColor: active ? '#ecfdf5' : '#fef2f2',
-  color: active ? '#065f46' : '#991b1b',
-  border: `1px solid ${active ? '#a7f3d0' : '#fecaca'}`,
-});
-
 export function AdminTenantStatsSection({
   subscription,
   printStats,
@@ -72,7 +62,7 @@ export function AdminTenantStatsSection({
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
         gap: '0.75rem',
       }}
     >
@@ -83,10 +73,19 @@ export function AdminTenantStatsSection({
             justifyContent: 'space-between',
             alignItems: 'center',
             marginBottom: '0.5rem',
+            gap: '0.5rem',
           }}
         >
           <span style={{ fontWeight: 600, color: '#334155' }}>Subscription Status</span>
-          <span style={getBadgeStyle(Boolean(isSubActive))}>
+          <span
+            className={`admin-badge ${
+              subscription
+                ? isSubActive
+                  ? 'admin-badge--success'
+                  : 'admin-badge--danger'
+                : 'admin-badge--neutral'
+            }`}
+          >
             {subscription ? (isSubActive ? 'Active' : 'Expired') : 'Not Enrolled'}
           </span>
         </div>
@@ -98,22 +97,10 @@ export function AdminTenantStatsSection({
           <button
             type="button"
             onClick={onOverrideSubscription}
-            style={{
-              marginTop: '0.625rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: '#2563eb',
-              backgroundColor: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              borderRadius: '0.25rem',
-              padding: '0.25rem 0.5rem',
-              cursor: 'pointer',
-            }}
+            className="admin-btn admin-btn--sm admin-btn--info"
+            style={{ marginTop: '0.625rem' }}
           >
-            <span>⚡ Extend or Override Plan</span>
+            Extend or Override Plan
           </button>
         )}
       </div>

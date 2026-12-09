@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
-import { adminTableStyles as styles } from './admin-table-styles';
+import { adminTableStyles } from './admin-table-styles';
 
 export function AdminPlansTableRow({
   plan: p,
@@ -14,52 +14,60 @@ export function AdminPlansTableRow({
   onDelete: (plan: SubscriptionPlanDefinition) => void;
 }) {
   return (
-    <tr key={p.id} style={styles.tableRow}>
-      <td style={styles.tdBold}>
-        {p.name}
-        <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 400 }}>{p.id}</div>
-      </td>
-      <td style={styles.td}>
-        <span
+    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+      <td style={adminTableStyles.tdBold}>
+        <div>{p.name}</div>
+        <div
           style={{
             fontSize: '0.75rem',
-            fontWeight: 600,
-            padding: '0.125rem 0.5rem',
-            borderRadius: '9999px',
-            backgroundColor: p.category === 'free' ? '#f0f9ff' : '#eef2ff',
-            color: p.category === 'free' ? '#0284c7' : '#4f46e5',
+            color: '#94a3b8',
+            fontWeight: 400,
+            fontFamily: 'monospace',
           }}
+        >
+          {p.id}
+        </div>
+      </td>
+      <td style={adminTableStyles.td}>
+        <span
+          className={`admin-badge ${
+            p.category === 'free' ? 'admin-badge--info' : 'admin-badge--purple'
+          }`}
         >
           {p.category === 'free' ? 'Free Plan' : 'Paid Plan'}
         </span>
       </td>
-      <td style={styles.td}>{p.durationDays} Days</td>
-      <td style={styles.td}>{p.priceRupees === 0 ? 'Free' : `₹${p.priceRupees}`}</td>
-      <td style={styles.td}>
+      <td style={adminTableStyles.td}>{p.durationDays} Days</td>
+      <td style={adminTableStyles.td}>{p.priceRupees === 0 ? 'Free' : `₹${p.priceRupees}`}</td>
+      <td style={adminTableStyles.td}>
         <span
-          style={{
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            padding: '0.125rem 0.5rem',
-            borderRadius: '9999px',
-            backgroundColor: p.isActive ? '#ecfdf5' : '#f1f5f9',
-            color: p.isActive ? '#059669' : '#64748b',
-          }}
+          className={`admin-badge ${p.isActive ? 'admin-badge--success' : 'admin-badge--neutral'}`}
         >
           {p.isActive ? 'Active' : 'Inactive'}
         </span>
       </td>
-      <td style={styles.td}>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button type="button" onClick={() => onEdit(p)} style={styles.btnSecondary}>
-            ✏️ Edit
+      <td style={adminTableStyles.tdRight}>
+        <div
+          style={{
+            display: 'inline-flex',
+            gap: '0.35rem',
+            justifyContent: 'flex-end',
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => onEdit(p)}
+            className="admin-btn admin-btn--sm admin-btn--secondary"
+          >
+            Edit
           </button>
           <button
             type="button"
             onClick={() => onDelete(p)}
-            style={{ ...styles.btnSecondary, color: '#dc2626' }}
+            className="admin-btn admin-btn--sm admin-btn--danger"
           >
-            🗑️ Delete
+            Delete
           </button>
         </div>
       </td>
