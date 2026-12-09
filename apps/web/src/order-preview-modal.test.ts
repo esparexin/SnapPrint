@@ -64,22 +64,35 @@ describe('Order Preview UI Components', () => {
     expect(html).not.toContain('<iframe');
   });
 
-  it('disables download button in actions when error or loading occurs', () => {
-    const html = renderToStaticMarkup(
+  it('renders Close and Delete Now actions without Download File button', () => {
+    const activeHtml = renderToStaticMarkup(
       React.createElement(OrderPreviewActions, {
         isCompleted: false,
         isDeleted: false,
-        isCancelled: false,
         filename: 'doc.pdf',
         orderId: 'ord_1',
         assetId: 'asset_1',
-        blobUrl: null,
-        hasError: true,
-        isLoading: false,
         onClose: vi.fn(),
         onDeleteDocument: vi.fn(),
       })
     );
-    expect(html).not.toContain('Download File');
+    expect(activeHtml).not.toContain('Download File');
+    expect(activeHtml).toContain('Close');
+    expect(activeHtml).not.toContain('Delete Now');
+
+    const completedHtml = renderToStaticMarkup(
+      React.createElement(OrderPreviewActions, {
+        isCompleted: true,
+        isDeleted: false,
+        filename: 'doc.pdf',
+        orderId: 'ord_1',
+        assetId: 'asset_1',
+        onClose: vi.fn(),
+        onDeleteDocument: vi.fn(),
+      })
+    );
+    expect(completedHtml).not.toContain('Download File');
+    expect(completedHtml).toContain('Delete Now');
+    expect(completedHtml).toContain('Close');
   });
 });

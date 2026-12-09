@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { OrderRecord } from '@snapprint/contracts';
 import { deriveDirectPrintStage } from '../app/s/[slug]/direct-print-progress.js';
-import { syncOperatorOrderPayment } from './payment-client.js';
 
 function makeOrder(overrides: Partial<OrderRecord> = {}): OrderRecord {
   const now = new Date().toISOString();
@@ -25,11 +24,7 @@ function makeOrder(overrides: Partial<OrderRecord> = {}): OrderRecord {
   };
 }
 
-describe('Storefront Direct Print UX & Operator Payment Sync Client', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
+describe('Storefront Direct Print UX Progress Stages', () => {
   it('derives Direct Print progress stages across payment, queue, printing, and completion', () => {
     expect(deriveDirectPrintStage(makeOrder()).stageIndex).toBe(0);
     expect(
@@ -76,21 +71,5 @@ describe('Storefront Direct Print UX & Operator Payment Sync Client', () => {
         })
       ).stageIndex
     ).toBe(3);
-  });
-
-  it('calls POST /studios/:studioId/orders/:orderId/payments/sync and validates OrderRecord', async () => {
-    const order = makeOrder({ status: 'processing' });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ synced: true, order }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const res = await syncOperatorOrderPayment('std_demo', order.orderId);
-    expect(res.synced).toBe(true);
-    expect(res.order.orderNumber).toBe('ORD-8F21A9');
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining(`/studios/std_demo/orders/${order.orderId}/payments/sync`),
-      expect.objectContaining({ method: 'POST' })
-    );
   });
 });

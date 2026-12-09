@@ -67,8 +67,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
   async function handleStatusChange(
     orderId: string,
     newStatus: OrderStatus,
-    confirmedHandover?: boolean,
-    confirmUnpaidPrint?: boolean
+    confirmedHandover?: boolean
   ): Promise<boolean> {
     setUpdatingId(orderId);
     clearFeedback();
@@ -78,8 +77,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
         orderId,
         newStatus,
         undefined,
-        confirmedHandover,
-        confirmUnpaidPrint
+        confirmedHandover
       );
       void loadOrders(true);
       const feedback = resolveStatusFeedback(updated, newStatus);

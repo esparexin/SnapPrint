@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { DocumentDeletionResponseSchema, OrderAuditEvent } from '@snapprint/contracts';
-import { canAuthorizePrint, canDeleteOrderDocument } from '@snapprint/domain';
+import { canAccessOrderDocumentPreview, canDeleteOrderDocument } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById, markOrderDocumentDeleted } from './repositories/order.repository.js';
@@ -10,7 +10,6 @@ import {
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
 } from './repositories/photo-asset.repository.js';
-import { findStudioById } from './repositories/studio.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface OperatorDocumentRouteOptions {
@@ -52,29 +51,12 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
         });
       }
 
-      if (orderItem.isDeleted) {
+      const previewCheck = canAccessOrderDocumentPreview({ isDeleted: orderItem.isDeleted });
+      if (!previewCheck.allowed) {
         return reply.status(410).send({
           statusCode: 410,
-          code: 'DOCUMENT_DELETED',
+          code: previewCheck.reason,
           message: 'Preview unavailable — document deleted',
-        });
-      }
-
-      const studio = await findStudioById(db, studioId);
-      const paymentPolicy = studio?.settings.paymentPolicy ?? 'payment_required';
-      const hasOverride =
-        request.operator?.role === 'studio_owner' || request.operator?.role === 'platform_admin';
-      const authResult = canAuthorizePrint({
-        orderPaymentStatus: order.paymentStatus ?? 'UNPAID',
-        paymentPolicy,
-        hasOverridePermission: hasOverride,
-      });
-
-      if (!authResult.allowed) {
-        return reply.status(403).send({
-          statusCode: 403,
-          code: authResult.reason,
-          message: 'Payment is required before downloading order documents.',
         });
       }
 

@@ -152,11 +152,7 @@ describe('Order & Quotation Client', () => {
     expect(updated.status).toBe('processing');
   });
 
-  it('constructs operator document download URL and supports status query filtering', async () => {
-    const { getOperatorDocumentDownloadUrl } = await import('./order-client.js');
-    const downloadUrl = getOperatorDocumentDownloadUrl('std_1', 'ord_2', 'asset_3');
-    expect(downloadUrl).toContain('/studios/std_1/orders/ord_2/documents/asset_3/download');
-
+  it('supports status query filtering on operator order queue', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,

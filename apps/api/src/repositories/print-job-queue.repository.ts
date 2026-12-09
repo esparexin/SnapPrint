@@ -2,16 +2,11 @@ import { Db } from 'mongodb';
 import {
   AgentQueueOrderAlert,
   AgentQueueResponse,
-  ORDER_AUDIT_ACTIONS,
   OrderRecord,
   PrintQueueJobItem,
   StudioPrintJobsFilter,
 } from '@snapprint/contracts';
-import {
-  hasOrderUnpaidPrintOverride,
-  hasRoutableOrderItem,
-  isPrinterEligible,
-} from '@snapprint/domain';
+import { hasRoutableOrderItem, isPrinterEligible } from '@snapprint/domain';
 import { ORDERS_COLLECTION, OrderDocument } from './order.repository.js';
 import { shouldRunSyncFlush } from './print-job-claim.repository.js';
 import { listStudioPrintersWithLiveness } from './printer-liveness.repository.js';
@@ -199,18 +194,10 @@ export async function dispatchWaitingPaidOrders(
       {
         studioId,
         jobsDispatchedAt: { $exists: false },
-        $or: [
-          { status: 'submitted', paymentStatus: 'PAID' },
-          {
-            status: 'processing',
-            $or: [
-              { paymentStatus: 'PAID' },
-              { 'events.action': ORDER_AUDIT_ACTIONS.UNPAID_PRINT_OVERRIDE },
-            ],
-          },
-        ],
+        paymentStatus: 'PAID',
+        status: { $in: ['submitted', 'processing'] },
       },
-      { projection: { _id: 0, orderId: 1, paymentStatus: 1, 'events.action': 1, items: 1 } }
+      { projection: { _id: 0, orderId: 1, items: 1 } }
     )
     .sort({ createdAt: 1 })
     .limit(20)
@@ -220,12 +207,7 @@ export async function dispatchWaitingPaidOrders(
   for (const ord of waiting) {
     if (!ord.items?.length || !hasRoutableOrderItem(ord.items as OrderRecord['items'], printers))
       continue;
-    const allowUnpaidOverride =
-      ord.paymentStatus !== 'PAID' &&
-      hasOrderUnpaidPrintOverride(ord.events as ReadonlyArray<{ action?: string }> | undefined);
-    const jobs = await autoDispatchOrderPrintJobs(db, studioId, ord.orderId, {
-      allowUnpaidOverride,
-    });
+    const jobs = await autoDispatchOrderPrintJobs(db, studioId, ord.orderId);
     if (jobs.some((j) => j.status === 'pending')) {
       dispatchedOrders += 1;
       notifyStudioPendingJobs(studioId);

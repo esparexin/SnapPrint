@@ -137,15 +137,15 @@ export async function isJobEntitledForFulfillment(
   sub: StudioSubscriptionRecord | null,
   now: Date | string = new Date()
 ): Promise<boolean> {
-  if (sub && isSubscriptionActive(sub.expiresAt, now)) {
-    return true;
-  }
   if (!sub) {
     return false;
   }
   const order = await findOrderById(db, studioId, orderId);
   if (!order || order.paymentStatus !== 'PAID') {
     return false;
+  }
+  if (isSubscriptionActive(sub.expiresAt, now)) {
+    return true;
   }
   const payments = await listPaymentsByOrder(db, studioId, orderId);
   const succeededPayment = payments.find((p) => p.status === 'SUCCEEDED');

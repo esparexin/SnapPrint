@@ -23,22 +23,15 @@ import { syncRequeuedJobsDeviceBinding } from './print-job-claim.repository.js';
 
 const DISPATCH_LEASE_MS = 30_000;
 
-async function acquireDispatchLease(
-  db: Db,
-  studioId: string,
-  orderId: string,
-  allowUnpaidOverride?: boolean
-): Promise<boolean> {
+async function acquireDispatchLease(db: Db, studioId: string, orderId: string): Promise<boolean> {
   const now = new Date();
   const leaseUntil = new Date(now.getTime() + DISPATCH_LEASE_MS);
-  const paymentFilter = allowUnpaidOverride
-    ? { $in: ['PAID', 'UNPAID', 'PARTIALLY_PAID'] as NonNullable<OrderDocument['paymentStatus']>[] }
-    : 'PAID';
   const claimed = await db.collection<OrderDocument>(ORDERS_COLLECTION).findOneAndUpdate(
     {
       studioId,
       orderId,
-      paymentStatus: paymentFilter,
+      paymentStatus: 'PAID',
+      status: { $in: ['submitted', 'processing'] },
       $or: [{ jobsDispatchLockUntil: { $exists: false } }, { jobsDispatchLockUntil: { $lt: now } }],
     },
     { $set: { jobsDispatchLockUntil: leaseUntil, updatedAt: now } },
@@ -118,23 +111,20 @@ async function waitForConcurrentDispatchJobs(
   return findPrintJobsByOrderId(db, orderId, studioId);
 }
 
-export interface AutoDispatchOptions {
-  allowUnpaidOverride?: boolean;
+function isOrderDispatchableState(order: OrderRecord | null): order is OrderRecord {
+  if (!order || !isOrderPaymentDispatchable(order.paymentStatus) || !order.items?.length) {
+    return false;
+  }
+  return order.status === 'submitted' || order.status === 'processing';
 }
 
 export async function autoDispatchOrderPrintJobs(
   db: Db,
   studioId: string,
-  orderId: string,
-  options?: AutoDispatchOptions
+  orderId: string
 ): Promise<PrintJobDocument[]> {
   const order = await findOrderById(db, studioId, orderId);
-  const allowUnpaid = options?.allowUnpaidOverride;
-  if (
-    !order ||
-    !isOrderPaymentDispatchable(order.paymentStatus, allowUnpaid) ||
-    !order.items?.length
-  ) {
+  if (!isOrderDispatchableState(order)) {
     return [];
   }
 
@@ -150,7 +140,7 @@ export async function autoDispatchOrderPrintJobs(
     return initialJobs;
   }
 
-  const acquired = await acquireDispatchLease(db, studioId, orderId, allowUnpaid);
+  const acquired = await acquireDispatchLease(db, studioId, orderId);
   if (!acquired) {
     return waitForConcurrentDispatchJobs(db, studioId, orderId, order.items.length);
   }
@@ -164,11 +154,7 @@ export async function autoDispatchOrderPrintJobs(
       listCustomPaperSizes(db, studioId),
     ]);
 
-    if (
-      !latestOrder ||
-      !isOrderPaymentDispatchable(latestOrder.paymentStatus, allowUnpaid) ||
-      !latestOrder.items?.length
-    ) {
+    if (!isOrderDispatchableState(latestOrder)) {
       return existingJobs;
     }
 
@@ -214,9 +200,18 @@ export async function autoDispatchOrderPrintJobs(
 export async function resetFailedPrintJobsForOrder(
   db: Db,
   studioId: string,
-  orderId: string,
-  options?: AutoDispatchOptions
+  orderId: string
 ): Promise<{ resetCount: number; jobs: PrintJobDocument[] }> {
+  const order = await findOrderById(db, studioId, orderId);
+  if (
+    !order ||
+    !isOrderPaymentDispatchable(order.paymentStatus) ||
+    order.status === 'completed' ||
+    order.status === 'cancelled'
+  ) {
+    return { resetCount: 0, jobs: [] };
+  }
+
   const updateResult = await db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION).updateMany(
     { studioId, orderId, status: { $in: ['failed', 'stalled'] } },
     {
@@ -237,12 +232,9 @@ export async function resetFailedPrintJobsForOrder(
     resetCount === 0 &&
     (!jobs.length || jobs.every((j) => j.status === 'failed' || j.status === 'stalled'))
   ) {
-    const order = await findOrderById(db, studioId, orderId);
-    if (order && isOrderPaymentDispatchable(order.paymentStatus, options?.allowUnpaidOverride)) {
-      const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId, options);
-      resetCount = dispatched.length;
-      jobs = dispatched;
-    }
+    const dispatched = await autoDispatchOrderPrintJobs(db, studioId, orderId);
+    resetCount = dispatched.length;
+    jobs = dispatched;
   }
 
   return { resetCount, jobs };
