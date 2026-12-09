@@ -1,7 +1,5 @@
-import crypto from 'node:crypto';
 import { Db } from 'mongodb';
 import {
-  AdminCreatePrinterRequest,
   AdminUpdatePrinterRequest,
   PaperSize,
   PrinterPrintMode,
@@ -21,72 +19,11 @@ import {
 
 export { sanitizePrinterRates };
 
-export async function createAdminStudioPrinter(
-  db: Db,
-  studioId: string,
-  input: AdminCreatePrinterRequest,
-  actorId: string
-): Promise<StudioPrinterDocument> {
-  const now = new Date();
-  const id = `prn_${crypto.randomBytes(6).toString('hex')}`;
-  const isColor = Boolean(input.isColorSupported);
-  const duplexSupport = input.duplexSupport ?? 'unsupported';
-  const role = normalizePrinterRole(input.role ?? 'backup');
-  const printMode = resolveEffectivePrintMode({
-    isColorSupported: isColor,
-    printMode: input.printMode,
-  });
-
-  const doc: StudioPrinterDocument = {
-    id,
-    studioId,
-    name: input.name,
-    driverName: input.driverName || input.name,
-    role,
-    printMode,
-    isColorSupported: isColor,
-    supportedPaperSizes: Array.from(new Set(input.supportedPaperSizes ?? ['A4'])),
-    duplexSupport,
-    supportedDuplexSizes:
-      duplexSupport === 'supported' ? Array.from(new Set(input.supportedDuplexSizes ?? [])) : [],
-    capabilityProvenance: 'manual_verified',
-    status: input.deviceId ? 'online' : 'offline',
-    isDefaultOsPrinter: false,
-    isEnabled: input.isEnabled ?? true,
-    assignmentType: 'admin_assigned',
-    configLock: {
-      managedByAdmin: true,
-      paperSizesLocked: true,
-      capabilitiesLocked: true,
-      updatedBy: actorId,
-      updatedAt: now.toISOString(),
-    },
-    ...(input.deviceId ? { deviceId: input.deviceId } : {}),
-    ...(input.printRates
-      ? {
-          printRates: sanitizePrinterRates(
-            input.printRates,
-            isColor,
-            duplexSupport === 'supported',
-            printMode
-          ),
-        }
-      : {}),
-    lastSeenAt: now,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).insertOne(doc);
-  return normalizePrinterDocument(doc);
-}
-
 export async function updateAdminStudioPrinter(
   db: Db,
   studioId: string,
   printerId: string,
-  patch: AdminUpdatePrinterRequest,
-  actorId: string
+  patch: AdminUpdatePrinterRequest
 ): Promise<StudioPrinterDocument | null> {
   const existing = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
@@ -114,6 +51,7 @@ export async function updateAdminStudioPrinter(
   }
   if (patch.isColorSupported !== undefined) {
     updateData.isColorSupported = patch.isColorSupported;
+    updateData.capabilityProvenance = 'manual_verified';
   }
   if (patch.duplexSupport !== undefined) {
     updateData.duplexSupport = patch.duplexSupport;
@@ -139,18 +77,6 @@ export async function updateAdminStudioPrinter(
       effectivePrintMode
     );
   }
-
-  updateData.configLock = {
-    managedByAdmin: true,
-    paperSizesLocked:
-      Boolean(patch.supportedPaperSizes?.length) || Boolean(existing.configLock?.paperSizesLocked),
-    capabilitiesLocked:
-      patch.isColorSupported !== undefined ||
-      patch.duplexSupport !== undefined ||
-      Boolean(existing.configLock?.capabilitiesLocked),
-    updatedBy: actorId,
-    updatedAt: now.toISOString(),
-  };
 
   await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)

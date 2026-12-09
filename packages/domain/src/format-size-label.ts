@@ -11,6 +11,31 @@ export const PAPER_SIZE_DISPLAY_NAMES: Record<string, [string, string]> = {
   '5x7': ['5 × 7″ Photo', '5×7″'],
 };
 
+export const PAPER_SIZE_SHORT_LABELS: Record<string, string> = {
+  A4: 'A4',
+  A3: 'A3',
+  A5: 'A5',
+  A6: 'A6',
+  letter: 'Letter',
+  legal: 'Legal',
+  '4x6': '4×6',
+  '5x7': '5×7',
+};
+
+/**
+ * Resolves a compact paper size label suitable for Admin and Operator picker buttons.
+ * Standard sizes map to concise labels (e.g. "Letter", "4×6"); custom sizes resolve via name.
+ */
+export function resolveCompactPaperSizeLabel(
+  size: PaperSize | string,
+  customSizes?: readonly CustomPaperSizeSummary[]
+): string {
+  if (size.startsWith('cps_')) {
+    return resolveFormatLabel(size, customSizes);
+  }
+  return PAPER_SIZE_SHORT_LABELS[size] || resolveFormatLabel(size, customSizes);
+}
+
 export function getPaperSizeButtonLabel(
   size: string,
   isSingleSize: boolean,

@@ -48,7 +48,7 @@ All cross-boundary validation and types live in `packages/contracts/src/` (re-ex
 - **Identity & Sessions:** `identity.ts` (`UserSchema`, `UserRoleSchema`, `PermissionSchema`, `UserMembershipSchema`, `AuthResponseSchema`, `LoginRequestSchema`), `otp.ts` (`RequestOwnerLoginOtpRequestSchema`, `VerifyOwnerLoginOtpRequestSchema`, `RequestOwnerRegistrationOtpRequestSchema`, `VerifyOwnerRegistrationOtpRequestSchema`, `OtpDispatchResponseSchema`), `session.ts` (`CustomerQrSessionSchema`, `CustomerSessionResponseSchema`), `deleted-users.ts`.
 - **Assets & Orders:** `assets.ts` (`UploadIntentRequestSchema`, `UploadIntentResponseSchema`, `PhotoAssetSchema`, `UploadLimits`), `document-print.ts` (`QuoteRequestSchema`, `QuoteResponseSchema`, `OrderSubmissionRequestSchema`, `OrderRecordSchema`, `OrderStatusUpdateRequestSchema`, `OrderListResponseSchema`).
 - **Payments & Subscriptions:** `payment.ts` (`PaymentInitiateRequestSchema`, `PaymentInitiateResponseSchema`, `PaymentVerifyRequestSchema`, `CounterPaymentRequestSchema`, `PaymentRecordSchema`, `PaymentHistoryResponseSchema`), `subscription.ts` (`SubscriptionSchema`, `SubscriptionPlanSchema`, `DEFAULT_PLAN_PRICES_PAISE`, `PLAN_DURATIONS_DAYS`).
-- **Printers & Agents:** `printer-core.ts`, `printer-lock.ts`, `printer-agent.ts`, `printer.ts` (capabilities, telemetry, config, print jobs), `printer-registration.ts`.
+- **Printers & Agents:** `printer-core.ts`, `printer-agent.ts`, `printer.ts` (capabilities, telemetry, config, print jobs), `printer-registration.ts`.
 - **Platform Admin:** `platform-admin.ts`, `platform-admin-printer.ts`.
 
 Dependency graph:
@@ -101,7 +101,7 @@ No implementation may add a parallel frontend, backend, pricing, layout or print
   - `order-routes.ts`: `POST .../quote`, `POST .../orders` (idempotent via `idempotencyKey`), `GET .../orders/:orderId`.
   - `payment-routes.ts`: `POST /public/studios/:slug/orders/:orderId/pay/initiate`, `POST .../pay/verify`, `GET .../payments` (resolves studio-specific or fallback Razorpay via `payment-studio-gateway.ts`, `payment-verification-guards.ts`, & `payment-sync.ts`).
 - **Studio Operator & Fulfillment:**
-  - `studio-routes.ts`: `GET /operator/studios`, `GET /studios/:studioId`, `PATCH /studios/:studioId/settings` (guarded by `admin-config-guard.ts`).
+  - `studio-routes.ts`: `GET /operator/studios`, `GET /studios/:studioId`, `PATCH /studios/:studioId/settings`.
   - `studio-onboarding-routes.ts`: `POST /studios`, `GET /studios/me`, `POST /studios/:studioId/activate`.
   - `studio-settings-routes.ts`: `PATCH /studios/:studioId`, `POST /studios/:studioId/verify-razorpay`.
   - `studio-workspace-routes.ts`: `GET /studios/:studioId/metrics`, `GET/POST /studios/:studioId/staff`, `POST .../staff/invite`, `DELETE .../staff/:staffId`, `PATCH .../profile`.
@@ -124,7 +124,7 @@ No implementation may add a parallel frontend, backend, pricing, layout or print
 - **Platform Admin (`/admin/*`, `requirePlatformAdminAuth`):**
   - `platform-admin-routes.ts`: `/admin/metrics`, `/admin/studios`, `/admin/users`, `/admin/audit-logs`, `/admin/studios/:studioId/status`, `/admin/users/:userId/status`, `/admin/studios/:studioId/details`, `/admin/studios/:studioId/subscription`.
   - `platform-admin-plans-routes.ts`: `GET/POST /admin/plans`, `PUT/DELETE /admin/plans/:planId`, `POST /admin/studios/:studioId/subscription/notify` (`platform-subscription-notify.repository.ts`).
-  - `platform-admin-printer-routes.ts`: `GET/POST/PATCH/DELETE /admin/studios/:studioId/printers*`.
+  - `platform-admin-printer-routes.ts`: `GET/PATCH /admin/studios/:studioId/printers*`.
   - `platform-admin-paper-routes.ts`: `POST/PATCH/DELETE /admin/studios/:studioId/paper-sizes*`, `PATCH /admin/studios/:studioId/print-settings`.
   - `platform-admin-reports-routes.ts`: `GET /admin/studios/:studioId/reports/{summary,orders,print-jobs}`.
   - `platform-admin-deleted-users-routes.ts`: deleted-user archive/restore endpoints.

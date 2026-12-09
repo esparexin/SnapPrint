@@ -169,7 +169,6 @@ describe('Printer Unlimited Fleet & Multi-Activation API', () => {
         currency: 'INR',
         maxActivePrinters: 2,
         autoApproveOrders: false,
-        adminManagedConfig: true,
       },
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -221,8 +220,8 @@ describe('Printer Unlimited Fleet & Multi-Activation API', () => {
     expect(storedLegacy?.settings?.autoApproveOrders).toBe(true);
     expect(storedLegacy?.settings?.maxActivePrinters).toBe(2);
 
-    // Admin-managed protection for printRates remains intact
-    const blockedRates = await app.inject({
+    // Operator can update printRates without admin lock restrictions
+    const updatedRates = await app.inject({
       method: 'PATCH',
       url: `/studios/${legacyStudioId}/settings`,
       headers,
@@ -230,8 +229,8 @@ describe('Printer Unlimited Fleet & Multi-Activation API', () => {
         printRates: { A4: { black_and_white: { singleSidedMinor: 200, doubleSidedMinor: 300 } } },
       },
     });
-    expect(blockedRates.statusCode).toBe(403);
-    expect(blockedRates.json().code).toBe('ADMIN_MANAGED_CONFIG');
+    expect(updatedRates.statusCode).toBe(200);
+    expect(updatedRates.json().settings.printRates.A4.black_and_white.singleSidedMinor).toBe(200);
 
     await app.close();
   });

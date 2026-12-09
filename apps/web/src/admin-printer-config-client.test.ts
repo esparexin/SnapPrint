@@ -1,7 +1,14 @@
+import React from 'react';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+
+const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
+import { AdminPrinterConfigPanel } from '../app/admin/admin-printer-config-panel';
+import { AdminPrinterFleetPanel } from '../app/admin/admin-printer-fleet-panel';
+import { AdminPrinterSizesPanel } from '../app/admin/admin-printer-sizes-panel';
 import {
   adminCreateCustomPaperSize,
-  adminCreatePrinter,
   adminUpdatePrinter,
   getAdminStudioPrinters,
   getAdminStudioReportSummary,
@@ -29,22 +36,6 @@ describe('Platform Admin Printer & Reports Client', () => {
     expect(mockFetch).toHaveBeenLastCalledWith(
       expect.stringContaining('/admin/studios/std_1/printers'),
       expect.objectContaining({ method: 'GET', credentials: 'include' })
-    );
-
-    await adminCreatePrinter(
-      'std_1',
-      {
-        name: 'Canon',
-        role: 'active_bw',
-        isColorSupported: false,
-        duplexSupport: 'unsupported',
-        supportedPaperSizes: ['A4'],
-      },
-      mockFetch as unknown as typeof fetch
-    );
-    expect(mockFetch).toHaveBeenLastCalledWith(
-      expect.stringContaining('/admin/studios/std_1/printers'),
-      expect.objectContaining({ method: 'POST' })
     );
 
     await adminUpdatePrinter(
@@ -86,5 +77,71 @@ describe('Platform Admin Printer & Reports Client', () => {
       ),
       expect.objectContaining({ method: 'GET' })
     );
+  });
+
+  it('renders compact paper size labels and omits Add Printer and Remove Printer controls', () => {
+    const samplePrinter = {
+      id: 'prn_admin_1',
+      studioId: 'std_1',
+      name: 'Canon iR3025',
+      driverName: 'Canon iR3025 PCL6',
+      role: 'primary' as const,
+      isColorSupported: false,
+      printMode: 'bw_only' as const,
+      supportedPaperSizes: ['A4', 'letter'] as ('A4' | 'letter')[],
+      duplexSupport: 'supported' as const,
+      supportedDuplexSizes: ['letter'] as ('A4' | 'letter')[],
+      capabilityProvenance: 'manual_verified' as const,
+      status: 'online' as const,
+      isDefaultOsPrinter: true,
+      isEnabled: true,
+      assignmentType: 'agent_discovered' as const,
+      customPaperSizes: [],
+      lastSeenAt: '2026-12-08T10:00:00.000Z',
+    };
+
+    const fleetHtml = renderToStaticMarkup(
+      React.createElement(AdminPrinterFleetPanel, {
+        printers: [samplePrinter],
+        selectedPrinterId: samplePrinter.id,
+        onSelectPrinter: vi.fn(),
+      })
+    );
+    expect(fleetHtml).not.toContain('Add Printer');
+
+    const configHtml = renderToStaticMarkup(
+      React.createElement(AdminPrinterConfigPanel, {
+        printer: samplePrinter,
+        saving: false,
+        onSave: vi.fn(),
+        onCreateCustomSize: vi.fn(),
+        onToggleCustomSize: vi.fn(),
+        onDeleteCustomSize: vi.fn(),
+      })
+    );
+    expect(configHtml).not.toContain('Remove Printer');
+
+    const sizesHtml = renderToStaticMarkup(
+      React.createElement(AdminPrinterSizesPanel, {
+        printerId: samplePrinter.id,
+        selectedSizes: ['A4', 'letter'],
+        selectedDuplexSizes: ['letter'],
+        customSizes: [],
+        isDuplexSupported: true,
+        saving: false,
+        onToggleStandardSize: vi.fn(),
+        onToggleDuplexSize: vi.fn(),
+        onCreateCustomSize: vi.fn(),
+        onToggleCustomSize: vi.fn(),
+        onDeleteCustomSize: vi.fn(),
+      })
+    );
+    for (const label of ['A4', 'A3', 'A5', 'A6', 'Letter', 'Legal', '4×6', '5×7']) {
+      expect(sizesHtml).toContain(label);
+    }
+    expect(sizesHtml).not.toContain('A4 Document');
+    expect(sizesHtml).not.toContain('Ledger/Plan');
+    expect(sizesHtml).not.toContain('210x297mm');
+    expect(sizesHtml).toContain('>Letter<');
   });
 });

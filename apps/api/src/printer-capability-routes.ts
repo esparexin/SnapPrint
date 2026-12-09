@@ -7,17 +7,13 @@ import {
   ToggleCustomPaperSizeRequestSchema,
   UnbindDeviceRequestSchema,
 } from '@snapprint/contracts';
-import {
-  ensureCustomPaperSizeMutable,
-  rejectIfAdminManagedConfig,
-  resolveMutablePrinter,
-} from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { unbindAgentDevice } from './repositories/agent-device.repository.js';
 import {
   createCustomPaperSize,
   deleteCustomPaperSize,
+  findCustomPaperSizeById,
   listCustomPaperSizes,
   toggleCustomPaperSize,
 } from './repositories/custom-paper-size.repository.js';
@@ -59,14 +55,13 @@ export async function registerPrinterCapabilityRoutes(
           'VALIDATION_ERROR',
           'Invalid printer capability confirmation payload.'
         );
-      const existing = await resolveMutablePrinter(
+      const existing = await findStudioPrinterById(
         db,
         request.params.studioId,
-        request.params.printerId,
-        request,
-        reply
+        request.params.printerId
       );
-      if (!existing) return;
+      if (!existing)
+        return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
       const updated = await confirmPrinterCapability(
         db,
         request.params.studioId,
@@ -118,15 +113,10 @@ export async function registerPrinterCapabilityRoutes(
       const enabledSizes = studioDoc?.capabilities?.supportedPaperSizes?.length
         ? studioDoc.capabilities.supportedPaperSizes
         : ['A4'];
-      const adminManagedConfig = Boolean(
-        studioDoc?.settings?.adminManagedConfig ??
-          request.operator?.studio?.settings?.adminManagedConfig
-      );
       return reply.send({
         standard: STANDARD_PAPER_CATALOGUE,
         custom: customSizes,
         enabledSizes,
-        adminManagedConfig,
       });
     }
   );
@@ -137,7 +127,6 @@ export async function registerPrinterCapabilityRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
       const body = CreateCustomPaperSizeRequestSchema.safeParse(request.body);
       if (!body.success)
         return sendErr(reply, 400, 'VALIDATION_ERROR', 'Invalid custom paper size payload.');
@@ -145,7 +134,6 @@ export async function registerPrinterCapabilityRoutes(
       const printer = await findStudioPrinterById(db, request.params.studioId, body.data.printerId);
       if (!printer)
         return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
-      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes', printer)) return;
 
       const created = await createCustomPaperSize(db, request.params.studioId, body.data);
       return reply.status(201).send(created);
@@ -159,7 +147,9 @@ export async function registerPrinterCapabilityRoutes(
     async (request, reply) => {
       const db = getEffectiveDb();
       const { studioId, id } = request.params;
-      if (!(await ensureCustomPaperSizeMutable(db, studioId, id, request, reply))) return;
+      const existingSize = await findCustomPaperSizeById(db, studioId, id);
+      if (!existingSize)
+        return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       const deleted = await deleteCustomPaperSize(db, studioId, id);
       if (!deleted) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       return reply.send({ success: true, id });
@@ -176,7 +166,9 @@ export async function registerPrinterCapabilityRoutes(
       const body = ToggleCustomPaperSizeRequestSchema.safeParse(request.body);
       if (!body.success)
         return sendErr(reply, 400, 'VALIDATION_ERROR', 'isEnabled must be a boolean.');
-      if (!(await ensureCustomPaperSizeMutable(db, studioId, id, request, reply))) return;
+      const existingSize = await findCustomPaperSizeById(db, studioId, id);
+      if (!existingSize)
+        return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       const toggled = await toggleCustomPaperSize(db, studioId, id, body.data.isEnabled);
       if (!toggled) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       return reply.send({ success: true, id, isEnabled: body.data.isEnabled });

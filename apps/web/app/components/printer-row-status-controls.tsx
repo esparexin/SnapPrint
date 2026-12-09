@@ -16,7 +16,6 @@ import { getCompactEnableSwitchStyles } from './printer-switch-styles';
 interface PrinterRowStatusControlsProps {
   printer: StudioPrinter;
   isOnline: boolean;
-  isLocked: boolean;
   isUpdating: boolean;
   draftPrintMode?: PrinterPrintMode;
   onPrintModeChange?: (printerId: string, printMode: PrinterPrintMode) => void;
@@ -27,7 +26,6 @@ interface PrinterRowStatusControlsProps {
 export function PrinterRowStatusControls({
   printer,
   isOnline,
-  isLocked,
   isUpdating,
   draftPrintMode,
   onPrintModeChange,
@@ -41,9 +39,8 @@ export function PrinterRowStatusControls({
   const modeId = `printer-mode-${printer.id}`;
   const roleId = `printer-role-${printer.id}`;
   const switchId = `printer-enabled-${printer.id}`;
-  const controlsDisabled = isUpdating || isLocked || !onConfigPatch;
-  const printModeDisabled =
-    isUpdating || isLocked || !printer.isColorSupported || !onPrintModeChange;
+  const controlsDisabled = isUpdating || !onConfigPatch;
+  const printModeDisabled = isUpdating || !printer.isColorSupported || !onPrintModeChange;
   const switchStyles = getCompactEnableSwitchStyles(isEnabled, controlsDisabled);
 
   return (
@@ -125,20 +122,18 @@ export function PrinterRowStatusControls({
         <button
           type="button"
           aria-label={`Remove ${printer.name}`}
-          disabled={isUpdating || isOnline || isLocked}
+          disabled={isUpdating || isOnline}
           title={
-            isLocked
-              ? 'Printer fleet is managed by Platform Admin.'
-              : isOnline
-                ? 'Active online printers cannot be removed. Unbind workstation first.'
-                : `Remove ${printer.name}`
+            isOnline
+              ? 'Active online printers cannot be removed. Unbind workstation first.'
+              : `Remove ${printer.name}`
           }
           onClick={() => {
             if (window.confirm(`Remove "${printer.name}" from this studio's printer fleet?`)) {
               onDeletePrinter(printer.id);
             }
           }}
-          style={getPrinterRemoveBtnStyle(isUpdating || isOnline || isLocked)}
+          style={getPrinterRemoveBtnStyle(isUpdating || isOnline)}
         >
           Remove
         </button>

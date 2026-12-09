@@ -5,7 +5,6 @@ import {
   DuplexSupport,
   PaperSize,
   PrinterAssignmentType,
-  PrinterConfigLock,
   PrinterHardwareTelemetry,
   PrinterPrintMode,
   PrinterRole,
@@ -41,7 +40,6 @@ export interface StudioPrinterDocument {
   isOsInstalled?: boolean;
   isEnabled?: boolean;
   assignmentType?: PrinterAssignmentType;
-  configLock?: PrinterConfigLock;
   telemetry?: PrinterHardwareTelemetry;
   printRates?: StudioPrintRatesContract;
   deviceId?: string;
@@ -133,9 +131,7 @@ export function buildSyncedPrinterFields(
   deviceId: string | undefined,
   now: Date
 ): Partial<StudioPrinterDocument> {
-  const isManualVerified =
-    existing?.capabilityProvenance === 'manual_verified' ||
-    Boolean(existing?.configLock?.capabilitiesLocked);
+  const isManualVerified = existing?.capabilityProvenance === 'manual_verified';
   // Operator-saved paper sizes are preserved across syncs/re-registration over limited OS driver lists;
   // if hardware with fewer supported sizes replaces a printer under the exact same printerId, the operator
   // must remove or reconfigure the printer.

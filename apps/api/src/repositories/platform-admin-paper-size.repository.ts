@@ -12,11 +12,7 @@ import {
   updateCustomPaperSize,
 } from './custom-paper-size.repository.js';
 import { AUDIT_LOGS_COLLECTION } from './platform-admin-audit.repository.js';
-import {
-  findStudioPrinterById,
-  PRINTERS_COLLECTION,
-  StudioPrinterDocument,
-} from './printer.repository.js';
+import { findStudioPrinterById } from './printer.repository.js';
 import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 
@@ -39,22 +35,6 @@ export async function recordAdminAudit(
   });
 }
 
-export async function markStudioAdminManaged(db: Db, studioId: string): Promise<void> {
-  const studio = (await db
-    .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId }, { projection: { _id: 0, settings: 1 } })) as StudioDocument | null;
-  if (!studio) return;
-  await db.collection(STUDIOS_COLLECTION).updateOne(
-    { id: studioId },
-    {
-      $set: {
-        settings: { ...studio.settings, adminManagedConfig: true },
-        updatedAt: new Date(),
-      },
-    }
-  );
-}
-
 export async function adminCreateCustomPaperSizeWithAudit(
   db: Db,
   studioId: string,
@@ -66,22 +46,6 @@ export async function adminCreateCustomPaperSizeWithAudit(
   if (!printer) return null;
 
   const created = await createCustomPaperSize(db, studioId, { ...input, printerId });
-  await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
-    { studioId, id: printerId },
-    {
-      $set: {
-        configLock: {
-          managedByAdmin: true,
-          paperSizesLocked: true,
-          capabilitiesLocked: Boolean(printer.configLock?.capabilitiesLocked),
-          updatedBy: actorId,
-          updatedAt: new Date().toISOString(),
-        },
-        updatedAt: new Date(),
-      },
-    }
-  );
-  await markStudioAdminManaged(db, studioId);
   await recordAdminAudit(db, actorId, 'paper_size.created', 'studio', studioId, {
     printerId,
     paperSizeId: created.id,
@@ -100,7 +64,6 @@ export async function adminUpdateCustomPaperSizeWithAudit(
   const updated = await updateCustomPaperSize(db, studioId, id, updates);
   if (!updated) return null;
 
-  await markStudioAdminManaged(db, studioId);
   await recordAdminAudit(db, actorId, 'paper_size.updated', 'studio', studioId, {
     paperSizeId: id,
     printerId: updated.printerId,
@@ -137,7 +100,6 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
   const hasEffectiveUpdate =
     patch.autoApproveOrders !== undefined ||
     patch.isAcceptingOrders !== undefined ||
-    patch.adminManagedConfig !== undefined ||
     patch.printRates !== undefined;
 
   if (!hasEffectiveUpdate) {
@@ -152,15 +114,14 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
     nextSettings.autoApproveOrders = patch.autoApproveOrders;
   if (patch.isAcceptingOrders !== undefined)
     nextSettings.isAcceptingOrders = patch.isAcceptingOrders;
-  if (patch.adminManagedConfig !== undefined)
-    nextSettings.adminManagedConfig = patch.adminManagedConfig;
   if (patch.printRates !== undefined) nextSettings.printRates = patch.printRates;
 
   await db
     .collection(STUDIOS_COLLECTION)
     .updateOne({ id: studioId }, { $set: { settings: nextSettings, updatedAt: new Date() } });
   await recordAdminAudit(db, actorId, 'studio.print_settings_updated', 'studio', studioId, {
-    adminManagedConfig: nextSettings.adminManagedConfig,
+    autoApproveOrders: nextSettings.autoApproveOrders,
+    isAcceptingOrders: nextSettings.isAcceptingOrders,
   });
 
   const updated = (await db

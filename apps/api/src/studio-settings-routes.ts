@@ -5,7 +5,6 @@ import {
   VerifyRazorpayConfigRequestSchema,
 } from '@snapprint/contracts';
 import { validateExplicitPaymentFlags, validateSlugSanity } from '@snapprint/domain';
-import { rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -64,10 +63,6 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
         }
       }
 
-      if (parsed.data.capabilities && rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) {
-        return;
-      }
-
       if (parsed.data.payment) {
         const current = await findStudioDocumentById(db, studioId);
         if (!current) {
@@ -90,7 +85,6 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
           });
         }
       }
-
       const updated = await updateStudioOnboardingProfile(db, studioId, parsed.data);
       if (!updated) {
         return reply.status(404).send({

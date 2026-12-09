@@ -1,5 +1,4 @@
 import {
-  AdminCreatePrinterRequest,
   AdminPrinterConfigItem,
   AdminStudioPrintReportSummary,
   AdminStudioPrintSettingsRequest,
@@ -25,18 +24,6 @@ export async function getAdminStudioPrinters(
   );
 }
 
-export async function adminCreatePrinter(
-  studioId: string,
-  payload: AdminCreatePrinterRequest,
-  customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; printer: AdminPrinterConfigItem }> {
-  return adminRequestJson(
-    `/admin/studios/${encodeURIComponent(studioId)}/printers`,
-    { method: 'POST', body: JSON.stringify(payload) },
-    customFetch
-  );
-}
-
 export async function adminUpdatePrinter(
   studioId: string,
   printerId: string,
@@ -46,18 +33,6 @@ export async function adminUpdatePrinter(
   return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`,
     { method: 'PATCH', body: JSON.stringify(payload) },
-    customFetch
-  );
-}
-
-export async function adminDeletePrinter(
-  studioId: string,
-  printerId: string,
-  customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; printerId: string }> {
-  return adminRequestJson(
-    `/admin/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`,
-    { method: 'DELETE' },
     customFetch
   );
 }

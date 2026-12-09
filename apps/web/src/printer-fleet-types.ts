@@ -41,7 +41,6 @@ export interface StudioPrinter {
   manufacturer?: string;
   model?: string;
   assignmentType?: string;
-  configLock?: { managedByAdmin?: boolean };
   telemetry?: PrinterHardwareTelemetry;
   deviceId?: string;
   deviceHostname?: string;
