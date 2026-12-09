@@ -7,14 +7,9 @@ import { TrashIcon } from './order-queue-icons';
 interface OrderPreviewActionsProps {
   isCompleted: boolean;
   isDeleted: boolean;
-  isCancelled?: boolean;
   filename: string;
   orderId: string;
   assetId: string;
-  downloadUrl?: string;
-  blobUrl?: string | null;
-  hasError?: boolean;
-  isLoading?: boolean;
   onClose: () => void;
   onDeleteDocument: (orderId: string, assetId: string) => Promise<void>;
 }
@@ -22,21 +17,14 @@ interface OrderPreviewActionsProps {
 export function OrderPreviewActions({
   isCompleted,
   isDeleted,
-  isCancelled = false,
   filename,
   orderId,
   assetId,
-  downloadUrl,
-  blobUrl,
-  hasError = false,
-  isLoading = false,
   onClose,
   onDeleteDocument,
 }: OrderPreviewActionsProps) {
   const [showPurgeModal, setShowPurgeModal] = useState(false);
   const [purging, setPurging] = useState(false);
-  const isActionDisabled = isDeleted || isCancelled || hasError || isLoading;
-  const activeUrl = blobUrl || downloadUrl;
 
   const handlePurge = async () => {
     setPurging(true);
@@ -79,33 +67,11 @@ export function OrderPreviewActions({
             }}
           >
             <TrashIcon size={13} style={{ marginRight: '6px' }} />
-            Purge Document
+            Delete Now
           </button>
         )}
       </div>
       <div style={{ display: 'flex', gap: '8px' }}>
-        {!isActionDisabled && activeUrl && (
-          <a
-            href={activeUrl}
-            download={filename}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              minHeight: '44px',
-              padding: '10px 16px',
-              backgroundColor: '#0284c7',
-              color: '#fff',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 600,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
-          >
-            Download File
-          </a>
-        )}
         <button
           type="button"
           onClick={onClose}

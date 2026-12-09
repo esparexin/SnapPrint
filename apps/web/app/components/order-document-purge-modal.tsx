@@ -20,14 +20,14 @@ export function OrderDocumentPurgeModal({
     <ConfirmModal
       isOpen
       isNested
-      title="Purge Document"
+      title="Delete Document"
       message={
         <span>
           Permanently delete <strong>"{filename}"</strong> to protect customer privacy? This action
           cannot be undone.
         </span>
       }
-      confirmLabel="Purge Document"
+      confirmLabel="Delete Now"
       cancelLabel="Cancel"
       variant="danger"
       isPending={purging}
