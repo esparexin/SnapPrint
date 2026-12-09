@@ -72,7 +72,7 @@ describe('Order Queue UI States & Feedback', () => {
     expect(html).toContain('aria-label="Dismiss message"');
   });
 
-  it('renders disabled "Dispatching..." loading state during active status update', () => {
+  it('renders disabled "Dispatching..." loading state during active status update on PAID submitted order', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
         order: dummyOrder,
@@ -86,7 +86,7 @@ describe('Order Queue UI States & Feedback', () => {
     expect(html).toContain('not-allowed');
   });
 
-  it('renders enabled "Start Printing" button when idle', () => {
+  it('renders enabled "Print Now" button for PAID submitted order without Start Printing or Verify Pay', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
         order: dummyOrder,
@@ -95,12 +95,14 @@ describe('Order Queue UI States & Feedback', () => {
       })
     );
 
-    expect(html).toContain('Start Printing');
+    expect(html).toContain('Print Now');
+    expect(html).not.toContain('Start Printing');
+    expect(html).not.toContain('Verify Pay');
     expect(html).not.toContain('disabled=""');
     expect(html).not.toContain('Dispatching...');
   });
 
-  it('renders "Collect Payment" button for active unpaid order', () => {
+  it('renders "Print Now" button for active unpaid submitted order without Start Printing or Verify Pay', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
         order: { ...dummyOrder, status: 'submitted', paymentStatus: 'UNPAID', paidAmountMinor: 0 },
@@ -110,10 +112,12 @@ describe('Order Queue UI States & Feedback', () => {
       })
     );
 
-    expect(html).toContain('Collect Payment');
+    expect(html).toContain('Print Now');
+    expect(html).not.toContain('Start Printing');
+    expect(html).not.toContain('Verify Pay');
   });
 
-  it('does NOT render "Collect Payment" button for cancelled order even if unpaid', () => {
+  it('does NOT render "Collect Payment" or "Print Now" for cancelled order even if unpaid', () => {
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
         order: { ...dummyOrder, status: 'cancelled', paymentStatus: 'UNPAID', paidAmountMinor: 0 },
@@ -124,19 +128,20 @@ describe('Order Queue UI States & Feedback', () => {
     );
 
     expect(html).not.toContain('Collect Payment');
+    expect(html).not.toContain('Print Now');
     expect(html).not.toContain('Record Payment');
   });
 
-  it('does NOT render "Collect Payment" button for fully paid order', () => {
-    const paidOrder: OrderRecord = {
+  it('does NOT render "Collect Payment" or "Print Now" for PAID processing order', () => {
+    const paidProcessingOrder: OrderRecord = {
       ...dummyOrder,
-      status: 'submitted',
+      status: 'processing',
       paymentStatus: 'PAID',
       paidAmountMinor: 400,
     };
     const html = renderToStaticMarkup(
       React.createElement(OrderQueueActions, {
-        order: paidOrder,
+        order: paidProcessingOrder,
         updating: false,
         onStatusChange: vi.fn(),
         onCollectPayment: vi.fn(),
@@ -144,7 +149,8 @@ describe('Order Queue UI States & Feedback', () => {
     );
 
     expect(html).not.toContain('Collect Payment');
-    expect(html).not.toContain('Record Payment');
+    expect(html).not.toContain('Print Now');
+    expect(html).not.toContain('Verify Pay');
   });
 
   const sampleItem: QuoteItemBreakdown = {
@@ -207,7 +213,7 @@ describe('Order Queue UI States & Feedback', () => {
     );
     expect(html).not.toContain('disabled=""');
     expect(html).toContain('Preview');
-    expect(html).toContain('Purge');
+    expect(html).toContain('Delete Now');
     expect(html).toContain('<svg');
   });
 

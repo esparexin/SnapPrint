@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
-import { isOrderEligibleForPayment, isOrderStartPrintAllowed } from '@snapprint/domain';
+import { isOrderEligibleForPayment } from '@snapprint/domain';
 import { CheckIcon } from './order-queue-icons';
 import { OrderQueueActionModals, OrderQueueConfirmAction } from './order-queue-action-modals';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
@@ -12,17 +12,9 @@ interface OrderQueueActionsProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
-  operatorRole?: string;
-  paymentPolicy?: 'payment_required' | 'pay_at_counter';
-  onStatusChange: (
-    orderId: string,
-    newStatus: OrderStatus,
-    confirmedHandover?: boolean,
-    confirmUnpaidPrint?: boolean
-  ) => void;
+  onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
-  onSyncPayment?: (orderId: string) => void;
   onRequestHandover?: (order: OrderRecord) => void;
   onRetryPrint?: (order: OrderRecord) => void;
   onPreviewItem?: (order: OrderRecord, item: QuoteItemBreakdown) => void;
@@ -33,12 +25,9 @@ export function OrderQueueActions({
   order,
   updating,
   unavailableAssetIds,
-  operatorRole,
-  paymentPolicy,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
-  onSyncPayment,
   onRequestHandover,
   onRetryPrint,
   onPreviewItem,
@@ -47,9 +36,14 @@ export function OrderQueueActions({
   const [confirmAction, setConfirmAction] = useState<OrderQueueConfirmAction>(null);
   const [purgeTarget, setPurgeTarget] = useState<QuoteItemBreakdown | null>(null);
   const [purging, setPurging] = useState(false);
+
   const handlePayment = onCollectPayment || onRecordPayment;
-  const canCollect = isOrderEligibleForPayment(order) && Boolean(handlePayment);
-  const canStartPrint = isOrderStartPrintAllowed(order.paymentStatus, paymentPolicy, operatorRole);
+  const isEligibleForPayment = isOrderEligibleForPayment(order) && Boolean(handlePayment);
+  const isPaid = (order.paymentStatus ?? 'UNPAID') === 'PAID';
+  const showPrintNow = order.status === 'submitted' && (isPaid || isEligibleForPayment);
+  const showLegacyCollectPayment =
+    (order.status === 'processing' || order.status === 'ready') && isEligibleForPayment;
+
   const handleConfirmPurge = async () => {
     if (!purgeTarget || !onDeleteDocument) return;
     setPurging(true);
@@ -60,48 +54,38 @@ export function OrderQueueActions({
       setPurging(false);
     }
   };
-  const onStartClick = () =>
-    (order.paymentStatus ?? 'UNPAID') === 'PAID'
-      ? onStatusChange(order.orderId, 'processing')
-      : setConfirmAction('unpaid_print');
-  const startTitle = canStartPrint ? undefined : 'Payment required (owner override required)';
+
+  const handlePrintNowClick = () => {
+    if (isPaid) {
+      onStatusChange(order.orderId, 'processing');
+    } else {
+      handlePayment?.(order);
+    }
+  };
 
   return (
     <div style={orderTableStyles.actionsRow}>
-      {canCollect && (
-        <>
-          <button
-            type="button"
-            onClick={() => handlePayment?.(order)}
-            disabled={updating}
-            title="Collect counter payment"
-            style={{ ...orderQueueActionBtn, backgroundColor: '#16a34a' }}
-          >
-            ₹ Collect Payment
-          </button>
-          {onSyncPayment && (
-            <button
-              type="button"
-              onClick={() => onSyncPayment(order.orderId)}
-              disabled={updating}
-              title="Verify Razorpay payment status"
-              style={getOrderQueueBtnStyle('#475569', '#334155', updating)}
-            >
-              {updating ? 'Checking...' : 'Verify Pay'}
-            </button>
-          )}
-        </>
-      )}
-
-      {order.status === 'submitted' && (
+      {showPrintNow && (
         <button
           type="button"
-          onClick={onStartClick}
-          disabled={updating || !canStartPrint}
-          title={startTitle}
-          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating || !canStartPrint)}
+          onClick={handlePrintNowClick}
+          disabled={updating}
+          title={isPaid ? 'Dispatch paid order to printer' : 'Confirm payment and start printing'}
+          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
         >
-          {updating ? 'Dispatching...' : 'Start Printing'}
+          {updating ? (isPaid ? 'Dispatching...' : 'Processing...') : 'Print Now'}
+        </button>
+      )}
+
+      {showLegacyCollectPayment && (
+        <button
+          type="button"
+          onClick={() => handlePayment?.(order)}
+          disabled={updating}
+          title="Collect counter payment"
+          style={{ ...orderQueueActionBtn, backgroundColor: '#16a34a' }}
+        >
+          Collect Payment
         </button>
       )}
 
@@ -125,7 +109,7 @@ export function OrderQueueActions({
         order={order}
         updating={updating}
         unavailableAssetIds={unavailableAssetIds}
-        allowRetryPrint={canStartPrint}
+        allowRetryPrint={isPaid}
         onStatusChange={onStatusChange}
         onRetryPrint={onRetryPrint}
         onPreviewItem={onPreviewItem}

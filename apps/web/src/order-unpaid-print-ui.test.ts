@@ -3,14 +3,15 @@ import React from 'react';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { OrderRecord } from '@snapprint/contracts';
-import { ConfirmModal } from '../app/components/confirm-modal.js';
 import { OrderQueueActions } from '../app/components/order-queue-actions.js';
-import { OrderUnpaidPrintModal } from '../app/components/order-unpaid-print-modal.js';
-import { resolveStatusFeedback } from '../app/hooks/operator-queue-feedback.js';
+import {
+  resolveStatusFeedback,
+  resolveStatusUpdateError,
+} from '../app/hooks/operator-queue-feedback.js';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
-describe('Unpaid Print Confirmation Modal & Feedback', () => {
+describe('Strict Payment-Before-Print Queue Actions & Feedback', () => {
   const baseOrder: OrderRecord = {
     orderId: 'ord_test_unpaid_1',
     orderNumber: 'DSP-1002',
@@ -29,82 +30,74 @@ describe('Unpaid Print Confirmation Modal & Feedback', () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   };
 
-  it('renders unpaid print confirmation modal with balance and Yes/No actions', () => {
-    const vnode = OrderUnpaidPrintModal({
-      order: baseOrder,
-      onConfirm: vi.fn(),
-      onClose: vi.fn(),
-    });
-    expect(vnode.props.title).toBe('Order Not Paid — Print Anyway?');
-    const html = renderToStaticMarkup(
-      React.createElement(ConfirmModal, { ...vnode.props, inShell: true })
+  it('never renders Start Printing or Verify Pay for unpaid/partially-paid orders and shows Print Now for payment confirmation', () => {
+    const unpaidOrder: OrderRecord = { ...baseOrder, paymentStatus: 'UNPAID', paidAmountMinor: 0 };
+
+    const unpaidHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: unpaidOrder,
+        updating: false,
+        onStatusChange: vi.fn(),
+        onCollectPayment: vi.fn(),
+      })
     );
-    expect(html).toContain('DSP-1002');
-    expect(html).toContain('PARTIALLY PAID');
-    expect(html).toContain('2.50');
-    expect(html).toContain('Yes, Print Anyway');
-    expect(html).toContain('No, Cancel');
+    expect(unpaidHtml).toContain('Print Now');
+    expect(unpaidHtml).not.toContain('Start Printing');
+    expect(unpaidHtml).not.toContain('Verify Pay');
+    expect(unpaidHtml).not.toContain('disabled=""');
+
+    const partialHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: baseOrder,
+        updating: false,
+        onStatusChange: vi.fn(),
+        onCollectPayment: vi.fn(),
+      })
+    );
+    expect(partialHtml).toContain('Print Now');
+    expect(partialHtml).not.toContain('Start Printing');
+    expect(partialHtml).not.toContain('Verify Pay');
+
+    const procUnpaidHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: { ...baseOrder, status: 'processing', paymentStatus: 'UNPAID', paidAmountMinor: 0 },
+        updating: false,
+        onStatusChange: vi.fn(),
+        onCollectPayment: vi.fn(),
+      })
+    );
+    expect(procUnpaidHtml).toContain('Collect Payment');
+    expect(procUnpaidHtml).not.toContain('Print Now');
+    expect(procUnpaidHtml).not.toContain('Retry Print');
+
+    const readyUnpaidHtml = renderToStaticMarkup(
+      React.createElement(OrderQueueActions, {
+        order: { ...baseOrder, status: 'ready', paymentStatus: 'UNPAID', paidAmountMinor: 0 },
+        updating: false,
+        onStatusChange: vi.fn(),
+        onCollectPayment: vi.fn(),
+      })
+    );
+    expect(readyUnpaidHtml).toContain('Collect Payment');
+    expect(readyUnpaidHtml).toContain('Complete Order');
+    expect(readyUnpaidHtml).not.toContain('Print Now');
   });
 
-  it('reports unpaid override dispatch message in resolveStatusFeedback', () => {
-    const res = resolveStatusFeedback(
+  it('reports paid dispatch feedback and PAYMENT_REQUIRED_BEFORE_PRINT errors clearly', () => {
+    const paidRes = resolveStatusFeedback(
       {
         ...baseOrder,
         status: 'processing',
-        paymentStatus: 'UNPAID',
-        paidAmountMinor: 0,
-        events: [
-          {
-            eventId: 'evt_1',
-            fromStatus: 'submitted',
-            toStatus: 'processing',
-            timestamp: '2026-01-01T00:00:00.000Z',
-            action: 'unpaid_print_override',
-          },
-        ],
+        paymentStatus: 'PAID',
+        paidAmountMinor: 400,
       },
       'processing'
     );
-    expect(res.success).toContain('unpaid override');
-    expect(res.success).toContain('queued for spooler');
-  });
+    expect(paidRes.success).toContain('printing started');
+    expect(paidRes.success).toContain('queued for spooler');
 
-  it('disables Start Printing for studio_staff on UNPAID order under payment_required, allows studio_owner & pay_at_counter', () => {
-    const unpaidOrder: OrderRecord = { ...baseOrder, paymentStatus: 'UNPAID', paidAmountMinor: 0 };
-
-    const staffBlockedHtml = renderToStaticMarkup(
-      React.createElement(OrderQueueActions, {
-        order: unpaidOrder,
-        updating: false,
-        operatorRole: 'studio_staff',
-        paymentPolicy: 'payment_required',
-        onStatusChange: vi.fn(),
-      })
+    expect(resolveStatusUpdateError(new Error('PAYMENT_REQUIRED_BEFORE_PRINT'))).toContain(
+      'Payment Required'
     );
-    expect(staffBlockedHtml).toContain('disabled=""');
-    expect(staffBlockedHtml).toContain('owner override required');
-
-    const ownerAllowedHtml = renderToStaticMarkup(
-      React.createElement(OrderQueueActions, {
-        order: unpaidOrder,
-        updating: false,
-        operatorRole: 'studio_owner',
-        paymentPolicy: 'payment_required',
-        onStatusChange: vi.fn(),
-      })
-    );
-    expect(ownerAllowedHtml).toContain('Start Printing');
-    expect(ownerAllowedHtml).not.toContain('disabled=""');
-
-    const staffCounterHtml = renderToStaticMarkup(
-      React.createElement(OrderQueueActions, {
-        order: unpaidOrder,
-        updating: false,
-        operatorRole: 'studio_staff',
-        paymentPolicy: 'pay_at_counter',
-        onStatusChange: vi.fn(),
-      })
-    );
-    expect(staffCounterHtml).not.toContain('disabled=""');
   });
 });

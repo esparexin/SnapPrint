@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
-import { useOrderPaymentSync } from '../hooks/use-order-payment-sync';
 import { useStudioLiveSync } from '../hooks/use-studio-live-sync';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
@@ -15,18 +14,10 @@ import { PrintQueuePanel } from './print-queue-panel';
 export interface OrderFulfillmentViewProps {
   studioId: string;
   studioName: string;
-  operatorRole?: string;
-  paymentPolicy?: 'payment_required' | 'pay_at_counter';
   onClose?: () => void;
 }
 
-export function OrderFulfillmentView({
-  studioId,
-  studioName,
-  operatorRole,
-  paymentPolicy,
-  onClose,
-}: OrderFulfillmentViewProps) {
+export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFulfillmentViewProps) {
   const [activeTab, setActiveTab] = useState<'orders' | 'print_queue'>('orders');
   const [statusFilter, setStatusFilter] = useState<OrderQueueFilterTab>('open');
   const [page, setPage] = useState(1);
@@ -55,10 +46,7 @@ export function OrderFulfillmentView({
 
   const { isLiveConnected, muted, toggleMute, queueRefreshKey, bumpQueueRefresh } =
     useStudioLiveSync(studioId, loadOrders);
-  const { syncingOrderId, syncMessage, syncError, handleSyncPayment, clearSyncFeedback } =
-    useOrderPaymentSync(studioId, loadOrders);
 
-  const clearAllFeedback = () => (clearFeedback(), clearSyncFeedback());
   async function handleConfirmHandover() {
     if (!handoverOrder) return;
     if (await handleStatusChange(handoverOrder.orderId, 'completed', true)) setHandoverOrder(null);
@@ -99,22 +87,19 @@ export function OrderFulfillmentView({
           <OrderFulfillmentList
             orders={orders}
             loading={loading}
-            error={error || syncError}
-            successMessage={successMessage || syncMessage}
-            updatingId={updatingId || syncingOrderId}
+            error={error}
+            successMessage={successMessage}
+            updatingId={updatingId}
             unavailableAssetIds={unavailableAssetIds}
-            operatorRole={operatorRole}
-            paymentPolicy={paymentPolicy}
             onStatusChange={handleStatusChange}
             onCollectPayment={setPaymentOrder}
             onRecordPayment={setPaymentOrder}
-            onSyncPayment={handleSyncPayment}
             onRequestHandover={setHandoverOrder}
             onPreviewItem={(ord, it) => setPreviewTarget({ order: ord, item: it })}
             onDeleteDocument={onDeleteDocument}
             onRetryPrint={handleRetryPrint}
-            onDismissError={clearAllFeedback}
-            onDismissSuccess={clearAllFeedback}
+            onDismissError={clearFeedback}
+            onDismissSuccess={clearFeedback}
           />
           <OrderQueuePagination
             page={page}

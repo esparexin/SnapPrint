@@ -75,8 +75,6 @@ export function PortalModalSection({
       <OrderFulfillmentView
         studioId={studioId}
         studioName={currentStudio.name}
-        operatorRole={operatorRole}
-        paymentPolicy={currentStudio.settings.paymentPolicy}
         onClose={inShell ? undefined : onClose}
       />
     ),

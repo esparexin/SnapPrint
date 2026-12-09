@@ -4,9 +4,8 @@ import React from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
 import { OrderCancelModal } from './order-cancel-modal';
 import { OrderDocumentPurgeModal } from './order-document-purge-modal';
-import { OrderUnpaidPrintModal } from './order-unpaid-print-modal';
 
-export type OrderQueueConfirmAction = 'cancel' | 'unpaid_print' | null;
+export type OrderQueueConfirmAction = 'cancel' | null;
 
 interface OrderQueueActionModalsProps {
   order: OrderRecord;
@@ -14,12 +13,7 @@ interface OrderQueueActionModalsProps {
   purgeTarget: QuoteItemBreakdown | null;
   purging: boolean;
   onCloseConfirm: () => void;
-  onStatusChange: (
-    orderId: string,
-    newStatus: OrderStatus,
-    confirmedHandover?: boolean,
-    confirmUnpaidPrint?: boolean
-  ) => void;
+  onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onConfirmPurge: () => Promise<void>;
   onClosePurge: () => void;
 }
@@ -42,16 +36,6 @@ export function OrderQueueActionModals({
           onConfirm={() => {
             onCloseConfirm();
             onStatusChange(order.orderId, 'cancelled');
-          }}
-          onClose={onCloseConfirm}
-        />
-      )}
-      {confirmAction === 'unpaid_print' && (
-        <OrderUnpaidPrintModal
-          order={order}
-          onConfirm={() => {
-            onCloseConfirm();
-            onStatusChange(order.orderId, 'processing', undefined, true);
           }}
           onClose={onCloseConfirm}
         />

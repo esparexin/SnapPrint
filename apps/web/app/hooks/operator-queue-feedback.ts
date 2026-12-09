@@ -1,5 +1,4 @@
 import { OrderRecord, OrderStatus } from '@snapprint/contracts';
-import { hasOrderUnpaidPrintOverride } from '@snapprint/domain';
 import { OrderApiError } from '../../src/order-client';
 
 export function resolveStatusFeedback(
@@ -11,14 +10,11 @@ export function resolveStatusFeedback(
   if (newStatus === 'processing' && lastReason?.startsWith('Dispatch skipped:')) {
     return { error: `Order #${updated.orderNumber}: ${lastReason}` };
   }
-  const isUnpaidOverride = hasOrderUnpaidPrintOverride(updated.events);
   const msgs: Partial<Record<OrderStatus, string>> = {
     processing:
       updated.paymentStatus === 'PAID'
         ? `Order #${updated.orderNumber} printing started & queued for spooler.`
-        : isUnpaidOverride
-          ? `Order #${updated.orderNumber} printing started (unpaid override) & queued for spooler.`
-          : `Order #${updated.orderNumber} moved to Printing (collect payment to auto-dispatch).`,
+        : `Order #${updated.orderNumber} moved to Printing (collect payment before printing).`,
     ready: `Order #${updated.orderNumber} marked ready for pickup.`,
     completed: `Order #${updated.orderNumber} handover completed.`,
     cancelled: `Order #${updated.orderNumber} cancelled.`,
