@@ -10,6 +10,7 @@ import {
 import { buildPrivateStorageKey } from '@snapprint/domain';
 import {
   authenticateCustomerSession,
+  resolveSessionPhotoAsset,
   validateUploadIntent,
   verifyStudioSessionOwnership,
 } from './asset-auth.js';
@@ -19,7 +20,6 @@ import { getDb } from './db.js';
 import {
   createPhotoAssetRecord,
   deletePhotoAssetRecord,
-  findPhotoAssetById,
   listPhotoAssetsBySession,
 } from './repositories/photo-asset.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
@@ -167,20 +167,13 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     async (request, reply) => {
       const session = authenticateCustomerSession(request, reply, config.sessionSecret);
       if (!session) return;
-      const db = getEffectiveDb();
-      const asset = await findPhotoAssetById(
-        db,
-        session.studioId,
-        session.sessionId,
-        request.params.assetId
+      const asset = await resolveSessionPhotoAsset(
+        getEffectiveDb(),
+        session,
+        request.params.assetId,
+        reply
       );
-      if (!asset) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ASSET_NOT_FOUND',
-          message: 'Document asset was not found in this session.',
-        });
-      }
+      if (!asset) return;
 
       const item = await getEffectiveStorage().get(asset.storageKey);
       if (!item) {
@@ -205,19 +198,8 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
       const session = authenticateCustomerSession(request, reply, config.sessionSecret);
       if (!session) return;
       const db = getEffectiveDb();
-      const asset = await findPhotoAssetById(
-        db,
-        session.studioId,
-        session.sessionId,
-        request.params.assetId
-      );
-      if (!asset) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ASSET_NOT_FOUND',
-          message: 'Document asset was not found in this session.',
-        });
-      }
+      const asset = await resolveSessionPhotoAsset(db, session, request.params.assetId, reply);
+      if (!asset) return;
 
       await getEffectiveStorage().delete(asset.storageKey);
       await deletePhotoAssetRecord(db, session.studioId, session.sessionId, asset.assetId);

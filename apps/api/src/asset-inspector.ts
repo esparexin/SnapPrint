@@ -4,6 +4,7 @@ import {
   extractImageDimensions,
   inspectPdf,
   isPdfBuffer,
+  normalizeDeclaredMimeType,
 } from '@snapprint/domain';
 
 export interface FileInspectionSuccess {
@@ -60,7 +61,8 @@ export function inspectUploadedFile(
     };
   }
 
-  if (declaredMimeType && declaredMimeType !== detectedMime) {
+  const normalizedDeclared = normalizeDeclaredMimeType(declaredMimeType);
+  if (normalizedDeclared && normalizedDeclared !== detectedMime) {
     return {
       ok: false,
       statusCode: 400,
