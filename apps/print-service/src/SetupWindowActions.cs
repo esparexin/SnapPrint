@@ -9,14 +9,6 @@ namespace SnapPrint.Service
 {
     public partial class SetupWindow
     {
-        public void RestoreWindow()
-        {
-            Show();
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-            BringToFront();
-            Activate();
-        }
-
         private void ExecuteConnectCard(PrinterCardItemModel model)
         {
             var printer = model != null ? model.TagData as PrinterTelemetryInfo : null;
@@ -205,7 +197,7 @@ namespace SnapPrint.Service
             {
                 var res = MessageBox.Show("Minimize SnapPrint to system tray to keep printing in background?\n\n- YES: keep running in tray\n- NO: exit completely", "SnapPrint Workstation", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (res == DialogResult.Cancel) { e.Cancel = true; return; }
-                if (res == DialogResult.Yes) { e.Cancel = true; Hide(); notifyIcon.ShowBalloonTip(2000, "SnapPrint Running", "SnapPrint is active in your taskbar system tray.", ToolTipIcon.Info); return; }
+                if (res == DialogResult.Yes) { e.Cancel = true; Hide(); EnsureTrayIconVisible(); notifyIcon.ShowBalloonTip(2000, "SnapPrint Running", "SnapPrint is active in your taskbar system tray.", ToolTipIcon.Info); return; }
                 ExitApplication();
             }
             base.OnFormClosing(e);
@@ -215,6 +207,7 @@ namespace SnapPrint.Service
         {
             if (disposing)
             {
+                StopTrayLifecycleListeners();
                 metrics.DisposeFonts();
                 if (trayIcon != null && trayIcon != Icon) { try { trayIcon.Dispose(); } catch { } }
             }
@@ -223,6 +216,7 @@ namespace SnapPrint.Service
 
         private void ExitApplication()
         {
+            StopTrayLifecycleListeners();
             engine.OnStateSynced -= HandleEngineSynced;
             refreshTimer.Stop(); engine.Stop();
             notifyIcon.Visible = false; notifyIcon.Dispose();

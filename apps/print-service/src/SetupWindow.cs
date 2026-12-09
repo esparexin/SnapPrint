@@ -85,6 +85,7 @@ namespace SnapPrint.Service
             try { trayIcon = new Icon(Icon, SystemInformation.SmallIconSize); } catch { trayIcon = Icon; }
             notifyIcon = new NotifyIcon { Icon = trayIcon, ContextMenuStrip = menu, Text = "SnapPrint By Palnadu.dev", Visible = true };
             notifyIcon.DoubleClick += (s, e) => RestoreWindow();
+            StartTrayLifecycleListeners();
 
             InitControls();
             SyncSoundUi();

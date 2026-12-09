@@ -29,7 +29,7 @@ function resolveBundledServiceVersion(): string {
       // Ignore parse failures and fall through
     }
   }
-  return '0.2.8';
+  return '0.2.9';
 }
 
 export const DEFAULT_SERVICE_VERSION = resolveBundledServiceVersion();
