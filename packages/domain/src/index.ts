@@ -20,6 +20,8 @@ export * from './email-change.js';
 export * from './shop-lifecycle.js';
 export * from './payment-modes.js';
 export * from './printer-eligibility.js';
+export * from './agent-pairing.js';
+export * from './printer-scaling-policy.js';
 export * from './printer-rate-sanitizer.js';
 export * from './storefront-capabilities.js';
 export * from './printer-routing.js';

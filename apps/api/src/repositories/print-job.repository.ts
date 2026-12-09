@@ -5,6 +5,8 @@ import {
   PrintJobPaperSizeMeta,
   PrintJobRecord,
   PrintJobStatus,
+  PrintOrientation,
+  PrintScaling,
 } from '@snapprint/contracts';
 import { GeneratedPrintJobDescriptor } from '@snapprint/domain';
 
@@ -23,6 +25,8 @@ export interface PrintJobDocument {
   paperSize: PaperSize;
   paperSizeMeta?: PrintJobPaperSizeMeta;
   sides: 'single' | 'double';
+  orientation?: PrintOrientation;
+  scaling?: PrintScaling;
   copies: number;
   filename: string;
   pageRange?: string;
@@ -52,6 +56,8 @@ export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
     paperSize: doc.paperSize,
     ...(doc.paperSizeMeta ? { paperSizeMeta: doc.paperSizeMeta } : {}),
     sides: doc.sides,
+    ...(doc.orientation ? { orientation: doc.orientation } : {}),
+    ...(doc.scaling ? { scaling: doc.scaling } : {}),
     copies: doc.copies,
     filename: doc.filename,
     pageRange: doc.pageRange,
@@ -96,6 +102,8 @@ export async function createPrintJobs(
       paperSize: j.paperSize,
       ...(j.paperSizeMeta ? { paperSizeMeta: j.paperSizeMeta } : {}),
       sides: j.sides,
+      ...(j.orientation ? { orientation: j.orientation } : {}),
+      ...(j.scaling ? { scaling: j.scaling } : {}),
       copies: j.copies,
       filename: j.filename,
       pageRange: j.pageRange,

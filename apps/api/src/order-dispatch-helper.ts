@@ -64,6 +64,8 @@ export async function dispatchPaidOrderPrintJobsWithDiagnostic(
           colorMode: missingItem.colorMode === 'color' ? 'color' : 'bw',
           paperSize: missingItem.paperSize,
           sides: missingItem.sides,
+          scaling: missingItem.scaling,
+          orientation: missingItem.orientation,
           printers,
         })
       : undefined;

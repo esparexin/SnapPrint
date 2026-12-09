@@ -14,7 +14,7 @@ function resolvePrintServiceVersion(): string {
   } catch {
     // Fallback below
   }
-  return '0.2.6';
+  return '0.2.8';
 }
 
 const nextConfig: NextConfig = {

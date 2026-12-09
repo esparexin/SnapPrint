@@ -5,8 +5,8 @@ import {
   DuplexSupport,
   PaperSize,
   PrinterAssignmentType,
-  PrinterConfigLock,
   PrinterHardwareTelemetry,
+  PrintableMarginsMm,
   PrinterPrintMode,
   PrinterRole,
   PrinterStatus,
@@ -41,11 +41,12 @@ export interface StudioPrinterDocument {
   isOsInstalled?: boolean;
   isEnabled?: boolean;
   assignmentType?: PrinterAssignmentType;
-  configLock?: PrinterConfigLock;
   telemetry?: PrinterHardwareTelemetry;
+  printableMarginsMm?: PrintableMarginsMm;
   printRates?: StudioPrintRatesContract;
   deviceId?: string;
   deviceHostname?: string;
+  agentVersion?: string;
   lastSeenAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -93,6 +94,7 @@ export async function listStudioPrintersWithLiveness(
             lastHeartbeatAt: 1,
             hostname: 1,
             workstationLabel: 1,
+            agentVersion: 1,
           },
         }
       )
@@ -105,22 +107,30 @@ export async function listStudioPrintersWithLiveness(
   }
 
   const hostByDeviceId = new Map<string, string>();
+  const versionByDeviceId = new Map<string, string>();
   const onlineDeviceIds = new Set<string>();
+  const onlineVersions: string[] = [];
   for (const d of allStudioDevices) {
     const label = d.workstationLabel || d.hostname;
     if (d.deviceId && label) hostByDeviceId.set(d.deviceId, label);
+    if (d.deviceId && d.agentVersion) versionByDeviceId.set(d.deviceId, d.agentVersion);
     if (d.status === 'active' && d.lastHeartbeatAt && new Date(d.lastHeartbeatAt) >= cutoff) {
       onlineDeviceIds.add(d.deviceId);
+      if (d.agentVersion) onlineVersions.push(d.agentVersion);
     }
   }
+  const fallbackOnlineVersion = onlineVersions.length === 1 ? onlineVersions[0] : undefined;
 
   return printers.map((p) => {
     const isDeviceOnline = p.deviceId ? onlineDeviceIds.has(p.deviceId) : onlineDeviceIds.size > 0;
+    const resolvedVersion =
+      (p.deviceId ? versionByDeviceId.get(p.deviceId) : undefined) ?? fallbackOnlineVersion;
     return {
       ...p,
       ...(p.deviceId && hostByDeviceId.has(p.deviceId)
         ? { deviceHostname: hostByDeviceId.get(p.deviceId) }
         : {}),
+      ...(resolvedVersion ? { agentVersion: resolvedVersion } : {}),
       // Preserve online, busy, error, or offline when agent device heartbeat is active.
       status: isDeviceOnline ? p.status : 'offline',
     };
@@ -133,9 +143,7 @@ export function buildSyncedPrinterFields(
   deviceId: string | undefined,
   now: Date
 ): Partial<StudioPrinterDocument> {
-  const isManualVerified =
-    existing?.capabilityProvenance === 'manual_verified' ||
-    Boolean(existing?.configLock?.capabilitiesLocked);
+  const isManualVerified = existing?.capabilityProvenance === 'manual_verified';
   // Operator-saved paper sizes are preserved across syncs/re-registration over limited OS driver lists;
   // if hardware with fewer supported sizes replaces a printer under the exact same printerId, the operator
   // must remove or reconfigure the printer.
@@ -186,6 +194,7 @@ export function buildSyncedPrinterFields(
     isOsInstalled: p.isOsInstalled ?? true,
     isEnabled: existing?.isEnabled ?? true,
     telemetry: p.telemetry,
+    ...(p.printableMarginsMm ? { printableMarginsMm: p.printableMarginsMm } : {}),
     deviceId: p.deviceId || deviceId || existing?.deviceId,
     lastSeenAt: now,
     updatedAt: now,

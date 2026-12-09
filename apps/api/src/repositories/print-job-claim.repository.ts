@@ -1,4 +1,5 @@
 import { Db } from 'mongodb';
+import { isAgentVersionAtLeast } from '@snapprint/domain';
 import { PRINTERS_COLLECTION, StudioPrinterDocument } from './printer.repository.js';
 import { PRINT_JOBS_COLLECTION, PrintJobDocument } from './print-job.repository.js';
 
@@ -50,7 +51,11 @@ export async function atomicClaimNextPendingJobs(
   studioId: string,
   deviceId: string,
   limit: number = 5,
-  options?: { skipStalledSweep?: boolean; eligibleOrderIds?: readonly string[] }
+  options?: {
+    skipStalledSweep?: boolean;
+    eligibleOrderIds?: readonly string[];
+    deviceAgentVersion?: string;
+  }
 ): Promise<PrintJobDocument[]> {
   if (options?.eligibleOrderIds && options.eligibleOrderIds.length === 0) {
     return [];
@@ -72,6 +77,9 @@ export async function atomicClaimNextPendingJobs(
     .toArray();
   const otherPrinterIds = otherPrinters.map((p) => p.id);
 
+  const allowStrictScalingJobs =
+    !options?.deviceAgentVersion || isAgentVersionAtLeast(options.deviceAgentVersion);
+
   const claimed: PrintJobDocument[] = [];
   for (let i = 0; i < limit; i++) {
     const filter: Record<string, unknown> = {
@@ -79,6 +87,10 @@ export async function atomicClaimNextPendingJobs(
       status: 'pending',
       $or: [{ deviceId }, { deviceId: { $exists: false } }, { deviceId: '' }],
     };
+    if (!allowStrictScalingJobs) {
+      filter.scaling = { $nin: ['actual_size', 'shrink_to_fit'] };
+      filter.orientation = { $ne: 'landscape' };
+    }
     if (options?.eligibleOrderIds) {
       filter.orderId = { $in: [...options.eligibleOrderIds] };
     }

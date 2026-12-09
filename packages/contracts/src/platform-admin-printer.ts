@@ -3,19 +3,14 @@ import { CustomPaperSizeSchema, PaperSizeSchema } from './document-print.js';
 import {
   CapabilityProvenanceSchema,
   DuplexSupportSchema,
+  PrinterAssignmentTypeSchema,
   PrinterIdSchema,
   PrinterPrintModeSchema,
   PrinterRoleSchema,
   PrinterStatusSchema,
 } from './printer.js';
 import { StudioIdSchema, StudioPrintRatesSchema, StudioStatusSchema } from './tenant.js';
-import { PrinterAssignmentTypeSchema, PrinterConfigLockSchema } from './printer-lock.js';
-export {
-  PrinterAssignmentTypeSchema,
-  PrinterConfigLockSchema,
-  type PrinterAssignmentType,
-  type PrinterConfigLock,
-} from './printer-lock.js';
+export { PrinterAssignmentTypeSchema, type PrinterAssignmentType } from './printer.js';
 
 export const UpdateCustomPaperSizeRequestSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
@@ -25,21 +20,6 @@ export const UpdateCustomPaperSizeRequestSchema = z.object({
   isEnabled: z.boolean().optional(),
 });
 export type UpdateCustomPaperSizeRequest = z.infer<typeof UpdateCustomPaperSizeRequestSchema>;
-
-export const AdminCreatePrinterRequestSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  driverName: z.string().trim().min(1).max(160).optional(),
-  role: PrinterRoleSchema.default('backup'),
-  isColorSupported: z.boolean().default(false),
-  printMode: PrinterPrintModeSchema.optional(),
-  duplexSupport: DuplexSupportSchema.default('unsupported'),
-  supportedPaperSizes: z.array(PaperSizeSchema).min(1).default(['A4']),
-  supportedDuplexSizes: z.array(PaperSizeSchema).default([]),
-  isEnabled: z.boolean().default(true),
-  deviceId: z.string().trim().min(3).max(64).optional(),
-  printRates: StudioPrintRatesSchema.optional(),
-});
-export type AdminCreatePrinterRequest = z.input<typeof AdminCreatePrinterRequestSchema>;
 
 export const AdminUpdatePrinterRequestSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -72,7 +52,6 @@ export const AdminPrinterConfigItemSchema = z.object({
   isDefaultOsPrinter: z.boolean(),
   isEnabled: z.boolean().default(true),
   assignmentType: PrinterAssignmentTypeSchema.default('agent_discovered'),
-  configLock: PrinterConfigLockSchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   customPaperSizes: z.array(CustomPaperSizeSchema).default([]),
   lastSeenAt: z.string().datetime(),
@@ -92,7 +71,6 @@ export const AdminStudioPrintersResponseSchema = z.object({
     maxActivePrinters: z.number().int().optional(),
     autoApproveOrders: z.boolean().default(false),
     isAcceptingOrders: z.boolean().default(true),
-    adminManagedConfig: z.boolean().default(false),
     printRates: StudioPrintRatesSchema.optional(),
   }),
   allowance: z.object({
@@ -182,7 +160,6 @@ export const AdminStudioPrintSettingsRequestSchema = z.object({
   maxActivePrinters: z.number().int().min(1).nullable().optional(),
   autoApproveOrders: z.boolean().optional(),
   isAcceptingOrders: z.boolean().optional(),
-  adminManagedConfig: z.boolean().optional(),
   printRates: StudioPrintRatesSchema.optional(),
 });
 export type AdminStudioPrintSettingsRequest = z.infer<typeof AdminStudioPrintSettingsRequestSchema>;

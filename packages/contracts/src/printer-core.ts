@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
-import { PaperSizeSchema } from './document-print.js';
-import { PrinterAssignmentTypeSchema, PrinterConfigLockSchema } from './printer-lock.js';
+import { PaperSizeSchema, PrintableMarginsMmSchema } from './print-options.js';
+
+export const PrinterAssignmentTypeSchema = z.enum(['agent_discovered', 'admin_assigned']);
+export type PrinterAssignmentType = z.infer<typeof PrinterAssignmentTypeSchema>;
 
 export const PrinterIdSchema = z
   .string()
@@ -97,8 +99,8 @@ export const DiscoveredPrinterSchema = z.object({
   isEnabled: z.boolean().default(true).optional(),
   printMode: PrinterPrintModeSchema.optional(),
   assignmentType: PrinterAssignmentTypeSchema.optional(),
-  configLock: PrinterConfigLockSchema.optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printableMarginsMm: PrintableMarginsMmSchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
 });
@@ -127,6 +129,7 @@ export const AssignedStudioPrinterSchema = z.object({
   isDefaultOsPrinter: z.boolean().default(false),
   isOsInstalled: z.boolean().default(true).optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
+  printableMarginsMm: PrintableMarginsMmSchema.optional(),
   printRates: StudioPrintRatesSchema.optional(),
   lastSeenAt: z.string().datetime(),
   createdAt: z.string().datetime(),

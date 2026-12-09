@@ -14,7 +14,6 @@ interface PrinterRowItemProps {
   printer: StudioPrinter;
   deviceHostname?: string;
   customSizes?: CustomPaperSize[];
-  adminManagedConfig?: boolean;
   isUpdating: boolean;
   isExpanded?: boolean;
   draftPrintMode?: PrinterPrintMode;
@@ -36,7 +35,6 @@ export function PrinterRowItem({
   printer,
   deviceHostname,
   customSizes,
-  adminManagedConfig = false,
   isUpdating,
   isExpanded = false,
   draftPrintMode,
@@ -48,7 +46,6 @@ export function PrinterRowItem({
 }: PrinterRowItemProps) {
   const isLive = printer.status === 'online' || printer.status === 'busy';
   const isEnabled = printer.isEnabled !== false;
-  const isLocked = adminManagedConfig || Boolean(printer.configLock?.managedByAdmin);
   const resolvedHost = deviceHostname || printer.deviceHostname;
   const hwAlert = printer.telemetry?.hardwareAlert;
   const alertIsErr =
@@ -119,14 +116,13 @@ export function PrinterRowItem({
         <PrinterBadges
           printer={printer}
           customSizes={customSizes}
-          onConfirmDuplex={isLocked ? undefined : onConfirmDuplex}
+          onConfirmDuplex={onConfirmDuplex}
         />
       </div>
 
       <PrinterRowStatusControls
         printer={printer}
         isOnline={isLive}
-        isLocked={isLocked}
         isUpdating={isUpdating}
         draftPrintMode={draftPrintMode}
         onPrintModeChange={onPrintModeChange}

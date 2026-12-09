@@ -153,6 +153,16 @@ namespace SnapPrint.Service
                 if (!string.IsNullOrEmpty(p.PortName)) entry["portName"] = p.PortName.Length > 120 ? p.PortName.Substring(0, 120) : p.PortName;
                 if (!string.IsNullOrEmpty(p.Manufacturer)) entry["manufacturer"] = p.Manufacturer.Length > 120 ? p.Manufacturer.Substring(0, 120) : p.Manufacturer;
                 if (!string.IsNullOrEmpty(p.Model)) entry["model"] = p.Model.Length > 120 ? p.Model.Substring(0, 120) : p.Model;
+                if (p.PrintableMarginsMm != null)
+                {
+                    entry["printableMarginsMm"] = new Dictionary<string, object>
+                    {
+                        { "topMm", p.PrintableMarginsMm.topMm },
+                        { "rightMm", p.PrintableMarginsMm.rightMm },
+                        { "bottomMm", p.PrintableMarginsMm.bottomMm },
+                        { "leftMm", p.PrintableMarginsMm.leftMm }
+                    };
+                }
                 dtoList.Add(entry);
             }
             return dtoList;
@@ -228,10 +238,6 @@ namespace SnapPrint.Service
                                 isOwnedByCurrentDevice = GetBool(row, "isOwnedByCurrentDevice"),
                                 assignmentType = GetString(row, "assignmentType")
                             };
-                            if (row.ContainsKey("configLock") && row["configLock"] is Dictionary<string, object>)
-                            {
-                                info.isAdminLocked = GetBool((Dictionary<string, object>)row["configLock"], "managedByAdmin");
-                            }
                             if (row.ContainsKey("telemetry") && row["telemetry"] is Dictionary<string, object>)
                             {
                                 var tel = (Dictionary<string, object>)row["telemetry"];

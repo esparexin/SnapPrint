@@ -56,7 +56,7 @@ describe('Issue #227 Regression: Admin Paper Sizes, Plans & Subscriptions Labels
         onDeleteCustomSize: vi.fn(),
       })
     );
-    expect(sizesHtml).toContain('LETTER');
+    expect(sizesHtml).toContain('Letter');
     expect(sizesHtml).toContain('Wedding Card 5x7');
     expect(sizesHtml).not.toContain('cps_a1b2c3d4e5f6');
 

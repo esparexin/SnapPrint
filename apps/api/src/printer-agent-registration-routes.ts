@@ -12,7 +12,6 @@ import {
   unregisterAgentPrinter,
   updateDeviceHeartbeat,
 } from './repositories/printer.repository.js';
-import { findStudioById } from './repositories/studio.repository.js';
 
 export interface PrinterAgentRegistrationRoutesOptions {
   db?: Db;
@@ -53,7 +52,6 @@ export async function registerPrinterAgentRegistrationRoutes(
         deviceId: p.deviceId,
         isOwnedByCurrentDevice: !p.deviceId || p.deviceId === device.deviceId,
         assignmentType: p.assignmentType || 'agent_discovered',
-        configLock: p.configLock,
         telemetry: p.telemetry,
         lastSeenAt: p.lastSeenAt.toISOString(),
       })),
@@ -66,15 +64,6 @@ export async function registerPrinterAgentRegistrationRoutes(
     const db = getEffectiveDb();
     const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
-
-    const studio = await findStudioById(db, device.studioId);
-    if (studio?.settings?.adminManagedConfig) {
-      return reply.status(403).send({
-        statusCode: 403,
-        code: 'ADMIN_CONFIG_LOCKED',
-        message: 'Studio printer fleet configuration is managed by the Platform Administrator.',
-      });
-    }
 
     const body = AgentRegisterPrintersRequestSchema.safeParse(request.body);
     if (!body.success) {
@@ -113,15 +102,6 @@ export async function registerPrinterAgentRegistrationRoutes(
       const device = await authenticateAgentDevice(request, reply, db);
       if (!device) return;
 
-      const studio = await findStudioById(db, device.studioId);
-      if (studio?.settings?.adminManagedConfig) {
-        return reply.status(403).send({
-          statusCode: 403,
-          code: 'ADMIN_CONFIG_LOCKED',
-          message: 'Studio printer fleet configuration is managed by the Platform Administrator.',
-        });
-      }
-
       const result = await unregisterAgentPrinter(
         db,
         device.studioId,
@@ -129,13 +109,6 @@ export async function registerPrinterAgentRegistrationRoutes(
         request.params.printerId
       );
       if (!result.ok) {
-        if (result.reason === 'LOCKED') {
-          return reply.status(403).send({
-            statusCode: 403,
-            code: 'ADMIN_CONFIG_LOCKED',
-            message: 'This printer configuration is locked by the Platform Administrator.',
-          });
-        }
         if (result.reason === 'DEVICE_MISMATCH') {
           return reply.status(403).send({
             statusCode: 403,

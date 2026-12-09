@@ -13,6 +13,9 @@ export interface UploadedDocInfo {
   assetId: string;
   filename: string;
   pageCount: number;
+  hasReliablePhysicalSize?: boolean;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
 }
 
 export const createDefaultConfig = (
@@ -46,6 +49,9 @@ export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
       assetId: i.assetId!,
       filename: i.file.name,
       pageCount: i.pageCount || 1,
+      hasReliablePhysicalSize: i.hasReliablePhysicalSize,
+      physicalWidthMm: i.physicalWidthMm,
+      physicalHeightMm: i.physicalHeightMm,
     }));
 }
 

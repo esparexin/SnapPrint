@@ -39,6 +39,9 @@ export function mapAssetsToUploadItems(
     assetId: a.assetId,
     widthPx: a.widthPx,
     heightPx: a.heightPx,
+    hasReliablePhysicalSize: a.hasReliablePhysicalSize,
+    physicalWidthMm: a.physicalWidthMm,
+    physicalHeightMm: a.physicalHeightMm,
     pageCount: a.pageCount || 1,
   }));
 }
@@ -145,6 +148,9 @@ export function makeCompletedUploadPatch(asset: PhotoAsset): Partial<UploadItem>
     assetId: asset.assetId,
     widthPx: asset.widthPx,
     heightPx: asset.heightPx,
+    hasReliablePhysicalSize: asset.hasReliablePhysicalSize,
+    physicalWidthMm: asset.physicalWidthMm,
+    physicalHeightMm: asset.physicalHeightMm,
     pageCount: asset.pageCount || 1,
     abortController: undefined,
   };

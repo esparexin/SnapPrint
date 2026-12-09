@@ -16,7 +16,6 @@ import {
 import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
 import { AdminPrinterSizesPanel } from './admin-printer-sizes-panel';
 import {
-  adminBtnDanger,
   adminBtnPrimary,
   adminFormStackStyle,
   adminHeaderBetweenStyle,
@@ -31,7 +30,6 @@ interface AdminPrinterConfigPanelProps {
   saving: boolean;
   navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onSave: (printerId: string, patch: AdminUpdatePrinterRequest) => Promise<boolean | void>;
-  onDelete: (printerId: string) => void | Promise<void>;
   onCreateCustomSize: (
     printerId: string,
     payload: { name: string; width: number; height: number; unit: 'mm' | 'in' }
@@ -46,7 +44,6 @@ export function AdminPrinterConfigPanel({
   saving,
   navGuardRef,
   onSave,
-  onDelete,
   onCreateCustomSize,
   onToggleCustomSize,
   onDeleteCustomSize,
@@ -79,14 +76,6 @@ export function AdminPrinterConfigPanel({
             Driver: {printer.driverName} &bull; Capability Source: {printer.capabilityProvenance}
           </div>
         </div>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => void onDelete(printer.id)}
-          style={adminBtnDanger}
-        >
-          Remove Printer
-        </button>
       </div>
       {form.localError && (
         <div role="alert" style={adminNoticeStyle('error')}>

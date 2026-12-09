@@ -59,7 +59,6 @@ describe('Printer Config Save, Print Type Draft, and Tile Controls (#209)', () =
     const tree = PrinterRowStatusControls({
       printer: colorPrinter,
       isOnline: true,
-      isLocked: false,
       isUpdating: false,
       draftPrintMode: 'bw_only',
       onPrintModeChange,
