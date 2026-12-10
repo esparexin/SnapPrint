@@ -7,10 +7,21 @@ import {
   DocumentPrintConfig,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { getStoredCustomerActiveOrder } from '../../../src/customer-client';
+import { loadDraftConfigs } from '../../../src/storefront-draft-storage';
 import { useAutoDismiss } from '../../hooks/use-auto-dismiss';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
+import {
+  cancelQueuedDocumentUpload,
+  performUploadAction,
+  persistUpdatedConfigList,
+  queueSelectedDocumentFiles,
+  removeDocumentAssetAction,
+} from './storefront-document-actions';
+import {
+  clearStorefrontDocumentDraft,
+  runStorefrontSessionSyncEffect,
+} from './storefront-session-sync';
 
 export function useStorefrontDocuments(
   slug: string,
@@ -22,23 +33,42 @@ export function useStorefrontDocuments(
   capabilities?: StudioPublicCapabilities
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
-  const [configs, setConfigs] = useState<DocumentPrintConfig[]>([]);
+  const [configs, setConfigs] = useState<DocumentPrintConfig[]>(() =>
+    loadDraftConfigs(slug, sessionId)
+  );
   const [removingKeys, setRemovingKeys] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<docHelpers.WorkflowFeedback | null>(null);
   const removingRef = useRef<Set<string>>(new Set());
+  const sessionEpochRef = useRef(0);
+  const prevSessionRef = useRef(sessionId);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const activeOrderRef = useRef(hasActiveOrder);
+  activeOrderRef.current = hasActiveOrder;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useAutoDismiss(feedback?.kind === 'success' ? feedback : null, () => setFeedback(null));
 
-  useEffect(() => {
-    let mounted = true;
-    const canSync = sessionId && token && !isNewSession && !hasActiveOrder;
-    if (canSync && !getStoredCustomerActiveOrder(slug)) {
-      docHelpers.syncSessionPhotos(slug, sessionId, token, (loaded) => mounted && setItems(loaded));
-    }
-    return () => {
-      mounted = false;
-    };
-  }, [slug, sessionId, token, isNewSession, hasActiveOrder]);
+  useEffect(
+    () =>
+      runStorefrontSessionSyncEffect({
+        slug,
+        sessionId,
+        token,
+        isNewSession,
+        hasActiveOrder,
+        configsLength: configs.length,
+        prevSessionRef,
+        epochRef: sessionEpochRef,
+        syncAbortRef,
+        items: itemsRef.current,
+        isActiveOrder: () => activeOrderRef.current,
+        setItems,
+        setConfigs,
+        setFeedback,
+      }),
+    [slug, sessionId, token, isNewSession, hasActiveOrder]
+  );
 
   const docs = useMemo(() => docHelpers.toCompletedDocs(items), [items]);
   const activeConfigs = useMemo(
@@ -47,72 +77,39 @@ export function useStorefrontDocuments(
   );
 
   const uploadFile = useCallback(
-    async (item: UploadItem, mimeType?: AllowedMimeType) => {
-      const resolvedMime =
-        mimeType ?? docHelpers.inferUploadMimeType(item.file) ?? 'application/pdf';
-      const abort = new AbortController();
-      const patch = (p: Partial<UploadItem>) =>
-        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...p } : i)));
-
-      patch({ status: 'uploading', abortController: abort, error: undefined });
-      try {
-        const asset = await docHelpers.uploadDocumentWithSession(
-          slug,
-          sessionId,
-          token,
-          item.file,
-          resolvedMime,
-          abort.signal,
-          onSessionCreated
-        );
-        patch(docHelpers.makeCompletedUploadPatch(asset));
-        setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Upload failed';
-        patch({ status: 'failed', error: msg });
-        if ((err as { code?: string } | null)?.code !== 'UPLOAD_ABORTED') {
-          setFeedback({ kind: 'error', message: `Failed to upload "${item.file.name}": ${msg}` });
-        }
-      }
-    },
+    (item: UploadItem, mimeType?: AllowedMimeType) =>
+      performUploadAction({
+        slug,
+        sessionId,
+        token,
+        item,
+        mimeType,
+        startEpoch: sessionEpochRef.current,
+        getEpoch: () => sessionEpochRef.current,
+        onSessionCreated,
+        patchItem: (id, p) =>
+          setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...p } : i))),
+        setFeedback,
+      }),
     [slug, sessionId, token]
   );
 
-  function handleFilesSelected(files: File[]) {
-    setFeedback(null);
-    const { queued, error } = docHelpers.validateAndQueueFiles(files, items.length);
-    if (error) setFeedback({ kind: 'error', message: error });
-    if (queued.length > 0) {
-      setItems((prev) => [...prev, ...queued.map((q) => q.item)]);
-      queued.forEach(({ item, mimeType }) => uploadFile(item, mimeType));
-    }
-  }
-
-  const handleCancelUpload = (id: string) => {
-    items.find((i) => i.id === id)?.abortController?.abort();
-    setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, status: 'failed', error: 'Upload cancelled' } : i))
-    );
-  };
-
-  const removeDocument = async (key: string, byAssetId: boolean) => {
+  const removeDocument = (key: string, byAssetId: boolean) => {
     const item = items.find((i) => (byAssetId ? i.assetId === key : i.id === key));
     const lock = item?.assetId || item?.id;
-    if (!item || !lock || removingRef.current.has(lock)) return;
-    removingRef.current.add(lock);
-    setRemovingKeys((prev) => [...prev, lock]);
-    setFeedback(null);
-    try {
-      await docHelpers.deleteDocumentAsset(slug, sessionId, token, item);
-      setFeedback({ kind: 'success', message: `Deleted "${item.file.name}" successfully.` });
-      setItems((prev) => prev.filter((i) => i.id !== item.id));
-      if (item.assetId) setConfigs((prev) => prev.filter((c) => c.assetId !== item.assetId));
-    } catch (err) {
-      setFeedback({ kind: 'error', message: err instanceof Error ? err.message : 'Delete failed' });
-    } finally {
-      removingRef.current.delete(lock);
-      setRemovingKeys((prev) => prev.filter((k) => k !== lock));
-    }
+    if (!item || !lock || removingRef.current.has(lock)) return Promise.resolve();
+    return removeDocumentAssetAction({
+      slug,
+      sessionId,
+      token,
+      item,
+      lock,
+      removingSet: removingRef.current,
+      setRemovingKeys,
+      setItems,
+      setConfigs,
+      setFeedback,
+    });
   };
 
   return {
@@ -122,8 +119,9 @@ export function useStorefrontDocuments(
     removingKeys,
     feedback,
     setFeedback,
-    handleFilesSelected,
-    handleCancelUpload,
+    handleFilesSelected: (files: File[]) =>
+      queueSelectedDocumentFiles(files, items.length, setFeedback, setItems, uploadFile),
+    handleCancelUpload: (id: string) => cancelQueuedDocumentUpload(id, items, setItems),
     handleRetryUpload: (id: string) => {
       const item = items.find((i) => i.id === id);
       if (item) uploadFile(item);
@@ -132,15 +130,18 @@ export function useStorefrontDocuments(
     handleRemoveAsset: (assetId: string) => removeDocument(assetId, true),
     handleUpdateConfig: (assetId: string, updated: DocumentPrintConfig) =>
       setConfigs((prev) =>
-        docHelpers
-          .reconcileDocumentConfigs(docs, prev, capabilities)
-          .map((c) => (c.assetId === assetId ? updated : c))
+        persistUpdatedConfigList(slug, sessionId, docs, prev, assetId, updated, capabilities)
       ),
-    resetDocuments: () => {
-      items.forEach((i) => docHelpers.revokePreviewUrlIfBlob(i.previewUrl));
-      setItems([]);
-      setConfigs([]);
-      setFeedback(null);
-    },
+    resetDocuments: () =>
+      clearStorefrontDocumentDraft({
+        slug,
+        sessionId,
+        epochRef: sessionEpochRef,
+        syncAbortRef,
+        items: itemsRef.current,
+        setItems,
+        setConfigs,
+        setFeedback,
+      }),
   };
 }

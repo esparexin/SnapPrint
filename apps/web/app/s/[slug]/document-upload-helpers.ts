@@ -6,7 +6,7 @@ import {
   UploadLimits,
 } from '@snapprint/contracts';
 import { isDocumentAccessible, resolveUploadMimeType } from '@snapprint/domain';
-import { ensureCustomerSession } from '../../../src/customer-client';
+import { CustomerApiError, ensureCustomerSession } from '../../../src/customer-client';
 import {
   deleteSessionPhoto,
   getPhotoPreviewUrl,
@@ -119,6 +119,9 @@ export function uploadDocumentWithSession(
     return uploadSingleAsset(slug, sessionId, token, file, mimeType, signal);
   }
   return ensureCustomerSession(slug).then((fresh) => {
+    if (signal.aborted) {
+      throw new CustomerApiError('Upload cancelled by user', 0, 'UPLOAD_ABORTED');
+    }
     onSessionCreated?.(fresh);
     return uploadSingleAsset(slug, fresh.session.sessionId, fresh.token, file, mimeType, signal);
   });
@@ -132,6 +135,13 @@ export function revokePreviewUrlIfBlob(url: string): void {
   ) {
     URL.revokeObjectURL(url);
   }
+}
+
+export function abortAndRevokeItems(items: readonly UploadItem[]): void {
+  items.forEach((i) => {
+    i.abortController?.abort();
+    revokePreviewUrlIfBlob(i.previewUrl);
+  });
 }
 
 export async function deleteDocumentAsset(
@@ -165,10 +175,15 @@ export function syncSessionPhotos(
   slug: string,
   sessionId: string,
   token: string,
-  onLoaded: (items: UploadItem[]) => void
+  onLoaded: (items: UploadItem[]) => void,
+  signal?: AbortSignal
 ): void {
-  listSessionPhotos(slug, sessionId, token)
-    .then((assets) => onLoaded(mapAssetsToUploadItems(assets, slug, sessionId, token)))
+  listSessionPhotos(slug, sessionId, token, fetch, signal)
+    .then((assets) => {
+      if (!signal?.aborted) {
+        onLoaded(mapAssetsToUploadItems(assets, slug, sessionId, token));
+      }
+    })
     .catch(() => {});
 }
 

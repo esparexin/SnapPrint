@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { useExpandedDocs } from '../../hooks/use-expanded-docs';
@@ -12,6 +12,7 @@ import { DocumentPrintWorkflowProps } from './document-print-workflow-types';
 import { OrderConfirmationView } from './order-confirmation-view';
 import { OrderSummaryCard } from './order-summary-card';
 import { PhotoUploader } from './photo-uploader';
+import { useActiveCustomerOrder } from './use-active-customer-order';
 import { useStorefrontDocuments } from './use-storefront-documents';
 
 export function DocumentPrintWorkflow({
@@ -26,19 +27,11 @@ export function DocumentPrintWorkflow({
   printRates,
   capabilities,
   onSessionCreated,
+  onRotateSession,
 }: DocumentPrintWorkflowProps) {
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
-  const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
-  const [submittedMethod, setSubmittedMethod] = useState<'cash' | 'online'>('cash');
-
-  useEffect(() => {
-    if (isNewSession) {
-      return customerStore.clearStoredCustomerActiveOrder(slug), setSubmittedOrder(null);
-    }
-    const ord = customerStore.getStoredCustomerActiveOrder(slug);
-    if (ord && ord.status !== 'completed' && ord.status !== 'cancelled') setSubmittedOrder(ord);
-    customerStore.getValidStoredCustomerActiveOrder(slug, sessionId, token).then(setSubmittedOrder);
-  }, [slug, sessionId, token, isNewSession]);
+  const { submittedOrder, setSubmittedOrder, submittedMethod, setSubmittedMethod } =
+    useActiveCustomerOrder({ slug, sessionId, token, isNewSession, onRotateSession });
   const docState = useStorefrontDocuments(
     slug,
     sessionId,
@@ -59,9 +52,12 @@ export function DocumentPrintWorkflow({
     setSubmittedOrder(null);
     setPreviewAssetId(null);
     docState.resetDocuments();
+    void onRotateSession?.();
   };
   const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
     customerStore.storeCustomerActiveOrder(slug, order);
+    docState.resetDocuments();
+    resetExpanded();
     setSubmittedMethod(method ?? 'cash');
     setSubmittedOrder(order);
   };

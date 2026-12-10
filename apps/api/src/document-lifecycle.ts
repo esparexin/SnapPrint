@@ -9,23 +9,20 @@ import {
 } from '@snapprint/contracts';
 import { canDeleteOrderDocument } from '@snapprint/domain';
 import { markOrderDocumentDeleted } from './repositories/order.repository.js';
-import {
-  hasOrderReferencingAsset,
-  reconcileOrdersForDeletedAsset,
-} from './repositories/order-retention.repository.js';
+import { reconcileOrdersForDeletedAsset } from './repositories/order-retention.repository.js';
 import {
   acquireAssetDeletionLock,
   markAssetDeletionSucceeded,
   recordAssetDeletionFailure,
 } from './repositories/photo-asset-retention.repository.js';
 import {
-  deletePhotoAssetRecord,
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
 } from './repositories/photo-asset.repository.js';
 import { reconcileExpiredPrintJobsForAsset } from './repositories/print-job-retention.repository.js';
 import { emitStudioEvent } from './studio-events.js';
 import { deleteStorageObject, StorageService } from './storage/storage-service.js';
+export { deleteCustomerSessionAsset } from './session-asset-deletion.js';
 
 const ASSET_DELETION_LEASE_MS = 2 * 60_000;
 
@@ -201,34 +198,4 @@ export async function deleteOrderDocumentByOperator(params: {
     return { ok: false, statusCode: 404, code: 'ORDER_NOT_FOUND', message: 'Order was not found.' };
   }
   return { ok: true, deletedAt: nowIso };
-}
-
-export async function deleteCustomerSessionAsset(params: {
-  db: Db;
-  storage: StorageService;
-  studioId: string;
-  sessionId: string;
-  asset: PhotoAsset;
-}): Promise<{ ok: true } | { ok: false; statusCode: number; code: string; message: string }> {
-  const { db, storage, studioId, sessionId, asset } = params;
-  if (await hasOrderReferencingAsset(db, studioId, asset.assetId)) {
-    return {
-      ok: false,
-      statusCode: 409,
-      code: 'ASSET_IN_ORDER',
-      message:
-        'Documents already attached to a submitted order cannot be removed from the session.',
-    };
-  }
-  const storageRes = await deleteStorageObject(storage, asset.storageKey);
-  if (storageRes.outcome === 'transient_failure' || storageRes.outcome === 'permanent_failure') {
-    return {
-      ok: false,
-      statusCode: 502,
-      code: 'STORAGE_DELETION_FAILED',
-      message: storageRes.errorMessage || 'Failed to delete document binary from storage.',
-    };
-  }
-  await deletePhotoAssetRecord(db, studioId, sessionId, asset.assetId);
-  return { ok: true };
 }

@@ -97,6 +97,13 @@ export async function claimNextExpiredAssetForDeletion(
             { nextDeletionAttemptAt: { $lte: now } },
           ],
         },
+        {
+          $or: [
+            { pendingOrderRefs: { $exists: false } },
+            { pendingOrderRefs: { $lte: 0 } },
+            { pendingOrderPinExpiresAt: { $lte: now } },
+          ],
+        },
       ],
     },
     {

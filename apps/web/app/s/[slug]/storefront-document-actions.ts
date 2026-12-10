@@ -1,0 +1,145 @@
+import {
+  AllowedMimeType,
+  CustomerSessionResponse,
+  StudioPublicCapabilities,
+} from '@snapprint/contracts';
+import { saveDraftConfigs } from '../../../src/storefront-draft-storage';
+import * as docHelpers from './document-print-workflow-helpers';
+import { UploadItem } from './photo-item-card';
+
+export async function performUploadAction(params: {
+  slug: string;
+  sessionId: string;
+  token: string;
+  item: UploadItem;
+  mimeType?: AllowedMimeType;
+  startEpoch: number;
+  getEpoch: () => number;
+  onSessionCreated?: (session: CustomerSessionResponse) => void;
+  patchItem: (id: string, p: Partial<UploadItem>) => void;
+  setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
+}): Promise<void> {
+  const {
+    slug,
+    sessionId,
+    token,
+    item,
+    startEpoch,
+    getEpoch,
+    onSessionCreated,
+    patchItem,
+    setFeedback,
+  } = params;
+  const mime = params.mimeType ?? docHelpers.inferUploadMimeType(item.file) ?? 'application/pdf';
+  const abort = new AbortController();
+  const safePatch = (p: Partial<UploadItem>) => {
+    if (startEpoch === getEpoch()) patchItem(item.id, p);
+  };
+  safePatch({ status: 'uploading', abortController: abort, error: undefined });
+  try {
+    const asset = await docHelpers.uploadDocumentWithSession(
+      slug,
+      sessionId,
+      token,
+      item.file,
+      mime,
+      abort.signal,
+      onSessionCreated
+    );
+    if (startEpoch !== getEpoch() || abort.signal.aborted) return;
+    safePatch(docHelpers.makeCompletedUploadPatch(asset));
+    setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
+  } catch (err) {
+    if (startEpoch !== getEpoch()) return;
+    const msg = err instanceof Error ? err.message : 'Upload failed';
+    safePatch({ status: 'failed', error: msg });
+    if ((err as { code?: string } | null)?.code !== 'UPLOAD_ABORTED') {
+      setFeedback({ kind: 'error', message: `Failed to upload "${item.file.name}": ${msg}` });
+    }
+  }
+}
+
+export function persistUpdatedConfigList(
+  slug: string,
+  sessionId: string,
+  docs: docHelpers.UploadedDocInfo[],
+  prev: Parameters<typeof docHelpers.reconcileDocumentConfigs>[1],
+  assetId: string,
+  updated: Parameters<typeof docHelpers.reconcileDocumentConfigs>[1][number],
+  capabilities?: StudioPublicCapabilities
+) {
+  const next = docHelpers
+    .reconcileDocumentConfigs(docs, prev, capabilities)
+    .map((c) => (c.assetId === assetId ? updated : c));
+  saveDraftConfigs(slug, sessionId, next);
+  return next;
+}
+
+export async function removeDocumentAssetAction(params: {
+  slug: string;
+  sessionId: string;
+  token: string;
+  item: UploadItem;
+  lock: string;
+  removingSet: Set<string>;
+  setRemovingKeys: (fn: (prev: string[]) => string[]) => void;
+  setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void;
+  setConfigs: (
+    fn: (
+      prev: Parameters<typeof docHelpers.reconcileDocumentConfigs>[1]
+    ) => Parameters<typeof docHelpers.reconcileDocumentConfigs>[1]
+  ) => void;
+  setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
+}): Promise<void> {
+  const { slug, sessionId, token, item, lock, removingSet } = params;
+  removingSet.add(lock);
+  params.setRemovingKeys((prev) => [...prev, lock]);
+  params.setFeedback(null);
+  try {
+    await docHelpers.deleteDocumentAsset(slug, sessionId, token, item);
+    params.setFeedback({ kind: 'success', message: `Deleted "${item.file.name}" successfully.` });
+    params.setItems((prev) => prev.filter((i) => i.id !== item.id));
+    if (item.assetId) {
+      params.setConfigs((prev) => {
+        const next = prev.filter((c) => c.assetId !== item.assetId);
+        saveDraftConfigs(slug, sessionId, next);
+        return next;
+      });
+    }
+  } catch (err) {
+    params.setFeedback({
+      kind: 'error',
+      message: err instanceof Error ? err.message : 'Delete failed',
+    });
+  } finally {
+    removingSet.delete(lock);
+    params.setRemovingKeys((prev) => prev.filter((k) => k !== lock));
+  }
+}
+
+export function queueSelectedDocumentFiles(
+  files: File[],
+  itemsCount: number,
+  setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void,
+  setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void,
+  uploadFile: (item: UploadItem, mimeType?: AllowedMimeType) => void
+): void {
+  setFeedback(null);
+  const { queued, error } = docHelpers.validateAndQueueFiles(files, itemsCount);
+  if (error) setFeedback({ kind: 'error', message: error });
+  if (queued.length > 0) {
+    setItems((prev) => [...prev, ...queued.map((q) => q.item)]);
+    queued.forEach(({ item, mimeType }) => uploadFile(item, mimeType));
+  }
+}
+
+export function cancelQueuedDocumentUpload(
+  id: string,
+  items: readonly UploadItem[],
+  setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void
+): void {
+  items.find((i) => i.id === id)?.abortController?.abort();
+  setItems((prev) =>
+    prev.map((i) => (i.id === id ? { ...i, status: 'failed', error: 'Upload cancelled' } : i))
+  );
+}
