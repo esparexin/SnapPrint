@@ -134,6 +134,10 @@ export function PhotoUploader({
           ))}
         </div>
       )}
+
+      <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569', textAlign: 'center' }}>
+        Uploaded documents are automatically deleted after 24 hours.
+      </p>
     </div>
   );
 }

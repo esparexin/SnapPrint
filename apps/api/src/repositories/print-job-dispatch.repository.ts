@@ -1,5 +1,5 @@
 import { Db } from 'mongodb';
-import { CustomPaperSize, OrderRecord, PrintJobPaperSizeMeta } from '@snapprint/contracts';
+import { OrderRecord, PrintJobPaperSizeMeta } from '@snapprint/contracts';
 import {
   createPrintJobsForOrder,
   isOrderPaymentDispatchable,
@@ -20,6 +20,10 @@ import {
   PrintJobDocument,
 } from './print-job.repository.js';
 import { syncRequeuedJobsDeviceBinding } from './print-job-claim.repository.js';
+import {
+  filterAndReconcileExpiredDispatchItems,
+  toPaperSizeMeta,
+} from './print-job-retention.repository.js';
 
 const DISPATCH_LEASE_MS = 30_000;
 
@@ -56,15 +60,6 @@ async function releaseDispatchLease(
       },
     }
   );
-}
-
-function toPaperSizeMeta(c: CustomPaperSize): PrintJobPaperSizeMeta {
-  const factor = c.unit === 'in' ? 25.4 : c.unit === 'cm' ? 10 : 1;
-  return {
-    name: c.name,
-    widthMm: Number((c.width * factor).toFixed(2)),
-    heightMm: Number((c.height * factor).toFixed(2)),
-  };
 }
 
 function getMissingRoutingItems(
@@ -169,11 +164,19 @@ export async function autoDispatchOrderPrintJobs(
       return existingJobs;
     }
 
+    const activeMissingItems = await filterAndReconcileExpiredDispatchItems(
+      db,
+      studioId,
+      orderId,
+      missingItems
+    );
+    if (activeMissingItems.length === 0) return await findPrintJobsByOrderId(db, orderId, studioId);
+
     const printers = allPrinters.filter((p) => p.isEnabled !== false);
     if (printers.length === 0) return existingJobs;
 
     const dispatchResult = createPrintJobsForOrder(
-      { orderId: latestOrder.orderId, studioId: latestOrder.studioId, items: missingItems },
+      { orderId: latestOrder.orderId, studioId: latestOrder.studioId, items: activeMissingItems },
       printers
     );
     if (dispatchResult.jobs.length > 0) await createPrintJobs(db, dispatchResult.jobs);

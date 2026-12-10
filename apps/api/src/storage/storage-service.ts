@@ -2,10 +2,40 @@ import { promises as fs } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { CloudinaryStorageService } from './cloudinary-storage-service.js';
 
+export type StorageDeleteOutcome =
+  | 'deleted'
+  | 'not_found'
+  | 'transient_failure'
+  | 'permanent_failure';
+
+export interface StorageDeleteResult {
+  outcome: StorageDeleteOutcome;
+  errorMessage?: string;
+}
+
 export interface StorageService {
   put(storageKey: string, data: Uint8Array, mimeType: string): Promise<void>;
   get(storageKey: string): Promise<{ data: Uint8Array; mimeType: string } | null>;
   delete(storageKey: string): Promise<boolean>;
+  deleteWithResult?(storageKey: string): Promise<StorageDeleteResult>;
+}
+
+export async function deleteStorageObject(
+  storage: StorageService,
+  storageKey: string
+): Promise<StorageDeleteResult> {
+  if (typeof storage.deleteWithResult === 'function') {
+    return storage.deleteWithResult(storageKey);
+  }
+  try {
+    const deleted = await storage.delete(storageKey);
+    return deleted ? { outcome: 'deleted' } : { outcome: 'not_found' };
+  } catch (err) {
+    return {
+      outcome: 'transient_failure',
+      errorMessage: err instanceof Error ? err.message : 'Storage delete failed',
+    };
+  }
 }
 
 export class MemoryStorageService implements StorageService {
@@ -30,6 +60,10 @@ export class MemoryStorageService implements StorageService {
 
   async delete(storageKey: string): Promise<boolean> {
     return this.store.delete(storageKey);
+  }
+
+  async deleteWithResult(storageKey: string): Promise<StorageDeleteResult> {
+    return this.store.delete(storageKey) ? { outcome: 'deleted' } : { outcome: 'not_found' };
   }
 }
 
@@ -61,13 +95,32 @@ export class LocalDiskStorageService implements StorageService {
   }
 
   async delete(storageKey: string): Promise<boolean> {
+    const res = await this.deleteWithResult(storageKey);
+    return res.outcome === 'deleted';
+  }
+
+  async deleteWithResult(storageKey: string): Promise<StorageDeleteResult> {
     const filePath = this.resolvePath(storageKey);
     try {
       await fs.unlink(filePath);
       await fs.unlink(`${filePath}.meta`).catch(() => {});
-      return true;
-    } catch {
-      return false;
+      return { outcome: 'deleted' };
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      if (code === 'ENOENT') {
+        await fs.unlink(`${filePath}.meta`).catch(() => {});
+        return { outcome: 'not_found' };
+      }
+      if (code === 'EACCES' || code === 'EPERM' || code === 'EISDIR' || code === 'ENOTDIR') {
+        return {
+          outcome: 'permanent_failure',
+          errorMessage: err instanceof Error ? err.message : `Local storage error (${code})`,
+        };
+      }
+      return {
+        outcome: 'transient_failure',
+        errorMessage: err instanceof Error ? err.message : 'Local storage delete failed',
+      };
     }
   }
 }

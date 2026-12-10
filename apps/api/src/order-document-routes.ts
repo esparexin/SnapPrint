@@ -1,11 +1,11 @@
-import { randomBytes } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { DocumentDeletionResponseSchema, OrderAuditEvent } from '@snapprint/contracts';
-import { canAccessOrderDocumentPreview, canDeleteOrderDocument } from '@snapprint/domain';
+import { DocumentDeletionResponseSchema } from '@snapprint/contracts';
+import { canAccessOrderDocumentPreview, DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
 import { getDb } from './db.js';
+import { deleteOrderDocumentByOperator } from './document-lifecycle.js';
 import { requireStudioPermission } from './plugins/authorization.js';
-import { findOrderById, markOrderDocumentDeleted } from './repositories/order.repository.js';
+import { findOrderById } from './repositories/order.repository.js';
 import {
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
@@ -63,18 +63,31 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       if (!resolved) return reply;
       const { order, orderItem } = resolved;
 
-      const previewCheck = canAccessOrderDocumentPreview({ isDeleted: orderItem.isDeleted });
-      if (!previewCheck.allowed) {
-        return reply.status(410).send({
-          statusCode: 410,
-          code: previewCheck.reason,
-          message: 'Preview unavailable — document deleted',
-        });
-      }
-
       const asset =
         (await findPhotoAssetById(db, studioId, order.sessionId, assetId)) ??
         (await findPhotoAssetByStudioAndAssetId(db, studioId, assetId));
+
+      const previewCheck = canAccessOrderDocumentPreview({
+        isDeleted: orderItem.isDeleted,
+        deletionStatus: asset?.deletionStatus,
+        expiresAt: asset?.expiresAt ?? orderItem.expiresAt,
+        uploadedAt: orderItem.uploadedAt,
+        createdAt: asset?.createdAt,
+      });
+      if (!previewCheck.allowed) {
+        return reply
+          .status(410)
+          .header('Cache-Control', 'private, no-store')
+          .send({
+            statusCode: 410,
+            code: previewCheck.reason,
+            message:
+              previewCheck.reason === 'DOCUMENT_EXPIRED'
+                ? DOCUMENT_EXPIRED_PRINT_MESSAGE
+                : 'Preview unavailable — document deleted',
+          });
+      }
+
       if (!asset) {
         return sendErr(reply, 404, 'ASSET_NOT_FOUND', 'Document asset record was not found.');
       }
@@ -111,45 +124,18 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
 
       const resolved = await resolveOrderAndItem(db, reply, studioId, orderId, assetId);
       if (!resolved) return reply;
-      const { order, orderItem } = resolved;
 
-      const deletionCheck = canDeleteOrderDocument(order.status, orderItem.isDeleted);
-      if (!deletionCheck.allowed) {
-        return sendErr(
-          reply,
-          400,
-          deletionCheck.error ?? 'DOCUMENT_DELETION_NOT_ALLOWED',
-          deletionCheck.message ?? 'Document deletion is not permitted for this order.'
-        );
-      }
-
-      const asset =
-        (await findPhotoAssetById(db, studioId, order.sessionId, assetId)) ??
-        (await findPhotoAssetByStudioAndAssetId(db, studioId, assetId));
-      if (asset) {
-        await getEffectiveStorage().delete(asset.storageKey);
-      }
-
-      const nowIso = new Date().toISOString();
-      const event: OrderAuditEvent = {
-        eventId: `evt_${Date.now()}_${randomBytes(4).toString('hex')}`,
-        fromStatus: order.status,
-        toStatus: order.status,
+      const delResult = await deleteOrderDocumentByOperator({
+        db,
+        storage: getEffectiveStorage(),
+        studioId,
+        order: resolved.order,
+        assetId,
         operatorUserId: request.operator?.user.id,
         operatorName: request.operator?.user.name,
-        timestamp: nowIso,
-        action: 'document_purged',
-        assetId,
-        reason: 'Customer privacy document purge after verified handover',
-      };
-
-      const updated = await markOrderDocumentDeleted(db, studioId, orderId, assetId, event);
-      if (!updated) {
-        return reply.status(404).send({
-          statusCode: 404,
-          code: 'ORDER_NOT_FOUND',
-          message: 'Order was not found.',
-        });
+      });
+      if (!delResult.ok) {
+        return sendErr(reply, delResult.statusCode, delResult.code, delResult.message);
       }
 
       return reply.status(200).send(
@@ -157,7 +143,7 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
           success: true,
           orderId,
           assetId,
-          deletedAt: nowIso,
+          deletedAt: delResult.deletedAt,
         })
       );
     }

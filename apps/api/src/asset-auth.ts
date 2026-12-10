@@ -6,10 +6,15 @@ import {
   UploadIntentRequest,
   UploadIntentRequestSchema,
 } from '@snapprint/contracts';
-import { validateUploadRequest } from '@snapprint/domain';
+import {
+  DOCUMENT_EXPIRED_PRINT_MESSAGE,
+  isDocumentAccessible,
+  validateUploadRequest,
+} from '@snapprint/domain';
 import {
   countPhotoAssetsBySession,
   findPhotoAssetById,
+  listPhotoAssetsBySession,
 } from './repositories/photo-asset.repository.js';
 import { findStudioBySlug } from './repositories/studio.repository.js';
 import { SessionTokenPayload, verifySessionToken } from './session-token.js';
@@ -133,4 +138,32 @@ export async function resolveSessionPhotoAsset(
     return null;
   }
   return asset;
+}
+
+export async function resolveAccessibleSessionPhotoAsset(
+  db: Db,
+  session: SessionTokenPayload,
+  assetId: string,
+  reply: FastifyReply
+): Promise<PhotoAsset | null> {
+  const asset = await resolveSessionPhotoAsset(db, session, assetId, reply);
+  if (!asset) return null;
+  if (!isDocumentAccessible(asset, new Date())) {
+    reply
+      .status(410)
+      .header('Cache-Control', 'private, no-store')
+      .send({ statusCode: 410, code: 'DOCUMENT_EXPIRED', message: DOCUMENT_EXPIRED_PRINT_MESSAGE });
+    return null;
+  }
+  return asset;
+}
+
+export async function listAccessibleSessionAssets(
+  db: Db,
+  studioId: string,
+  sessionId: string,
+  now: Date = new Date()
+): Promise<PhotoAsset[]> {
+  const assets = await listPhotoAssetsBySession(db, studioId, sessionId);
+  return assets.filter((asset) => isDocumentAccessible(asset, now));
 }

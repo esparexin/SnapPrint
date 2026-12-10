@@ -2,14 +2,15 @@
 
 import React from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
-import { resolveFormatLabel } from '@snapprint/domain';
-import { deletedBadgeStyle, nameWrapStyle, rowStyle } from './order-document-preview-label';
-import { LockIcon } from './order-queue-icons';
+import { resolveDocumentDeletionState, resolveFormatLabel } from '@snapprint/domain';
+import { DocumentRetentionBadge } from './document-retention-badge';
+import { nameWrapStyle, rowStyle } from './order-document-preview-label';
 
 interface OrderQueueDocumentRowProps {
   order: OrderRecord;
   item: QuoteItemBreakdown;
   isUnavailable?: boolean;
+  retentionNowMs?: number;
   onPreview: (order: OrderRecord, item: QuoteItemBreakdown) => void;
 }
 
@@ -17,11 +18,14 @@ export function OrderQueueDocumentRow({
   order,
   item,
   isUnavailable = false,
+  retentionNowMs,
   onPreview,
 }: OrderQueueDocumentRowProps) {
-  const isDeleted = Boolean(item.isDeleted);
+  const retentionState = resolveDocumentDeletionState(item, retentionNowMs);
+  const isDeleted = retentionState === 'deleted';
+  const isExpiredOrPending = retentionState === 'deletion_pending';
   const isCancelled = order.status === 'cancelled';
-  const isPreviewAvailable = !isDeleted && !isCancelled && !isUnavailable;
+  const isPreviewAvailable = !isDeleted && !isExpiredOrPending && !isCancelled && !isUnavailable;
 
   return (
     <div style={rowStyle}>
@@ -33,7 +37,15 @@ export function OrderQueueDocumentRow({
           flex: 1,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            minWidth: 0,
+            flexWrap: 'wrap',
+          }}
+        >
           <span
             style={{
               ...nameWrapStyle,
@@ -51,11 +63,7 @@ export function OrderQueueDocumentRow({
               {item.filename}
             </span>
           </span>
-          {isDeleted && (
-            <span style={deletedBadgeStyle}>
-              <LockIcon size={10} style={{ marginRight: '3px' }} /> DELETED
-            </span>
-          )}
+          <DocumentRetentionBadge item={item} nowMs={retentionNowMs} />
         </div>
         <div
           style={{ color: '#64748b', fontSize: '11px', marginTop: '1px', overflowWrap: 'anywhere' }}

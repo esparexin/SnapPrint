@@ -56,7 +56,7 @@ The table below catalogs every external service evaluated for SnapPrint, disting
   - _Cloudflare R2_: Viable zero-egress alternative; standard S3 API compatibility makes future migration straightforward without code changes.
   - _Local Disk Storage_: Implemented as `LocalDiskStorageService` for offline local development and test hermeticity.
 - **Data Processed**: Raw photo originals, PDF documents, rendered previews, and generated print packages.
-- **Data Retention & Lifecycle**: Storage lifecycle rules automatically purge unfulfilled/abandoned upload assets after 48 hours, and fulfilled order print files after 7 days, minimizing storage liability and cost.
+- **Data Retention & Lifecycle**: All uploaded customer documents are governed by a single platform-wide maximum retention period of 24 hours from original upload timestamp (`expiresAt = uploadedAt + 24h`), independent of the 120-minute QR session expiry. Backend access (preview, download, order submission, dispatch, retries) is enforced immediately at the retention deadline, and an in-process background cleanup worker (with MongoDB-backed leases, startup recovery, and bounded retries) performs physical storage deletion without relying on raw MongoDB TTL deletion prior to confirmed storage removal. Operators may also manually delete documents earlier after confirmed handover (`Delete Now`).
 
 ### 2.3 Payment Gateway: Razorpay (Approved)
 

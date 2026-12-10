@@ -37,6 +37,21 @@ export const UploadLimits = {
   maxFilesPerSession: 50,
 } as const;
 
+export const DOCUMENT_RETENTION_HOURS = 24;
+export const DOCUMENT_RETENTION_MS = DOCUMENT_RETENTION_HOURS * 60 * 60 * 1000;
+
+export const DocumentDeletionStatuses = ['active', 'deletion_pending', 'deleted'] as const;
+export const DocumentDeletionStatusSchema = z.enum(DocumentDeletionStatuses);
+export type DocumentDeletionStatus = z.infer<typeof DocumentDeletionStatusSchema>;
+
+export const DocumentDeletionReasons = [
+  'retention_expired',
+  'manual_operator_delete',
+  'customer_session_delete',
+] as const;
+export const DocumentDeletionReasonSchema = z.enum(DocumentDeletionReasons);
+export type DocumentDeletionReason = z.infer<typeof DocumentDeletionReasonSchema>;
+
 export const PhotoAssetSchema = z.object({
   assetId: z.string().min(16).max(128),
   studioId: StudioIdSchema,
@@ -54,6 +69,13 @@ export const PhotoAssetSchema = z.object({
   pageCount: z.number().int().positive().optional(),
   storageKey: z.string().min(10).max(512),
   createdAt: z.string().datetime(),
+  expiresAt: z.string().datetime().optional(),
+  deletionStatus: DocumentDeletionStatusSchema.optional(),
+  deletedAt: z.string().datetime().optional(),
+  deletionReason: DocumentDeletionReasonSchema.optional(),
+  deletionAttempts: z.number().int().nonnegative().optional(),
+  lastDeletionError: z.string().max(500).optional(),
+  nextDeletionAttemptAt: z.string().datetime().optional(),
 });
 
 export type PhotoAsset = z.infer<typeof PhotoAssetSchema>;
@@ -78,6 +100,7 @@ export type UploadIntentResponse = z.infer<typeof UploadIntentResponseSchema>;
 export const PhotoAssetListResponseSchema = z.object({
   assets: z.array(PhotoAssetSchema),
   totalCount: z.number().int().nonnegative(),
+  serverTime: z.string().datetime().optional(),
 });
 
 export type PhotoAssetListResponse = z.infer<typeof PhotoAssetListResponseSchema>;

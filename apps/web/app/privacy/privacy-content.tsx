@@ -15,9 +15,12 @@ export function PrivacyContent() {
           1. Zero WhatsApp Privacy Leaks
         </h2>
         <p>
-          Customer files uploaded to SnapPrint auto-expire with a strict 120-minute TTL. No
-          sensitive documents (Aadhaar cards, voter IDs, educational certificates, personal photos)
-          remain saved on studio computers or operator personal phones.
+          Customer QR upload sessions expire after 120 minutes. Uploaded customer documents are
+          subject to a strict maximum 24-hour retention period from upload—access to expired
+          documents is blocked immediately at the 24-hour deadline and physical binaries are removed
+          from storage by the automated cleanup worker (or earlier post-handover via manual Delete
+          Now). No sensitive documents (Aadhaar cards, voter IDs, educational certificates, personal
+          photos) are intended to persist on studio computers or operator personal phones.
         </p>
       </section>
 

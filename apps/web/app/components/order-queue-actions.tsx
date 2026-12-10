@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
-import { isOrderEligibleForPayment } from '@snapprint/domain';
+import { isDocumentAccessible, isOrderEligibleForPayment } from '@snapprint/domain';
 import { CheckIcon } from './order-queue-icons';
 import { OrderQueueActionModals, OrderQueueConfirmAction } from './order-queue-action-modals';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
@@ -12,6 +12,7 @@ interface OrderQueueActionsProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
+  retentionNowMs?: number;
   onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
@@ -25,6 +26,7 @@ export function OrderQueueActions({
   order,
   updating,
   unavailableAssetIds,
+  retentionNowMs,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
@@ -40,7 +42,9 @@ export function OrderQueueActions({
   const handlePayment = onCollectPayment || onRecordPayment;
   const isEligibleForPayment = isOrderEligibleForPayment(order) && Boolean(handlePayment);
   const isPaid = (order.paymentStatus ?? 'UNPAID') === 'PAID';
-  const showPrintNow = order.status === 'submitted' && (isPaid || isEligibleForPayment);
+  const hasExpiredItem = order.items.some((item) => !isDocumentAccessible(item, retentionNowMs));
+  const showPrintNow =
+    order.status === 'submitted' && !hasExpiredItem && (isPaid || isEligibleForPayment);
   const showLegacyCollectPayment =
     (order.status === 'processing' || order.status === 'ready') && isEligibleForPayment;
 
@@ -109,7 +113,8 @@ export function OrderQueueActions({
         order={order}
         updating={updating}
         unavailableAssetIds={unavailableAssetIds}
-        allowRetryPrint={isPaid}
+        retentionNowMs={retentionNowMs}
+        allowRetryPrint={isPaid && !hasExpiredItem}
         onStatusChange={onStatusChange}
         onRetryPrint={onRetryPrint}
         onPreviewItem={onPreviewItem}

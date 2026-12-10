@@ -50,8 +50,8 @@
 - **Core Collections & Indexes**:
   - `studios`: Indexed by `id` (unique) and `slug` (unique).
   - `user_memberships`: Compound unique index on `{ userId: 1, studioId: 1 }`.
-  - `qr_sessions`: Indexed by `sessionId` (unique) and `studioId`. Automated TTL index on `expiresAt` (`expireAfterSeconds: 0`) purges expired sessions.
-  - `photo_assets`: Indexed by `assetId` (unique) and `{ studioId: 1, sessionId: 1 }`.
+  - `qr_sessions`: Indexed by `sessionId` (unique) and `studioId`. Automated TTL index on `expiresAt` (`expireAfterSeconds: 0`) purges expired 120-minute QR customer sessions.
+  - `photo_assets`: Indexed by `assetId` (unique), `{ studioId: 1, sessionId: 1 }`, `{ studioId: 1, assetId: 1 }`, and cleanup indexes (`{ deletionStatus: 1, expiresAt: 1, nextDeletionAttemptAt: 1 }`, `{ deletionLockUntil: 1 }`). Stores the authoritative 24-hour retention deadline (`expiresAt = createdAt + 24h`) and physical deletion state; never uses a raw MongoDB TTL index before physical storage deletion is confirmed.
 - **Health & Readiness**: `/ready` route performs an active database ping before reporting readiness.
 
 ### 2. External Services and Environment Boundaries (ADR 0003)

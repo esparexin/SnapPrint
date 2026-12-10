@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
+import { resolveDocumentDeletionState } from '@snapprint/domain';
 import {
   getPreviewMenuItemStyle,
   purgeMenuItemStyle,
@@ -12,6 +13,7 @@ import { EyeIcon, EyeOffIcon, LockIcon, TrashIcon } from './order-queue-icons';
 interface OrderDocumentMenuItemsProps {
   order: OrderRecord;
   unavailableAssetIds?: Set<string>;
+  retentionNowMs?: number;
   onPreviewItem?: (order: OrderRecord, item: QuoteItemBreakdown) => void;
   canPurgeDocument: boolean;
   onRequestPurge: (item: QuoteItemBreakdown) => void;
@@ -28,6 +30,7 @@ const filenameSpanStyle: React.CSSProperties = {
 export function OrderDocumentMenuItems({
   order,
   unavailableAssetIds,
+  retentionNowMs,
   onPreviewItem,
   canPurgeDocument,
   onRequestPurge,
@@ -44,14 +47,17 @@ export function OrderDocumentMenuItems({
   return (
     <>
       {order.items.map((item, idx) => {
-        const isDeleted = Boolean(item.isDeleted);
+        const retentionState = resolveDocumentDeletionState(item, retentionNowMs);
+        const isDeleted = retentionState === 'deleted';
+        const isExpired = retentionState === 'deletion_pending';
         const isUnavailable = Boolean(unavailableAssetIds?.has(item.assetId));
-        const isPreviewAvailable = !isDeleted && !isCancelled && !isUnavailable;
+        const isPreviewAvailable = !isDeleted && !isExpired && !isCancelled && !isUnavailable;
         const { title, label, iconType } = resolveDocumentPreviewStatus(
           isUnavailable,
           isCancelled,
           isDeleted,
-          item.filename
+          item.filename,
+          isExpired
         );
         const displayLabel = isMulti ? `${label}: ${item.filename}` : label;
 

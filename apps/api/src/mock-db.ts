@@ -10,6 +10,7 @@ import { StudioDocument } from './repositories/studio.repository.js';
 import { UserDocument } from './repositories/user.repository.js';
 import { WebhookEventDocument } from './repositories/webhook.repository.js';
 import { runMockAggregation } from './mock-db-aggregate.js';
+import { applyUpdate, compareSortValues, matchDoc } from './mock-db-helpers.js';
 
 export interface MockCollections {
   users: UserDocument[];
@@ -23,98 +24,6 @@ export interface MockCollections {
   webhookEvents: WebhookEventDocument[];
   emailOtps: EmailOtpDocument[];
   auditLogs?: Record<string, unknown>[];
-}
-
-function toComparableNumber(val: unknown): number {
-  if (val instanceof Date) return val.getTime();
-  if (typeof val === 'string' && !Number.isNaN(Date.parse(val))) return new Date(val).getTime();
-  return typeof val === 'number' ? val : NaN;
-}
-
-function matchComparisonOp(actual: unknown, op: string, target: unknown): boolean {
-  const a = toComparableNumber(actual);
-  const b = toComparableNumber(target);
-  if (Number.isNaN(a) || Number.isNaN(b)) return false;
-  if (op === '$gt') return a > b;
-  if (op === '$gte') return a >= b;
-  return op === '$lt' ? a < b : op === '$lte' ? a <= b : false;
-}
-
-function matchDoc(item: Record<string, unknown>, filter: Record<string, unknown> = {}): boolean {
-  for (const [k, v] of Object.entries(filter)) {
-    if (v === undefined) continue;
-    if (k === '$or' && Array.isArray(v)) {
-      if (!v.some((sub) => matchDoc(item, sub as Record<string, unknown>))) return false;
-      continue;
-    }
-    if (typeof v === 'object' && v !== null && !(v instanceof Date)) {
-      const obj = v as Record<string, unknown>;
-      let hasOp = false;
-      if ('$exists' in obj) {
-        hasOp = true;
-        if ((item[k] !== undefined) !== Boolean(obj.$exists)) return false;
-      }
-      if ('$in' in obj && Array.isArray(obj.$in)) {
-        hasOp = true;
-        if (!obj.$in.includes(item[k])) return false;
-      }
-      if ('$nin' in obj && Array.isArray(obj.$nin)) {
-        hasOp = true;
-        if (obj.$nin.includes(item[k])) return false;
-      }
-      if ('$ne' in obj) {
-        hasOp = true;
-        if (item[k] === obj.$ne) return false;
-      }
-      if ('$regex' in obj) {
-        hasOp = true;
-        const reg = obj.$regex instanceof RegExp ? obj.$regex : new RegExp(String(obj.$regex), 'i');
-        if (!reg.test(String(item[k] ?? ''))) return false;
-      }
-      for (const op of ['$gt', '$gte', '$lt', '$lte'] as const) {
-        if (op in obj && !matchComparisonOp(item[k], op, obj[op])) return false;
-        if (op in obj) hasOp = true;
-      }
-      if (hasOp) continue;
-    }
-    if (item[k] !== v) return false;
-  }
-  return true;
-}
-
-function compareSortValues(left: unknown, right: unknown): number {
-  const a = left instanceof Date ? left.getTime() : left;
-  const b = right instanceof Date ? right.getTime() : right;
-  if (a === b || (a == null && b == null)) return 0;
-  return a == null ? -1 : b == null ? 1 : a < b ? -1 : 1;
-}
-
-function applyUpdate(item: Record<string, unknown>, update: Record<string, unknown>) {
-  if (update.$set) Object.assign(item, update.$set);
-  if (update.$inc) {
-    for (const [k, v] of Object.entries(update.$inc as Record<string, number>)) {
-      item[k] = ((item[k] as number) ?? 0) + v;
-    }
-  }
-  if (update.$push) {
-    for (const [k, v] of Object.entries(update.$push as Record<string, unknown>)) {
-      ((item[k] as unknown[]) ??= []).push(v);
-    }
-  }
-  if (update.$addToSet) {
-    for (const [k, v] of Object.entries(update.$addToSet as Record<string, unknown>)) {
-      const arr = ((item[k] as unknown[]) ??= []);
-      if (!arr.includes(v)) arr.push(v);
-    }
-  }
-  if (update.$pull) {
-    for (const [k, v] of Object.entries(update.$pull as Record<string, unknown>)) {
-      if (Array.isArray(item[k])) item[k] = (item[k] as unknown[]).filter((el) => el !== v);
-    }
-  }
-  if (update.$unset) {
-    for (const k of Object.keys(update.$unset as Record<string, unknown>)) delete item[k];
-  }
 }
 
 export function createMockDb(): { db: Db } & MockCollections {
@@ -184,9 +93,15 @@ export function createMockDb(): { db: Db } & MockCollections {
         async findOneAndUpdate(
           filter: Record<string, unknown>,
           update: Record<string, unknown>,
-          options?: { upsert?: boolean }
+          options?: { upsert?: boolean; sort?: Record<string, 1 | -1> }
         ) {
-          let item = list.find((i) => matchDoc(i, filter));
+          const matches = list.filter((i) => matchDoc(i, filter));
+          if (options?.sort && matches.length > 1) {
+            const [key, dir] = Object.entries(options.sort)[0] ?? [];
+            if (key)
+              matches.sort((a, b) => compareSortValues(a[key], b[key]) * (dir === -1 ? -1 : 1));
+          }
+          let item = matches[0];
           if (!item) {
             if (!options?.upsert) return null;
             item = { ...filter, ...((update.$setOnInsert as Record<string, unknown>) || {}) };

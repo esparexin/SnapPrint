@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
-import { resolveFormatLabel } from '@snapprint/domain';
+import { resolveDocumentDeletionState, resolveFormatLabel } from '@snapprint/domain';
 import { useDialog } from '../hooks/use-dialog';
 import { useOrderDocumentPreview } from '../hooks/use-order-document-preview';
 import { OrderPreviewActions } from './order-preview-actions';
@@ -12,6 +12,7 @@ interface OrderDocumentPreviewModalProps {
   studioId: string;
   order: OrderRecord;
   item: QuoteItemBreakdown;
+  retentionNowMs?: number;
   onClose: () => void;
   onDeleteDocument: (orderId: string, assetId: string) => Promise<void>;
   onUnavailable?: (assetId: string) => void;
@@ -21,6 +22,7 @@ export function OrderDocumentPreviewModal({
   studioId,
   order,
   item,
+  retentionNowMs,
   onClose,
   onDeleteDocument,
   onUnavailable,
@@ -33,13 +35,15 @@ export function OrderDocumentPreviewModal({
 
   const isCompleted = order.status === 'completed';
   const isCancelled = order.status === 'cancelled';
-  const isDeleted = Boolean(item.isDeleted);
+  const retentionState = resolveDocumentDeletionState(item, retentionNowMs);
+  const isDeleted = retentionState === 'deleted';
+  const isExpired = retentionState === 'deletion_pending';
 
   const { blobUrl, mimeType, loading, error, loadPreview } = useOrderDocumentPreview(
     studioId,
     order.orderId,
     item.assetId,
-    isCancelled || isDeleted,
+    isCancelled || isDeleted || isExpired,
     onUnavailable
   );
 
@@ -105,6 +109,7 @@ export function OrderDocumentPreviewModal({
         <OrderPreviewBody
           isCancelled={isCancelled}
           isDeleted={isDeleted}
+          isExpired={isExpired}
           loading={loading}
           error={error}
           blobUrl={blobUrl}

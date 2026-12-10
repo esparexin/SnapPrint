@@ -13,6 +13,7 @@ interface OrderFulfillmentListProps {
   successMessage?: string | null;
   updatingId: string | null;
   unavailableAssetIds?: Set<string>;
+  retentionNowMs?: number;
   onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
