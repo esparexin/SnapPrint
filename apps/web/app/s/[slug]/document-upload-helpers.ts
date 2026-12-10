@@ -5,7 +5,7 @@ import {
   PhotoAsset,
   UploadLimits,
 } from '@snapprint/contracts';
-import { resolveUploadMimeType } from '@snapprint/domain';
+import { isDocumentAccessible, resolveUploadMimeType } from '@snapprint/domain';
 import { ensureCustomerSession } from '../../../src/customer-client';
 import {
   deleteSessionPhoto,
@@ -31,19 +31,23 @@ export function mapAssetsToUploadItems(
   sessionId: string,
   token: string
 ): UploadItem[] {
-  return assets.map((a) => ({
-    id: a.assetId,
-    file: new File([], a.originalFilename, { type: a.mimeType }),
-    previewUrl: getPhotoPreviewUrl(slug, sessionId, a.assetId, token),
-    status: 'completed',
-    assetId: a.assetId,
-    widthPx: a.widthPx,
-    heightPx: a.heightPx,
-    hasReliablePhysicalSize: a.hasReliablePhysicalSize,
-    physicalWidthMm: a.physicalWidthMm,
-    physicalHeightMm: a.physicalHeightMm,
-    pageCount: a.pageCount || 1,
-  }));
+  const now = new Date();
+  return assets
+    .filter((a) => isDocumentAccessible(a, now))
+    .map((a) => ({
+      id: a.assetId,
+      file: new File([], a.originalFilename, { type: a.mimeType }),
+      previewUrl: getPhotoPreviewUrl(slug, sessionId, a.assetId, token),
+      status: 'completed',
+      assetId: a.assetId,
+      widthPx: a.widthPx,
+      heightPx: a.heightPx,
+      hasReliablePhysicalSize: a.hasReliablePhysicalSize,
+      physicalWidthMm: a.physicalWidthMm,
+      physicalHeightMm: a.physicalHeightMm,
+      pageCount: a.pageCount || 1,
+      expiresAt: a.expiresAt,
+    }));
 }
 
 export function validateAndQueueFiles(
@@ -152,6 +156,7 @@ export function makeCompletedUploadPatch(asset: PhotoAsset): Partial<UploadItem>
     physicalWidthMm: asset.physicalWidthMm,
     physicalHeightMm: asset.physicalHeightMm,
     pageCount: asset.pageCount || 1,
+    expiresAt: asset.expiresAt,
     abortController: undefined,
   };
 }

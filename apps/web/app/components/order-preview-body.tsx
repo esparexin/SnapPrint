@@ -6,6 +6,7 @@ import { OrderDocumentDeletedView } from './order-document-deleted-view';
 interface OrderPreviewBodyProps {
   isCancelled: boolean;
   isDeleted: boolean;
+  isExpired?: boolean;
   loading: boolean;
   error: string | null;
   blobUrl: string | null;
@@ -27,6 +28,7 @@ const boxStyle = (bg: string, border: string): React.CSSProperties => ({
 export function OrderPreviewBody({
   isCancelled,
   isDeleted,
+  isExpired = false,
   loading,
   error,
   blobUrl,
@@ -51,7 +53,7 @@ export function OrderPreviewBody({
     );
   }
 
-  if (isDeleted) return <OrderDocumentDeletedView />;
+  if (isDeleted || isExpired) return <OrderDocumentDeletedView isExpired={isExpired} />;
 
   if (loading) {
     return (

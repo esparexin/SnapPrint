@@ -4,7 +4,7 @@ import {
   PaperSizeSchema,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { parsePageRange } from '@snapprint/domain';
+import { isDocumentExpired, parsePageRange } from '@snapprint/domain';
 import { UploadItem } from './photo-item-card';
 
 export * from './document-upload-helpers';
@@ -44,7 +44,12 @@ export const createDefaultConfig = (
 
 export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
   return items
-    .filter((i) => i.status === 'completed' && Boolean(i.assetId))
+    .filter(
+      (i) =>
+        i.status === 'completed' &&
+        Boolean(i.assetId) &&
+        !isDocumentExpired({ expiresAt: i.expiresAt })
+    )
     .map((i) => ({
       assetId: i.assetId!,
       filename: i.file.name,

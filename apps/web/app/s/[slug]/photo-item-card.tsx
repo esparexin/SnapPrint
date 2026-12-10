@@ -16,6 +16,7 @@ export interface UploadItem {
   physicalWidthMm?: number;
   physicalHeightMm?: number;
   pageCount?: number;
+  expiresAt?: string;
   abortController?: AbortController;
 }
 
