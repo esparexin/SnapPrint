@@ -28,7 +28,7 @@ describe('User Profile UI & Accessibility', () => {
     updatedAt: '2026-11-30T00:00:00.000Z',
   };
 
-  it('renders personal details and address fields with bound labels for WCAG AA', () => {
+  it('renders personal details, login security, and danger zone with bound labels for WCAG AA', () => {
     const html = renderToStaticMarkup(
       React.createElement(UserProfileFields, {
         name: sampleUser.name,
@@ -36,16 +36,6 @@ describe('User Profile UI & Accessibility', () => {
         email: sampleUser.email,
         phone: sampleUser.phone || '',
         setPhone: vi.fn(),
-        addressLine1: sampleUser.address?.addressLine1 || '',
-        setAddressLine1: vi.fn(),
-        addressLine2: '',
-        setAddressLine2: vi.fn(),
-        city: sampleUser.address?.city || '',
-        setCity: vi.fn(),
-        state: sampleUser.address?.state || '',
-        setState: vi.fn(),
-        pincode: sampleUser.address?.pincode || '',
-        setPincode: vi.fn(),
         saving: false,
         onStartEmailChange: vi.fn(),
         onOpenCloseModal: vi.fn(),
@@ -59,17 +49,12 @@ describe('User Profile UI & Accessibility', () => {
     expect(html).toContain('id="user-profile-email"');
     expect(html).toContain('for="user-profile-phone"');
     expect(html).toContain('id="user-profile-phone"');
-    expect(html).toContain('for="user-profile-address1"');
-    expect(html).toContain('id="user-profile-address1"');
-    expect(html).toContain('for="user-profile-pincode"');
-    expect(html).toContain('id="user-profile-pincode"');
+    expect(html).not.toContain('user-profile-address1');
 
     // Verify populated values
     expect(html).toContain('value="Jane Doe"');
     expect(html).toContain('value="operator@studio.com"');
     expect(html).toContain('value="+919876543210"');
-    expect(html).toContain('value="Shop #12, Market Road"');
-    expect(html).toContain('value="560001"');
 
     // Danger zone & verified email change button
     expect(html).toContain('readOnly=""');

@@ -28,6 +28,7 @@ export interface PrintsAllowedFieldProps {
   onValueChange: (val: string) => void;
   inputId?: string;
   boxStyle?: React.CSSProperties;
+  disabled?: boolean;
 }
 
 export function PrintsAllowedField({
@@ -37,6 +38,7 @@ export function PrintsAllowedField({
   onValueChange,
   inputId = 'auto-print-threshold',
   boxStyle,
+  disabled = false,
 }: PrintsAllowedFieldProps) {
   const toggleId = `${inputId}-toggle`;
   return (
@@ -50,13 +52,14 @@ export function PrintsAllowedField({
           fontSize: '0.875rem',
           fontWeight: 600,
           color: '#334155',
-          cursor: 'pointer',
+          cursor: disabled ? 'not-allowed' : 'pointer',
         }}
       >
         <input
           id={toggleId}
           type="checkbox"
           checked={enabled}
+          disabled={disabled}
           onChange={(e) => onToggleEnabled(e.target.checked)}
         />
         <span>Prints Allowed Limit per Order</span>
@@ -84,11 +87,12 @@ export function PrintsAllowedField({
             max={500}
             step={1}
             required
+            disabled={disabled}
             value={value}
             onChange={(e) => onValueChange(e.target.value)}
             style={{
-              padding: '0.375rem 0.75rem',
-              borderRadius: '0.375rem',
+              padding: '8px 10px',
+              borderRadius: '6px',
               border: '1px solid #cbd5e1',
               fontSize: '1rem',
               maxWidth: '160px',

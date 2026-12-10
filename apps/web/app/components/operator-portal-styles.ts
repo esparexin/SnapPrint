@@ -9,7 +9,6 @@ export const OPERATOR_VIEWS = [
   'staff',
   'setup',
   'subscription',
-  'user_profile',
 ] as const;
 
 export type OperatorView = (typeof OPERATOR_VIEWS)[number];

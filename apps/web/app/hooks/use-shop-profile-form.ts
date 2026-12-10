@@ -26,7 +26,6 @@ export function useShopProfileForm({
   const initial = useMemo(() => {
     const hasExplicitLimit = studio.capabilities?.autoPrintMaxPages !== undefined;
     return {
-      tagline: studio.tagline || '',
       contactPhone: studio.settings?.contactPhone || '',
       address: studio.address || '',
       limitEnabled: hasExplicitLimit ? studio.capabilities?.isAutoPrintEnabled !== false : false,
@@ -34,7 +33,6 @@ export function useShopProfileForm({
     };
   }, [studio]);
 
-  const [tagline, setTagline] = useState(initial.tagline);
   const [contactPhone, setContactPhone] = useState(initial.contactPhone);
   const [address, setAddress] = useState(initial.address);
   const [limitEnabled, setLimitEnabled] = useState(initial.limitEnabled);
@@ -46,7 +44,6 @@ export function useShopProfileForm({
   useAutoDismiss(savedNotice, () => setSavedNotice(false));
 
   const hasUnsavedChanges =
-    tagline !== initial.tagline ||
     contactPhone !== initial.contactPhone ||
     address !== initial.address ||
     limitEnabled !== initial.limitEnabled ||
@@ -57,7 +54,6 @@ export function useShopProfileForm({
 
   useEffect(() => {
     if (!isDirtyRef.current) {
-      setTagline(initial.tagline);
       setContactPhone(initial.contactPhone);
       setAddress(initial.address);
       setLimitEnabled(initial.limitEnabled);
@@ -66,7 +62,6 @@ export function useShopProfileForm({
   }, [initial]);
 
   const resetDraft = () => {
-    setTagline(initial.tagline);
     setContactPhone(initial.contactPhone);
     setAddress(initial.address);
     setLimitEnabled(initial.limitEnabled);
@@ -92,7 +87,6 @@ export function useShopProfileForm({
     }
     try {
       const res = await updateStudioProfile(studioId, {
-        tagline: tagline.trim(),
         contactPhone: contactPhone.trim(),
         address: address.trim(),
         isAutoPrintEnabled: limitEnabled,
@@ -111,8 +105,6 @@ export function useShopProfileForm({
   };
 
   return {
-    tagline,
-    setTagline,
     contactPhone,
     setContactPhone,
     address,

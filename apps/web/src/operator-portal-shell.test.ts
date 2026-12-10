@@ -74,14 +74,14 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       'Printers',
       'QR Stand',
       'Payments',
-      'Settings',
       'Subscription',
       'Staff',
-      'Profile',
+      'Profile & Settings',
       'Setup Guide',
     ]);
     expect(html).toContain('id="portal-tab-orders"');
-    expect(html).toContain('id="portal-tab-user_profile"');
+    expect(html).toContain('id="portal-tab-profile"');
+    expect(html).not.toContain('id="portal-tab-user_profile"');
     expect(html).toContain('aria-selected="true"');
     expect(html).not.toContain('portal-menu-action');
     expect(html).not.toContain('>Pair<');
@@ -101,10 +101,9 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
       'printer_setup',
       'qr',
       'payment',
-      'profile',
       'subscription',
       'staff',
-      'user_profile',
+      'profile',
       'setup',
     ] as const;
     for (const view of views) {

@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { UserProfileAddressFields } from './user-profile-address-fields';
 import { profileStyles } from './user-profile-styles';
 
 export interface UserProfileFieldsProps {
@@ -10,29 +9,20 @@ export interface UserProfileFieldsProps {
   email: string;
   phone: string;
   setPhone: (v: string) => void;
-  addressLine1: string;
-  setAddressLine1: (v: string) => void;
-  addressLine2: string;
-  setAddressLine2: (v: string) => void;
-  city: string;
-  setCity: (v: string) => void;
-  state: string;
-  setState: (v: string) => void;
-  pincode: string;
-  setPincode: (v: string) => void;
   saving: boolean;
   allowAccountClosure?: boolean;
   onStartEmailChange: () => void;
   onOpenCloseModal: () => void;
+  formActions?: React.ReactNode;
 }
 
 export function UserProfileFields(props: UserProfileFieldsProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div>
+      <div style={profileStyles.sectionCard}>
         <h3 style={profileStyles.sectionTitle}>Personal Details</h3>
-        <div style={profileStyles.gridPersonal}>
-          <div>
+        <div className="portal-account-grid-3">
+          <div style={{ minWidth: 0 }}>
             <label htmlFor="user-profile-name" style={profileStyles.label}>
               Full Name *
             </label>
@@ -45,45 +35,7 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
               style={profileStyles.input}
             />
           </div>
-          <div>
-            <label htmlFor="user-profile-email" style={profileStyles.label}>
-              Login Email
-            </label>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <input
-                id="user-profile-email"
-                type="email"
-                value={props.email}
-                readOnly
-                style={{
-                  ...profileStyles.input,
-                  flex: '1 1 180px',
-                  backgroundColor: '#f8fafc',
-                  color: '#475569',
-                }}
-              />
-              <button
-                type="button"
-                disabled={props.saving}
-                onClick={props.onStartEmailChange}
-                style={{
-                  minHeight: '44px',
-                  padding: '8px 12px',
-                  backgroundColor: '#ffffff',
-                  color: '#0284c7',
-                  border: '1px solid #0284c7',
-                  borderRadius: '6px',
-                  fontWeight: 600,
-                  fontSize: '0.8125rem',
-                  cursor: props.saving ? 'not-allowed' : 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                Change Login Email
-              </button>
-            </div>
-          </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <label htmlFor="user-profile-phone" style={profileStyles.label}>
               Mobile Number (+91)
             </label>
@@ -96,28 +48,61 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
               style={profileStyles.input}
             />
           </div>
+          {props.formActions}
         </div>
       </div>
 
-      <UserProfileAddressFields
-        addressLine1={props.addressLine1}
-        setAddressLine1={props.setAddressLine1}
-        addressLine2={props.addressLine2}
-        setAddressLine2={props.setAddressLine2}
-        city={props.city}
-        setCity={props.setCity}
-        state={props.state}
-        setState={props.setState}
-        pincode={props.pincode}
-        setPincode={props.setPincode}
-      />
+      <div style={profileStyles.securityBox}>
+        <h3 style={profileStyles.sectionTitle}>Login &amp; Security</h3>
+        <label htmlFor="user-profile-email" style={profileStyles.label}>
+          Login Email
+        </label>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            id="user-profile-email"
+            type="email"
+            value={props.email}
+            readOnly
+            style={{
+              ...profileStyles.input,
+              flex: '1 1 220px',
+              backgroundColor: '#ffffff',
+              color: '#475569',
+            }}
+          />
+          <button
+            type="button"
+            disabled={props.saving}
+            onClick={props.onStartEmailChange}
+            style={{
+              minHeight: '44px',
+              padding: '8px 14px',
+              backgroundColor: '#ffffff',
+              color: '#0284c7',
+              border: '1px solid #0284c7',
+              borderRadius: '6px',
+              fontWeight: 600,
+              fontSize: '0.8125rem',
+              cursor: props.saving ? 'not-allowed' : 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Change Login Email
+          </button>
+        </div>
+        <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+          Changing your login email requires OTP verification and signs out all active sessions.
+        </p>
+      </div>
 
       {props.allowAccountClosure !== false && (
         <div style={profileStyles.dangerZone}>
-          <h4 style={profileStyles.dangerZoneHeading}>Danger Zone</h4>
-          <p style={profileStyles.dangerZoneText}>
-            Permanently close your operator account and suspend all associated shops.
-          </p>
+          <div>
+            <h4 style={profileStyles.dangerZoneHeading}>Danger Zone</h4>
+            <p style={profileStyles.dangerZoneText}>
+              Permanently close your operator account and suspend all associated shops.
+            </p>
+          </div>
           <button
             type="button"
             disabled={props.saving}
