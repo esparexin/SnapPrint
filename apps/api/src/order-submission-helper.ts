@@ -26,6 +26,7 @@ import { enrichOrderWithAssetRetention } from './repositories/order-retention.re
 import { prepareOrderAdmission } from './repositories/printer-allowance.repository.js';
 import { persistComposedSmartPaperOrder } from './smart-paper-composition.js';
 import { buildSmartPaperQuote, SmartPaperOrderError } from './smart-paper-order.js';
+import { hasConflictingOrderPayload } from './smart-paper-order-validation.js';
 import type { StorageService } from './storage/storage-service.js';
 import { emitOrderCreatedEvent } from './studio-events.js';
 
@@ -114,41 +115,6 @@ export async function submitCustomerOrder(
   return res.order;
 }
 
-function hasConflictingOrderPayload(
-  existing: OrderRecord,
-  sessionId: string,
-  payload: OrderSubmissionRequest
-): boolean {
-  if (existing.sessionId !== sessionId) return true;
-  if (
-    (existing.customerName ?? '') !== (payload.customerName?.trim() ?? '') ||
-    (existing.customerPhone ?? '') !== (payload.customerPhone?.trim() ?? '') ||
-    (existing.notes ?? '') !== (payload.notes?.trim() ?? '')
-  ) {
-    return true;
-  }
-  if (payload.smartPaperLayout || existing.smartPaperLayout) {
-    return (
-      JSON.stringify(existing.smartPaperLayout?.layout ?? null) !==
-      JSON.stringify(payload.smartPaperLayout ?? null)
-    );
-  }
-  if (existing.items.length !== payload.items.length) return true;
-  return existing.items.some((item, i) => {
-    const req = payload.items[i]!;
-    return (
-      item.assetId !== req.assetId ||
-      item.paperSize !== req.paperSize ||
-      item.colorMode !== req.colorMode ||
-      item.sides !== req.sides ||
-      item.orientation !== req.orientation ||
-      item.scaling !== req.scaling ||
-      item.pageSelection !== req.pageSelection ||
-      item.copies !== req.copies
-    );
-  });
-}
-
 async function resolveIdempotentReplay(
   db: Db,
   studioId: string,
@@ -164,7 +130,11 @@ async function resolveIdempotentReplay(
       message: 'Idempotency key has already been used with a different order payload.',
     };
   }
-  return { ok: true, status: 200, order: await enrichOrderWithAssetRetention(db, studioId, existing) };
+  return {
+    ok: true,
+    status: 200,
+    order: await enrichOrderWithAssetRetention(db, studioId, existing),
+  };
 }
 
 export async function createOrderRecordIdempotent(
@@ -175,7 +145,11 @@ export async function createOrderRecordIdempotent(
     return { order: await createOrderRecord(db, order), created: true };
   } catch (err) {
     if ((err as { code?: number } | null)?.code === 11000) {
-      const existing = await findOrderByStudioAndIdempotency(db, order.studioId, order.idempotencyKey);
+      const existing = await findOrderByStudioAndIdempotency(
+        db,
+        order.studioId,
+        order.idempotencyKey
+      );
       if (existing) return { order: existing, created: false };
     }
     throw err;
@@ -202,9 +176,20 @@ export async function executeCustomerOrderSubmission(params: {
   }
 
   try {
-    const admission = await prepareOrderAdmission(db, studio.id, sessionId, payload.items, studio.settings.printRates);
+    const admission = await prepareOrderAdmission(
+      db,
+      studio.id,
+      sessionId,
+      payload.items,
+      studio.settings.printRates
+    );
     if (admission.error) {
-      return { ok: false, status: admission.error.status, code: admission.error.code, message: admission.error.message };
+      return {
+        ok: false,
+        status: admission.error.status,
+        code: admission.error.code,
+        message: admission.error.message,
+      };
     }
     const nowIso = new Date().toISOString();
     const { order: saved, created } = await submitCustomerOrderIdempotent(
@@ -232,7 +217,12 @@ export async function executeCustomerOrderSubmission(params: {
     );
     const enriched = await enrichOrderWithAssetRetention(db, studio.id, saved);
     if (!created && hasConflictingOrderPayload(saved, sessionId, payload)) {
-      return { ok: false, status: 409, code: 'IDEMPOTENCY_CONFLICT', message: 'Idempotency key has already been used with a different order payload.' };
+      return {
+        ok: false,
+        status: 409,
+        code: 'IDEMPOTENCY_CONFLICT',
+        message: 'Idempotency key has already been used with a different order payload.',
+      };
     }
     if (created) emitOrderCreatedEvent(enriched);
     return { ok: true, status: created ? 201 : 200, order: enriched };

@@ -181,14 +181,12 @@ export async function hasOrderReferencingAsset(
   studioId: string,
   assetId: string
 ): Promise<boolean> {
-  const found = await db
-    .collection<OrderDocument>(ORDERS_COLLECTION)
-    .findOne(
-      {
-        studioId,
-        $or: [{ 'items.assetId': assetId }, { 'smartPaperLayout.layout.sources.assetId': assetId }],
-      },
-      { projection: { _id: 1, orderId: 1 } }
-    );
+  const found = await db.collection<OrderDocument>(ORDERS_COLLECTION).findOne(
+    {
+      studioId,
+      $or: [{ 'items.assetId': assetId }, { 'smartPaperLayout.layout.sources.assetId': assetId }],
+    },
+    { projection: { _id: 1, orderId: 1 } }
+  );
   return Boolean(found);
 }

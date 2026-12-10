@@ -183,7 +183,9 @@ export async function persistComposedSmartPaperOrder(params: {
     smartPaperLayout?: OrderRecordInput['smartPaperLayout'];
   };
   layout: SmartPaperLayout;
-  persist: (record: OrderRecordInput) => Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }>;
+  persist: (
+    record: OrderRecordInput
+  ) => Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }>;
 }): Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }> {
   const { db, storage, log, order, quote, layout, persist } = params;
   const outputs = await composeAndStoreSmartPaperAssets(

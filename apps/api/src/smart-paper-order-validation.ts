@@ -1,4 +1,9 @@
-import { STANDARD_PAPER_CATALOGUE, SmartPaperLayout } from '@snapprint/contracts';
+import {
+  OrderRecord,
+  OrderSubmissionRequest,
+  STANDARD_PAPER_CATALOGUE,
+  SmartPaperLayout,
+} from '@snapprint/contracts';
 import { convertLengthToMillimetres } from '@snapprint/domain';
 import { Db } from 'mongodb';
 import { listCustomPaperSizes } from './repositories/custom-paper-size.repository.js';
@@ -64,4 +69,39 @@ export async function verifySmartPaperDimensions(
       'Paper dimensions do not match the selected paper size.'
     );
   }
+}
+
+export function hasConflictingOrderPayload(
+  existing: OrderRecord,
+  sessionId: string,
+  payload: OrderSubmissionRequest
+): boolean {
+  if (existing.sessionId !== sessionId) return true;
+  if (
+    (existing.customerName ?? '') !== (payload.customerName?.trim() ?? '') ||
+    (existing.customerPhone ?? '') !== (payload.customerPhone?.trim() ?? '') ||
+    (existing.notes ?? '') !== (payload.notes?.trim() ?? '')
+  ) {
+    return true;
+  }
+  if (payload.smartPaperLayout || existing.smartPaperLayout) {
+    return (
+      JSON.stringify(existing.smartPaperLayout?.layout ?? null) !==
+      JSON.stringify(payload.smartPaperLayout ?? null)
+    );
+  }
+  if (existing.items.length !== payload.items.length) return true;
+  return existing.items.some((item, i) => {
+    const req = payload.items[i]!;
+    return (
+      item.assetId !== req.assetId ||
+      item.paperSize !== req.paperSize ||
+      item.colorMode !== req.colorMode ||
+      item.sides !== req.sides ||
+      item.orientation !== req.orientation ||
+      item.scaling !== req.scaling ||
+      item.pageSelection !== req.pageSelection ||
+      item.copies !== req.copies
+    );
+  });
 }
