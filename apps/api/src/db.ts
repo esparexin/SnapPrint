@@ -71,10 +71,16 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { expiresAt: 1 }, expireAfterSeconds: 0, name: 'ttl_qr_session_expiry' },
   ]);
 
-  // 4. Photo assets: unique asset ID and compound index for studio session scoping
+  // 4. Photo assets: unique asset ID, studio scoping, and retention cleanup indexes
   await db.collection('photo_assets').createIndexes([
     { key: { assetId: 1 }, unique: true, name: 'uid_asset_id' },
     { key: { studioId: 1, sessionId: 1 }, name: 'idx_asset_studio_session' },
+    { key: { studioId: 1, assetId: 1 }, name: 'idx_asset_studio_asset' },
+    {
+      key: { deletionStatus: 1, expiresAt: 1, nextDeletionAttemptAt: 1 },
+      name: 'idx_asset_retention_cleanup',
+    },
+    { key: { deletionLockUntil: 1 }, sparse: true, name: 'idx_asset_deletion_lock' },
   ]);
 
   // 5. Users collection: unique ID and unique normalized email
@@ -97,6 +103,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { studioId: 1, paymentStatus: 1, status: 1 }, name: 'idx_order_studio_payment_status' },
     { key: { studioId: 1, orderId: 1 }, unique: true, name: 'uid_order_studio_id' },
     { key: { studioId: 1, idempotencyKey: 1 }, unique: true, name: 'uid_order_studio_idempotency' },
+    { key: { studioId: 1, 'items.assetId': 1 }, name: 'idx_order_studio_item_asset' },
   ]);
 
   // 8. Payments collection: studio order payment history and unique payment ID
@@ -140,6 +147,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     },
     { key: { orderId: 1 }, name: 'idx_print_jobs_order' },
     { key: { studioId: 1, claimedByDeviceId: 1 }, name: 'idx_print_jobs_device_claim' },
+    { key: { studioId: 1, assetId: 1, status: 1 }, name: 'idx_print_jobs_studio_asset_status' },
   ]);
 
   // 12. Agent devices: unique token lookup, studio fleet listing, and heartbeat tracking
@@ -203,4 +211,9 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { id: 1 }, unique: true, name: 'uid_subscription_plan_id' },
     { key: { isActive: 1 }, name: 'idx_subscription_plan_active' },
   ]);
+
+  // 19. Worker leases: distributed background worker coordination
+  await db
+    .collection('worker_leases')
+    .createIndexes([{ key: { leaseId: 1 }, unique: true, name: 'uid_worker_lease_id' }]);
 }

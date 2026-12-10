@@ -28,7 +28,6 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
       enabledSizes: ['A4'],
       allowance: null,
       studio: initialStudio ?? null,
-      adminManagedConfig: Boolean(initialStudio?.settings?.adminManagedConfig),
     }
   );
   const [loading, setLoading] = useState(!cached);
@@ -71,8 +70,7 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
         if (
           prev.printers === fleetState.printers &&
           prev.devices === fleetState.devices &&
-          prev.allowance === (fleetState.allowance ?? null) &&
-          prev.adminManagedConfig === Boolean(fleetState.adminManagedConfig)
+          prev.allowance === (fleetState.allowance ?? null)
         ) {
           return prev;
         }
@@ -81,7 +79,6 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
           printers: fleetState.printers,
           devices: fleetState.devices,
           allowance: fleetState.allowance ?? null,
-          adminManagedConfig: Boolean(fleetState.adminManagedConfig),
         };
       });
     });

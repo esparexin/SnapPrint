@@ -5,6 +5,9 @@ export const ORDER_AUDIT_ACTIONS = {
   UNPAID_PRINT_OVERRIDE: 'unpaid_print_override',
   PAYMENT_REFUNDED: 'payment_refunded',
   PRINT_RETRY: 'print_retry',
+  DOCUMENT_PURGED: 'document_purged',
+  DOCUMENT_EXPIRED_DELETED: 'document_expired_deleted',
+  DOCUMENT_EXPIRED: 'document_expired',
 } as const;
 
 export const OrderPrintJobSummarySchema = z.object({

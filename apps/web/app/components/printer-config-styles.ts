@@ -82,13 +82,3 @@ export const fleetTabBarStyle: React.CSSProperties = {
   paddingBottom: '10px',
   marginBottom: '16px',
 };
-
-export const adminSyncBadgeStyle: React.CSSProperties = {
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  padding: '4px 10px',
-  borderRadius: '9999px',
-  backgroundColor: '#eff6ff',
-  color: '#1d4ed8',
-  border: '1px solid #bfdbfe',
-};

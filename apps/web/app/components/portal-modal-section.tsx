@@ -6,19 +6,21 @@ import { StudioOnboardingProfile } from '../../src/studio-client';
 import { OperatorView } from './operator-portal-header';
 import { OrderFulfillmentView } from './order-fulfillment-view';
 import { PrinterPageSetupView } from './printer-page-setup-view';
+import { ProfileSettingsView } from './profile-settings-view';
 import { SetupWizardModal } from './setup-wizard-modal';
 import { ShopPaymentModal } from './shop-payment-modal';
-import { ShopProfileModal } from './shop-profile-modal';
 import { StaffManagementModal } from './staff-management-modal';
 import { StudioQrModal } from './studio-qr-modal';
 import { StudioSubscriptionModal } from './studio-subscription-modal';
-import { UserProfileModal } from './user-profile-modal';
 
 export interface PortalModalSectionProps {
   studioId?: string;
   studioSlug?: string;
   currentStudio: Studio | null;
   fetchedStudio: Studio | null;
+  studioLoading?: boolean;
+  studioError?: string | null;
+  onRetryStudio?: () => void;
   user?: User;
   operatorRole?: string;
   activeView?: OperatorView;
@@ -37,6 +39,9 @@ export function PortalModalSection({
   studioSlug,
   currentStudio,
   fetchedStudio,
+  studioLoading,
+  studioError,
+  onRetryStudio,
   user,
   operatorRole,
   activeView,
@@ -92,21 +97,26 @@ export function PortalModalSection({
     ),
     staff: <StaffManagementModal {...base} />,
     qr: <StudioQrModal studio={qrStudio} onClose={onClose} inShell={inShell} />,
-    profile: <ShopProfileModal key={studioKey} {...formProps} navGuardRef={printerNavGuardRef} />,
-    payment: <ShopPaymentModal key={studioKey} {...formProps} navGuardRef={printerNavGuardRef} />,
-    subscription: <StudioSubscriptionModal {...base} />,
-    user_profile: user ? (
-      <UserProfileModal
-        isOpen
+    profile: (
+      <ProfileSettingsView
+        key={studioKey}
+        studioId={studioId}
+        studio={currentStudio}
         user={user}
+        operatorRole={operatorRole}
+        studioLoading={studioLoading}
+        studioError={studioError}
+        onRetryStudio={onRetryStudio}
         inShell={inShell}
         navGuardRef={printerNavGuardRef}
-        allowAccountClosure={operatorRole !== 'platform_admin'}
         onClose={onClose}
-        onUserUpdated={(u) => onUserUpdated?.(u)}
+        onUpdatedStudio={onUpdatedStudio}
+        onUserUpdated={onUserUpdated}
         onEmailChanged={onEmailChanged}
       />
-    ) : null,
+    ),
+    payment: <ShopPaymentModal key={studioKey} {...formProps} navGuardRef={printerNavGuardRef} />,
+    subscription: <StudioSubscriptionModal {...base} />,
   };
 
   return activeView ? <>{views[activeView] || null}</> : null;

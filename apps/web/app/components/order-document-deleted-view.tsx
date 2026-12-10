@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
+import { DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
 
-export function OrderDocumentDeletedView() {
+export function OrderDocumentDeletedView({ isExpired = false }: { isExpired?: boolean }) {
   return (
     <div
       style={{
@@ -16,7 +17,7 @@ export function OrderDocumentDeletedView() {
     >
       <div style={{ fontSize: '32px', marginBottom: '8px' }}>🔒</div>
       <div style={{ fontSize: '15px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-        Preview unavailable — document deleted
+        {isExpired ? 'Document Expired' : 'Preview unavailable — document deleted'}
       </div>
       <p
         style={{
@@ -27,7 +28,9 @@ export function OrderDocumentDeletedView() {
           lineHeight: 1.4,
         }}
       >
-        This document was purged following confirmed customer handover to protect customer privacy.
+        {isExpired
+          ? DOCUMENT_EXPIRED_PRINT_MESSAGE
+          : 'This document was purged following confirmed customer handover to protect customer privacy.'}
       </p>
     </div>
   );

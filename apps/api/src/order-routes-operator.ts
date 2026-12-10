@@ -1,10 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import {
-  OrderListResponseSchema,
-  OrderRecordSchema,
-  OrderStatusUpdateRequestSchema,
-} from '@snapprint/contracts';
+import { OrderRecordSchema, OrderStatusUpdateRequestSchema } from '@snapprint/contracts';
 import {
   canAuthorizePrint,
   canConfirmCustomerHandover,
@@ -21,9 +17,12 @@ import {
   OrderQueryFilterStatus,
   updateOrderStatus,
 } from './repositories/order.repository.js';
+import { enforceOrderItemsNotExpiredForPrint } from './repositories/print-job-retention.repository.js';
 import {
+  buildEnrichedOrderListResponse,
   buildOrderStatusAuditEvent,
   dispatchPaidOrderPrintJobsWithDiagnostic,
+  enrichOrderWithAssetRetention,
 } from './order-dispatch-helper.js';
 import { processOrderCancellationRefund } from './order-refund-helper.js';
 import { PaymentGatewayService } from './payment/gateway-service.js';
@@ -61,7 +60,9 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
         listOrdersByStudio(db, request.studioId!, { status: request.query.status, limit, skip }),
         countOrdersByStudio(db, request.studioId!, request.query.status),
       ]);
-      return reply.send(OrderListResponseSchema.parse({ orders, totalCount, limit, skip }));
+      return reply.send(
+        await buildEnrichedOrderListResponse(db, request.studioId!, orders, totalCount, limit, skip)
+      );
     }
   );
 
@@ -123,6 +124,16 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
             message: 'Payment is required before printing this order.',
           });
         }
+        const expiryCheck = await enforceOrderItemsNotExpiredForPrint(
+          db,
+          request.studioId!,
+          existingOrder
+        );
+        if (!expiryCheck.allowed) {
+          return reply
+            .status(410)
+            .send({ statusCode: 410, code: expiryCheck.code, message: expiryCheck.message });
+        }
       }
 
       const event = buildOrderStatusAuditEvent({
@@ -172,15 +183,16 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
               request.log
             )
           : updated;
+      const enrichedFinal = await enrichOrderWithAssetRetention(db, request.studioId!, finalOrder);
       emitStudioEvent({
         type: 'order.status_changed',
         studioId: request.studioId!,
-        orderId: finalOrder.orderId,
-        orderNumber: finalOrder.orderNumber,
-        paymentStatus: finalOrder.paymentStatus,
-        orderStatus: finalOrder.status,
+        orderId: enrichedFinal.orderId,
+        orderNumber: enrichedFinal.orderNumber,
+        paymentStatus: enrichedFinal.paymentStatus,
+        orderStatus: enrichedFinal.status,
       });
-      return reply.status(200).send(OrderRecordSchema.parse(finalOrder));
+      return reply.status(200).send(OrderRecordSchema.parse(enrichedFinal));
     }
   );
 };

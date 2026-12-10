@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeSmartPaperDocuments, convertLengthToMillimetres } from './smart-paper-layout.js';
+import { convertLengthToMillimetres } from './print-geometry.js';
+import { arrangeSmartPaperDocuments } from './smart-paper-layout.js';
 import {
   getSmartPaperPrintablePageCount,
   hashSmartPaperLayout,

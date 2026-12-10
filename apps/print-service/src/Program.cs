@@ -29,10 +29,17 @@ namespace SnapPrint.Service
 
     public static class Program
     {
+        private const string ShowWindowEventName = "SnapPrintServiceShowWindowEvent";
         private static Mutex singleInstanceMutex;
+        internal static EventWaitHandle ShowWindowEvent { get; private set; }
 
         public static void ReleaseSingleInstanceMutex()
         {
+            if (ShowWindowEvent != null)
+            {
+                try { ShowWindowEvent.Dispose(); } catch { }
+                ShowWindowEvent = null;
+            }
             try
             {
                 if (singleInstanceMutex != null)
@@ -43,6 +50,19 @@ namespace SnapPrint.Service
                 }
             }
             catch { }
+        }
+
+        private static bool TrySignalExistingWindow()
+        {
+            try
+            {
+                using (var ev = EventWaitHandle.OpenExisting(ShowWindowEventName))
+                {
+                    ev.Set();
+                    return true;
+                }
+            }
+            catch { return false; }
         }
 
         [STAThread]
@@ -80,6 +100,7 @@ namespace SnapPrint.Service
             singleInstanceMutex = new Mutex(true, "Global\\SnapPrintServiceSingletonMutex", out createdNew);
             if (!createdNew)
             {
+                if (TrySignalExistingWindow()) return;
                 var cur = Process.GetCurrentProcess();
                 foreach (var p in Process.GetProcessesByName(cur.ProcessName))
                 {
@@ -98,6 +119,9 @@ namespace SnapPrint.Service
                 );
                 return;
             }
+
+            try { ShowWindowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowWindowEventName); }
+            catch { }
 
             Win32Native.TryEnableDpiAwareness();
             Application.EnableVisualStyles();

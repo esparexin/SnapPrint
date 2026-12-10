@@ -232,7 +232,7 @@ describe('Secure Document & Photo Upload Lifecycle', () => {
     });
     const blockedDel = await del(sessionId);
     expect(blockedDel.statusCode).toBe(409);
-    expect(JSON.parse(blockedDel.payload).code).toBe('ASSET_IN_USE');
+    expect(JSON.parse(blockedDel.payload).code).toBe('ASSET_IN_ORDER');
     ctx.orders.length = 0;
 
     // Authorized delete removes asset cleanly once unreferenced

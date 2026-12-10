@@ -8,6 +8,12 @@ import {
   SmartPaperLayout,
 } from '@snapprint/contracts';
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
+import {
+  buildDraftOrderSubmission,
+  clearStoredDraftState,
+  getDraftCustomerInfo,
+  updateDraftCustomerField,
+} from '../../../src/storefront-draft-storage';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
 import { mapOrderSubmitError } from './order-summary-styles';
 
@@ -22,42 +28,31 @@ interface UseOrderSummaryOptions {
 }
 
 const activeOrderSubmissions = new Set<string>();
-export function useOrderSummary({
-  slug,
-  sessionId,
-  token,
-  configs,
-  pageCounts,
-  smartPaperLayout: externalLayout,
-  onOrderSubmitted,
-}: UseOrderSummaryOptions) {
+
+export function useOrderSummary(opts: UseOrderSummaryOptions) {
+  const { slug, sessionId, token, configs, pageCounts, smartPaperLayout, onOrderSubmitted } = opts;
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerInfo, setCustomerInfo] = useState(() => getDraftCustomerInfo(slug, sessionId));
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
   const configHash = JSON.stringify(configs);
   const pageCountsHash = JSON.stringify(pageCounts ?? {});
-  const smartPaperLayout = externalLayout;
   const layoutHash = JSON.stringify(smartPaperLayout ?? null);
+
+  useEffect(() => setCustomerInfo(getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
+
   useEffect(() => {
     let mounted = true;
     const controller = new AbortController();
     if (configs.length === 0 || !sessionId || !token) {
-      setQuote(null);
-      setError(null);
-      setLoadingQuote(false);
-      return;
+      return setQuote(null), setError(null), setLoadingQuote(false);
     }
     const pageError = getPageSelectionValidationError(configs, pageCounts);
     if (pageError) {
-      setQuote(null);
-      setLoadingQuote(false);
-      setError(pageError);
-      return;
+      return setQuote(null), setLoadingQuote(false), setError(pageError);
     }
 
     async function loadQuote() {
@@ -91,31 +86,40 @@ export function useOrderSummary({
       controller.abort();
     };
   }, [slug, sessionId, token, configHash, pageCountsHash, layoutHash]);
-  async function submitOrder(method: 'cash' | 'online' = 'cash') {
+
+  async function submitOrder(
+    method: 'cash' | 'online' = 'cash',
+    limitGuard?: { isOverLimit: boolean; reopenNotice: () => void }
+  ) {
     const lockKey = `${slug}:${sessionId}`;
     if (configs.length === 0 || submitting || activeOrderSubmissions.has(lockKey)) return;
-    if (customerPhone.length > 0 && customerPhone.length < 10) {
-      setSliderResetKey((key) => key + 1);
-      setFocusPhoneSignal((signal) => signal + 1);
-      setError('Please enter a 10-digit mobile number or leave it blank.');
-      return;
+    if (limitGuard?.isOverLimit) {
+      limitGuard.reopenNotice();
+      return setSliderResetKey((k) => k + 1);
+    }
+    if (customerInfo.phone.length > 0 && customerInfo.phone.length < 10) {
+      setSliderResetKey((k) => k + 1);
+      setFocusPhoneSignal((n) => n + 1);
+      return setError('Please enter a 10-digit mobile number or leave it blank.');
     }
 
     activeOrderSubmissions.add(lockKey);
     setSubmitting(true);
     setError(null);
     try {
-      const order = await submitPrintOrder(slug, sessionId, token, {
-        idempotencyKey: `idem_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`,
-        customerName: customerName.trim() || undefined,
-        customerPhone: customerPhone.trim() || undefined,
-        items: configs,
-        ...(smartPaperLayout ? { smartPaperLayout } : {}),
-      });
+      const payload = buildDraftOrderSubmission(
+        slug,
+        sessionId,
+        configs,
+        customerInfo,
+        smartPaperLayout
+      );
+      const order = await submitPrintOrder(slug, sessionId, token, payload);
+      clearStoredDraftState(slug, sessionId);
       onOrderSubmitted(order, method);
     } catch (cause) {
       setError(mapOrderSubmitError(cause, slug));
-      setSliderResetKey((key) => key + 1);
+      setSliderResetKey((k) => k + 1);
     } finally {
       activeOrderSubmissions.delete(lockKey);
       setSubmitting(false);
@@ -127,14 +131,14 @@ export function useOrderSummary({
     loadingQuote,
     submitting,
     error,
-    setError,
-    customerName,
-    setCustomerName,
-    customerPhone,
-    setCustomerPhone,
+    customerName: customerInfo.name,
+    customerPhone: customerInfo.phone,
+    setCustomerName: (v: string) =>
+      updateDraftCustomerField(slug, sessionId, 'customerName', v, setCustomerInfo),
+    setCustomerPhone: (v: string) =>
+      updateDraftCustomerField(slug, sessionId, 'customerPhone', v, setCustomerInfo),
     sliderResetKey,
     focusPhoneSignal,
-    smartPaperLayout,
     submitOrder,
   };
 }

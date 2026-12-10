@@ -5,6 +5,7 @@ export * from './identity.js';
 export * from './session.js';
 export * from './assets.js';
 export * from './document-print.js';
+export * from './print-options.js';
 export * from './smart-paper.js';
 export * from './order-print-summary.js';
 export * from './payment.js';

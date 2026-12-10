@@ -3,13 +3,13 @@ import { PaperSizeSchema } from './document-print.js';
 import {
   DiscoveredPrinterSchema,
   DuplexSupportSchema,
+  PrinterAssignmentTypeSchema,
   PrinterHardwareTelemetrySchema,
   PrinterIdSchema,
   PrinterPrintModeSchema,
   PrinterRoleSchema,
   PrinterStatusSchema,
 } from './printer-core.js';
-import { PrinterAssignmentTypeSchema, PrinterConfigLockSchema } from './printer-lock.js';
 import { StudioIdSchema } from './tenant.js';
 
 export const AgentRegisterPrintersRequestSchema = z.object({
@@ -36,7 +36,6 @@ export const AgentRegisteredPrinterItemSchema = z.object({
   deviceId: z.string().trim().min(3).max(64).optional(),
   isOwnedByCurrentDevice: z.boolean(),
   assignmentType: PrinterAssignmentTypeSchema,
-  configLock: PrinterConfigLockSchema.optional(),
   telemetry: PrinterHardwareTelemetrySchema.optional(),
   lastSeenAt: z.string().datetime(),
 });

@@ -59,11 +59,13 @@ export function getPlacementCanvasBoxStyle(
   heightMm: number,
   paperWidthMm: number,
   paperHeightMm: number,
-  selected: boolean
+  selected: boolean,
+  transientRotateDeg?: number,
+  isOverlapping?: boolean
 ): CSSProperties {
   return {
     position: 'absolute',
-    overflow: 'hidden',
+    overflow: 'visible',
     cursor: 'grab',
     background: '#f8fafc',
     borderRadius: '3px',
@@ -71,8 +73,15 @@ export function getPlacementCanvasBoxStyle(
     top: `${(yMm / paperHeightMm) * 100}%`,
     width: `${(widthMm / paperWidthMm) * 100}%`,
     height: `${(heightMm / paperHeightMm) * 100}%`,
-    border: selected ? '2px solid #0284c7' : '1px solid #cbd5e1',
+    border: isOverlapping
+      ? '2px solid #dc2626'
+      : selected
+        ? '2px solid #0284c7'
+        : '1px solid #cbd5e1',
     boxShadow: selected ? '0 0 0 2px rgba(2, 132, 199, 0.18)' : 'none',
+    transform: transientRotateDeg ? `rotate(${transientRotateDeg}deg)` : undefined,
+    transformOrigin: 'center center',
+    zIndex: selected ? 3 : 1,
     touchAction: 'none',
   };
 }
@@ -82,14 +91,14 @@ export function getPaperCanvasStyle(paperWidthMm: number, paperHeightMm: number)
   return {
     position: 'relative',
     width: '100%',
-    maxWidth: `min(100%, calc(38dvh * ${ratio.toFixed(4)}))`,
+    maxWidth: `min(100%, calc(var(--sf-paper-max-h, 48dvh) * ${ratio.toFixed(4)}))`,
     margin: '0 auto',
     aspectRatio: `${paperWidthMm} / ${paperHeightMm}`,
     border: '1px solid #cbd5e1',
     borderRadius: '4px',
     boxShadow: '0 4px 14px rgba(15, 23, 42, 0.1)',
     background: '#ffffff',
-    overflow: 'hidden',
+    overflow: 'visible',
     touchAction: 'none',
   };
 }

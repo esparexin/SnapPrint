@@ -4,27 +4,41 @@ import React from 'react';
 
 interface ShopProfileModalFooterProps {
   saving: boolean;
+  disabled?: boolean;
   onClose?: () => void;
 }
 
-export function ShopProfileModalFooter({ saving, onClose }: ShopProfileModalFooterProps) {
+export function ShopProfileModalFooter({
+  saving,
+  disabled = false,
+  onClose,
+}: ShopProfileModalFooterProps) {
+  const isBlocked = saving || disabled;
   return (
-    <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'flex-end',
+        gap: '8px',
+        marginTop: '4px',
+        flexWrap: 'wrap',
+      }}
+    >
       {onClose && (
         <button
           type="button"
           onClick={onClose}
+          disabled={saving}
           style={{
-            flex: 1,
-            minHeight: '40px',
-            padding: '9px 14px',
+            minHeight: '44px',
+            padding: '8px 16px',
             backgroundColor: '#f1f5f9',
             color: '#334155',
             border: '1px solid #cbd5e1',
             borderRadius: '6px',
             fontWeight: 600,
             fontSize: '0.875rem',
-            cursor: 'pointer',
+            cursor: saving ? 'not-allowed' : 'pointer',
           }}
         >
           Cancel
@@ -32,19 +46,18 @@ export function ShopProfileModalFooter({ saving, onClose }: ShopProfileModalFoot
       )}
       <button
         type="submit"
-        disabled={saving}
+        disabled={isBlocked}
         style={{
-          flex: 1,
-          minHeight: '40px',
-          padding: '9px 14px',
+          minHeight: '44px',
+          padding: '8px 20px',
           backgroundColor: '#0284c7',
           color: '#ffffff',
           border: 'none',
           borderRadius: '6px',
           fontWeight: 600,
           fontSize: '0.875rem',
-          cursor: saving ? 'not-allowed' : 'pointer',
-          opacity: saving ? 0.7 : 1,
+          cursor: isBlocked ? 'not-allowed' : 'pointer',
+          opacity: isBlocked ? 0.7 : 1,
         }}
       >
         {saving ? 'Saving…' : 'Save Changes'}

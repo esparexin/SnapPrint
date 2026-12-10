@@ -9,7 +9,7 @@ import type {
 export * from './printer-fleet-types.js';
 export { getApiBaseUrl };
 
-export const DEFAULT_SERVICE_VERSION = process.env.NEXT_PUBLIC_SERVICE_VERSION || '0.2.6';
+export const DEFAULT_SERVICE_VERSION = process.env.NEXT_PUBLIC_SERVICE_VERSION || '0.2.9';
 export const DEFAULT_SERVICE_BINARY_NAME = `SnapPrintService-v${DEFAULT_SERVICE_VERSION}.exe`;
 
 export function getServiceDownloadUrl(): string {
@@ -68,7 +68,6 @@ export async function fetchStudioPrinters(
 ): Promise<{
   printers: StudioPrinter[];
   allowance?: StudioFleetAllowance;
-  adminManagedConfig?: boolean;
 }> {
   return requestApiJson(`/studios/${encodeURIComponent(studioId)}/printers`, {
     method: 'GET',
@@ -145,7 +144,6 @@ let cachedFleetPromise: {
     printers: StudioPrinter[];
     devices: AgentDevice[];
     allowance?: StudioFleetAllowance | null;
-    adminManagedConfig?: boolean;
   }>;
 } | null = null;
 
@@ -177,7 +175,6 @@ export async function fetchStudioFleetStatus(
   printers: StudioPrinter[];
   devices: AgentDevice[];
   allowance?: StudioFleetAllowance | null;
-  adminManagedConfig?: boolean;
   status: ShopPrinterStatus;
 }> {
   const now = Date.now();
@@ -194,7 +191,6 @@ export async function fetchStudioFleetStatus(
         printers: pRes.printers,
         devices: dRes.devices,
         allowance: pRes.allowance ?? null,
-        adminManagedConfig: Boolean(pRes.adminManagedConfig),
       }))
       .catch((err) => {
         if (cachedFleetPromise?.promise === promise) cachedFleetPromise = null;
@@ -202,12 +198,11 @@ export async function fetchStudioFleetStatus(
       });
     cachedFleetPromise = { studioId, timestamp: now, promise };
   }
-  const { printers, devices, allowance, adminManagedConfig } = await cachedFleetPromise.promise;
+  const { printers, devices, allowance } = await cachedFleetPromise.promise;
   return {
     printers,
     devices,
     allowance,
-    adminManagedConfig,
     status: computePrinterStatus(printers, devices),
   };
 }

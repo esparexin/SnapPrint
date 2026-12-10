@@ -3,12 +3,15 @@ import type {
   CustomPaperSize,
   PaperSize,
   PaperSizeCapabilityMatrix,
+  PrintableMarginsMm,
   PrinterPrintMode,
   PrinterRole,
   PrinterStatus,
+  PrintScaling,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { isAgentVersionAtLeast, mergeConservativeMarginsMm } from './printer-scaling-policy.js';
 
 export interface EligiblePrinterLike {
   id: string;
@@ -23,6 +26,8 @@ export interface EligiblePrinterLike {
   isEnabled?: boolean;
   isOsInstalled?: boolean;
   deviceId?: string;
+  agentVersion?: string;
+  printableMarginsMm?: PrintableMarginsMm;
   printRates?: StudioPrintRatesContract;
 }
 
@@ -132,12 +137,16 @@ export function deriveStudioCapabilitiesFromFleet(
     const supportsColorDuplex = printersForSize.some(
       (p) => doesPrinterAcceptColorMode(p, 'color') && doesPrinterSupportDuplexForSize(p, size)
     );
+    const sizeMargins = mergeConservativeMarginsMm(
+      printersForSize.map((p) => p.printableMarginsMm)
+    );
     paperSizeCapabilities[size] = {
       supportsBw,
       supportsColor,
       supportsDuplex: supportsBwDuplex || supportsColorDuplex,
       supportsBwDuplex,
       supportsColorDuplex,
+      ...(sizeMargins ? { printableMarginsMm: sizeMargins } : {}),
     };
   }
 
@@ -159,6 +168,15 @@ export function deriveStudioCapabilitiesFromFleet(
   const customPaperSizes = enabledCustom
     .filter((c) => supportedPaperSizes.includes(c.id) || eligiblePrinters.length === 0)
     .map((c) => ({ id: c.id, name: c.name, width: c.width, height: c.height, unit: c.unit }));
+  const supportsAdvancedScaling = eligiblePrinters.some((p) =>
+    isAgentVersionAtLeast(p.agentVersion)
+  );
+  const supportedScalings: PrintScaling[] = supportsAdvancedScaling
+    ? ['fit_to_page', 'shrink_to_fit', 'actual_size']
+    : ['fit_to_page'];
+  const printableMarginsMm = mergeConservativeMarginsMm(
+    eligiblePrinters.map((p) => p.printableMarginsMm)
+  );
 
   return {
     eligiblePrinters,
@@ -170,6 +188,9 @@ export function deriveStudioCapabilitiesFromFleet(
       supportedPaperSizes,
       ...(rawSizes.length > 0 ? { paperSizeCapabilities } : {}),
       customPaperSizes,
+      supportsAdvancedScaling,
+      supportedScalings,
+      ...(printableMarginsMm ? { printableMarginsMm } : {}),
     },
   };
 }

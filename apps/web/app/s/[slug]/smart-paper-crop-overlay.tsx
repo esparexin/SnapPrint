@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { SmartPaperCrop } from '@snapprint/contracts';
-import { CropHandle, resizeCropByCornerHandle } from './smart-paper-gesture-helpers';
+import { getCropSelectionStyle, isFullCropBox } from './smart-paper-gesture-helpers';
 import { DEFAULT_VISUAL_CROP, VISUAL_CROP_HANDLES } from './smart-paper-layout-mutations';
-import { safeCapturePointer } from './smart-paper-ui-helpers';
 import { usePdfPagePreviews } from './use-pdf-page-previews';
+import { useCropOverlayGestures } from './use-subeditor-gestures';
 
 interface Props {
   filename: string;
@@ -18,39 +18,35 @@ interface Props {
   onCancel: () => void;
 }
 
-export function SmartPaperCropOverlay(props: Props) {
-  const {
-    filename,
-    previewUrl,
-    isPdf,
-    pageNumber,
-    fallbackAspectRatio,
-    initialCrop,
-    onApply,
-    onCancel,
-  } = props;
-  const [crop, setCrop] = useState<SmartPaperCrop>(initialCrop ?? DEFAULT_VISUAL_CROP);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    handle: CropHandle;
-    x: number;
-    y: number;
-    start: SmartPaperCrop;
-    pointerId: number;
-  } | null>(null);
-  const rendered = usePdfPagePreviews(
-    useMemo(
-      () => (isPdf ? [{ key: 'crop', url: previewUrl, pageNumber, maxEdgePx: 1000 }] : []),
-      [isPdf, previewUrl, pageNumber]
-    )
-  ).pages.crop;
+export function SmartPaperCropOverlay({
+  filename,
+  previewUrl,
+  isPdf,
+  pageNumber,
+  fallbackAspectRatio,
+  initialCrop,
+  onApply,
+  onCancel,
+}: Props) {
+  const { crop, setCrop, boxRef, startHandleDrag, moveHandleDrag, endDrag } =
+    useCropOverlayGestures(initialCrop);
+  const [naturalAspect, setNaturalAspect] = useState<number | null>(null);
+  const pdfReq = useMemo(
+    () => (isPdf ? [{ key: 'crop', url: previewUrl, pageNumber, maxEdgePx: 1000 }] : []),
+    [isPdf, previewUrl, pageNumber]
+  );
+  const rendered = usePdfPagePreviews(pdfReq).pages.crop;
   const imageUrl = isPdf ? rendered?.objectUrl : previewUrl;
-  const aspect =
+  const aspect = Math.max(
+    0.1,
     rendered?.widthPx && rendered?.heightPx
       ? rendered.widthPx / rendered.heightPx
-      : fallbackAspectRatio;
-  const isDefault =
-    crop.xRatio < 0.01 && crop.yRatio < 0.01 && crop.widthRatio > 0.99 && crop.heightRatio > 0.99;
+      : (naturalAspect ?? fallbackAspectRatio)
+  );
+  const stageStyle = {
+    aspectRatio: `${aspect}`,
+    width: `min(100%, calc(40dvh * ${aspect.toFixed(4)}))`,
+  };
 
   return (
     <div className="sf-adjust-panel">
@@ -61,22 +57,20 @@ export function SmartPaperCropOverlay(props: Props) {
         </button>
       </div>
       <div className="sf-crop-stage-wrap">
-        <div ref={boxRef} className="sf-crop-stage" style={{ aspectRatio: `${aspect}` }}>
+        <div ref={boxRef} className="sf-crop-stage" style={stageStyle}>
           {imageUrl && (
-            <img src={imageUrl} alt={filename} draggable={false} className="sf-crop-img" />
+            <img
+              src={imageUrl}
+              alt={filename}
+              draggable={false}
+              className="sf-crop-img"
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (!isPdf && w > 0 && h > 0) setNaturalAspect(w / h);
+              }}
+            />
           )}
-          <div
-            aria-label="Crop selection area"
-            style={{
-              position: 'absolute',
-              left: `${crop.xRatio * 100}%`,
-              top: `${crop.yRatio * 100}%`,
-              width: `${crop.widthRatio * 100}%`,
-              height: `${crop.heightRatio * 100}%`,
-              border: '2px solid #38bdf8',
-              boxShadow: 'inset 0 0 0 1px rgba(15, 23, 42, 0.25)',
-            }}
-          >
+          <div aria-label="Crop selection area" style={getCropSelectionStyle(crop)}>
             {VISUAL_CROP_HANDLES.map((h) => (
               <button
                 key={h.id}
@@ -84,39 +78,10 @@ export function SmartPaperCropOverlay(props: Props) {
                 aria-label={h.label}
                 className="sf-crop-handle"
                 style={{ left: h.left, top: h.top, cursor: h.cursor }}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  safeCapturePointer(e.currentTarget, e.pointerId, true);
-                  dragRef.current = {
-                    handle: h.id,
-                    x: e.clientX,
-                    y: e.clientY,
-                    start: crop,
-                    pointerId: e.pointerId,
-                  };
-                }}
-                onPointerMove={(e) => {
-                  if (dragRef.current?.pointerId !== e.pointerId || !boxRef.current) return;
-                  const rect = boxRef.current.getBoundingClientRect();
-                  setCrop(
-                    resizeCropByCornerHandle(
-                      dragRef.current.start,
-                      dragRef.current.handle,
-                      (e.clientX - dragRef.current.x) / Math.max(1, rect.width),
-                      (e.clientY - dragRef.current.y) / Math.max(1, rect.height)
-                    )
-                  );
-                }}
-                onPointerUp={(e) => {
-                  if (dragRef.current?.pointerId === e.pointerId) {
-                    safeCapturePointer(e.currentTarget, e.pointerId, false);
-                    dragRef.current = null;
-                  }
-                }}
-                onPointerCancel={() => {
-                  dragRef.current = null;
-                }}
+                onPointerDown={(e) => startHandleDrag(e, h.id)}
+                onPointerMove={moveHandleDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
               >
                 <span aria-hidden="true" className="sf-crop-handle-dot" />
               </button>
@@ -134,7 +99,7 @@ export function SmartPaperCropOverlay(props: Props) {
         </button>
         <button
           type="button"
-          onClick={() => onApply(isDefault ? undefined : crop)}
+          onClick={() => onApply(isFullCropBox(crop) ? undefined : crop)}
           className="sf-adjust-btn--primary"
         >
           Apply Crop

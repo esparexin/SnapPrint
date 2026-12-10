@@ -1,9 +1,16 @@
-import { STANDARD_CARD_DIMENSIONS_MM, SmartPaperLayout } from '@snapprint/contracts';
+import {
+  PrintableMarginsMm,
+  STANDARD_CARD_DIMENSIONS_MM,
+  SmartPaperLayout,
+} from '@snapprint/contracts';
+import { ZERO_PRINTABLE_MARGINS_MM } from './print-geometry.js';
 import { getEffectivePlacementDimensions } from './smart-paper-card-framing.js';
 
 type Placement = SmartPaperLayout['placements'][number];
 const MIN_FREE_RECT_MM = 25;
 const MIN_PLACED_DIM_MM = 20;
+const MIN_ADD_REGION_W_MM = 32;
+const MIN_ADD_REGION_H_MM = 24;
 
 function roundDown2(n: number): number {
   return Math.max(0.01, Math.floor(n * 100) / 100);
@@ -133,5 +140,81 @@ export function findFreeSlotOnPage(
     widthMm: wMm,
     heightMm: hMm,
     rotationDegrees: 0,
+  };
+}
+
+export interface EmptySheetRegionMm {
+  xMm: number;
+  yMm: number;
+  widthMm: number;
+  heightMm: number;
+}
+
+export function findLargestEmptyRegionOnFace(
+  existingOnFace: readonly Placement[],
+  paperW: number,
+  paperH: number,
+  margins: PrintableMarginsMm = ZERO_PRINTABLE_MARGINS_MM
+): EmptySheetRegionMm | null {
+  const minX = Math.max(0, margins.leftMm);
+  const minY = Math.max(0, margins.topMm);
+  const maxX = Math.max(minX, paperW - Math.max(0, margins.rightMm));
+  const maxY = Math.max(minY, paperH - Math.max(0, margins.bottomMm));
+  if (maxX - minX < MIN_ADD_REGION_W_MM || maxY - minY < MIN_ADD_REGION_H_MM) return null;
+
+  const boxes = existingOnFace.map((p) => {
+    const dim = getEffectivePlacementDimensions(p);
+    return { xMm: p.xMm, yMm: p.yMm, widthMm: dim.widthMm, heightMm: dim.heightMm };
+  });
+  const xs = Array.from(
+    new Set([
+      minX,
+      ...boxes.flatMap((b) => [b.xMm, b.xMm + b.widthMm]).filter((x) => x > minX && x < maxX),
+      maxX,
+    ])
+  ).sort((a, b) => a - b);
+  const ys = Array.from(
+    new Set([
+      minY,
+      ...boxes.flatMap((b) => [b.yMm, b.yMm + b.heightMm]).filter((y) => y > minY && y < maxY),
+      maxY,
+    ])
+  ).sort((a, b) => a - b);
+
+  let best: (EmptySheetRegionMm & { area: number }) | null = null;
+  for (let yi = 0; yi < ys.length; yi++) {
+    for (let xi = 0; xi < xs.length; xi++) {
+      for (let yj = yi + 1; yj < ys.length; yj++) {
+        for (let xj = xi + 1; xj < xs.length; xj++) {
+          const xMm = xs[xi]!;
+          const yMm = ys[yi]!;
+          const widthMm = xs[xj]! - xMm;
+          const heightMm = ys[yj]! - yMm;
+          if (
+            widthMm < MIN_ADD_REGION_W_MM ||
+            heightMm < MIN_ADD_REGION_H_MM ||
+            overlapsAny(boxes, xMm, yMm, widthMm, heightMm)
+          ) {
+            continue;
+          }
+          const area = widthMm * heightMm;
+          if (
+            !best ||
+            area > best.area + 1e-3 ||
+            (Math.abs(area - best.area) <= 1e-3 &&
+              (yMm < best.yMm || (yMm === best.yMm && xMm < best.xMm)))
+          ) {
+            best = { xMm, yMm, widthMm, heightMm, area };
+          }
+        }
+      }
+    }
+  }
+  if (!best) return null;
+  return {
+    xMm: Number(best.xMm.toFixed(2)),
+    yMm: Number(best.yMm.toFixed(2)),
+    widthMm: Number(best.widthMm.toFixed(2)),
+    heightMm: Number(best.heightMm.toFixed(2)),
   };
 }

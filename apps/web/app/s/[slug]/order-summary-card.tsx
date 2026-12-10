@@ -119,7 +119,7 @@ export function OrderSummaryCard({
         enableCounter={enableCounter}
         enableOnline={enableOnline}
         sliderResetKey={summary.sliderResetKey}
-        onSubmit={summary.submitOrder}
+        onSubmit={(method) => summary.submitOrder(method, printLimit)}
       />
     </div>
   );

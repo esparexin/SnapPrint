@@ -45,18 +45,35 @@ export function PortalModals({
 }: PortalModalsProps) {
   const isSetup = activeView === 'setup';
   const [fetchedStudio, setFetchedStudio] = useState<Studio | null>(null);
+  const [studioLoading, setStudioLoading] = useState(false);
+  const [studioError, setStudioError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let mounted = true;
     setFetchedStudio(null);
-    if (!studioId) return;
+    setStudioError(null);
+    if (!studioId) {
+      setStudioLoading(false);
+      return;
+    }
+    setStudioLoading(true);
     fetchStudio(studioId)
-      .then((data) => mounted && data?.studio && setFetchedStudio(data.studio))
-      .catch(() => {});
+      .then((data) => {
+        if (!mounted) return;
+        if (data?.studio) setFetchedStudio(data.studio);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setStudioError(err instanceof Error ? err.message : 'Failed to load shop settings.');
+      })
+      .finally(() => {
+        if (mounted) setStudioLoading(false);
+      });
     return () => {
       mounted = false;
     };
-  }, [studioId]);
+  }, [studioId, reloadNonce]);
 
   if (!studioId && !isSetup) return null;
   const currentStudio =
@@ -70,6 +87,9 @@ export function PortalModals({
         studioSlug={studioSlug}
         currentStudio={currentStudio}
         fetchedStudio={fetchedStudio}
+        studioLoading={studioLoading}
+        studioError={studioError}
+        onRetryStudio={() => setReloadNonce((n) => n + 1)}
         user={user}
         operatorRole={operatorRole}
         activeView={activeView}

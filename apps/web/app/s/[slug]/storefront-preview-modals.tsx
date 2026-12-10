@@ -11,19 +11,23 @@ import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
 import { SmartPaperAdjustmentEditor } from './smart-paper-adjustment-editor';
 
+type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
+
 interface SmartPaperModalBindings {
   editorOpen: boolean;
   smartPaperLayout?: SmartPaperLayout;
   editorInitialLayout?: SmartPaperLayout;
   pendingAddAssetId?: string | null;
   initialAddMode?: 'same_page' | 'different_page' | null;
+  activePageNumber: number;
+  setActivePageNumber: (n: number) => void;
+  prepareInEditorUpload: (spec: TargetSpec | undefined, onCancel: () => void) => void;
   resolvePendingAdd: (mode: 'same_page' | 'different_page') => void;
   cancelPendingAdd: () => void;
   setPreviewAssetId: (id: string | null) => void;
   setEditorOpen: (open: boolean) => void;
   closeEditor: () => void;
   applyLayout: (layout: SmartPaperLayout) => void;
-  clearLayout: () => void;
   triggerUpload: () => void;
 }
 
@@ -56,7 +60,7 @@ export function StorefrontPreviewModals({
     <>
       {sp.pendingAddAssetId && !sp.editorOpen && (
         <SmartPaperAddPrompt
-          activePageNumber={1}
+          activePageNumber={sp.activePageNumber}
           title="Add to Printable Layout"
           confirmLabel="Continue"
           onCancel={sp.cancelPendingAdd}
@@ -89,8 +93,9 @@ export function StorefrontPreviewModals({
           initialLayout={sp.editorInitialLayout}
           initialAddMode={sp.initialAddMode}
           uploadStatus={uploadStatus}
+          onActivePageChange={sp.setActivePageNumber}
+          onPrepareUpload={sp.prepareInEditorUpload}
           onApply={sp.applyLayout}
-          onClearLayout={sp.clearLayout}
           onAddDocument={sp.triggerUpload}
           onClose={sp.closeEditor}
         />

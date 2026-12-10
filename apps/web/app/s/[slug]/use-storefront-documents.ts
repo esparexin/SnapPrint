@@ -5,12 +5,18 @@ import {
   AllowedMimeType,
   CustomerSessionResponse,
   DocumentPrintConfig,
+  SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { getStoredCustomerActiveOrder } from '../../../src/customer-client';
+import { loadDraftConfigs } from '../../../src/storefront-draft-storage';
 import { useAutoDismiss } from '../../hooks/use-auto-dismiss';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
+import * as actions from './storefront-document-actions';
+import {
+  clearStorefrontDocumentDraft,
+  runStorefrontSessionSyncEffect,
+} from './storefront-session-sync';
 
 export function useStorefrontDocuments(
   slug: string,
@@ -18,105 +24,103 @@ export function useStorefrontDocuments(
   token: string,
   isNewSession = false,
   hasActiveOrder = false,
-  onSessionCreated?: (session: CustomerSessionResponse) => void,
+  onSessionCreated?: (s: CustomerSessionResponse) => void,
   capabilities?: StudioPublicCapabilities,
   onAssetUploaded?: (assetId: string) => void
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
-  const [configs, setConfigs] = useState<DocumentPrintConfig[]>([]);
+  const [configs, setConfigs] = useState<DocumentPrintConfig[]>(() =>
+    loadDraftConfigs(slug, sessionId)
+  );
+  const [detachedIds, setDetachedIds] = useState<Set<string>>(() => new Set());
   const [removingKeys, setRemovingKeys] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<docHelpers.WorkflowFeedback | null>(null);
   const removingRef = useRef<Set<string>>(new Set());
+  const epochRef = useRef(0);
+  const prevSessionRef = useRef(sessionId);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const activeOrderRef = useRef(hasActiveOrder);
+  activeOrderRef.current = hasActiveOrder;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
+  const ctx = { slug, sessionId, token, setItems, setConfigs, setFeedback };
   useAutoDismiss(feedback?.kind === 'success' ? feedback : null, () => setFeedback(null));
+  useEffect(
+    () =>
+      runStorefrontSessionSyncEffect({
+        ...ctx,
+        isNewSession,
+        hasActiveOrder,
+        configsLength: configs.length,
+        prevSessionRef,
+        epochRef,
+        syncAbortRef,
+        items: itemsRef.current,
+        isActiveOrder: () => activeOrderRef.current,
+      }),
+    [slug, sessionId, token, isNewSession, hasActiveOrder]
+  );
 
-  useEffect(() => {
-    let mounted = true;
-    const canSync = sessionId && token && !isNewSession && !hasActiveOrder;
-    if (canSync && !getStoredCustomerActiveOrder(slug)) {
-      docHelpers.syncSessionPhotos(slug, sessionId, token, (loaded) => mounted && setItems(loaded));
-    }
-    return () => {
-      mounted = false;
-    };
-  }, [slug, sessionId, token, isNewSession, hasActiveOrder]);
-
-  const docs = useMemo(() => docHelpers.toCompletedDocs(items), [items]);
+  const docs = useMemo(
+    () => docHelpers.toCompletedDocs(items).filter((d) => !detachedIds.has(d.assetId)),
+    [items, detachedIds]
+  );
   const activeConfigs = useMemo(
     () => docHelpers.reconcileDocumentConfigs(docs, configs, capabilities),
     [docs, configs, capabilities]
   );
+  const activeConfigsRef = useRef(activeConfigs);
+  activeConfigsRef.current = activeConfigs;
 
   const uploadFile = useCallback(
-    async (item: UploadItem, mimeType?: AllowedMimeType) => {
-      const resolvedMime =
-        mimeType ?? docHelpers.inferUploadMimeType(item.file) ?? 'application/pdf';
-      const abort = new AbortController();
-      const patch = (p: Partial<UploadItem>) =>
-        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...p } : i)));
-
-      patch({ status: 'uploading', abortController: abort, error: undefined });
-      try {
-        const asset = await docHelpers.uploadDocumentWithSession(
-          slug,
-          sessionId,
-          token,
-          item.file,
-          resolvedMime,
-          abort.signal,
-          onSessionCreated
-        );
-        patch(docHelpers.makeCompletedUploadPatch(asset));
-        setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
-        onAssetUploaded?.(asset.assetId);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Upload failed';
-        patch({ status: 'failed', error: msg });
-        if ((err as { code?: string } | null)?.code !== 'UPLOAD_ABORTED') {
-          setFeedback({ kind: 'error', message: `Failed to upload "${item.file.name}": ${msg}` });
-        }
-      }
-    },
-    [slug, sessionId, token]
+    (item: UploadItem, mimeType?: AllowedMimeType) =>
+      actions.performUploadAction({
+        ...ctx,
+        item,
+        mimeType,
+        startEpoch: epochRef.current,
+        getEpoch: () => epochRef.current,
+        onSessionCreated,
+        onAssetUploaded,
+        patchItem: (id, p) => setItems((v) => v.map((i) => (i.id === id ? { ...i, ...p } : i))),
+      }),
+    [slug, sessionId, token, onAssetUploaded]
   );
-
-  function handleFilesSelected(files: File[]) {
-    setFeedback(null);
-    const { queued, error } = docHelpers.validateAndQueueFiles(files, items.length);
-    if (error) setFeedback({ kind: 'error', message: error });
-    if (queued.length > 0) {
-      setItems((prev) => [...prev, ...queued.map((q) => q.item)]);
-      queued.forEach(({ item, mimeType }) => uploadFile(item, mimeType));
-    }
-  }
-
-  const handleCancelUpload = (id: string) => {
-    items.find((i) => i.id === id)?.abortController?.abort();
-    setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, status: 'failed', error: 'Upload cancelled' } : i))
+  const rm = (key: string, byAssetId: boolean) =>
+    actions.triggerAssetRemoval({
+      ...ctx,
+      key,
+      byAssetId,
+      items,
+      removingSet: removingRef.current,
+      setRemovingKeys,
+    });
+  const handleUpdateConfig = (assetId: string, updated: DocumentPrintConfig) =>
+    setConfigs((p) =>
+      actions.persistUpdatedConfigList(slug, sessionId, docs, p, assetId, updated, capabilities)
     );
-  };
-
-  const removeDocument = async (key: string, byAssetId: boolean) => {
-    const item = items.find((i) => (byAssetId ? i.assetId === key : i.id === key));
-    const lock = item?.assetId || item?.id;
-    if (!item || !lock || removingRef.current.has(lock)) return;
-    removingRef.current.add(lock);
-    setRemovingKeys((prev) => [...prev, lock]);
-    setFeedback(null);
-    try {
-      await docHelpers.deleteDocumentAsset(slug, sessionId, token, item);
-      setFeedback({ kind: 'success', message: `Deleted "${item.file.name}" successfully.` });
-      setItems((prev) => prev.filter((i) => i.id !== item.id));
-      if (item.assetId) setConfigs((prev) => prev.filter((c) => c.assetId !== item.assetId));
-    } catch (err) {
-      setFeedback({ kind: 'error', message: err instanceof Error ? err.message : 'Delete failed' });
-    } finally {
-      removingRef.current.delete(lock);
-      setRemovingKeys((prev) => prev.filter((k) => k !== lock));
-    }
-  };
-
+  const inheritAssetSpec = useCallback(
+    (assetId: string, spec: Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>) =>
+      setConfigs((p) =>
+        actions.applyTargetSpecToConfigs(slug, sessionId, p, assetId, spec, capabilities)
+      ),
+    [slug, sessionId, capabilities]
+  );
+  const syncConfigsFromLayout = useCallback(
+    (layout: SmartPaperLayout) => {
+      const { nextConfigs, detachedIds: d } = actions.buildSyncedLayoutConfigs(
+        slug,
+        sessionId,
+        activeConfigsRef.current,
+        layout
+      );
+      if (d.length > 0) setDetachedIds((prev) => new Set([...prev, ...d]));
+      setConfigs(nextConfigs);
+      return nextConfigs;
+    },
+    [slug, sessionId]
+  );
   return {
     items,
     docs,
@@ -124,25 +128,21 @@ export function useStorefrontDocuments(
     removingKeys,
     feedback,
     setFeedback,
-    handleFilesSelected,
-    handleCancelUpload,
-    handleRetryUpload: (id: string) => {
-      const item = items.find((i) => i.id === id);
-      if (item) uploadFile(item);
-    },
-    handleDeleteItem: (id: string) => removeDocument(id, false),
-    handleRemoveAsset: (assetId: string) => removeDocument(assetId, true),
-    handleUpdateConfig: (assetId: string, updated: DocumentPrintConfig) =>
-      setConfigs((prev) =>
-        docHelpers
-          .reconcileDocumentConfigs(docs, prev, capabilities)
-          .map((c) => (c.assetId === assetId ? updated : c))
-      ),
+    handleUpdateConfig,
+    inheritAssetSpec,
+    syncConfigsFromLayout,
     resetDocuments: () => {
-      items.forEach((i) => docHelpers.revokePreviewUrlIfBlob(i.previewUrl));
-      setItems([]);
-      setConfigs([]);
-      setFeedback(null);
+      clearStorefrontDocumentDraft({ ...ctx, epochRef, syncAbortRef, items });
+      setDetachedIds(new Set());
     },
+    handleFilesSelected: (f: File[]) =>
+      actions.queueSelectedDocumentFiles(f, items.length, setFeedback, setItems, uploadFile),
+    handleCancelUpload: (id: string) => actions.cancelQueuedDocumentUpload(id, items, setItems),
+    handleRetryUpload: (id: string) => {
+      const it = items.find((i) => i.id === id);
+      if (it) uploadFile(it);
+    },
+    handleDeleteItem: (id: string) => rm(id, false),
+    handleRemoveAsset: (assetId: string) => rm(assetId, true),
   };
 }

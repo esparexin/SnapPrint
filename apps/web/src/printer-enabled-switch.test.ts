@@ -45,7 +45,6 @@ describe('PrinterRowStatusControls Printer enabled switch (#200)', () => {
       React.createElement(PrinterRowStatusControls, {
         printer: { ...basePrinter, isEnabled: true },
         isOnline: true,
-        isLocked: false,
         isUpdating: false,
         onConfigPatch: vi.fn(),
       })
@@ -65,7 +64,6 @@ describe('PrinterRowStatusControls Printer enabled switch (#200)', () => {
       React.createElement(PrinterRowStatusControls, {
         printer: { ...basePrinter, isEnabled: false },
         isOnline: true,
-        isLocked: false,
         isUpdating: false,
         onConfigPatch: vi.fn(),
       })
@@ -80,7 +78,6 @@ describe('PrinterRowStatusControls Printer enabled switch (#200)', () => {
     const enabledTree = PrinterRowStatusControls({
       printer: { ...basePrinter, isEnabled: true },
       isOnline: true,
-      isLocked: false,
       isUpdating: false,
       onConfigPatch,
     });
@@ -95,7 +92,6 @@ describe('PrinterRowStatusControls Printer enabled switch (#200)', () => {
     const disabledTree = PrinterRowStatusControls({
       printer: { ...basePrinter, isEnabled: false },
       isOnline: true,
-      isLocked: false,
       isUpdating: false,
       onConfigPatch,
     });
@@ -105,17 +101,15 @@ describe('PrinterRowStatusControls Printer enabled switch (#200)', () => {
     expect(onConfigPatch).toHaveBeenNthCalledWith(2, 'prn_switch_1', { isEnabled: true });
   });
 
-  it('disables the switch and prevents duplicate patches while updating, locked, or missing handler', () => {
+  it('disables the switch and prevents duplicate patches while updating or missing handler', () => {
     const onConfigPatch = vi.fn();
     for (const flags of [
-      { isUpdating: true, isLocked: false, passHandler: true },
-      { isUpdating: false, isLocked: true, passHandler: true },
-      { isUpdating: false, isLocked: false, passHandler: false },
+      { isUpdating: true, passHandler: true },
+      { isUpdating: false, passHandler: false },
     ]) {
       const tree = PrinterRowStatusControls({
         printer: basePrinter,
         isOnline: true,
-        isLocked: flags.isLocked,
         isUpdating: flags.isUpdating,
         onConfigPatch: flags.passHandler ? onConfigPatch : undefined,
       });

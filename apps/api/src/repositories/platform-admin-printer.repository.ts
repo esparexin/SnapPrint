@@ -1,6 +1,5 @@
 import { Db } from 'mongodb';
 import {
-  AdminCreatePrinterRequest,
   AdminPrinterConfigItem,
   AdminStudioPrintersResponse,
   AdminStudioPrintersResponseSchema,
@@ -9,13 +8,9 @@ import {
 } from '@snapprint/contracts';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import { recordAdminAudit } from './platform-admin-paper-size.repository.js';
+import { updateAdminStudioPrinter } from './printer-config.repository.js';
 import {
-  markStudioAdminManaged,
-  recordAdminAudit,
-} from './platform-admin-paper-size.repository.js';
-import { createAdminStudioPrinter, updateAdminStudioPrinter } from './printer-config.repository.js';
-import {
-  deleteStudioPrinter,
   getStudioFleetAllowance,
   listStudioDevices,
   listStudioPrintersWithLiveness,
@@ -57,7 +52,6 @@ function toAdminPrinterItem(
     isDefaultOsPrinter: Boolean(p.isDefaultOsPrinter),
     isEnabled: p.isEnabled !== false,
     assignmentType: p.assignmentType || 'agent_discovered',
-    configLock: p.configLock,
     printRates: p.printRates,
     customPaperSizes: customSizes.filter((c) => c.printerId === p.id),
     lastSeenAt: new Date(p.lastSeenAt || Date.now()).toISOString(),
@@ -91,7 +85,6 @@ export async function getAdminStudioPrintersView(
       maxActivePrinters: allowance.maxActivePrinters,
       autoApproveOrders: studio.settings?.autoApproveOrders ?? false,
       isAcceptingOrders: studio.settings?.isAcceptingOrders ?? true,
-      adminManagedConfig: studio.settings?.adminManagedConfig ?? false,
       printRates: studio.settings?.printRates,
     },
     allowance: {
@@ -114,27 +107,6 @@ export async function getAdminStudioPrintersView(
   });
 }
 
-export async function adminCreatePrinterWithAudit(
-  db: Db,
-  studioId: string,
-  input: AdminCreatePrinterRequest,
-  actorId: string
-): Promise<AdminPrinterConfigItem | null> {
-  const studio = await db
-    .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId }, { projection: { _id: 0, id: 1 } });
-  if (!studio) return null;
-
-  const created = await createAdminStudioPrinter(db, studioId, input, actorId);
-  await markStudioAdminManaged(db, studioId);
-  await recordAdminAudit(db, actorId, 'printer.assigned', 'studio', studioId, {
-    printerId: created.id,
-    name: created.name,
-    role: created.role,
-  });
-  return toAdminPrinterItem(created, []);
-}
-
 export async function adminUpdatePrinterWithAudit(
   db: Db,
   studioId: string,
@@ -142,10 +114,9 @@ export async function adminUpdatePrinterWithAudit(
   patch: AdminUpdatePrinterRequest,
   actorId: string
 ): Promise<AdminPrinterConfigItem | null> {
-  const updated = await updateAdminStudioPrinter(db, studioId, printerId, patch, actorId);
+  const updated = await updateAdminStudioPrinter(db, studioId, printerId, patch);
   if (!updated) return null;
 
-  await markStudioAdminManaged(db, studioId);
   const customSizes = await listCustomPaperSizes(db, studioId, printerId);
   await recordAdminAudit(db, actorId, 'printer.config_updated', 'studio', studioId, {
     printerId,
@@ -154,16 +125,4 @@ export async function adminUpdatePrinterWithAudit(
     supportedPaperSizes: updated.supportedPaperSizes,
   });
   return toAdminPrinterItem(updated, customSizes);
-}
-
-export async function adminDeletePrinterWithAudit(
-  db: Db,
-  studioId: string,
-  printerId: string,
-  actorId: string
-): Promise<boolean> {
-  const deleted = await deleteStudioPrinter(db, studioId, printerId);
-  if (!deleted) return false;
-  await recordAdminAudit(db, actorId, 'printer.deleted', 'studio', studioId, { printerId });
-  return true;
 }

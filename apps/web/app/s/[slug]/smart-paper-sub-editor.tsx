@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
@@ -9,8 +9,26 @@ import {
 import { SmartPaperCardFramer } from './smart-paper-card-framer';
 import { SmartPaperCropOverlay } from './smart-paper-crop-overlay';
 import { resolveAdjustmentTargets } from './smart-paper-layout-mutations';
-import { useSmartPaperBackGuard } from './use-smart-paper-workflow';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
+
+function useSmartPaperBackGuard(
+  dirtyRef: React.MutableRefObject<boolean>,
+  closeRef: React.MutableRefObject<() => void>,
+  onPromptExit: () => void
+) {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.history.pushState({ smartPaperEditor: true }, '');
+    const onPopState = () => {
+      if (dirtyRef.current) {
+        window.history.pushState({ smartPaperEditor: true }, '');
+        onPromptExit();
+      } else closeRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [dirtyRef, closeRef, onPromptExit]);
+}
 
 export function useEditorCloseGuard(
   isDirty: boolean,

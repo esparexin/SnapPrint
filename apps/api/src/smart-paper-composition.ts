@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { PhotoAsset, SmartPaperLayout } from '@snapprint/contracts';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { OrderRecordInput, PhotoAsset, SmartPaperLayout } from '@snapprint/contracts';
 import {
   buildPrivateStorageKey,
   getSmartPaperPrintablePageCount,
@@ -169,4 +169,63 @@ export async function removeComposedSmartPaperAsset(
     asset.assetId,
     log
   );
+}
+
+export async function persistComposedSmartPaperOrder(params: {
+  db: Db;
+  storage: StorageService;
+  log: FastifyBaseLogger;
+  order: Omit<OrderRecordInput, 'items' | 'totalSheets' | 'totalAmountMinor' | 'smartPaperLayout'>;
+  quote: {
+    items: OrderRecordInput['items'];
+    totalSheets: number;
+    totalAmountMinor: number;
+    smartPaperLayout?: OrderRecordInput['smartPaperLayout'];
+  };
+  layout: SmartPaperLayout;
+  persist: (record: OrderRecordInput) => Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }>;
+}): Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }> {
+  const { db, storage, log, order, quote, layout, persist } = params;
+  const outputs = await composeAndStoreSmartPaperAssets(
+    db,
+    storage,
+    order.studioId,
+    order.sessionId,
+    layout,
+    log
+  );
+  try {
+    return await persist({
+      ...order,
+      items: quote.items.map((item, index) => {
+        const output = outputs[index];
+        if (!output) throw new Error('Smart Paper output count does not match the quote.');
+        return {
+          ...item,
+          assetId: output.asset.assetId,
+          filename: output.asset.originalFilename,
+          outputHashSha256: output.contentHashSha256,
+        };
+      }),
+      totalSheets: quote.totalSheets,
+      totalAmountMinor: quote.totalAmountMinor,
+      smartPaperLayout: quote.smartPaperLayout,
+      events: [
+        ...(order.events ?? []),
+        {
+          eventId: `evt_sp_${Date.now()}_${randomBytes(4).toString('hex')}`,
+          fromStatus: order.status,
+          toStatus: order.status,
+          timestamp: order.createdAt,
+          action: 'smart_paper_layout_confirmed',
+          reason: `Confirmed Smart Paper layout ${quote.smartPaperLayout!.layoutHash.slice(0, 12)}`,
+        },
+      ],
+    });
+  } catch (error) {
+    for (const output of outputs) {
+      await removeComposedSmartPaperAsset(db, storage, output.asset, log);
+    }
+    throw error;
+  }
 }

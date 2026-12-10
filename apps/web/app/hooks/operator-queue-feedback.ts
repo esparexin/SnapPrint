@@ -42,8 +42,31 @@ export function applyDeletedAssetToOrders(
       : {
           ...o,
           items: o.items.map((i) =>
-            i.assetId === assetId ? { ...i, isDeleted: true, deletedAt } : i
+            i.assetId === assetId
+              ? {
+                  ...i,
+                  isDeleted: true,
+                  deletedAt,
+                  deletionStatus: 'deleted' as const,
+                  deletionReason: 'manual_operator_delete' as const,
+                }
+              : i
           ),
         }
   );
+}
+
+export function resolvePaymentSuccessMessage(order: OrderRecord): string {
+  return order.status === 'processing'
+    ? `Payment recorded & order #${order.orderNumber} dispatched to printer.`
+    : `Payment recorded for order #${order.orderNumber}.`;
+}
+
+export function resolveRetryFeedback(
+  order: OrderRecord,
+  count: number
+): { error?: string; success?: string } {
+  return count === 0
+    ? { error: `Order #${order.orderNumber}: 0 print jobs queued. Check printer status & specs.` }
+    : { success: `Order #${order.orderNumber}: ${count} print job(s) queued.` };
 }

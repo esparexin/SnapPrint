@@ -14,7 +14,6 @@ export interface StudioFleetStatusState {
   printers: StudioPrinter[];
   devices: AgentDevice[];
   allowance?: StudioFleetAllowance | null;
-  adminManagedConfig?: boolean;
   status: ShopPrinterStatus;
   isPcBound: boolean;
 }
@@ -41,14 +40,12 @@ function buildFleetState(data: {
   printers: StudioPrinter[];
   devices: AgentDevice[];
   allowance?: StudioFleetAllowance | null;
-  adminManagedConfig?: boolean;
   status?: ShopPrinterStatus;
 }): StudioFleetStatusState {
   return {
     printers: data.printers,
     devices: data.devices,
     allowance: data.allowance ?? null,
-    adminManagedConfig: Boolean(data.adminManagedConfig),
     status: data.status ?? computePrinterStatus(data.printers, data.devices),
     isPcBound: data.devices.some((d) => d.status === 'active'),
   };
@@ -127,7 +124,6 @@ export function publishStudioFleetSnapshot(
     printers: StudioPrinter[];
     devices: AgentDevice[];
     allowance?: StudioFleetAllowance | null;
-    adminManagedConfig?: boolean;
   }
 ): void {
   const entry = studioEntries.get(studioId);

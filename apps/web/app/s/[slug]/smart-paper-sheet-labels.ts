@@ -1,5 +1,16 @@
-import type { CustomPaperSizeSummary, SmartPaperLayout } from '@snapprint/contracts';
-import { resolveFormatLabel, resolveSmartPaperOutputGroups } from '@snapprint/domain';
+import type {
+  CustomPaperSizeSummary,
+  DocumentPrintConfig,
+  SmartPaperLayout,
+} from '@snapprint/contracts';
+import type { UploadedDocInfo } from './document-print-workflow-helpers';
+import {
+  findLargestEmptyRegionOnFace,
+  getEffectivePlacementDimensions,
+  resolveFormatLabel,
+  resolveSmartPaperOutputGroups,
+} from '@snapprint/domain';
+import { getPaperCanvasStyle, resolveVisiblePlacements } from './smart-paper-ui-helpers';
 
 interface SheetGroupInfo {
   groupId: string;
@@ -92,4 +103,105 @@ export function resolveTargetFaceIndex(
       f.groupId === target.groupId && f.sheetNumber === target.sheetNumber && f.side === target.side
   );
   return idx >= 0 ? idx : 0;
+}
+
+export function findOverlappingIndices(
+  visible: ReadonlyArray<{ p: SmartPaperLayout['placements'][number]; index: number }>,
+  transient?: { index: number; patch: Partial<SmartPaperLayout['placements'][number]> } | null
+): Set<number> {
+  const boxes = visible.map(({ p, index }) => {
+    const cur = transient?.index === index ? { ...p, ...transient.patch } : p;
+    const dim = getEffectivePlacementDimensions(cur);
+    return { index, x: cur.xMm, y: cur.yMm, w: dim.widthMm, h: dim.heightMm };
+  });
+  const overlapping = new Set<number>();
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i]!;
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j]!;
+      if (
+        a.x < b.x + b.w - 0.01 &&
+        a.x + a.w > b.x + 0.01 &&
+        a.y < b.y + b.h - 0.01 &&
+        a.y + a.h > b.y + 0.01
+      ) {
+        overlapping.add(a.index);
+        overlapping.add(b.index);
+      }
+    }
+  }
+  return overlapping;
+}
+
+export function buildWorkflowSelectionKey(
+  configs: ReadonlyArray<unknown>,
+  pageCounts: Record<string, number>
+): string {
+  return `${JSON.stringify(configs)}:${JSON.stringify(pageCounts)}`;
+}
+
+export function runBatchSyncInput<T extends Record<string, unknown>>(obj: T): T {
+  return obj;
+}
+
+export function resolveFacePrintSpec(
+  layout: SmartPaperLayout | null,
+  face: { groupId: string } | undefined,
+  resolveGroups: (l: SmartPaperLayout) => ReadonlyArray<{
+    groupId: string;
+    paperSize: DocumentPrintConfig['paperSize'];
+    colorMode: DocumentPrintConfig['colorMode'];
+    sides: DocumentPrintConfig['sides'];
+  }>
+) {
+  if (!layout || !face) return undefined;
+  const g = resolveGroups(layout).find((x) => x.groupId === face.groupId);
+  return g ? { paperSize: g.paperSize, colorMode: g.colorMode, sides: g.sides } : undefined;
+}
+
+export function resolveTilePreview(
+  p: SmartPaperLayout['placements'][number],
+  docs: UploadedDocInfo[],
+  pdfPages: Record<string, { objectUrl?: string }>
+) {
+  const doc = docs.find((d) => d.assetId === p.assetId);
+  const filename = doc?.filename ?? 'Document';
+  const isPdf = filename.toLowerCase().endsWith('.pdf');
+  return {
+    filename,
+    imgSrc: isPdf ? pdfPages[`${p.assetId}:${p.pageNumber}`]?.objectUrl : doc?.previewUrl,
+  };
+}
+
+export function computeEditorFaceView(
+  layout: SmartPaperLayout,
+  docs: UploadedDocInfo[],
+  customPaperSizes: readonly CustomPaperSizeSummary[] | undefined,
+  faceIdx: number
+) {
+  const groups = resolveSmartPaperOutputGroups(layout);
+  const faces = listLayoutSheetFaces(groups, docs, customPaperSizes);
+  const { activeFace, activeGroup, visible } = resolveVisiblePlacements(
+    groups,
+    faces,
+    faceIdx,
+    layout.placements
+  );
+  const paperW = activeGroup?.paperWidthMm ?? layout.paperWidthMm;
+  const paperH = activeGroup?.paperHeightMm ?? layout.paperHeightMm;
+  const emptyRegion = findLargestEmptyRegionOnFace(
+    visible.map((v) => v.p),
+    paperW,
+    paperH
+  );
+  return {
+    faces,
+    activeFace,
+    activeGroup,
+    visible,
+    paperW,
+    paperH,
+    emptyRegion,
+    canvasStyle: getPaperCanvasStyle(paperW, paperH),
+  };
 }

@@ -18,7 +18,6 @@ export interface FleetSnapshot {
   enabledSizes: string[];
   allowance: StudioFleetAllowance | null;
   studio: Studio | null;
-  adminManagedConfig: boolean;
 }
 
 const fleetSnapshotCache = new Map<string, FleetSnapshot>();
@@ -55,9 +54,6 @@ export async function loadFleetSnapshot(
     enabledSizes: sData.enabledSizes || ['A4'],
     allowance: fleetData.allowance ?? null,
     studio: options.initialStudio ?? studioData?.studio ?? options.fallbackStudio ?? null,
-    adminManagedConfig: Boolean(
-      fleetData.adminManagedConfig || (sData as { adminManagedConfig?: boolean }).adminManagedConfig
-    ),
   };
   fleetSnapshotCache.set(studioId, next);
   publishStudioFleetSnapshot(studioId, next);

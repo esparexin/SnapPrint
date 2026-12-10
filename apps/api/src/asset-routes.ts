@@ -10,18 +10,17 @@ import {
 import { buildPrivateStorageKey } from '@snapprint/domain';
 import {
   authenticateCustomerSession,
+  listAccessibleSessionAssets,
+  resolveAccessibleSessionPhotoAsset,
   resolveSessionPhotoAsset,
   validateUploadIntent,
   verifyStudioSessionOwnership,
 } from './asset-auth.js';
-import { inspectUploadedFile } from './asset-inspector.js';
+import { inspectUploadedFileWithPhysicalMeta } from './asset-inspector.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
-import {
-  createPhotoAssetRecord,
-  listPhotoAssetsBySession,
-} from './repositories/photo-asset.repository.js';
-import { deleteAssetIfUnreferenced } from './repositories/photo-asset-cleanup.repository.js';
+import { deleteCustomerSessionAsset } from './document-lifecycle.js';
+import { createPhotoAssetRecord } from './repositories/photo-asset.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface AssetRouteOptions {
@@ -49,7 +48,6 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
         reply
       );
       if (!studio) return;
-
       const intent = await validateUploadIntent(
         db,
         studio.id,
@@ -58,7 +56,6 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
         reply
       );
       if (!intent) return;
-
       const assetId = randomUUID();
       const storageKey = buildPrivateStorageKey(
         studio.id,
@@ -66,15 +63,14 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
         assetId,
         intent.filename
       );
-
-      const response = UploadIntentResponseSchema.parse({
-        assetId,
-        storageKey,
-        uploadUrl: `/public/studios/${studio.slug}/sessions/${session.sessionId}/assets/upload?assetId=${assetId}`,
-        expiresAt: session.expiresAt,
-      });
-
-      return reply.status(200).send(response);
+      return reply.status(200).send(
+        UploadIntentResponseSchema.parse({
+          assetId,
+          storageKey,
+          uploadUrl: `/public/studios/${studio.slug}/sessions/${session.sessionId}/assets/upload?assetId=${assetId}`,
+          expiresAt: session.expiresAt,
+        })
+      );
     }
   );
 
@@ -113,7 +109,7 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
       });
     }
 
-    const inspection = inspectUploadedFile(buffer, file.mimetype);
+    const inspection = await inspectUploadedFileWithPhysicalMeta(buffer, file.mimetype);
     if (!inspection.ok) {
       return reply.status(inspection.statusCode).send({
         statusCode: inspection.statusCode,
@@ -128,15 +124,12 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     await getEffectiveStorage().put(storageKey, buffer, inspection.mimeType);
 
     const record = await createPhotoAssetRecord(db, {
+      ...inspection,
       assetId,
       studioId: studio.id,
       sessionId: session.sessionId,
       originalFilename: file.filename,
-      mimeType: inspection.mimeType,
       fileSizeBytes: buffer.length,
-      widthPx: inspection.widthPx,
-      heightPx: inspection.heightPx,
-      pageCount: inspection.pageCount,
       storageKey,
       createdAt: new Date().toISOString(),
     });
@@ -150,11 +143,20 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     async (request, reply) => {
       const session = authenticateCustomerSession(request, reply, config.sessionSecret);
       if (!session) return;
-      const db = getEffectiveDb();
-      const assets = await listPhotoAssetsBySession(db, session.studioId, session.sessionId);
-      return reply
-        .status(200)
-        .send(PhotoAssetListResponseSchema.parse({ assets, totalCount: assets.length }));
+      const now = new Date();
+      const assets = await listAccessibleSessionAssets(
+        getEffectiveDb(),
+        session.studioId,
+        session.sessionId,
+        now
+      );
+      return reply.status(200).send(
+        PhotoAssetListResponseSchema.parse({
+          assets,
+          totalCount: assets.length,
+          serverTime: now.toISOString(),
+        })
+      );
     }
   );
 
@@ -167,7 +169,7 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     async (request, reply) => {
       const session = authenticateCustomerSession(request, reply, config.sessionSecret);
       if (!session) return;
-      const asset = await resolveSessionPhotoAsset(
+      const asset = await resolveAccessibleSessionPhotoAsset(
         getEffectiveDb(),
         session,
         request.params.assetId,
@@ -186,7 +188,7 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
 
       return reply
         .header('Content-Type', item.mimeType)
-        .header('Cache-Control', 'private, max-age=300')
+        .header('Cache-Control', 'private, no-store')
         .send(Buffer.from(item.data));
     }
   );
@@ -205,20 +207,17 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
       );
       if (!asset) return;
 
-      const deleted = await deleteAssetIfUnreferenced(
-        getEffectiveDb(),
-        getEffectiveStorage(),
-        session.studioId,
-        session.sessionId,
-        asset.assetId,
-        request.log
-      );
-      if (!deleted) {
-        return reply.status(409).send({
-          statusCode: 409,
-          code: 'ASSET_IN_USE',
-          message: 'Document cannot be deleted while referenced by an active or unpurged order.',
-        });
+      const delRes = await deleteCustomerSessionAsset({
+        db: getEffectiveDb(),
+        storage: getEffectiveStorage(),
+        studioId: session.studioId,
+        sessionId: session.sessionId,
+        asset,
+      });
+      if (!delRes.ok) {
+        return reply
+          .status(delRes.statusCode)
+          .send({ statusCode: delRes.statusCode, code: delRes.code, message: delRes.message });
       }
 
       return reply.status(200).send({ success: true, assetId: asset.assetId });

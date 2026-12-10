@@ -1,11 +1,27 @@
 import React from 'react';
+import { DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
 
 export function resolveDocumentPreviewStatus(
   isUnavailable: boolean,
   isCancelled: boolean,
   isDeleted: boolean,
-  filename: string
+  filename: string,
+  isExpired: boolean = false
 ) {
+  if (isDeleted) {
+    return {
+      title: 'Document was permanently deleted',
+      label: 'Deleted',
+      iconType: 'lock' as const,
+    };
+  }
+  if (isExpired) {
+    return {
+      title: DOCUMENT_EXPIRED_PRINT_MESSAGE,
+      label: 'Expired',
+      iconType: 'lock' as const,
+    };
+  }
   if (isUnavailable) {
     return {
       title: 'Document preview is unavailable (file not found in storage)',
@@ -18,13 +34,6 @@ export function resolveDocumentPreviewStatus(
       title: 'Document preview is unavailable for cancelled orders',
       label: 'Preview',
       iconType: 'eye_off' as const,
-    };
-  }
-  if (isDeleted) {
-    return {
-      title: 'Document was permanently deleted',
-      label: 'Deleted',
-      iconType: 'lock' as const,
     };
   }
   return { title: `Preview ${filename}`, label: 'Preview', iconType: 'eye' as const };
@@ -47,15 +56,6 @@ export const nameWrapStyle: React.CSSProperties = {
   whiteSpace: 'nowrap',
   display: 'inline-block',
   verticalAlign: 'bottom',
-};
-
-export const deletedBadgeStyle: React.CSSProperties = {
-  padding: '2px 6px',
-  backgroundColor: '#f1f5f9',
-  color: '#64748b',
-  borderRadius: '4px',
-  fontSize: '10px',
-  fontWeight: 700,
 };
 
 export const getPreviewMenuItemStyle = (avail: boolean): React.CSSProperties => ({

@@ -1,4 +1,5 @@
 import React from 'react';
+import { DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
 import { clearStoredCustomerSession } from '../../../src/customer-client';
 import { OrderApiError } from '../../../src/order-client';
 
@@ -20,6 +21,9 @@ export function mapOrderSubmitError(err: unknown, slug: string): string {
     }
     if (err.code === 'AGENT_OFFLINE' || err.code === 'NO_ACTIVE_PRINTER') {
       return 'This shop is currently unable to accept new print orders because printing hardware is offline. Please try again shortly.';
+    }
+    if (err.code === 'DOCUMENT_EXPIRED') {
+      return DOCUMENT_EXPIRED_PRINT_MESSAGE;
     }
     if (err.code === 'SUBSCRIPTION_EXPIRED') {
       return 'This shop is currently unable to accept new print orders because the subscription has expired. Please contact the shop owner.';

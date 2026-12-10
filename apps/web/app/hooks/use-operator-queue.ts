@@ -9,6 +9,8 @@ import {
 import type { OrderQueueFilterTab } from '../components/order-queue-filter-bar';
 import {
   applyDeletedAssetToOrders,
+  resolvePaymentSuccessMessage,
+  resolveRetryFeedback,
   resolveStatusFeedback,
   resolveStatusUpdateError,
 } from './operator-queue-feedback';
@@ -17,19 +19,16 @@ import { useAutoDismiss } from './use-auto-dismiss';
 export const ORDERS_PAGE_SIZE = 20;
 
 export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilterTab, page = 1) {
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [queueState, setQueueState] = useState<{
+    orders: OrderRecord[];
+    totalCount: number;
+    serverTime?: string;
+  }>({ orders: [], totalCount: 0 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ error?: string | null; success?: string | null }>({});
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-
-  useAutoDismiss(successMessage, () => setSuccessMessage(null));
-
-  const clearFeedback = useCallback(() => {
-    setError(null);
-    setSuccessMessage(null);
-  }, []);
+  useAutoDismiss(feedback.success ?? null, () => setFeedback((f) => ({ ...f, success: null })));
+  const clearFeedback = useCallback(() => setFeedback({}), []);
 
   const loadOrders = useCallback(
     async (silent = false) => {
@@ -44,10 +43,14 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
           limit: ORDERS_PAGE_SIZE,
           skip,
         });
-        setOrders(res.orders);
-        setTotalCount(res.totalCount);
+        setQueueState((prev) => ({
+          orders: res.orders,
+          totalCount: res.totalCount,
+          serverTime: res.serverTime ?? prev.serverTime,
+        }));
       } catch (err) {
-        if (!silent) setError(err instanceof Error ? err.message : 'Failed to load order queue');
+        if (!silent)
+          setFeedback({ error: err instanceof Error ? err.message : 'Failed to load order queue' });
       } finally {
         if (!silent) setLoading(false);
       }
@@ -57,10 +60,12 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
 
   useEffect(() => {
     void loadOrders(false);
-    const interval = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible')
-        void loadOrders(true);
-    }, 15000);
+    const interval = setInterval(
+      () =>
+        (typeof document === 'undefined' || document.visibilityState === 'visible') &&
+        void loadOrders(true),
+      15000
+    );
     return () => clearInterval(interval);
   }, [loadOrders]);
 
@@ -80,12 +85,10 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
         confirmedHandover
       );
       void loadOrders(true);
-      const feedback = resolveStatusFeedback(updated, newStatus);
-      if (feedback.error) setError(feedback.error);
-      else if (feedback.success) setSuccessMessage(feedback.success);
+      setFeedback(resolveStatusFeedback(updated, newStatus));
       return true;
     } catch (err) {
-      setError(resolveStatusUpdateError(err));
+      setFeedback({ error: resolveStatusUpdateError(err) });
       return false;
     } finally {
       setUpdatingId(null);
@@ -93,24 +96,26 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
   }
 
   async function handleDeleteDocument(orderId: string, assetId: string) {
-    setError(null);
+    clearFeedback();
     try {
       await deleteOperatorOrderDocument(studioId, orderId, assetId);
-      setOrders((prev) => applyDeletedAssetToOrders(prev, orderId, assetId));
-      setSuccessMessage('Document deleted successfully.');
+      setQueueState((prev) => ({
+        ...prev,
+        orders: applyDeletedAssetToOrders(prev.orders, orderId, assetId),
+      }));
+      setFeedback({ success: 'Document deleted successfully.' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete document');
+      setFeedback({ error: err instanceof Error ? err.message : 'Failed to delete document' });
     }
   }
 
   function handlePaymentSuccess(updatedOrder: OrderRecord) {
     void loadOrders(true);
-    setOrders((prev) => prev.map((o) => (o.orderId === updatedOrder.orderId ? updatedOrder : o)));
-    setSuccessMessage(
-      updatedOrder.status === 'processing'
-        ? `Payment recorded & order #${updatedOrder.orderNumber} dispatched to printer.`
-        : `Payment recorded for order #${updatedOrder.orderNumber}.`
-    );
+    setQueueState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.orderId === updatedOrder.orderId ? updatedOrder : o)),
+    }));
+    setFeedback({ success: resolvePaymentSuccessMessage(updatedOrder) });
   }
 
   async function handleRetryPrint(order: OrderRecord) {
@@ -119,23 +124,19 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
     try {
       const res = await retryOperatorOrderPrint(studioId, order.orderId);
       void loadOrders(true);
-      const count = res.resetCount;
-      if (count === 0)
-        setError(`Order #${order.orderNumber}: 0 print jobs queued. Check printer status & specs.`);
-      else setSuccessMessage(`Order #${order.orderNumber}: ${count} print job(s) queued.`);
+      setFeedback(resolveRetryFeedback(order, res.resetCount));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to retry print jobs');
+      setFeedback({ error: err instanceof Error ? err.message : 'Failed to retry print jobs' });
     } finally {
       setUpdatingId(null);
     }
   }
 
   return {
-    orders,
-    totalCount,
+    ...queueState,
     loading,
-    error,
-    successMessage,
+    error: feedback.error ?? null,
+    successMessage: feedback.success ?? null,
     updatingId,
     loadOrders: () => loadOrders(false),
     handleStatusChange,

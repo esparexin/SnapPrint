@@ -2,7 +2,9 @@
 
 import React from 'react';
 import { CustomPaperSize, PaperSize, STANDARD_PAPER_CATALOGUE } from '@snapprint/contracts';
-import { resolveFormatLabel } from '@snapprint/domain';
+import { resolveCompactPaperSizeLabel } from '@snapprint/domain';
+import { PaperSizeTile } from '../components/paper-size-tile';
+import { compactSizeGridStyle } from '../components/printer-compact-styles';
 import { AdminCustomSizeForm } from './admin-custom-size-form';
 import {
   adminChipBtnStyle,
@@ -54,25 +56,19 @@ export function AdminPrinterSizesPanel({
     >
       <div>
         <div style={adminSectionTitleStyle}>Standard Paper Sizes</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={compactSizeGridStyle}>
           {STANDARD_PAPER_CATALOGUE.map((s) => {
-            const active = selectedSizes.includes(s.id as PaperSize);
+            const size = s.id as PaperSize;
+            const active = selectedSizes.includes(size);
             return (
-              <button
-                key={s.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onToggleStandardSize(s.id as PaperSize)}
-                style={adminChipBtnStyle(active)}
-              >
-                <span>{s.name}</span>
-                <span style={{ fontSize: '0.7rem', opacity: 0.8 }}>
-                  {s.widthMm}x{s.heightMm}mm
-                </span>
-                <span style={{ fontSize: '0.7rem', textTransform: 'uppercase' }}>
-                  {active ? 'On' : 'Off'}
-                </span>
-              </button>
+              <PaperSizeTile
+                key={size}
+                size={size}
+                label={resolveCompactPaperSizeLabel(size)}
+                dimensions=""
+                isSelected={active}
+                onToggle={onToggleStandardSize}
+              />
             );
           })}
         </div>
@@ -131,7 +127,7 @@ export function AdminPrinterSizesPanel({
                   onClick={() => onToggleDuplexSize(size)}
                   style={adminChipBtnStyle(active)}
                 >
-                  <span>{resolveFormatLabel(size, customSizes)}</span>
+                  <span>{resolveCompactPaperSizeLabel(size, customSizes)}</span>
                   <span style={{ fontSize: '0.7rem' }}>{active ? 'Duplex On' : 'Auto'}</span>
                 </button>
               );

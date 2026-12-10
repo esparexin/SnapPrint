@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
@@ -16,6 +16,8 @@ import { SmartPaperStatusBanner } from './smart-paper-status-banner';
 import { SmartPaperActiveSubEditor, useEditorCloseGuard } from './smart-paper-sub-editor';
 import { useSmartPaperAdjustment } from './use-smart-paper-adjustment';
 
+type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
+
 interface Props {
   docs: UploadedDocInfo[];
   configs: DocumentPrintConfig[];
@@ -24,116 +26,114 @@ interface Props {
   initialLayout?: SmartPaperLayout;
   initialAddMode?: 'same_page' | 'different_page' | null;
   uploadStatus?: { uploadingCount: number; error: string | null };
+  onActivePageChange?: (pageNum: number) => void;
+  onPrepareUpload?: (spec: TargetSpec | undefined, onCancel: () => void) => void;
   onApply: (layout: SmartPaperLayout) => void;
-  onClearLayout?: () => void;
   onAddDocument?: () => void;
   onClose: () => void;
 }
 
-export function SmartPaperAdjustmentEditor(props: Props) {
-  const { docs, configs, pageCounts, customPaperSizes, initialLayout, initialAddMode } = props;
-  const { uploadStatus, onApply, onClearLayout, onAddDocument, onClose } = props;
-  const editor = useSmartPaperAdjustment(
-    docs,
-    configs,
-    pageCounts,
-    customPaperSizes,
-    initialLayout,
-    initialAddMode
+export function SmartPaperAdjustmentEditor(p: Props) {
+  const ed = useSmartPaperAdjustment(
+    p.docs,
+    p.configs,
+    p.pageCounts,
+    p.customPaperSizes,
+    p.initialLayout,
+    p.initialAddMode
   );
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const [addPromptOpen, setAddPromptOpen] = useState(false);
-  const openConfirmExit = useCallback(() => setConfirmExitOpen(true), []);
-  const requestClose = useEditorCloseGuard(editor.isDirty, onClose, openConfirmExit);
-  const { handleBackdropClick, swipeHandlers } = useDialog({
+  const reqClose = useEditorCloseGuard(
+    ed.isDirty,
+    p.onClose,
+    useCallback(() => setConfirmExitOpen(true), [])
+  );
+  const dlg = useDialog({
     isOpen: !addPromptOpen,
-    onClose: requestClose,
-    enableSwipeDown: !editor.isDirty,
+    onClose: reqClose,
+    enableSwipeDown: !ed.isDirty,
   });
-  const visibleError = editor.error ?? editor.validationError ?? uploadStatus?.error ?? null;
-  const activePageNum = editor.faces[editor.faceIdx]?.displayPageNumber ?? editor.faceIdx + 1;
+  const visibleError = ed.error ?? ed.validationError ?? p.uploadStatus?.error ?? null;
+  const activePageNum = ed.activeFace?.displayPageNumber ?? ed.faceIdx + 1;
+  useEffect(() => {
+    p.onActivePageChange?.(activePageNum);
+  }, [activePageNum, p.onActivePageChange]);
 
+  const startUpload = (
+    mode: 'same_page' | 'different_page',
+    face?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
+  ) => {
+    ed.setPendingAdd(mode, face);
+    const spec = mode === 'same_page' ? ed.getActiveFaceSpec(face ?? ed.activeFace) : undefined;
+    p.onPrepareUpload?.(spec, () => ed.setPendingAdd(null));
+    p.onAddDocument?.();
+  };
   if (addPromptOpen) {
     return (
       <SmartPaperAddPrompt
         activePageNumber={activePageNum}
-        onCancel={() => {
-          editor.setPendingMode(null);
-          setAddPromptOpen(false);
-        }}
-        onConfirm={(mode) => {
-          editor.setPendingMode(mode);
-          setAddPromptOpen(false);
-          onAddDocument?.();
-        }}
+        onCancel={() => (ed.setPendingAdd(null), setAddPromptOpen(false))}
+        onConfirm={(mode) => (setAddPromptOpen(false), startUpload(mode, ed.activeFace))}
       />
     );
   }
-
+  const shared = { docs: p.docs, customPaperSizes: p.customPaperSizes };
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="smart-paper-title"
       className="dialog-overlay"
-      onClick={handleBackdropClick}
+      onClick={dlg.handleBackdropClick}
     >
       <div className="dialog-content sf-adjust-dialog" onClick={(e) => e.stopPropagation()}>
-        <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        <SmartPaperDocSelector
-          activePageNumber={activePageNum}
-          totalPages={Math.max(1, editor.faces.length)}
-          onRequestAddDocument={onAddDocument ? () => setAddPromptOpen(true) : undefined}
-          onClose={requestClose}
-        />
-        {uploadStatus && uploadStatus.uploadingCount > 0 && (
-          <div role="status" className="sf-upload-inline-note">
-            Uploading file to session...
-          </div>
-        )}
+        <div {...dlg.swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
+        <SmartPaperDocSelector uploadingCount={p.uploadStatus?.uploadingCount} />
         <SmartPaperActiveSubEditor
-          {...{ docs, configs, customPaperSizes }}
-          layout={editor.layout}
-          subEditor={editor.subEditor}
-          aspectRatios={editor.aspectRatios}
-          onCardCropChange={editor.setCardCrop}
-          onApplyCrop={editor.applyPlacementCrop}
-          onCloseSubEditor={() => editor.setSubEditor(null)}
+          {...shared}
+          configs={p.configs}
+          layout={ed.layout}
+          subEditor={ed.subEditor}
+          aspectRatios={ed.aspectRatios}
+          onCardCropChange={ed.setCardCrop}
+          onApplyCrop={ed.applyPlacementCrop}
+          onCloseSubEditor={() => ed.setSubEditor(null)}
         />
-        {editor.layout && (
+        {ed.layout && (
           <SmartPaperPlacementEditor
-            {...{ docs, customPaperSizes }}
-            layout={editor.layout}
-            faceIdx={editor.faceIdx}
-            onSelectFace={editor.setFaceIdx}
-            updatePlacement={editor.updatePlacement}
-            onStartCrop={(index) => editor.setSubEditor({ kind: 'crop', index })}
-            onToggleCard={editor.toggleCard}
-            onFrameCard={(id) => editor.setSubEditor({ kind: 'card', assetId: id })}
+            {...shared}
+            layout={ed.layout}
+            faceIdx={ed.faceIdx}
+            selectedIdx={ed.selectedIdx}
+            onSelectIdx={ed.setSelectedIdx}
+            onSelectFace={ed.setFaceIdx}
+            updatePlacement={ed.updatePlacement}
+            onRemovePlacement={ed.removePlacement}
+            onAddToActiveSheet={p.onAddDocument ? (f) => startUpload('same_page', f) : undefined}
+            onOpenAddPrompt={p.onAddDocument ? () => setAddPromptOpen(true) : undefined}
+            onStartCrop={(index) => ed.setSubEditor({ kind: 'crop', index })}
+            onToggleCard={ed.toggleCard}
+            onFrameCard={(id) => ed.setSubEditor({ kind: 'card', assetId: id })}
           />
         )}
-        {visibleError && (
-          <SmartPaperStatusBanner
-            message={visibleError}
-            hasUnplaced={editor.unplacedIds.length > 0}
-            canRetrySamePage={editor.unplacedIds.length > 0 && editor.incompatibleIds.length === 0}
-            onRetrySamePage={() => editor.retryUnplaced('same_page')}
-            onMoveDifferentPage={() => editor.retryUnplaced('different_page')}
-          />
-        )}
+        <SmartPaperStatusBanner
+          message={visibleError}
+          hasUnplaced={ed.unplacedIds.length > 0}
+          canRetrySamePage={ed.unplacedIds.length > 0 && ed.incompatibleIds.length === 0}
+          onRetrySamePage={() => ed.retryUnplaced('same_page')}
+          onMoveDifferentPage={() => ed.retryUnplaced('different_page')}
+        />
         <SmartPaperEditorActions
           confirmExitOpen={confirmExitOpen}
-          isValid={editor.isValid}
-          showUseSeparatePages={Boolean(initialLayout && onClearLayout)}
+          isValid={ed.isValid}
           onContinueEditing={() => setConfirmExitOpen(false)}
-          onDiscardExit={onClose}
+          onDiscardExit={p.onClose}
           onSave={() => {
-            const v = editor.confirmLayout();
-            if (v) onApply(v);
+            const v = ed.confirmLayout();
+            if (v) p.onApply(v);
           }}
-          onResetLayout={editor.resetLayout}
-          onUseSeparatePages={onClearLayout}
-          onCancel={requestClose}
+          onCancel={reqClose}
         />
       </div>
     </div>

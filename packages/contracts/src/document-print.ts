@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DocumentDeletionReasonSchema, DocumentDeletionStatusSchema } from './assets.js';
 import { StudioIdSchema } from './tenant.js';
 import { OrderPaymentStatusSchema } from './payment.js';
 import { OrderPrintJobSummarySchema } from './order-print-summary.js';
@@ -6,8 +7,10 @@ import {
   ColorModeSchema,
   ColorModes,
   CustomPaperUnitSchema,
+  MIN_PRINT_SCALING_AGENT_VERSION,
   PaperSizeSchema,
   PaperSizes,
+  PrintableMarginsMmSchema,
   PrintOrientationSchema,
   PrintOrientations,
   PrintScalingSchema,
@@ -23,8 +26,10 @@ export {
   ColorModeSchema,
   ColorModes,
   CustomPaperUnitSchema,
+  MIN_PRINT_SCALING_AGENT_VERSION,
   PaperSizeSchema,
   PaperSizes,
+  PrintableMarginsMmSchema,
   PrintOrientationSchema,
   PrintOrientations,
   PrintScalingSchema,
@@ -38,6 +43,7 @@ export type {
   ColorMode,
   CustomPaperUnit,
   PaperSize,
+  PrintableMarginsMm,
   PrintOrientation,
   PrintScaling,
   StandardPaperSizeDefinition,
@@ -112,6 +118,10 @@ export const QuoteItemBreakdownSchema = z.object({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
+  uploadedAt: z.string().datetime().optional(),
+  expiresAt: z.string().datetime().optional(),
+  deletionStatus: DocumentDeletionStatusSchema.optional(),
+  deletionReason: DocumentDeletionReasonSchema.optional(),
   isDeleted: z.boolean().optional(),
   deletedAt: z.string().datetime().optional(),
 });
@@ -218,5 +228,6 @@ export const OrderListResponseSchema = z.object({
   totalCount: z.number().int().nonnegative(),
   limit: z.number().int().positive().optional(),
   skip: z.number().int().nonnegative().optional(),
+  serverTime: z.string().datetime().optional(),
 });
 export type OrderListResponse = z.infer<typeof OrderListResponseSchema>;

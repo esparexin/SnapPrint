@@ -5,10 +5,12 @@ import {
   UpdatePrinterConfigurationRequestSchema,
 } from '@snapprint/contracts';
 import { validatePrinterPrintRatesKeys } from '@snapprint/domain';
-import { ensureCustomPaperSizeMutable, rejectIfAdminManagedConfig } from './admin-config-guard.js';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
-import { updateCustomPaperSize } from './repositories/custom-paper-size.repository.js';
+import {
+  findCustomPaperSizeById,
+  updateCustomPaperSize,
+} from './repositories/custom-paper-size.repository.js';
 import {
   findStudioPrinterById,
   toOperatorPrinterResponse,
@@ -31,7 +33,6 @@ export async function registerPrinterConfigRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply)) return;
       const body = UpdatePrinterConfigurationRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -53,11 +54,6 @@ export async function registerPrinterConfigRoutes(
           code: 'PRINTER_NOT_FOUND',
           message: 'Printer not found in this studio.',
         });
-      }
-      if (
-        rejectIfAdminManagedConfig(request, reply, 'Printer configuration and pricing', existing)
-      ) {
-        return;
       }
 
       const ratesKeyError = body.data.printRates
@@ -127,7 +123,6 @@ export async function registerPrinterConfigRoutes(
     { preHandler: [requireStudioPermission('manage_printers', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      if (rejectIfAdminManagedConfig(request, reply, 'Paper sizes')) return;
       const body = UpdateCustomPaperSizeRequestSchema.safeParse(request.body);
       if (!body.success) {
         return reply.status(400).send({
@@ -136,16 +131,17 @@ export async function registerPrinterConfigRoutes(
           message: 'Invalid custom paper size update payload.',
         });
       }
-      if (
-        !(await ensureCustomPaperSizeMutable(
-          db,
-          request.params.studioId,
-          request.params.id,
-          request,
-          reply
-        ))
-      ) {
-        return;
+      const existingSize = await findCustomPaperSizeById(
+        db,
+        request.params.studioId,
+        request.params.id
+      );
+      if (!existingSize) {
+        return reply.status(404).send({
+          statusCode: 404,
+          code: 'PAPER_SIZE_NOT_FOUND',
+          message: 'Custom paper size not found.',
+        });
       }
       const updated = await updateCustomPaperSize(
         db,

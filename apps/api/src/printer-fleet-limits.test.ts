@@ -56,7 +56,7 @@ describe('Printer Fleet Allowance & Duplex Persistence API', () => {
   }
 
   it('syncs duplex capabilities with provenance and returns fleet allowance', async () => {
-    const { app, db, studioId, cookie } = await seedStudioOwner(2);
+    const { app, studioId, cookie } = await seedStudioOwner(2);
     const now = new Date().toISOString();
 
     // 1. Generate pairing key and enroll device
@@ -212,26 +212,14 @@ describe('Printer Fleet Allowance & Duplex Persistence API', () => {
     expect(afterThreeRes.json().allowance.activeCount).toBe(3);
     expect(afterThreeRes.json().allowance.isLimitReached).toBe(false);
 
-    // 7. Per-printer admin lock blocks role changes via /role
-    await db.collection('studio_printers').updateOne(
-      { studioId, id: 'prn_generic_backup' },
-      {
-        $set: {
-          configLock: {
-            managedByAdmin: true,
-            paperSizesLocked: false,
-            capabilitiesLocked: false,
-          },
-        },
-      }
-    );
-    const lockedRes = await app.inject({
+    // 7. Operator can update printer role via /role without admin locks
+    const operatorRoleRes = await app.inject({
       method: 'PATCH',
       url: `/studios/${studioId}/printers/prn_generic_backup/role`,
       headers,
       payload: { role: 'backup' },
     });
-    expect(lockedRes.statusCode).toBe(403);
-    expect(lockedRes.json().code).toBe('ADMIN_MANAGED_CONFIG');
+    expect(operatorRoleRes.statusCode).toBe(200);
+    expect(operatorRoleRes.json().role).toBe('backup');
   });
 });

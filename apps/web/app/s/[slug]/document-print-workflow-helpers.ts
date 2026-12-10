@@ -4,7 +4,7 @@ import {
   PaperSizeSchema,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { parsePageRange } from '@snapprint/domain';
+import { isDocumentExpired, parsePageRange } from '@snapprint/domain';
 import { UploadItem } from './photo-item-card';
 
 export * from './document-upload-helpers';
@@ -17,6 +17,9 @@ export interface UploadedDocInfo {
   mimeType?: string;
   widthPx?: number;
   heightPx?: number;
+  hasReliablePhysicalSize?: boolean;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
 }
 
 export const createDefaultConfig = (
@@ -45,7 +48,12 @@ export const createDefaultConfig = (
 
 export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
   return items
-    .filter((i) => i.status === 'completed' && Boolean(i.assetId))
+    .filter(
+      (i) =>
+        i.status === 'completed' &&
+        Boolean(i.assetId) &&
+        !isDocumentExpired({ expiresAt: i.expiresAt })
+    )
     .map((i) => ({
       assetId: i.assetId!,
       filename: i.file.name,
@@ -54,6 +62,9 @@ export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
       mimeType: i.file.type || undefined,
       widthPx: i.widthPx,
       heightPx: i.heightPx,
+      hasReliablePhysicalSize: i.hasReliablePhysicalSize,
+      physicalWidthMm: i.physicalWidthMm,
+      physicalHeightMm: i.physicalHeightMm,
     }));
 }
 
@@ -95,3 +106,18 @@ export function getPageSelectionValidationError(
   }
   return null;
 }
+
+export const DISMISS_FEEDBACK_BTN_STYLE = {
+  background: 'transparent',
+  border: 'none',
+  color: 'inherit',
+  cursor: 'pointer',
+  fontWeight: 700,
+  minWidth: '44px',
+  minHeight: '44px',
+  margin: '-8px -8px -8px 0',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+} as const;

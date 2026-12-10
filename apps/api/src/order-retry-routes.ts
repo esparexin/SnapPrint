@@ -6,6 +6,7 @@ import { canAuthorizePrint, isOrderPaymentDispatchable } from '@snapprint/domain
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById, updateOrderStatus } from './repositories/order.repository.js';
+import { enforceOrderItemsNotExpiredForPrint } from './repositories/print-job-retention.repository.js';
 import { resetFailedPrintJobsForOrder } from './repositories/print-job.repository.js';
 import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
 
@@ -53,6 +54,15 @@ export const operatorRetryRoutes: FastifyPluginAsync<OperatorRetryRouteOptions> 
           statusCode: 403,
           code: authResult.reason,
           message: 'Payment is required before retrying print jobs for this order.',
+        });
+      }
+
+      const expiryCheck = await enforceOrderItemsNotExpiredForPrint(db, studioId, order);
+      if (!expiryCheck.allowed) {
+        return reply.status(expiryCheck.statusCode).send({
+          statusCode: expiryCheck.statusCode,
+          code: expiryCheck.code,
+          message: expiryCheck.message,
         });
       }
 

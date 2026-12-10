@@ -14,9 +14,16 @@ export type PortalRouteContext = TabRouteContext<OperatorView>;
 
 const VALID_VIEWS = new Set<string>(OPERATOR_VIEWS);
 
+export function normalizeOperatorTab(raw: string | null | undefined): OperatorView {
+  if (!raw) return DEFAULT_OPERATOR_VIEW;
+  const trimmed = raw.trim();
+  // Backward-compatible mapping for legacy Profile bookmarks consolidated into Profile & Settings
+  if (trimmed === 'user_profile') return 'profile';
+  return VALID_VIEWS.has(trimmed) ? (trimmed as OperatorView) : DEFAULT_OPERATOR_VIEW;
+}
+
 export function parseOperatorTab(search: string): OperatorView {
-  const tab = new URLSearchParams(search).get('tab');
-  return tab && VALID_VIEWS.has(tab) ? (tab as OperatorView) : DEFAULT_OPERATOR_VIEW;
+  return normalizeOperatorTab(new URLSearchParams(search).get('tab'));
 }
 
 export function buildPortalTabUrl(

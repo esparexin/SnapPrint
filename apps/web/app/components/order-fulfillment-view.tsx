@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
+import { useSharedRetentionClock } from '../hooks/use-shared-retention-clock';
 import { useStudioLiveSync } from '../hooks/use-studio-live-sync';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
@@ -32,6 +33,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
   const {
     orders,
     totalCount,
+    serverTime,
     loading,
     error,
     successMessage,
@@ -43,6 +45,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     handleRetryPrint,
     clearFeedback,
   } = useOperatorQueue(studioId, statusFilter, page);
+  const retentionNowMs = useSharedRetentionClock(serverTime);
 
   const { isLiveConnected, muted, toggleMute, queueRefreshKey, bumpQueueRefresh } =
     useStudioLiveSync(studioId, loadOrders);
@@ -91,6 +94,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
             successMessage={successMessage}
             updatingId={updatingId}
             unavailableAssetIds={unavailableAssetIds}
+            retentionNowMs={retentionNowMs}
             onStatusChange={handleStatusChange}
             onCollectPayment={setPaymentOrder}
             onRecordPayment={setPaymentOrder}
@@ -115,6 +119,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         paymentOrder={paymentOrder}
         handoverOrder={handoverOrder}
         previewTarget={previewTarget}
+        retentionNowMs={retentionNowMs}
         onClosePayment={() => setPaymentOrder(null)}
         onPaymentSuccess={handlePaymentSuccess}
         onCloseHandover={() => setHandoverOrder(null)}

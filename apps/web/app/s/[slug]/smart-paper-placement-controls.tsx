@@ -2,14 +2,10 @@
 
 import React from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
-import { clampPlacementPosition } from '@snapprint/domain';
 
 interface Props {
-  filename: string;
   placement: SmartPaperLayout['placements'][number];
   placementIndex: number;
-  paperWidthMm: number;
-  paperHeightMm: number;
   isDuplex: boolean;
   onStartCrop?: () => void;
   onToggleCard?: (assetId: string) => void;
@@ -18,11 +14,8 @@ interface Props {
 }
 
 export function SmartPaperPlacementControls({
-  filename,
   placement,
   placementIndex,
-  paperWidthMm,
-  paperHeightMm,
   isDuplex,
   onStartCrop,
   onToggleCard,
@@ -32,9 +25,6 @@ export function SmartPaperPlacementControls({
   const isCard = placement.frameMode === 'standard_card';
   return (
     <div className="sf-placement-controls">
-      <div className="sf-placement-selected-label">
-        Selected: <strong>{filename}</strong>
-      </div>
       <div className="sf-placement-btn-row">
         {!isCard && onStartCrop && (
           <button type="button" onClick={onStartCrop} className="sf-adjust-btn">
@@ -60,20 +50,6 @@ export function SmartPaperPlacementControls({
             Frame Card
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            const nextRot = ((placement.rotationDegrees + 90) % 360) as 0 | 90 | 180 | 270;
-            const next = { ...placement, rotationDegrees: nextRot };
-            updatePlacement(placementIndex, {
-              rotationDegrees: nextRot,
-              ...clampPlacementPosition(next, paperWidthMm, paperHeightMm, next.xMm, next.yMm),
-            });
-          }}
-          className="sf-adjust-btn"
-        >
-          Rotate 90°
-        </button>
         {isDuplex && (
           <button
             type="button"
@@ -84,7 +60,7 @@ export function SmartPaperPlacementControls({
             }
             className="sf-adjust-btn"
           >
-            Side: {placement.side === 'front' ? 'Front' : 'Back'}
+            {placement.side === 'front' ? 'Front' : 'Back'}
           </button>
         )}
       </div>
@@ -109,7 +85,7 @@ export function SmartPaperSheetTabs({
 }) {
   if (faces.length <= 1) return null;
   return (
-    <div className="sf-sheet-tabs" role="tablist" aria-label="Printable pages">
+    <div className="sf-sheet-tabs" role="tablist" aria-label="Printable sheets">
       {faces.map((f, i) => (
         <button
           key={`${f.groupId}-${f.sheetNumber}-${f.side}`}
@@ -123,6 +99,20 @@ export function SmartPaperSheetTabs({
           {f.groupLabel ? ` · ${f.groupLabel}` : ''}
         </button>
       ))}
+    </div>
+  );
+}
+
+export function SmartPaperBelowAddButton({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="sf-below-add-wrap">
+      <button
+        type="button"
+        onClick={onClick}
+        className="sf-adjust-btn sf-adjust-btn--outline sf-below-add-btn"
+      >
+        Add Photo / Document
+      </button>
     </div>
   );
 }

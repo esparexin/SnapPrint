@@ -56,7 +56,7 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
   const colorModes: ColorMode[] = ['black_and_white', 'color'];
   const sides: PrintSides[] = ['single_sided', 'double_sided'];
   const orientations: PrintOrientation[] = ['portrait', 'landscape', 'auto'];
-  const scalings: PrintScaling[] = ['fit_to_page', 'actual_size'];
+  const scalings: PrintScaling[] = ['fit_to_page', 'shrink_to_fit', 'actual_size'];
   const parsedSize = PaperSizeSchema.safeParse(item.paperSize);
 
   return {
@@ -92,6 +92,20 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
     outputHashSha256:
       typeof item.outputHashSha256 === 'string' && /^[a-f0-9]{64}$/.test(item.outputHashSha256)
         ? item.outputHashSha256
+        : undefined,
+    uploadedAt: typeof item.uploadedAt === 'string' ? item.uploadedAt : undefined,
+    expiresAt: typeof item.expiresAt === 'string' ? item.expiresAt : undefined,
+    deletionStatus:
+      item.deletionStatus === 'active' ||
+      item.deletionStatus === 'deletion_pending' ||
+      item.deletionStatus === 'deleted'
+        ? item.deletionStatus
+        : undefined,
+    deletionReason:
+      item.deletionReason === 'retention_expired' ||
+      item.deletionReason === 'manual_operator_delete' ||
+      item.deletionReason === 'customer_session_delete'
+        ? item.deletionReason
         : undefined,
     isDeleted: typeof item.isDeleted === 'boolean' ? item.isDeleted : undefined,
     deletedAt: typeof item.deletedAt === 'string' ? item.deletedAt : undefined,

@@ -17,6 +17,7 @@ interface OrderQueueItemProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
+  retentionNowMs?: number;
   onStatusChange: (orderId: string, newStatus: OrderStatus, confirmedHandover?: boolean) => void;
   onCollectPayment?: (order: OrderRecord) => void;
   onRecordPayment?: (order: OrderRecord) => void;
@@ -30,6 +31,7 @@ export function OrderQueueItem({
   order,
   updating,
   unavailableAssetIds,
+  retentionNowMs,
   onStatusChange,
   onCollectPayment,
   onRecordPayment,
@@ -71,6 +73,7 @@ export function OrderQueueItem({
               order={order}
               item={item}
               isUnavailable={unavailableAssetIds?.has(item.assetId)}
+              retentionNowMs={retentionNowMs}
               onPreview={onPreviewItem}
             />
           ))}
@@ -119,6 +122,7 @@ export function OrderQueueItem({
           order={order}
           updating={updating}
           unavailableAssetIds={unavailableAssetIds}
+          retentionNowMs={retentionNowMs}
           onStatusChange={onStatusChange}
           onCollectPayment={onCollectPayment}
           onRecordPayment={onRecordPayment}

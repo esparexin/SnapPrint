@@ -7,12 +7,12 @@ import {
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import {
-  claimEligibleStudioJobs,
+  claimDevicePendingJobs,
   maybeSweepStalledJobs,
   verifyAgentJobFulfillmentAccess,
 } from './printer-job-claim-helper.js';
+import { loadVerifiedJobStorageKey } from './repositories/print-job-retention.repository.js';
 import { updateOrderStatus } from './repositories/order.repository.js';
-import { findPhotoAssetByStudioAndAssetId } from './repositories/photo-asset.repository.js';
 import {
   findPrintJobById,
   findPrintJobsByOrderId,
@@ -52,7 +52,7 @@ export async function registerPrinterJobRoutes(
 
     await maybeSweepStalledJobs(db, device.studioId);
     const wakeupGen = getStudioWakeupGeneration(device.studioId);
-    const immediateJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    const immediateJobs = await claimDevicePendingJobs(db, device);
     if (immediateJobs.length > 0 || waitMs <= 0) {
       emitClaimedJobEvents(device.studioId, immediateJobs);
       return reply.send({ jobs: immediateJobs.map(toPrintJobRecord) });
@@ -69,7 +69,7 @@ export async function registerPrinterJobRoutes(
       return reply.send({ jobs: [] });
     }
 
-    const wokeJobs = await claimEligibleStudioJobs(db, device.studioId, device.deviceId);
+    const wokeJobs = await claimDevicePendingJobs(db, device);
     emitClaimedJobEvents(device.studioId, wokeJobs);
     return reply.send({ jobs: wokeJobs.map(toPrintJobRecord) });
   });
@@ -80,36 +80,22 @@ export async function registerPrinterJobRoutes(
     const device = await authenticateAgentDevice(request, reply, db);
     if (!device) return;
 
-    const job = await findPrintJobById(db, device.studioId, request.params.jobId);
-    if (!job) {
-      return reply
-        .status(404)
-        .send({ statusCode: 404, code: 'JOB_NOT_FOUND', message: 'Print job not found.' });
-    }
-
-    if (job.claimedByDeviceId && job.claimedByDeviceId !== device.deviceId) {
-      return reply.status(403).send({
-        statusCode: 403,
-        code: 'JOB_CLAIM_CONFLICT',
-        message: 'Print job lease is claimed by another device.',
+    const assetCheck = await loadVerifiedJobStorageKey(
+      db,
+      device.studioId,
+      request.params.jobId,
+      device.deviceId,
+      verifyAgentJobFulfillmentAccess
+    );
+    if (!assetCheck.ok) {
+      return reply.status(assetCheck.statusCode).header('Cache-Control', 'private, no-store').send({
+        statusCode: assetCheck.statusCode,
+        code: assetCheck.code,
+        message: assetCheck.message,
       });
     }
 
-    const access = await verifyAgentJobFulfillmentAccess(db, device.studioId, job.orderId);
-    if (!access.allowed) {
-      return reply
-        .status(403)
-        .send({ statusCode: 403, code: access.code, message: access.message });
-    }
-
-    const asset = await findPhotoAssetByStudioAndAssetId(db, device.studioId, job.assetId);
-    if (!asset) {
-      return reply
-        .status(404)
-        .send({ statusCode: 404, code: 'ASSET_NOT_FOUND', message: 'Document asset not found.' });
-    }
-
-    const binary = await getEffectiveStorage().get(asset.storageKey);
+    const binary = await getEffectiveStorage().get(assetCheck.storageKey);
     if (!binary) {
       return reply.status(404).send({
         statusCode: 404,
@@ -118,10 +104,11 @@ export async function registerPrinterJobRoutes(
       });
     }
 
+    reply.header('Cache-Control', 'private, no-store');
     reply.header('Content-Type', binary.mimeType || 'application/octet-stream');
     reply.header(
       'Content-Disposition',
-      `attachment; filename="${encodeURIComponent(job.filename)}"`
+      `attachment; filename="${encodeURIComponent(assetCheck.filename)}"`
     );
     return reply.send(Buffer.from(binary.data));
   });

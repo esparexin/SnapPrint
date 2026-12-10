@@ -51,21 +51,29 @@ export function patchAssetCropInLayout(
       const g = layout.groups?.find((x) => x.groupId === p.groupId);
       const pW = g?.paperWidthMm ?? layout.paperWidthMm;
       const pH = g?.paperHeightMm ?? layout.paperHeightMm;
+      const quarterTurn = p.rotationDegrees === 90 || p.rotationDegrees === 270;
+      const maxUnrotatedW = quarterTurn ? pH : pW;
+      const maxUnrotatedH = quarterTurn ? pW : pH;
       const baseAspect = rawAspect && rawAspect > 0 ? rawAspect : pW / pH;
       const cropAspect = crop
         ? baseAspect * (crop.widthRatio / Math.max(0.05, crop.heightRatio))
         : baseAspect;
-      let nextW = Math.min(p.widthMm, pW);
+      const targetArea = Math.max(100, p.widthMm * p.heightMm);
+      let nextW = Math.sqrt(targetArea * cropAspect);
       let nextH = nextW / cropAspect;
-      if (nextH > pH) {
-        nextH = pH;
+      if (nextW > maxUnrotatedW) {
+        nextW = maxUnrotatedW;
+        nextH = nextW / cropAspect;
+      }
+      if (nextH > maxUnrotatedH) {
+        nextH = maxUnrotatedH;
         nextW = nextH * cropAspect;
       }
       const next = {
         ...p,
         crop,
-        widthMm: Number(Math.max(10, nextW).toFixed(2)),
-        heightMm: Number(Math.max(10, nextH).toFixed(2)),
+        widthMm: Number(Math.max(15, nextW).toFixed(2)),
+        heightMm: Number(Math.max(15, nextH).toFixed(2)),
       };
       return { ...next, ...clampPlacementPosition(next, pW, pH, next.xMm, next.yMm) };
     }),
@@ -114,6 +122,7 @@ export interface SmartPaperSyncInput {
   docs: UploadedDocInfo[];
   initialLayout?: SmartPaperLayout;
   initialAddMode?: 'same_page' | 'different_page' | null;
+  initialTargetFace?: { groupId: string; sheetNumber: number; side: 'front' | 'back' };
   layout: SmartPaperLayout | null;
   baselineJson: string;
   manualEditRef: { current: boolean };
@@ -129,6 +138,7 @@ export interface SmartPaperSyncInput {
   setBaselineJson: (s: string) => void;
   setError: (e: string | null) => void;
   setFaceIdx: (idx: number) => void;
+  setSelectedIdx?: (idx: number) => void;
 }
 
 export function patchPlacementItem(
@@ -185,4 +195,35 @@ export function resolveAdjustmentTargets(
         }
       : null;
   return { card, crop };
+}
+
+export function deriveEffectiveConfigsFromLayout(
+  configs: DocumentPrintConfig[],
+  layout: SmartPaperLayout | null,
+  removedIds?: ReadonlySet<string>
+): DocumentPrintConfig[] {
+  if (!layout) return configs;
+  const srcMap = new Map(layout.sources.map((s) => [s.assetId, s]));
+  return configs.flatMap((c) => {
+    const s = srcMap.get(c.assetId);
+    if (s) return [{ ...c, copies: s.copies, pageSelection: s.pageSelection }];
+    return removedIds?.has(c.assetId) ? [] : [c];
+  });
+}
+
+export function applyPlacementRemovalStep(
+  layout: SmartPaperLayout,
+  index: number,
+  removeFn: (l: SmartPaperLayout, i: number) => SmartPaperLayout | null
+): { next: SmartPaperLayout | null; removedAssetId?: string } {
+  const next = removeFn(layout, index);
+  if (!next) return { next: null };
+  const removedAssetId = layout.placements[index]?.assetId;
+  return {
+    next,
+    removedAssetId:
+      removedAssetId && !next.sources.some((s) => s.assetId === removedAssetId)
+        ? removedAssetId
+        : undefined,
+  };
 }

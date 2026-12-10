@@ -18,7 +18,6 @@ export interface StudioPaperSizesResponse {
   standard: StandardPaperSizeDefinition[];
   custom: CustomPaperSize[];
   enabledSizes?: string[];
-  adminManagedConfig?: boolean;
 }
 
 const paperSizesCache = new Map<

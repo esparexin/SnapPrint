@@ -1,16 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AdminCreatePrinterRequest, AdminPrinterConfigItem } from '@snapprint/contracts';
-import { AdminAddPrinterForm } from './admin-add-printer-form';
-import { adminGridStyle, adminTabBtn } from './admin-printer-styles';
+import React from 'react';
+import { AdminPrinterConfigItem } from '@snapprint/contracts';
+import { adminGridStyle } from './admin-printer-styles';
 
 interface AdminPrinterFleetPanelProps {
   printers: AdminPrinterConfigItem[];
   selectedPrinterId: string;
-  saving: boolean;
   onSelectPrinter: (id: string) => void;
-  onCreatePrinter: (payload: AdminCreatePrinterRequest) => Promise<void>;
 }
 
 const getPrinterCardBtn = (active: boolean): React.CSSProperties => ({
@@ -29,12 +26,8 @@ const getPrinterCardBtn = (active: boolean): React.CSSProperties => ({
 export function AdminPrinterFleetPanel({
   printers,
   selectedPrinterId,
-  saving,
   onSelectPrinter,
-  onCreatePrinter,
 }: AdminPrinterFleetPanelProps) {
-  const [showAdd, setShowAdd] = useState(false);
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div
@@ -49,18 +42,7 @@ export function AdminPrinterFleetPanel({
         <h3 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
           Assigned Printers ({printers.length})
         </h3>
-        <button type="button" onClick={() => setShowAdd((v) => !v)} style={adminTabBtn(showAdd)}>
-          {showAdd ? 'Cancel Add Printer' : 'Add Printer'}
-        </button>
       </div>
-
-      {showAdd && (
-        <AdminAddPrinterForm
-          saving={saving}
-          onCreatePrinter={onCreatePrinter}
-          onDone={() => setShowAdd(false)}
-        />
-      )}
 
       {printers.length === 0 ? (
         <div
@@ -73,8 +55,8 @@ export function AdminPrinterFleetPanel({
             color: '#64748b',
           }}
         >
-          No printers registered for this studio yet. Click &ldquo;Add Printer&rdquo; above or wait
-          for the Operator&rsquo;s workstation agent to sync hardware.
+          No printers registered for this studio yet. Waiting for the Operator&rsquo;s workstation
+          agent to register and sync hardware.
         </div>
       ) : (
         <div role="tablist" aria-label="Studio Printers" style={adminGridStyle(220)}>

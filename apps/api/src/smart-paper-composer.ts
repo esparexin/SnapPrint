@@ -28,10 +28,15 @@ function getRotatedOrigin(
   drawHeight: number,
   rotationDegrees: SmartPaperPlacement['rotationDegrees']
 ) {
-  if (rotationDegrees === 90) return { x: centerX + drawHeight / 2, y: centerY - drawWidth / 2 };
+  // CSS rotate(90deg) is clockwise; pdf-lib degrees() is counter-clockwise (90deg CW = 270deg CCW).
+  if (rotationDegrees === 90) return { x: centerX - drawHeight / 2, y: centerY + drawWidth / 2 };
   if (rotationDegrees === 180) return { x: centerX + drawWidth / 2, y: centerY + drawHeight / 2 };
-  if (rotationDegrees === 270) return { x: centerX - drawHeight / 2, y: centerY + drawWidth / 2 };
+  if (rotationDegrees === 270) return { x: centerX + drawHeight / 2, y: centerY - drawWidth / 2 };
   return { x: centerX - drawWidth / 2, y: centerY - drawHeight / 2 };
+}
+
+function toPdfClockwiseDegrees(rotationDegrees: SmartPaperPlacement['rotationDegrees']): number {
+  return (360 - rotationDegrees) % 360;
 }
 
 async function drawPlacement(
@@ -73,7 +78,7 @@ async function drawPlacement(
         y,
         width,
         height,
-        rotate: degrees(placement.rotationDegrees),
+        rotate: degrees(toPdfClockwiseDegrees(placement.rotationDegrees)),
       });
   } else if (source.mimeType.startsWith('image/')) {
     const orientedBuffer = await sharp(source.data).rotate().toBuffer();
@@ -103,7 +108,7 @@ async function drawPlacement(
         y,
         width,
         height,
-        rotate: degrees(placement.rotationDegrees),
+        rotate: degrees(toPdfClockwiseDegrees(placement.rotationDegrees)),
       });
   } else {
     throw new Error('Smart Paper composition only supports PDF and image source files.');

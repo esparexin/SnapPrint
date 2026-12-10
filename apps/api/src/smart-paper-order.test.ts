@@ -1,7 +1,9 @@
 import Fastify from 'fastify';
-import { PDFDocument } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from 'pdf-lib';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
+import { composeSmartPaperPdf } from './smart-paper-composer.js';
 import { buildSmartPaperQuote } from './smart-paper-order.js';
 import { submitCustomerOrder } from './order-submission-helper.js';
 import { createMockDb } from './mock-db.js';
@@ -217,5 +219,29 @@ describe('Smart Paper order flow', () => {
     expect(fixture.orders).toHaveLength(0);
     expect(fixture.photoAssets).toHaveLength(1);
     await logger.close();
+  });
+
+  it('composes 90-degree clockwise rotations in PDF coordinates matching CSS preview', async () => {
+    const png = await sharp({
+      create: { width: 100, height: 60, channels: 3, background: { r: 20, g: 120, b: 220 } },
+    })
+      .png()
+      .toBuffer();
+    const rotLayout: SmartPaperLayout = {
+      ...layout,
+      placements: [{ ...layout.placements[0]!, widthMm: 100, heightMm: 60, rotationDegrees: 90 }],
+    };
+    const pdfBytes = await composeSmartPaperPdf(
+      rotLayout,
+      new Map([[sourceAssetId, { mimeType: 'image/png', data: new Uint8Array(png) }]])
+    );
+    const pdfDoc = await PDFDocument.load(pdfBytes);
+    const contents = pdfDoc.getPage(0).node.Contents();
+    const ref = contents instanceof PDFArray ? contents.get(0) : contents;
+    const stream = pdfDoc.context.lookup(ref) as PDFRawStream;
+    const text = Buffer.from(decodePDFRawStream(stream).decode()).toString('utf8');
+    // 90 deg CW in PDF (+y up) corresponds to origin (0, 841.89pt) + rotation CTM [0, -1, 1, 0, 0, 0]
+    expect(text).toMatch(/1\s+0\s+0\s+1\s+0\s+841\.8\d+\s+cm/);
+    expect(text).toMatch(/-?[\d.e-]+\s+-1\s+1\s+-?[\d.e-]+\s+0\s+0\s+cm/);
   });
 });

@@ -10,6 +10,7 @@ import {
   arrangeSmartPaperDocuments,
   convertLengthToMillimetres,
   parsePageRange,
+  removePlacementFromLayout,
   SmartPaperSourceDocument,
   validateSmartPaperLayout,
 } from '@snapprint/domain';
@@ -211,3 +212,19 @@ export function deriveInitialAdjustmentSeed(
 }
 
 export { listLayoutSheetFaces } from './smart-paper-sheet-labels';
+
+export function removeAssetsFromLayout(
+  layout: SmartPaperLayout,
+  removedIds: readonly string[]
+): SmartPaperLayout {
+  let next = layout;
+  for (const id of removedIds) {
+    for (let idx = next.placements.length - 1; idx >= 0; idx--) {
+      if (next.placements[idx]!.assetId === id) {
+        const shrunk = removePlacementFromLayout(next, idx);
+        if (shrunk) next = shrunk;
+      }
+    }
+  }
+  return next;
+}

@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { SmartPaperCrop, STANDARD_CARD_DIMENSIONS_MM } from '@snapprint/contracts';
-import { computeStandardCardCrop, deriveStandardCardTransform } from '@snapprint/domain';
-import * as g from './smart-paper-gesture-helpers';
+import { computeCardFramerKeyDelta } from './smart-paper-gesture-helpers';
 import { getCropPreviewBoxStyle } from './smart-paper-ui-helpers';
 import { usePdfPagePreviews } from './use-pdf-page-previews';
+import { useCardFramerGestures } from './use-subeditor-gestures';
 
 interface Props {
   filename: string;
@@ -21,70 +21,32 @@ interface Props {
 
 const FRAME_RATIO = STANDARD_CARD_DIMENSIONS_MM.widthMm / STANDARD_CARD_DIMENSIONS_MM.heightMm;
 
-export function SmartPaperCardFramer(props: Props) {
-  const {
-    filename,
-    previewUrl,
-    isPdf,
-    pageNumber = 1,
-    sourceWidth,
-    sourceHeight,
-    crop,
-    onChangeCrop,
-    onDone,
-  } = props;
-  const pdf = usePdfPagePreviews(
-    useMemo(
-      () => (isPdf ? [{ key: 'card', url: previewUrl, pageNumber, maxEdgePx: 1000 }] : []),
-      [isPdf, previewUrl, pageNumber]
-    )
+export function SmartPaperCardFramer({
+  filename,
+  previewUrl,
+  isPdf,
+  pageNumber = 1,
+  sourceWidth,
+  sourceHeight,
+  crop,
+  onChangeCrop,
+  onDone,
+}: Props) {
+  const pdfReq = useMemo(
+    () => (isPdf ? [{ key: 'card', url: previewUrl, pageNumber, maxEdgePx: 1000 }] : []),
+    [isPdf, previewUrl, pageNumber]
   );
+  const pdf = usePdfPagePreviews(pdfReq);
   const rendered = pdf.pages.card;
   const effW = rendered?.widthPx ?? sourceWidth;
   const effH = rendered?.heightPx ?? sourceHeight;
   const displayUrl = isPdf ? rendered?.objectUrl : previewUrl;
-
-  const [tf, setTf] = useState(() => deriveStandardCardTransform(effW, effH, crop));
-  const frameBoxRef = useRef<HTMLDivElement>(null);
-  const pointersRef = useRef<Map<number, g.PointerPoint>>(new Map());
-  const gestureRef = useRef<g.CardGestureState>({ drag: null, pinch: null });
-  const activeCrop = crop ?? computeStandardCardCrop(effW, effH, tf.panX, tf.panY, tf.zoom);
-
-  function commit(panX: number, panY: number, zoom: number) {
-    const next = g.clampCardTransform(panX, panY, zoom);
-    setTf(next);
-    onChangeCrop(computeStandardCardCrop(effW, effH, next.panX, next.panY, next.zoom));
-  }
-
-  const stateRef = useRef({ tf, commit });
-  stateRef.current = { tf, commit };
-
-  useEffect(() => {
-    const el = frameBoxRef.current;
-    if (!el) return;
-    const handleWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const { tf: cur, commit: apply } = stateRef.current;
-      apply(cur.panX, cur.panY, cur.zoom + (e.deltaY < 0 ? 0.15 : -0.15));
-    };
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
-  }, []);
-
-  function onPointer(phase: 'down' | 'move' | 'up', e: React.PointerEvent) {
-    if (phase === 'down') (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    const next = g.handleCardPointer(
-      phase,
-      pointersRef.current,
-      gestureRef.current,
-      e.pointerId,
-      e.clientX,
-      e.clientY,
-      tf
-    );
-    if (next) commit(next.panX, next.panY, next.zoom);
-  }
+  const { tf, frameBoxRef, activeCrop, commitAuthoritative, onPointer } = useCardFramerGestures(
+    effW,
+    effH,
+    crop,
+    onChangeCrop
+  );
 
   return (
     <div className="sf-adjust-panel">
@@ -98,20 +60,20 @@ export function SmartPaperCardFramer(props: Props) {
         ref={frameBoxRef}
         role="region"
         tabIndex={0}
+        className="sf-card-frame-box"
+        style={{ aspectRatio: `${FRAME_RATIO}` }}
         aria-label={`Card frame preview for ${filename}. Drag, pinch, or use arrow keys and plus or minus.`}
         onKeyDown={(e) => {
-          const next = g.computeCardFramerKeyDelta(e.key, tf.panX, tf.panY, tf.zoom);
+          const next = computeCardFramerKeyDelta(e.key, tf.panX, tf.panY, tf.zoom);
           if (next) {
             e.preventDefault();
-            commit(next.panX, next.panY, next.zoom);
+            commitAuthoritative(next.panX, next.panY, next.zoom);
           }
         }}
         onPointerDown={(e) => onPointer('down', e)}
         onPointerMove={(e) => onPointer('move', e)}
         onPointerUp={(e) => onPointer('up', e)}
         onPointerCancel={(e) => onPointer('up', e)}
-        className="sf-card-frame-box"
-        style={{ aspectRatio: `${FRAME_RATIO}` }}
       >
         {isPdf && pdf.loading && !displayUrl && (
           <span className="sf-card-loading">Rendering page {pageNumber}...</span>
@@ -135,7 +97,7 @@ export function SmartPaperCardFramer(props: Props) {
       <div className="sf-adjust-row">
         <button
           type="button"
-          onClick={() => commit(0, 0, 1)}
+          onClick={() => commitAuthoritative(0, 0, 1)}
           className="sf-adjust-btn"
           style={{ marginLeft: 'auto' }}
         >

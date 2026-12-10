@@ -105,3 +105,100 @@ export function resizeVisualPlacement(
     heightMm: Number((placement.heightMm * effectiveScale).toFixed(2)),
   };
 }
+
+export type ResizeCorner = 'nw' | 'sw' | 'se';
+
+export function resizeVisualPlacementFromCorner(
+  placement: SmartPaperPlacement,
+  paperWidthMm: number,
+  paperHeightMm: number,
+  corner: ResizeCorner,
+  dxMm: number,
+  dyMm: number
+): { xMm: number; yMm: number; widthMm: number; heightMm: number } {
+  const eff = getEffectivePlacementDimensions(placement);
+  if (placement.frameMode === 'standard_card') {
+    return {
+      xMm: placement.xMm,
+      yMm: placement.yMm,
+      widthMm: placement.widthMm,
+      heightMm: placement.heightMm,
+    };
+  }
+  const signedDx = corner === 'se' ? dxMm : -dxMm;
+  const signedDy = corner === 'nw' ? -dyMm : dyMm;
+  const diagSq = Math.max(1, eff.widthMm * eff.widthMm + eff.heightMm * eff.heightMm);
+  const rawScale = Math.max(0.05, 1 + (signedDx * eff.widthMm + signedDy * eff.heightMm) / diagSq);
+
+  const anchorX = corner === 'se' ? placement.xMm : placement.xMm + eff.widthMm;
+  const anchorY = corner === 'nw' ? placement.yMm + eff.heightMm : placement.yMm;
+  const maxEffW = corner === 'se' ? paperWidthMm - anchorX : anchorX;
+  const maxEffH = corner === 'nw' ? anchorY : paperHeightMm - anchorY;
+  const maxScale = Math.min(
+    maxEffW / Math.max(0.01, eff.widthMm),
+    maxEffH / Math.max(0.01, eff.heightMm)
+  );
+  const minScale = Math.max(15 / placement.widthMm, 15 / placement.heightMm);
+  const scale = clamp(rawScale, Math.min(minScale, 1), Math.max(1, maxScale));
+
+  const nextW = Number((placement.widthMm * scale).toFixed(2));
+  const nextH = Number((placement.heightMm * scale).toFixed(2));
+  const quarterTurn = placement.rotationDegrees === 90 || placement.rotationDegrees === 270;
+  const nextEffW = quarterTurn ? nextH : nextW;
+  const nextEffH = quarterTurn ? nextW : nextH;
+  const nextX =
+    corner === 'se'
+      ? anchorX
+      : Number(clamp(anchorX - nextEffW, 0, paperWidthMm - nextEffW).toFixed(2));
+  const nextY =
+    corner === 'nw'
+      ? Number(clamp(anchorY - nextEffH, 0, paperHeightMm - nextEffH).toFixed(2))
+      : anchorY;
+  return { xMm: nextX, yMm: nextY, widthMm: nextW, heightMm: nextH };
+}
+
+export function rotatePlacementWithClamp(
+  placement: SmartPaperPlacement,
+  paperWidthMm: number,
+  paperHeightMm: number,
+  nextRotation: 0 | 90 | 180 | 270
+): {
+  rotationDegrees: 0 | 90 | 180 | 270;
+  xMm: number;
+  yMm: number;
+  widthMm: number;
+  heightMm: number;
+} {
+  const prevEff = getEffectivePlacementDimensions(placement);
+  const centerX = placement.xMm + prevEff.widthMm / 2;
+  const centerY = placement.yMm + prevEff.heightMm / 2;
+  const nextQuarter = nextRotation === 90 || nextRotation === 270;
+  let nextW = placement.widthMm;
+  let nextH = placement.heightMm;
+  let nextEffW = nextQuarter ? nextH : nextW;
+  let nextEffH = nextQuarter ? nextW : nextH;
+  if (
+    placement.frameMode !== 'standard_card' &&
+    (nextEffW > paperWidthMm || nextEffH > paperHeightMm)
+  ) {
+    const shrink = Math.min(paperWidthMm / nextEffW, paperHeightMm / nextEffH);
+    nextW = Number((nextW * shrink).toFixed(2));
+    nextH = Number((nextH * shrink).toFixed(2));
+    nextEffW = nextQuarter ? nextH : nextW;
+    nextEffH = nextQuarter ? nextW : nextH;
+  }
+  const pos = clampPlacementPosition(
+    { ...placement, rotationDegrees: nextRotation, widthMm: nextW, heightMm: nextH },
+    paperWidthMm,
+    paperHeightMm,
+    centerX - nextEffW / 2,
+    centerY - nextEffH / 2
+  );
+  return {
+    rotationDegrees: nextRotation,
+    xMm: pos.xMm,
+    yMm: pos.yMm,
+    widthMm: nextW,
+    heightMm: nextH,
+  };
+}

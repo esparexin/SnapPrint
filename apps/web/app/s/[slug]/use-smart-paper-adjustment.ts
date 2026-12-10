@@ -7,13 +7,17 @@ import type {
   SmartPaperCrop,
   SmartPaperLayout,
 } from '@snapprint/contracts';
+import { removePlacementFromLayout, resolveSmartPaperOutputGroups } from '@snapprint/domain';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { deriveInitialAdjustmentSeed } from './smart-paper-layout-builder';
 import {
+  applyPlacementRemovalStep,
+  deriveEffectiveConfigsFromLayout,
   patchAssetCardInLayout,
   patchAssetCropInLayout,
   patchPlacementItem,
 } from './smart-paper-layout-mutations';
+import { resolveFacePrintSpec } from './smart-paper-sheet-labels';
 import {
   computeAspectRatioMap,
   formatAdjustmentValidationError,
@@ -30,7 +34,8 @@ export function useSmartPaperAdjustment(
   pageCounts: Record<string, number>,
   customPaperSizes?: readonly CustomPaperSizeSummary[],
   initialLayout?: SmartPaperLayout,
-  initialAddMode?: 'same_page' | 'different_page' | null
+  initialAddMode?: 'same_page' | 'different_page' | null,
+  initialTargetFace?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
 ) {
   const seed = useMemo(() => deriveInitialAdjustmentSeed(configs, initialLayout), []);
   const [combinedIds] = useState<Set<string>>(seed.combined);
@@ -39,42 +44,33 @@ export function useSmartPaperAdjustment(
   const [subEditor, setSubEditor] = useState<SubEditorState>(null);
   const [error, setError] = useState<string | null>(null);
   const [faceIdx, setFaceIdx] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
   const pdfFirstPages = usePdfPagePreviews(useMemo(() => buildPdfAspectRequests(docs), [docs]));
   const aspectRatios = useMemo(
     () => computeAspectRatioMap(docs, pdfFirstPages.pages),
     [docs, pdfFirstPages.pages]
   );
-  const [layout, setLayout] = useState<SmartPaperLayout | null>(
-    () =>
-      initialLayout ??
-      tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
-        combinedAssetIds: combinedIds,
-        standardCardAssetIds: cardIds,
-        cropsByAsset,
-        aspectRatiosByAsset: aspectRatios,
-      }).layout
-  );
+  const [layout, setLayout] = useState<SmartPaperLayout | null>(() => {
+    if (initialLayout) return initialLayout;
+    return tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
+      combinedAssetIds: combinedIds,
+      standardCardAssetIds: cardIds,
+      cropsByAsset,
+      aspectRatiosByAsset: aspectRatios,
+    }).layout;
+  });
   const [baselineJson, setBaselineJson] = useState(() => JSON.stringify(initialLayout ?? layout));
   const manualEditRef = useRef(false);
+  const effConfigs = useMemo(
+    () => deriveEffectiveConfigsFromLayout(configs, layout, removedIds),
+    [configs, layout, removedIds]
+  );
   const sync = useSmartPaperLayoutSync({
-    docs,
-    initialLayout,
-    initialAddMode,
-    layout,
-    baselineJson,
-    manualEditRef,
-    configs,
-    pageCounts,
-    customPaperSizes,
-    combinedIds,
-    cardIds,
-    cropsByAsset,
-    aspectRatios,
-    faceIdx,
-    setLayout,
-    setBaselineJson,
-    setError,
-    setFaceIdx,
+    ...{ docs, initialLayout, initialAddMode, initialTargetFace, layout, baselineJson },
+    ...{ manualEditRef, pageCounts, customPaperSizes, combinedIds, cardIds, cropsByAsset },
+    ...{ aspectRatios, faceIdx, setLayout, setBaselineJson, setError, setFaceIdx, setSelectedIdx },
+    configs: effConfigs,
   });
 
   const setCardCrop = (assetId: string, crop: SmartPaperCrop | undefined) => {
@@ -82,9 +78,7 @@ export function useSmartPaperAdjustment(
     if (crop) next.set(assetId, crop);
     else next.delete(assetId);
     setCropsByAsset(next);
-    setLayout((curr) =>
-      curr ? patchAssetCropInLayout(curr, assetId, crop, aspectRatios.get(assetId)) : curr
-    );
+    setLayout((c) => (c ? patchAssetCropInLayout(c, assetId, crop, aspectRatios.get(assetId)) : c));
   };
 
   return {
@@ -94,18 +88,22 @@ export function useSmartPaperAdjustment(
     layout,
     faces: sync.faces,
     faceIdx: sync.safeFaceIdx,
+    activeFace: sync.activeFace,
     setFaceIdx,
+    selectedIdx,
+    setSelectedIdx,
     unplacedIds: sync.unplacedIds,
     incompatibleIds: sync.incompatibleIds,
-    setPendingMode: sync.setPendingMode,
+    setPendingAdd: sync.setPendingAdd,
     error,
+    setCardCrop,
+    getActiveFaceSpec: (face: { groupId: string } | undefined = sync.activeFace) =>
+      resolveFacePrintSpec(layout, face, resolveSmartPaperOutputGroups),
     validationError:
       sync.unplacedIds.length > 0 ? null : formatAdjustmentValidationError(sync.validation),
     isDirty: JSON.stringify(layout) !== baselineJson || sync.unplacedIds.length > 0,
     isValid: sync.unplacedIds.length === 0 && Boolean(sync.validation?.valid),
-    retryUnplaced: (mode: 'same_page' | 'different_page') =>
-      sync.applyAddedIds(sync.unplacedIds, mode),
-    setCardCrop,
+    retryUnplaced: (m: 'same_page' | 'different_page') => sync.applyAddedIds(sync.unplacedIds, m),
     applyPlacementCrop: (crop: SmartPaperCrop | undefined) => {
       const t = subEditor?.kind === 'crop' ? layout?.placements[subEditor.index] : undefined;
       if (t) setCardCrop(t.assetId, crop);
@@ -116,27 +114,24 @@ export function useSmartPaperAdjustment(
       const on = next.has(assetId);
       setCardIds(next);
       setSubEditor(on ? { kind: 'card', assetId } : null);
-      setLayout((curr) =>
-        curr
-          ? patchAssetCardInLayout(
-              curr,
-              assetId,
-              on,
-              aspectRatios.get(assetId),
-              cropsByAsset.get(assetId)
-            )
-          : curr
-      );
+      const ar = aspectRatios.get(assetId);
+      const crop = cropsByAsset.get(assetId);
+      setLayout((c) => (c ? patchAssetCardInLayout(c, assetId, on, ar, crop) : c));
     },
-    updatePlacement: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => {
+    updatePlacement: (i: number, patch: Partial<SmartPaperLayout['placements'][number]>) => {
       manualEditRef.current = true;
-      setLayout((curr) => patchPlacementItem(curr, index, patch));
+      setLayout((c) => patchPlacementItem(c, i, patch));
       setError(null);
     },
-    resetLayout: () => {
-      setCropsByAsset(new Map());
+    removePlacement: (index: number) => {
+      manualEditRef.current = true;
+      if (!layout) return;
+      const res = applyPlacementRemovalStep(layout, index, removePlacementFromLayout);
+      if (!res.next) return setError('At least one photo or page is required in the layout.');
+      if (res.removedAssetId) setRemovedIds((prev) => new Set(prev).add(res.removedAssetId!));
+      setLayout(res.next);
       setSubEditor(null);
-      sync.resetFromClean();
+      setError(null);
     },
     confirmLayout: (): SmartPaperLayout | null =>
       sync.unplacedIds.length === 0 && sync.validation?.valid ? sync.validation.layout : null,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 
 describe('Printer Config Guards, Print Modes & Legacy Sync Preservation (PR 1)', () => {
-  it('preserves pre-fix printer supportedPaperSizes across status_only sync and blocks per-printer admin locks', async () => {
+  it('preserves pre-fix printer supportedPaperSizes across status_only sync and allows operator configuration', async () => {
     const ctx = await createTestApp();
     const { studioId, cookies } = await seedTestStudio(ctx, 'std_legacy_lock');
     const now = new Date();
@@ -30,23 +30,6 @@ describe('Printer Config Guards, Print Modes & Legacy Sync Preservation (PR 1)',
         duplexSupport: 'unsupported',
         status: 'online',
         isDefaultOsPrinter: true,
-        lastSeenAt: now,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: 'prn_admin_locked',
-        studioId,
-        deviceId: 'dev_leg_1',
-        name: 'Admin Locked',
-        driverName: 'Locked',
-        role: 'backup',
-        isColorSupported: false,
-        supportedPaperSizes: ['A4'],
-        duplexSupport: 'unsupported',
-        configLock: { managedByAdmin: true, paperSizesLocked: true, capabilitiesLocked: true },
-        status: 'online',
-        isDefaultOsPrinter: false,
         lastSeenAt: now,
         createdAt: now,
         updatedAt: now,
@@ -120,29 +103,6 @@ describe('Printer Config Guards, Print Modes & Legacy Sync Preservation (PR 1)',
       .collection('studio_printers')
       .findOne({ studioId, id: 'prn_legacy' });
     expect(reregDoc?.supportedPaperSizes).toEqual(['A4', 'legal']);
-
-    const lockedPatch = await ctx.app.inject({
-      method: 'PATCH',
-      url: `/studios/${studioId}/printers/prn_admin_locked/configuration`,
-      cookies,
-      payload: { supportedPaperSizes: ['A4', 'A3'] },
-    });
-    expect(lockedPatch.statusCode).toBe(403);
-    expect(lockedPatch.json().code).toBe('ADMIN_MANAGED_CONFIG');
-
-    const lockedCps = await ctx.app.inject({
-      method: 'POST',
-      url: `/studios/${studioId}/paper-sizes`,
-      cookies,
-      payload: {
-        printerId: 'prn_admin_locked',
-        name: 'Poster',
-        width: 12,
-        height: 18,
-        unit: 'in',
-      },
-    });
-    expect(lockedCps.statusCode).toBe(403);
 
     const badKeys = await ctx.app.inject({
       method: 'PATCH',

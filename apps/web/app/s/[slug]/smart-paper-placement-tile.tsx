@@ -1,15 +1,18 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
-import { getEffectivePlacementDimensions } from '@snapprint/domain';
+import { getEffectivePlacementDimensions, ResizeCorner } from '@snapprint/domain';
 import {
   computePlacementKeyPatch,
   getRotatedPlacementInnerStyle,
+  RESIZE_CORNER_DEFS,
+  RESIZE_HANDLE_MIN_SIZE_PX,
 } from './smart-paper-gesture-helpers';
 import { getCropPreviewBoxStyle, getPlacementCanvasBoxStyle } from './smart-paper-ui-helpers';
 
 type Placement = SmartPaperLayout['placements'][number];
+export { RESIZE_HANDLE_MIN_SIZE_PX };
 
 interface Props {
   placement: Placement;
@@ -19,62 +22,32 @@ interface Props {
   paperWidthMm: number;
   paperHeightMm: number;
   isSelected: boolean;
+  canRemove: boolean;
+  transientRotateDeltaDeg?: number;
+  isOverlapping?: boolean;
   onSelect: () => void;
   onUpdate: (patch: Partial<Placement>) => void;
+  onRemove: () => void;
   onTilePointerDown: (e: React.PointerEvent) => void;
-  onResizePointerDown: (e: React.PointerEvent) => void;
+  onResizePointerDown: (e: React.PointerEvent, corner: ResizeCorner) => void;
+  onRotatePointerDown: (e: React.PointerEvent, tileEl: HTMLElement | null) => void;
 }
 
-export const RESIZE_HANDLE_MIN_SIZE_PX = 44;
-
-const RESIZE_STYLE: React.CSSProperties = {
-  position: 'absolute',
-  right: 0,
-  bottom: 0,
-  width: RESIZE_HANDLE_MIN_SIZE_PX,
-  height: RESIZE_HANDLE_MIN_SIZE_PX,
-  minWidth: RESIZE_HANDLE_MIN_SIZE_PX,
-  minHeight: RESIZE_HANDLE_MIN_SIZE_PX,
-  display: 'flex',
-  alignItems: 'flex-end',
-  justifyContent: 'flex-end',
-  cursor: 'nwse-resize',
-  touchAction: 'none',
-};
-
-const RESIZE_BADGE_STYLE: React.CSSProperties = {
-  width: 22,
-  height: 22,
-  background: '#0284c7',
-  color: '#fff',
-  fontSize: 11,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderTopLeftRadius: 4,
-  pointerEvents: 'none',
-};
-
-export function SmartPaperPlacementTile({
-  placement,
-  index,
-  filename,
-  imgSrc,
-  paperWidthMm,
-  paperHeightMm,
-  isSelected,
-  onSelect,
-  onUpdate,
-  onTilePointerDown,
-  onResizePointerDown,
-}: Props) {
+export function SmartPaperPlacementTile(props: Props) {
+  const { placement, index, filename, imgSrc, paperWidthMm, paperHeightMm, isSelected } = props;
+  const { canRemove, transientRotateDeltaDeg, isOverlapping, onSelect, onUpdate } = props;
+  const { onRemove, onTilePointerDown, onResizePointerDown, onRotatePointerDown } = props;
+  const tileRef = useRef<HTMLDivElement>(null);
   const { widthMm, heightMm } = getEffectivePlacementDimensions(placement);
+  const key = `${placement.assetId}-${placement.pageNumber}-${placement.sourceCopyNumber}-${index}`;
+
   return (
     <div
-      key={`${placement.assetId}-${placement.pageNumber}-${placement.sourceCopyNumber}-${index}`}
+      ref={tileRef}
+      key={key}
       role="button"
       tabIndex={0}
-      aria-label={`Select ${filename} page ${placement.pageNumber}. Use arrow keys to move or plus and minus to resize.`}
+      aria-label={`Select ${filename} page ${placement.pageNumber}. Use arrow keys to move, R to rotate, plus and minus to resize.`}
       onClick={onSelect}
       onKeyDown={(e) => {
         const patch = computePlacementKeyPatch(
@@ -97,36 +70,76 @@ export function SmartPaperPlacementTile({
         heightMm,
         paperWidthMm,
         paperHeightMm,
-        isSelected
+        isSelected,
+        transientRotateDeltaDeg,
+        isOverlapping
       )}
     >
-      {imgSrc ? (
-        <div style={getRotatedPlacementInnerStyle(placement)}>
-          <img
-            src={imgSrc}
-            alt={`${filename} page ${placement.pageNumber}`}
-            draggable={false}
-            style={{
-              ...getCropPreviewBoxStyle(placement.crop),
-              objectFit: placement.crop ? undefined : 'contain',
-            }}
-          />
-        </div>
-      ) : (
-        <span style={{ fontSize: 10, padding: 2, display: 'block', color: '#334155' }}>
-          {filename} · p.{placement.pageNumber}
-        </span>
-      )}
-      {isSelected && placement.frameMode !== 'standard_card' && (
-        <div
-          aria-label="Resize placement proportionally"
-          onPointerDown={onResizePointerDown}
-          style={RESIZE_STYLE}
-        >
-          <span aria-hidden="true" style={RESIZE_BADGE_STYLE}>
-            ↘
+      <div className="sf-placement-clip">
+        {imgSrc ? (
+          <div style={getRotatedPlacementInnerStyle(placement)}>
+            <img
+              src={imgSrc}
+              alt={`${filename} page ${placement.pageNumber}`}
+              draggable={false}
+              style={{
+                ...getCropPreviewBoxStyle(placement.crop),
+                objectFit: placement.crop ? undefined : 'contain',
+              }}
+            />
+          </div>
+        ) : (
+          <span className="sf-placement-fallback">
+            {filename} · p.{placement.pageNumber}
           </span>
-        </div>
+        )}
+      </div>
+
+      {isSelected && (
+        <>
+          <button
+            type="button"
+            aria-label="Drag to rotate image"
+            title="Rotate"
+            className="sf-rotate-handle"
+            onPointerDown={(e) => onRotatePointerDown(e, tileRef.current)}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span aria-hidden="true" className="sf-rotate-handle-dot">
+              ↻
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${filename} from sheet`}
+            title="Remove"
+            disabled={!canRemove}
+            className="sf-tile-delete-btn"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
+          >
+            <span aria-hidden="true" className="sf-tile-delete-dot">
+              ×
+            </span>
+          </button>
+          {placement.frameMode !== 'standard_card' &&
+            RESIZE_CORNER_DEFS.map((c) => (
+              <div
+                key={c.id}
+                role="slider"
+                aria-label={c.label}
+                aria-valuenow={Math.round(placement.widthMm)}
+                tabIndex={-1}
+                className={c.cls}
+                onPointerDown={(e) => onResizePointerDown(e, c.id)}
+              >
+                <span aria-hidden="true" className="sf-resize-handle-dot" />
+              </div>
+            ))}
+        </>
       )}
     </div>
   );

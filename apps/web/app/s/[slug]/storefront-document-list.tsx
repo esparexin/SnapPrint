@@ -43,6 +43,7 @@ export function StorefrontDocumentList({
           config={activeConfigs[idx] || createDefaultConfig(doc.assetId, capabilities)}
           filename={doc.filename}
           pageCount={doc.pageCount}
+          hasReliablePhysicalSize={doc.hasReliablePhysicalSize}
           printRates={printRates}
           capabilities={capabilities}
           isRemoving={removingKeys.includes(doc.assetId)}

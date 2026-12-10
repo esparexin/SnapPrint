@@ -9,7 +9,7 @@ import { authRegistrationRoutes } from './auth-registration-routes.js';
 import { authRoutes } from './auth.js';
 import { buildCorsOptions } from './cors.js';
 import { loadConfig } from './config.js';
-import { closeDb, connectDb } from './db.js';
+import { closeDb, connectDb, getDb } from './db.js';
 import { createEmailService } from './email/email-service.js';
 import { handleApiError } from './error-handler.js';
 import { healthRoutes } from './health.js';
@@ -34,7 +34,8 @@ import { platformAdminDeletedUsersRoutes } from './platform-admin-deleted-users-
 import { userProfileRoutes } from './user-profile-routes.js';
 import { emailChangeRoutes } from './email-change-routes.js';
 import { subscriptionRoutes } from './subscription-routes.js';
-import { initializeStorageService } from './storage/storage-service.js';
+import { initializeStorageService, getStorageService } from './storage/storage-service.js';
+import { createDocumentCleanupWorker } from './document-cleanup-worker.js';
 import { registerSecurityAndCacheHeaders } from './security-headers.js';
 import { webhookRoutes } from './webhook-routes.js';
 import { nativeServiceDownloadRoutes } from './native-service-download-routes.js';
@@ -124,6 +125,13 @@ app.register(webhookRoutes);
 app.register(nativeServiceDownloadRoutes);
 app.register(operatorEventsRoutes);
 
+const cleanupWorker = createDocumentCleanupWorker({
+  getDb,
+  getStorage: getStorageService,
+  log: app.log,
+  enabled: config.documentCleanupEnabled !== false,
+});
+
 const signals = ['SIGINT', 'SIGTERM'] as const;
 
 async function start() {
@@ -138,6 +146,9 @@ async function start() {
 
     await app.listen({ port: config.port, host: config.host });
     app.log.info({ port: config.port, host: config.host }, 'snapprint api started');
+    if (config.mongoUri) {
+      cleanupWorker.start();
+    }
   } catch (error) {
     app.log.error(error, 'failed to start api');
     process.exit(1);
@@ -148,6 +159,7 @@ for (const signal of signals) {
   process.on(signal, async () => {
     app.log.info({ signal }, 'shutting down');
     try {
+      await cleanupWorker.stop();
       await app.close();
       await closeDb();
     } catch (error) {

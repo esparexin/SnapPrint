@@ -1,13 +1,31 @@
 import type React from 'react';
-import { SmartPaperCrop, SmartPaperLayout } from '@snapprint/contracts';
+import { SmartPaperLayout } from '@snapprint/contracts';
 import {
   clampPlacementPosition,
   getEffectivePlacementDimensions,
+  ResizeCorner,
   resizeVisualPlacement,
+  resizeVisualPlacementFromCorner,
+  rotatePlacementWithClamp,
 } from '@snapprint/domain';
+import { ARROW_DELTAS } from './smart-paper-subeditor-gestures';
 import { computeDraggedPlacementMm } from './smart-paper-ui-helpers';
 
-export type CropHandle = 'nw' | 'ne' | 'sw' | 'se';
+export * from './smart-paper-subeditor-gestures';
+export const RESIZE_HANDLE_MIN_SIZE_PX = 44;
+export const RESIZE_CORNER_DEFS: ReadonlyArray<{ id: ResizeCorner; label: string; cls: string }> = [
+  { id: 'nw', label: 'Resize from top-left corner', cls: 'sf-resize-handle sf-resize-handle--nw' },
+  {
+    id: 'sw',
+    label: 'Resize from bottom-left corner',
+    cls: 'sf-resize-handle sf-resize-handle--sw',
+  },
+  {
+    id: 'se',
+    label: 'Resize from bottom-right corner',
+    cls: 'sf-resize-handle sf-resize-handle--se',
+  },
+];
 export type PlacementItem = SmartPaperLayout['placements'][number];
 export interface PointerPoint {
   x: number;
@@ -15,50 +33,24 @@ export interface PointerPoint {
 }
 export type PlacementGestureMode =
   | { kind: 'drag'; index: number; startX: number; startY: number; origX: number; origY: number }
-  | { kind: 'resize'; index: number; startX: number; startY: number; base: PlacementItem }
-  | { kind: 'pinch'; index: number; startDist: number; base: PlacementItem };
-
-const ARROW_DELTAS: Record<string, readonly [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
-
-export const computePointerDistance = (a: PointerPoint, b: PointerPoint): number =>
-  Math.hypot(a.x - b.x, a.y - b.y);
-
-export function clampVisualCrop(crop: SmartPaperCrop): SmartPaperCrop {
-  const minSpan = 0.1;
-  const xRatio = Math.max(0, Math.min(1 - minSpan, Number(crop.xRatio.toFixed(4))));
-  const yRatio = Math.max(0, Math.min(1 - minSpan, Number(crop.yRatio.toFixed(4))));
-  const widthRatio = Math.max(minSpan, Math.min(1 - xRatio, Number(crop.widthRatio.toFixed(4))));
-  const heightRatio = Math.max(minSpan, Math.min(1 - yRatio, Number(crop.heightRatio.toFixed(4))));
-  return { xRatio, yRatio, widthRatio, heightRatio };
-}
-
-export function resizeCropByCornerHandle(
-  crop: SmartPaperCrop,
-  handle: CropHandle,
-  dx: number,
-  dy: number
-): SmartPaperCrop {
-  const min = 0.1;
-  let left = crop.xRatio;
-  let top = crop.yRatio;
-  let right = crop.xRatio + crop.widthRatio;
-  let bottom = crop.yRatio + crop.heightRatio;
-  if (handle.includes('w')) left = Math.max(0, Math.min(right - min, left + dx));
-  if (handle.includes('e')) right = Math.min(1, Math.max(left + min, right + dx));
-  if (handle.includes('n')) top = Math.max(0, Math.min(bottom - min, top + dy));
-  if (handle.includes('s')) bottom = Math.min(1, Math.max(top + min, bottom + dy));
-  return clampVisualCrop({
-    xRatio: left,
-    yRatio: top,
-    widthRatio: right - left,
-    heightRatio: bottom - top,
-  });
-}
+  | {
+      kind: 'resize';
+      index: number;
+      corner: ResizeCorner;
+      startX: number;
+      startY: number;
+      base: PlacementItem;
+    }
+  | {
+      kind: 'rotate';
+      index: number;
+      centerX: number;
+      centerY: number;
+      startAngleDeg: number;
+      startX: number;
+      startY: number;
+      base: PlacementItem;
+    };
 
 export function computePlacementKeyPatch(
   key: string,
@@ -84,6 +76,10 @@ export function computePlacementKeyPatch(
   ) {
     return resizeVisualPlacement(p, paperW, paperH, key === '+' || key === '=' ? 1.08 : 0.92);
   }
+  if (key === 'r' || key === 'R') {
+    const nextRot = ((p.rotationDegrees + 90) % 360) as 0 | 90 | 180 | 270;
+    return rotatePlacementWithClamp(p, paperW, paperH, nextRot);
+  }
   return null;
 }
 
@@ -108,127 +104,48 @@ export function computeCornerResizePatch(
   canvasWidthPx: number,
   canvasHeightPx: number,
   dxPx: number,
-  dyPx: number
+  dyPx: number,
+  corner: ResizeCorner = 'se'
 ): Partial<PlacementItem> {
-  const eff = getEffectivePlacementDimensions(base);
   const dxMm = (dxPx / Math.max(1, canvasWidthPx)) * paperW;
   const dyMm = (dyPx / Math.max(1, canvasHeightPx)) * paperH;
-  const diagSq = Math.max(1, eff.widthMm * eff.widthMm + eff.heightMm * eff.heightMm);
-  const scale = Math.max(0.05, 1 + (dxMm * eff.widthMm + dyMm * eff.heightMm) / diagSq);
-  return resizeVisualPlacement(base, paperW, paperH, scale);
+  return resizeVisualPlacementFromCorner(base, paperW, paperH, corner, dxMm, dyMm);
 }
 
-export function computeCardFramerKeyDelta(key: string, panX: number, panY: number, zoom: number) {
-  const arrow = ARROW_DELTAS[key];
-  if (arrow) return { panX: panX + arrow[0] * 0.15, panY: panY + arrow[1] * 0.15, zoom };
-  if (key === '+' || key === '=') return { panX, panY, zoom: zoom + 0.2 };
-  if (key === '-' || key === '_') return { panX, panY, zoom: zoom - 0.2 };
-  return null;
-}
-
-export function clampCardTransform(panX: number, panY: number, zoom: number) {
-  return {
-    panX: Math.max(-1, Math.min(1, panX)),
-    panY: Math.max(-1, Math.min(1, panY)),
-    zoom: Math.max(1, Math.min(4, zoom)),
-  };
-}
-
-export interface CardGestureState {
-  pinch: { dist: number; startZoom: number } | null;
-  drag: { x: number; y: number; startPanX: number; startPanY: number } | null;
-}
-
-export function handleCardPointer(
-  phase: 'down' | 'move' | 'up',
-  pointers: Map<number, PointerPoint>,
-  gesture: CardGestureState,
-  pointerId: number,
+export function computeRotationAngleDeg(
+  centerX: number,
+  centerY: number,
   x: number,
-  y: number,
-  tf: { panX: number; panY: number; zoom: number }
-) {
-  if (phase === 'up') {
-    pointers.delete(pointerId);
-    if (pointers.size < 2) gesture.pinch = null;
-    if (pointers.size === 0) gesture.drag = null;
-    return null;
-  }
-  pointers.set(pointerId, { x, y });
-  const pts = Array.from(pointers.values());
-  if (phase === 'down') {
-    if (pts.length === 2 && pts[0] && pts[1]) {
-      gesture.pinch = { dist: computePointerDistance(pts[0], pts[1]), startZoom: tf.zoom };
-      gesture.drag = null;
-    } else {
-      gesture.pinch = null;
-      gesture.drag = { x, y, startPanX: tf.panX, startPanY: tf.panY };
-    }
-    return null;
-  }
-  if (pts.length === 2 && gesture.pinch && pts[0] && pts[1]) {
-    return clampCardTransform(
-      tf.panX,
-      tf.panY,
-      gesture.pinch.startZoom *
-        (computePointerDistance(pts[0], pts[1]) / Math.max(1, gesture.pinch.dist))
-    );
-  }
-  if (!gesture.drag) return null;
-  return clampCardTransform(
-    gesture.drag.startPanX + (gesture.drag.x - x) / 100,
-    gesture.drag.startPanY + (gesture.drag.y - y) / 100,
-    tf.zoom
-  );
+  y: number
+): number {
+  return (Math.atan2(y - centerY, x - centerX) * 180) / Math.PI;
 }
 
-export function createPlacementDragOrPinch(
-  pointers: Map<number, PointerPoint>,
-  index: number,
-  x: number,
-  y: number,
-  p: PlacementItem
-) {
-  if (pointers.size === 2) {
-    const [a, b] = Array.from(pointers.values());
-    if (a && b)
-      return { kind: 'pinch' as const, index, startDist: computePointerDistance(a, b), base: p };
-  }
-  return { kind: 'drag' as const, index, startX: x, startY: y, origX: p.xMm, origY: p.yMm };
+export function snapQuarterTurnDegrees(
+  baseRotation: 0 | 90 | 180 | 270,
+  deltaDeg: number
+): 0 | 90 | 180 | 270 {
+  const total = (((baseRotation + deltaDeg) % 360) + 360) % 360;
+  return ((Math.round(total / 90) * 90) % 360) as 0 | 90 | 180 | 270;
 }
 
-export function resolvePlacementPointerPatch(
+export function resolvePlacementTransientState(
   mode: PlacementGestureMode,
-  pointers: Map<number, PointerPoint>,
   target: PlacementItem | undefined,
   paperW: number,
   paperH: number,
   x: number,
   y: number,
   rect: { width: number; height: number }
-): { index: number; patch: Partial<PlacementItem> } | null {
-  if (mode.kind === 'pinch' && pointers.size === 2) {
-    const [a, b] = Array.from(pointers.values());
-    if (a && b && mode.base.frameMode !== 'standard_card') {
-      return {
-        index: mode.index,
-        patch: resizeVisualPlacement(
-          mode.base,
-          paperW,
-          paperH,
-          computePointerDistance(a, b) / Math.max(1, mode.startDist)
-        ),
-      };
-    }
-    return null;
-  }
+): { index: number; patch: Partial<PlacementItem>; visualRotateDeltaDeg?: number } | null {
   if (!target) return null;
-  if (mode.kind === 'drag')
+  if (mode.kind === 'drag') {
     return {
       index: mode.index,
       patch: computeDraggedPlacementMm(target, paperW, paperH, mode, x, y, rect.width, rect.height),
     };
-  if (mode.kind === 'resize')
+  }
+  if (mode.kind === 'resize') {
     return {
       index: mode.index,
       patch: computeCornerResizePatch(
@@ -238,8 +155,71 @@ export function resolvePlacementPointerPatch(
         rect.width,
         rect.height,
         x - mode.startX,
-        y - mode.startY
+        y - mode.startY,
+        mode.corner
       ),
     };
-  return null;
+  }
+  const deltaDeg = computeRotationAngleDeg(mode.centerX, mode.centerY, x, y) - mode.startAngleDeg;
+  return { index: mode.index, patch: {}, visualRotateDeltaDeg: deltaDeg };
+}
+
+export function computeCommittedRotationPatch(
+  mode: Extract<PlacementGestureMode, { kind: 'rotate' }>,
+  finalPt: PointerPoint,
+  paperW: number,
+  paperH: number
+): Partial<PlacementItem> | null {
+  const moved = Math.hypot(finalPt.x - mode.startX, finalPt.y - mode.startY);
+  const deltaDeg =
+    moved < 4
+      ? 90
+      : computeRotationAngleDeg(mode.centerX, mode.centerY, finalPt.x, finalPt.y) -
+        mode.startAngleDeg;
+  const snapped = snapQuarterTurnDegrees(mode.base.rotationDegrees, deltaDeg);
+  return snapped !== mode.base.rotationDegrees
+    ? rotatePlacementWithClamp(mode.base, paperW, paperH, snapped)
+    : null;
+}
+
+export function createRotateGestureMode(
+  index: number,
+  base: PlacementItem,
+  box: DOMRect,
+  clientX: number,
+  clientY: number
+): PlacementGestureMode {
+  const centerX = box.left + box.width / 2;
+  const centerY = box.top + box.height / 2;
+  return {
+    kind: 'rotate',
+    index,
+    centerX,
+    centerY,
+    startAngleDeg: computeRotationAngleDeg(centerX, centerY, clientX, clientY),
+    startX: clientX,
+    startY: clientY,
+    base: { ...base },
+  };
+}
+
+export function getInCanvasAddBox(
+  region: { xMm: number; yMm: number; widthMm: number; heightMm: number } | null | undefined,
+  paperW: number,
+  paperH: number,
+  canvasPx: { width: number; height: number }
+) {
+  if (!region) return null;
+  if (
+    (region.widthMm / paperW) * canvasPx.width < 96 ||
+    (region.heightMm / paperH) * canvasPx.height < 44
+  ) {
+    return null;
+  }
+  return {
+    left: `calc(${(region.xMm / paperW) * 100}% + 4px)`,
+    top: `calc(${(region.yMm / paperH) * 100}% + 4px)`,
+    width: `calc(${(region.widthMm / paperW) * 100}% - 8px)`,
+    height: `calc(${(region.heightMm / paperH) * 100}% - 8px)`,
+  };
 }

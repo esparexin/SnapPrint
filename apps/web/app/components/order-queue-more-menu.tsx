@@ -15,6 +15,7 @@ interface OrderQueueMoreMenuProps {
   order: OrderRecord;
   updating: boolean;
   unavailableAssetIds?: Set<string>;
+  retentionNowMs?: number;
   allowRetryPrint?: boolean;
   onStatusChange: (orderId: string, newStatus: OrderStatus) => void;
   onRetryPrint?: (order: OrderRecord) => void;
@@ -28,6 +29,7 @@ export function OrderQueueMoreMenu({
   order,
   updating,
   unavailableAssetIds,
+  retentionNowMs,
   allowRetryPrint = true,
   onStatusChange,
   onRetryPrint,
@@ -47,13 +49,9 @@ export function OrderQueueMoreMenu({
 
   useEffect(() => {
     if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
+    const handleKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('keydown', handleKeyDown);
     document.addEventListener('mousedown', handleClickOutside);
@@ -88,6 +86,7 @@ export function OrderQueueMoreMenu({
         <OrderDocumentMenuItems
           order={order}
           unavailableAssetIds={unavailableAssetIds}
+          retentionNowMs={retentionNowMs}
           onPreviewItem={onPreviewItem}
           canPurgeDocument={canPurgeDocument}
           onRequestPurge={(item) => onRequestPurge?.(item)}

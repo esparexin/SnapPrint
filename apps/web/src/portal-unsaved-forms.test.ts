@@ -115,7 +115,7 @@ describe('Operator Portal Form Dirty State & Route Guards (#224)', () => {
     });
     flushEffects();
     expect(shop.hasUnsavedChanges).toBe(false);
-    shop.setTagline('Edited Tagline');
+    shop.setAddress('Edited Counter Rd');
     hookState.cursor = 0;
     shop = useShopProfileForm({
       studioId: 'std_1',
@@ -125,7 +125,7 @@ describe('Operator Portal Form Dirty State & Route Guards (#224)', () => {
       onClose: vi.fn(),
     });
     expect(shop.hasUnsavedChanges).toBe(true);
-    shop.setTagline('Fast Prints');
+    shop.setAddress('Main Rd');
     hookState.cursor = 0;
     shop = useShopProfileForm({
       studioId: 'std_1',

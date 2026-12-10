@@ -3,6 +3,7 @@ import { Db } from 'mongodb';
 import { DEFAULT_SESSION_TTL_MINUTES } from '@snapprint/domain';
 import { OrderDocument, ORDERS_COLLECTION } from './order.repository.js';
 import {
+  createPhotoAssetRecord,
   deletePhotoAssetRecord,
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
@@ -106,10 +107,7 @@ export async function deleteAssetIfUnreferenced(
   await deletePhotoAssetRecord(db, studioId, asset.sessionId, asset.assetId);
   const stillSafe = await isAssetSafeToDelete(db, studioId, assetId, excludingOrderId);
   if (!stillSafe) {
-    await db
-      .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
-      .insertOne({ ...asset, createdAt: new Date(asset.createdAt) })
-      .catch(() => {});
+    await createPhotoAssetRecord(db, asset).catch(() => {});
     return false;
   }
 

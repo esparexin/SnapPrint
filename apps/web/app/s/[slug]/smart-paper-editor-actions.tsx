@@ -5,24 +5,18 @@ import React from 'react';
 interface Props {
   confirmExitOpen: boolean;
   isValid: boolean;
-  showUseSeparatePages: boolean;
   onContinueEditing: () => void;
   onDiscardExit: () => void;
   onSave: () => void;
-  onResetLayout: () => void;
-  onUseSeparatePages?: () => void;
   onCancel: () => void;
 }
 
 export function SmartPaperEditorActions({
   confirmExitOpen,
   isValid,
-  showUseSeparatePages,
   onContinueEditing,
   onDiscardExit,
   onSave,
-  onResetLayout,
-  onUseSeparatePages,
   onCancel,
 }: Props) {
   return (
@@ -47,22 +41,12 @@ export function SmartPaperEditorActions({
               disabled={!isValid}
               className="sf-adjust-btn--primary"
             >
-              Save &amp; Exit
+              Save &amp; Continue
             </button>
           </div>
         </div>
       )}
       <div className="sf-adjust-footer">
-        <div className="sf-adjust-action-group">
-          <button type="button" onClick={onResetLayout} className="sf-adjust-btn">
-            Reset Layout
-          </button>
-          {showUseSeparatePages && onUseSeparatePages && (
-            <button type="button" onClick={onUseSeparatePages} className="sf-adjust-btn">
-              Use Separate Pages
-            </button>
-          )}
-        </div>
         <div className="sf-adjust-action-group sf-adjust-action-group--primary">
           <button type="button" onClick={onCancel} className="sf-adjust-btn">
             Cancel
@@ -73,7 +57,7 @@ export function SmartPaperEditorActions({
             disabled={!isValid}
             className="sf-adjust-btn--primary"
           >
-            Save &amp; Exit
+            Save &amp; Continue
           </button>
         </div>
       </div>

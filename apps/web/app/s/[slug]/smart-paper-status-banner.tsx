@@ -3,7 +3,8 @@
 import React from 'react';
 
 interface Props {
-  message: string;
+  uploadingCount?: number;
+  message: string | null;
   hasUnplaced: boolean;
   canRetrySamePage: boolean;
   onRetrySamePage: () => void;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function SmartPaperStatusBanner({
+  uploadingCount = 0,
   message,
   hasUnplaced,
   canRetrySamePage,
@@ -18,20 +20,33 @@ export function SmartPaperStatusBanner({
   onMoveDifferentPage,
 }: Props) {
   return (
-    <div role="alert" className="sf-adjust-error-banner">
-      <p className="sf-adjust-error-text">{message}</p>
-      {hasUnplaced && (
-        <div className="sf-adjust-action-group">
-          {canRetrySamePage && (
-            <button type="button" onClick={onRetrySamePage} className="sf-adjust-btn">
-              Retry Same Page
-            </button>
-          )}
-          <button type="button" onClick={onMoveDifferentPage} className="sf-adjust-btn--primary">
-            Move to Different Page
-          </button>
+    <>
+      {uploadingCount > 0 && (
+        <div role="status" className="sf-upload-inline-note">
+          Uploading file to session...
         </div>
       )}
-    </div>
+      {message && (
+        <div role="alert" className="sf-adjust-error-banner">
+          <p className="sf-adjust-error-text">{message}</p>
+          {hasUnplaced && (
+            <div className="sf-adjust-action-group">
+              {canRetrySamePage && (
+                <button type="button" onClick={onRetrySamePage} className="sf-adjust-btn">
+                  Retry Same Page
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onMoveDifferentPage}
+                className="sf-adjust-btn--primary"
+              >
+                Move to Different Page
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }

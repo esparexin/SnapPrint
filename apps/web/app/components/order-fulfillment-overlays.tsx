@@ -11,6 +11,7 @@ interface OrderFulfillmentOverlaysProps {
   paymentOrder: OrderRecord | null;
   handoverOrder: OrderRecord | null;
   previewTarget: { order: OrderRecord; item: QuoteItemBreakdown } | null;
+  retentionNowMs?: number;
   onClosePayment: () => void;
   onPaymentSuccess: (ord: OrderRecord) => void;
   onCloseHandover: () => void;
@@ -25,6 +26,7 @@ export function OrderFulfillmentOverlays({
   paymentOrder,
   handoverOrder,
   previewTarget,
+  retentionNowMs,
   onClosePayment,
   onPaymentSuccess,
   onCloseHandover,
@@ -55,6 +57,7 @@ export function OrderFulfillmentOverlays({
           studioId={studioId}
           order={previewTarget.order}
           item={previewTarget.item}
+          retentionNowMs={retentionNowMs}
           onClose={onClosePreview}
           onDeleteDocument={onDeleteDocument}
           onUnavailable={onUnavailable}

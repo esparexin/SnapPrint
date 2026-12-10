@@ -1,5 +1,4 @@
 import {
-  CustomPaperUnit,
   SmartPaperCrop,
   SmartPaperFrameMode,
   SmartPaperPlacement,
@@ -16,16 +15,6 @@ export interface SmartPaperSourceDocument {
   crop?: SmartPaperCrop;
   dimensionsConfirmed?: boolean;
   side?: 'front' | 'back';
-}
-
-export function convertLengthToMillimetres(value: number, unit: CustomPaperUnit): number {
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new Error('Physical dimensions must be positive finite numbers.');
-  }
-  const factor = unit === 'in' ? 25.4 : unit === 'cm' ? 10 : 1;
-  const result = Math.round(value * factor * 100) / 100;
-  if (result > 2000) throw new Error('Physical dimensions exceed 2000 mm.');
-  return result;
 }
 
 export function arrangeSmartPaperDocuments(

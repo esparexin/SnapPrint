@@ -6,8 +6,11 @@ import type {
 } from '@snapprint/contracts';
 import { STANDARD_CARD_DIMENSIONS_MM } from '@snapprint/contracts';
 import { parsePageRange } from './page-range.js';
-import { calculateFitGeometry, PhysicalDimensions } from './print-geometry.js';
-import { convertLengthToMillimetres } from './smart-paper-layout.js';
+import {
+  calculateFitGeometry,
+  convertLengthToMillimetres,
+  PhysicalDimensions,
+} from './print-geometry.js';
 import { validateSmartPaperLayout } from './smart-paper-layout-validation.js';
 import { resolveSmartPaperOutputGroups } from './smart-paper-output-groups.js';
 import { findFreeSlotOnPage } from './smart-paper-slot-finder.js';
@@ -72,9 +75,14 @@ export function planAddDocumentsToLayout(input: {
     sides: g.sides,
     sourceAssetIds: [...g.sourceAssetIds],
   }));
-  const sources = [...baseLayout.sources];
-  const placements: Placement[] = [...baseLayout.placements];
+  const sources = baseLayout.sources.map((s) => ({
+    ...s,
+    groupId: s.groupId ?? groups[0]!.groupId,
+  }));
   const targetGroup = groups.find((g) => g.groupId === input.targetFace?.groupId) ?? groups[0]!;
+  const placements: Placement[] = baseLayout.placements.map((p) =>
+    p.groupId ? p : { ...p, groupId: targetGroup.groupId }
+  );
   let activeSheet = input.targetFace?.sheetNumber ?? 1;
   let activeSide = input.targetFace?.side ?? 'front';
   let navFace = input.targetFace;

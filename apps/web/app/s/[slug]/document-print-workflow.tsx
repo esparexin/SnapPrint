@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { useExpandedDocs } from '../../hooks/use-expanded-docs';
@@ -12,7 +12,7 @@ import { OrderSummaryCard } from './order-summary-card';
 import { PhotoUploader } from './photo-uploader';
 import { StorefrontDocumentList } from './storefront-document-list';
 import { StorefrontPreviewModals } from './storefront-preview-modals';
-import { useRestoreActiveOrder } from './use-restore-active-order';
+import { useActiveCustomerOrder } from './use-active-customer-order';
 import { useSmartPaperWorkflow } from './use-smart-paper-workflow';
 import { useStorefrontDocuments } from './use-storefront-documents';
 
@@ -24,16 +24,18 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     sessionId = '',
     token = '',
     isNewSession = false,
+  } = props;
+  const {
     payment,
     isAcceptingOrders = true,
     printRates,
     capabilities,
     onSessionCreated,
+    onRotateSession,
   } = props;
-  const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
-  const [submittedMethod, setSubmittedMethod] = useState<'cash' | 'online'>('cash');
   const uploadedCbRef = useRef<((assetId: string) => void) | undefined>(undefined);
-  useRestoreActiveOrder(slug, sessionId, token, isNewSession, setSubmittedOrder);
+  const { submittedOrder, setSubmittedOrder, submittedMethod, setSubmittedMethod } =
+    useActiveCustomerOrder({ slug, sessionId, token, isNewSession, onRotateSession });
   const docState = useStorefrontDocuments(
     slug,
     sessionId,
@@ -53,7 +55,9 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     activeConfigs,
     pageCounts,
     setFeedback,
-    docState.handleRemoveAsset
+    docState.handleRemoveAsset,
+    docState.syncConfigsFromLayout,
+    docState.inheritAssetSpec
   );
   uploadedCbRef.current = sp.handleAssetUploaded;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
@@ -65,9 +69,12 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     setSubmittedOrder(null);
     sp.resetSmartPaper();
     docState.resetDocuments();
+    void onRotateSession?.();
   };
   const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
     customerStore.storeCustomerActiveOrder(slug, order);
+    docState.resetDocuments();
+    resetExpanded();
     setSubmittedMethod(method ?? 'cash');
     setSubmittedOrder(order);
   };
@@ -95,6 +102,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
           feedback={feedback}
           onDismissFeedback={() => setFeedback(null)}
           onFilesSelected={docState.handleFilesSelected}
+          onPickerCancelled={sp.notifyPickerCancelled}
           onRetry={docState.handleRetryUpload}
           onCancel={docState.handleCancelUpload}
           onDelete={docState.handleDeleteItem}
@@ -116,32 +124,20 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
-            slug={slug}
-            sessionId={sessionId}
-            token={token}
+            {...{ slug, sessionId, token, pageCounts, isAcceptingOrders, contactPhone, payment }}
             configs={activeConfigs}
-            pageCounts={pageCounts}
             smartPaperLayout={sp.smartPaperLayout}
             onOrderSubmitted={handleOrderSubmitted}
-            isAcceptingOrders={isAcceptingOrders}
             customPaperSizes={capabilities?.customPaperSizes}
             capabilities={capabilities}
-            contactPhone={contactPhone}
-            payment={payment}
           />
         </section>
       )}
       <StorefrontPreviewModals
-        slug={slug}
-        sessionId={sessionId}
-        token={token}
-        docs={docs}
+        {...{ slug, sessionId, token, docs, pageCounts, previewTarget, sp }}
         configs={activeConfigs}
-        pageCounts={pageCounts}
         customPaperSizes={capabilities?.customPaperSizes}
-        previewTarget={previewTarget}
         uploadStatus={summarizeUploadStatus(items, feedback)}
-        sp={sp}
       />
     </div>
   );

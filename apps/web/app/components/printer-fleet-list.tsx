@@ -16,7 +16,6 @@ interface PrinterFleetListProps {
   printers: StudioPrinter[];
   devices?: AgentDevice[];
   customSizes?: CustomPaperSize[];
-  adminManagedConfig?: boolean;
   loading: boolean;
   updatingId: string | null;
   navGuardRef?: React.MutableRefObject<((run: () => void) => void) | null>;
@@ -34,7 +33,6 @@ export function PrinterFleetList({
   printers,
   devices = [],
   customSizes = [],
-  adminManagedConfig = false,
   loading,
   updatingId,
   navGuardRef,
@@ -81,7 +79,6 @@ export function PrinterFleetList({
                   printer={printer}
                   deviceHostname={resolvedHost}
                   customSizes={customSizes}
-                  adminManagedConfig={adminManagedConfig}
                   isUpdating={updatingId === printer.id}
                   isExpanded={isExpanded}
                   draftPrintMode={isExpanded ? (expand.draftPrintMode ?? undefined) : undefined}
@@ -97,7 +94,6 @@ export function PrinterFleetList({
                     studio={studio}
                     printer={printer}
                     customSizes={customSizes}
-                    adminManagedConfig={adminManagedConfig}
                     draftPrintMode={expand.draftPrintMode}
                     onConfigSaved={onRefreshSizes}
                     onDirtyChange={expand.setHasUnsavedChanges}

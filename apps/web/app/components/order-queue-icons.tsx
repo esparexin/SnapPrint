@@ -109,3 +109,12 @@ export function MoreVerticalIcon({ size = 14, style }: IconProps) {
     </Svg>
   );
 }
+
+export function ClockIcon({ size = 11, style }: IconProps) {
+  return (
+    <Svg size={size} style={style}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15 14" />
+    </Svg>
+  );
+}
