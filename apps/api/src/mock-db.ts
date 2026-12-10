@@ -136,6 +136,12 @@ export function createMockDb(): { db: Db } & MockCollections {
           list.splice(idx, 1);
           return { deletedCount: 1 };
         },
+        async findOneAndDelete(filter: Record<string, unknown>) {
+          const idx = list.findIndex((i) => matchDoc(i, filter));
+          if (idx === -1) return null;
+          const [removed] = list.splice(idx, 1);
+          return removed ? { ...removed } : null;
+        },
         async deleteMany(filter: Record<string, unknown>) {
           const before = list.length;
           for (let i = list.length - 1; i >= 0; i--)

@@ -1,0 +1,118 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CustomerSessionResponse, PublicStudio } from '@snapprint/contracts';
+import {
+  clearStoredCustomerSession,
+  CustomerApiError,
+  ensureCustomerSession,
+  fetchPublicStudio,
+  getStoredCustomerSession,
+  rotateCustomerSession,
+} from '../../../src/customer-client';
+
+export function useCustomerStudioSession(
+  slug: string,
+  initialStudio: PublicStudio | null = null,
+  initialError: string | null = null
+) {
+  const [studio, setStudio] = useState<PublicStudio | null>(initialStudio);
+  const [session, setSession] = useState<CustomerSessionResponse | null>(null);
+  const [isNewSession, setIsNewSession] = useState(false);
+  const [loading, setLoading] = useState(!initialStudio && !initialError);
+  const [error, setError] = useState<CustomerApiError | null>(
+    initialError ? new CustomerApiError(initialError, 500) : null
+  );
+  const mountedRef = useRef(true);
+  const epochRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const seq = ++epochRef.current;
+
+    async function load() {
+      const cached = getStoredCustomerSession(slug);
+      if (cached && mountedRef.current && seq === epochRef.current) {
+        setSession(cached);
+        setIsNewSession(false);
+      }
+
+      if (initialStudio) {
+        if (initialStudio.status === 'active' && !cached) {
+          try {
+            const fresh = await ensureCustomerSession(slug);
+            if (mountedRef.current && seq === epochRef.current) {
+              setSession(fresh);
+              setIsNewSession(true);
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+        return;
+      }
+
+      setLoading(true);
+      setError(null);
+      try {
+        const studioData = await fetchPublicStudio(slug);
+        if (!mountedRef.current || seq !== epochRef.current) return;
+        setStudio(studioData);
+        if (studioData.status === 'active' && !cached) {
+          const fresh = await ensureCustomerSession(slug);
+          if (mountedRef.current && seq === epochRef.current) {
+            setSession(fresh);
+            setIsNewSession(true);
+          }
+        }
+      } catch (err) {
+        if (!mountedRef.current || seq !== epochRef.current) return;
+        setError(
+          err instanceof CustomerApiError
+            ? err
+            : new CustomerApiError('Failed to load shop details', 500)
+        );
+      } finally {
+        if (mountedRef.current && seq === epochRef.current) setLoading(false);
+      }
+    }
+
+    load();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [slug, initialStudio]);
+
+  const rotateSession = useCallback(async () => {
+    const seq = ++epochRef.current;
+    clearStoredCustomerSession(slug);
+    setSession(null);
+    setIsNewSession(true);
+    try {
+      const fresh = await rotateCustomerSession(slug);
+      if (mountedRef.current && seq === epochRef.current) {
+        setSession(fresh);
+        setIsNewSession(true);
+      }
+      return fresh;
+    } catch {
+      return null;
+    }
+  }, [slug]);
+
+  const handleSessionCreated = useCallback((fresh: CustomerSessionResponse) => {
+    epochRef.current += 1;
+    setSession(fresh);
+    setIsNewSession(false);
+  }, []);
+
+  return {
+    studio,
+    session,
+    isNewSession,
+    loading,
+    error,
+    rotateSession,
+    handleSessionCreated,
+  };
+}

@@ -97,13 +97,16 @@ export async function listSessionPhotos(
   slug: string,
   sessionId: string,
   token: string,
-  customFetch: typeof fetch = fetch
+  customFetch: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<PhotoAsset[]> {
   const payload = await requestApiJson<{ assets: PhotoAsset[] }, CustomerApiError>(
     `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/assets`,
     {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
+      signal,
+      rethrowAbort: true,
       fetchImpl: customFetch,
       createError: createCustomerError,
       fallbackMessage: 'Failed to list session photos',

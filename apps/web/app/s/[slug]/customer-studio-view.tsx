@@ -1,14 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
-import { CustomerSessionResponse, PublicStudio } from '@snapprint/contracts';
-import {
-  CustomerApiError,
-  ensureCustomerSession,
-  fetchPublicStudio,
-  getStoredCustomerSession,
-} from '../../../src/customer-client';
+import React from 'react';
+import { PublicStudio } from '@snapprint/contracts';
 import {
   CustomerStudioError,
   CustomerStudioHeader,
@@ -17,6 +11,7 @@ import {
 } from './customer-status-views';
 import { DocumentPrintWorkflow } from './document-print-workflow';
 import { LockIcon } from './storefront-icons';
+import { useCustomerStudioSession } from './use-customer-studio-session';
 
 interface CustomerStudioViewProps {
   slug: string;
@@ -29,66 +24,8 @@ export function CustomerStudioView({
   initialStudio = null,
   initialError = null,
 }: CustomerStudioViewProps) {
-  const [studio, setStudio] = useState<PublicStudio | null>(initialStudio);
-  const [session, setSession] = useState<CustomerSessionResponse | null>(null);
-  const [isNewSession, setIsNewSession] = useState(false);
-  const [loading, setLoading] = useState(!initialStudio && !initialError);
-  const [error, setError] = useState<CustomerApiError | null>(
-    initialError ? new CustomerApiError(initialError, 500) : null
-  );
-
-  useEffect(() => {
-    let mounted = true;
-    async function loadStudioAndSession() {
-      const cached = getStoredCustomerSession(slug);
-      if (cached && mounted) {
-        setSession(cached);
-        setIsNewSession(false);
-      }
-
-      if (initialStudio) {
-        if (initialStudio.status === 'active' && !cached) {
-          try {
-            const s = await ensureCustomerSession(slug);
-            if (mounted) {
-              setSession(s);
-              setIsNewSession(true);
-            }
-          } catch {
-            /* ignore */
-          }
-        }
-        return;
-      }
-      setLoading(true);
-      setError(null);
-      try {
-        const studioData = await fetchPublicStudio(slug);
-        if (!mounted) return;
-        setStudio(studioData);
-        if (studioData.status === 'active' && !cached) {
-          const s = await ensureCustomerSession(slug);
-          if (mounted) {
-            setSession(s);
-            setIsNewSession(true);
-          }
-        }
-      } catch (err) {
-        if (!mounted) return;
-        const msg =
-          err instanceof CustomerApiError
-            ? err
-            : new CustomerApiError('Failed to load shop details', 500);
-        setError(msg);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    loadStudioAndSession();
-    return () => {
-      mounted = false;
-    };
-  }, [slug, initialStudio]);
+  const { studio, session, isNewSession, loading, error, rotateSession, handleSessionCreated } =
+    useCustomerStudioSession(slug, initialStudio, initialError);
 
   if (loading) return <CustomerStudioLoading />;
   if (error || !studio) return <CustomerStudioError slug={slug} error={error} />;
@@ -121,7 +58,8 @@ export function CustomerStudioView({
         isAcceptingOrders={studio.isAcceptingOrders !== false}
         printRates={studio.printRates}
         capabilities={studio.capabilities}
-        onSessionCreated={(fresh) => (setSession(fresh), setIsNewSession(false))}
+        onSessionCreated={handleSessionCreated}
+        onRotateSession={rotateSession}
       />
 
       <footer className="sf-footer">

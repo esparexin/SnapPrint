@@ -14,7 +14,7 @@ import {
 import {
   countPhotoAssetsBySession,
   findPhotoAssetById,
-  listPhotoAssetsBySession,
+  listDraftPhotoAssetsBySession,
 } from './repositories/photo-asset.repository.js';
 import { findStudioBySlug } from './repositories/studio.repository.js';
 import { SessionTokenPayload, verifySessionToken } from './session-token.js';
@@ -164,6 +164,6 @@ export async function listAccessibleSessionAssets(
   sessionId: string,
   now: Date = new Date()
 ): Promise<PhotoAsset[]> {
-  const assets = await listPhotoAssetsBySession(db, studioId, sessionId);
+  const assets = await listDraftPhotoAssetsBySession(db, studioId, sessionId);
   return assets.filter((asset) => isDocumentAccessible(asset, now));
 }

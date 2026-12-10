@@ -11,6 +11,12 @@ import {
 } from '@snapprint/contracts';
 import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
+import {
+  buildDraftOrderSubmission,
+  clearStoredDraftState,
+  getDraftCustomerInfo,
+  updateDraftCustomerField,
+} from '../../../src/storefront-draft-storage';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
@@ -47,11 +53,12 @@ export function OrderSummaryCard(props: OrderSummaryCardProps) {
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerInfo, setCustomerInfo] = useState(() => getDraftCustomerInfo(slug, sessionId));
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
   const printLimit = useOrderPrintLimit(configs, pageCounts, quote?.totalSheets, capabilities);
+
+  useEffect(() => setCustomerInfo(getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
 
   const methods = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings);
   const enableCounter = methods.includes('counter_cash');
@@ -101,7 +108,7 @@ export function OrderSummaryCard(props: OrderSummaryCardProps) {
       printLimit.reopenNotice();
       return setSliderResetKey((k) => k + 1);
     }
-    if (customerPhone.length > 0 && customerPhone.length < 10) {
+    if (customerInfo.phone.length > 0 && customerInfo.phone.length < 10) {
       setSliderResetKey((k) => k + 1);
       setFocusPhoneSignal((n) => n + 1);
       return setError('Please enter a 10-digit mobile number or leave it blank.');
@@ -109,14 +116,10 @@ export function OrderSummaryCard(props: OrderSummaryCardProps) {
     activeOrderSubmissions.add(lockKey);
     setSubmitting(true);
     setError(null);
-    const idempotencyKey = `idem_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
     try {
-      const order = await submitPrintOrder(slug, sessionId, token, {
-        idempotencyKey,
-        customerName: customerName.trim() || undefined,
-        customerPhone: customerPhone.trim() || undefined,
-        items: configs,
-      });
+      const payload = buildDraftOrderSubmission(slug, sessionId, configs, customerInfo);
+      const order = await submitPrintOrder(slug, sessionId, token, payload);
+      clearStoredDraftState(slug, sessionId);
       onOrderSubmitted(order, method);
     } catch (err) {
       setError(mapOrderSubmitError(err, slug));
@@ -155,11 +158,15 @@ export function OrderSummaryCard(props: OrderSummaryCardProps) {
       )}
       <div>
         <OrderCustomerForm
-          customerName={customerName}
-          customerPhone={customerPhone}
+          customerName={customerInfo.name}
+          customerPhone={customerInfo.phone}
           focusPhoneSignal={focusPhoneSignal}
-          onChangeName={setCustomerName}
-          onChangePhone={setCustomerPhone}
+          onChangeName={(v) =>
+            updateDraftCustomerField(slug, sessionId, 'customerName', v, setCustomerInfo)
+          }
+          onChangePhone={(v) =>
+            updateDraftCustomerField(slug, sessionId, 'customerPhone', v, setCustomerInfo)
+          }
         />
         {printLimit.showNotice && printLimit.limit !== undefined && (
           <OrderPrintLimitNotice

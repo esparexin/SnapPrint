@@ -37,6 +37,8 @@ export interface PhotoAssetDocument {
   deletionLockUntil?: Date | null;
   deletionLockedBy?: string | null;
   permanentFailureAt?: Date | null;
+  pendingOrderRefs?: number | null;
+  pendingOrderPinExpiresAt?: Date | null;
   updatedAt?: Date | null;
 }
 
@@ -151,6 +153,32 @@ export async function listPhotoAssetsBySession(
   const docs = await db
     .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
     .find({ studioId, sessionId }, { projection: { _id: 0 } })
+    .sort({ createdAt: 1 })
+    .toArray();
+
+  return docs.map(toPhotoAssetContract);
+}
+
+export async function listDraftPhotoAssetsBySession(
+  db: Db,
+  studioId: string,
+  sessionId: string
+): Promise<PhotoAsset[]> {
+  const orderDocs = await db
+    .collection<{ items?: Array<{ assetId?: string }> }>('orders')
+    .find({ studioId, sessionId }, { projection: { _id: 0, 'items.assetId': 1 } })
+    .toArray();
+  const orderedIds = Array.from(
+    new Set(
+      orderDocs.flatMap((o) => (o.items ?? []).map((i) => i.assetId).filter(Boolean)) as string[]
+    )
+  );
+  const filter = orderedIds.length
+    ? { studioId, sessionId, assetId: { $nin: orderedIds } }
+    : { studioId, sessionId };
+  const docs = await db
+    .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
+    .find(filter, { projection: { _id: 0 } })
     .sort({ createdAt: 1 })
     .toArray();
 

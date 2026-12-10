@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { Db } from 'mongodb';
 import {
@@ -7,28 +6,19 @@ import {
   QuoteRequestSchema,
   QuoteResponseSchema,
 } from '@snapprint/contracts';
-import {
-  calculateOrderQuote,
-  evaluateOrderPrintLimit,
-  formatOrderPrintLimitMessage,
-  PricingMatrix,
-} from '@snapprint/domain';
+import { calculateOrderQuote, PricingMatrix } from '@snapprint/domain';
 import { authenticateCustomerSession, verifyStudioSessionOwnership } from './asset-auth.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { operatorOrderRoutes } from './order-routes-operator.js';
 import { resolveCustomerOrderStatusView } from './order-status-sync-helper.js';
+import { executeCustomerOrderSubmission } from './order-submission-helper.js';
 import type { PaymentGatewayService } from './payment/gateway-service.js';
-import {
-  createOrderRecord,
-  findOrderBySessionAndId,
-  findOrderByStudioAndIdempotency,
-} from './repositories/order.repository.js';
+import { findOrderBySessionAndId } from './repositories/order.repository.js';
 import { enrichOrderWithAssetRetention } from './repositories/order-retention.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 import { prepareOrderAdmission } from './repositories/printer-allowance.repository.js';
 import { StorageService } from './storage/storage-service.js';
-import { emitOrderCreatedEvent } from './studio-events.js';
 
 export interface OrderRouteOptions {
   db?: Db;
@@ -110,60 +100,16 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         return sendError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
       }
 
-      const existing = await findOrderByStudioAndIdempotency(
+      const result = await executeCustomerOrderSubmission({
         db,
-        studio.id,
-        bodyResult.data.idempotencyKey
-      );
-      if (existing) {
-        return reply.status(200).send(OrderRecordSchema.parse(existing));
-      }
-
-      const admission = await prepareOrderAdmission(
-        db,
-        studio.id,
-        session.sessionId,
-        bodyResult.data.items,
-        studio.settings.printRates
-      );
-      if (admission.error) {
-        const { status, code, message } = admission.error;
-        return sendError(reply, status, code, message);
-      }
-      const itemsWithMeta = admission.items!;
-
-      const quote = calculateOrderQuote({
-        items: itemsWithMeta,
-        rates: (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined,
-      });
-      const limitCheck = evaluateOrderPrintLimit(quote.totalSheets, studio.capabilities);
-      if (limitCheck.allowed === false && limitCheck.limit !== undefined) {
-        const msg = formatOrderPrintLimitMessage(limitCheck.limit, studio.settings?.contactPhone);
-        return sendError(reply, 422, 'PRINTS_LIMIT_EXCEEDED', msg);
-      }
-      const nowIso = new Date().toISOString();
-      const created = await createOrderRecord(db, {
-        orderId: 'ord_' + randomUUID(),
-        orderNumber: 'ORD-' + randomUUID().substring(0, 6).toUpperCase(),
-        studioId: studio.id,
+        studio,
         sessionId: session.sessionId,
-        idempotencyKey: bodyResult.data.idempotencyKey,
-        customerName: bodyResult.data.customerName,
-        customerPhone: bodyResult.data.customerPhone,
-        notes: bodyResult.data.notes,
-        items: quote.items,
-        totalSheets: quote.totalSheets,
-        totalAmountMinor: quote.totalAmountMinor,
-        currency: 'INR',
-        status: 'submitted',
-        createdAt: nowIso,
-        updatedAt: nowIso,
+        payload: bodyResult.data,
       });
-
-      const enrichedCreated = await enrichOrderWithAssetRetention(db, studio.id, created);
-      emitOrderCreatedEvent(enrichedCreated);
-
-      return reply.status(201).send(OrderRecordSchema.parse(enrichedCreated));
+      if (!result.ok) {
+        return sendError(reply, result.status, result.code, result.message);
+      }
+      return reply.status(result.status).send(OrderRecordSchema.parse(result.order));
     }
   );
 

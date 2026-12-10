@@ -17,4 +17,5 @@ export interface DocumentPrintWorkflowProps {
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   onSessionCreated?: (session: CustomerSessionResponse) => void;
+  onRotateSession?: () => Promise<CustomerSessionResponse | null> | void;
 }

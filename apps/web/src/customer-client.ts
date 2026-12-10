@@ -7,6 +7,7 @@ import {
 } from '@snapprint/contracts';
 import { isSessionActive } from '@snapprint/domain';
 import { ApiClientError, ErrorFactory, requestApiJson } from './api-client.js';
+import { clearAllDraftStatesForSlug } from './storefront-draft-storage.js';
 
 export class CustomerApiError extends ApiClientError {
   constructor(message: string, statusCode: number, code?: string) {
@@ -26,9 +27,7 @@ export function getActiveOrderStorageKey(slug: string): string {
   return `snapprint_active_order_${slug.trim().toLowerCase()}`;
 }
 
-/**
- * Resolves safe public studio info by its stable slug.
- */
+/** Resolves safe public studio info by its stable slug. */
 export async function fetchPublicStudio(
   slug: string,
   customFetch: typeof fetch = fetch
@@ -48,9 +47,7 @@ export async function fetchPublicStudio(
   );
 }
 
-/**
- * Initializes a new customer session on the server.
- */
+/** Initializes a new customer session on the server. */
 export async function createCustomerSession(
   slug: string,
   customFetch: typeof fetch = fetch
@@ -69,9 +66,7 @@ export async function createCustomerSession(
   );
 }
 
-/**
- * Authoritative sessionStorage transport: retrieves active cached session.
- */
+/** Retrieves active cached session from sessionStorage. */
 export function getStoredCustomerSession(slug: string): CustomerSessionResponse | null {
   if (typeof window === 'undefined' || !window.sessionStorage) return null;
 
@@ -91,9 +86,7 @@ export function getStoredCustomerSession(slug: string): CustomerSessionResponse 
   }
 }
 
-/**
- * Persists session in sessionStorage.
- */
+/** Persists session in sessionStorage. */
 export function storeCustomerSession(slug: string, data: CustomerSessionResponse): void {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
 
@@ -104,23 +97,20 @@ export function storeCustomerSession(slug: string, data: CustomerSessionResponse
   }
 }
 
-/**
- * Clears cached customer session from sessionStorage (e.g. on invalid token or session mismatch).
- */
+/** Clears cached customer session from sessionStorage. */
 export function clearStoredCustomerSession(slug: string): void {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
 
   try {
     window.sessionStorage.removeItem(getSessionStorageKey(slug));
     window.sessionStorage.removeItem(getActiveOrderStorageKey(slug));
+    clearAllDraftStatesForSlug(slug);
   } catch {
     /* ignore */
   }
 }
 
-/**
- * Persists actively placed order in sessionStorage.
- */
+/** Persists actively placed order in sessionStorage. */
 export function storeCustomerActiveOrder(slug: string, order: OrderRecord): void {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
   try {
@@ -130,9 +120,7 @@ export function storeCustomerActiveOrder(slug: string, order: OrderRecord): void
   }
 }
 
-/**
- * Retrieves the currently active submitted order from sessionStorage.
- */
+/** Retrieves the currently active submitted order from sessionStorage. */
 export function getStoredCustomerActiveOrder(slug: string): OrderRecord | null {
   if (typeof window === 'undefined' || !window.sessionStorage) return null;
   try {
@@ -144,9 +132,7 @@ export function getStoredCustomerActiveOrder(slug: string): OrderRecord | null {
   }
 }
 
-/**
- * Clears cached active order from sessionStorage.
- */
+/** Clears cached active order from sessionStorage. */
 export function clearStoredCustomerActiveOrder(slug: string): void {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
   try {
@@ -156,25 +142,30 @@ export function clearStoredCustomerActiveOrder(slug: string): void {
   }
 }
 
+export interface ResolvedActiveOrderResult {
+  order: OrderRecord | null;
+  shouldRotateSession: boolean;
+}
+
 /**
- * Validates the cached active order against the server and cleans up terminal/invalid orders.
+ * Resolves the cached active order against the server and indicates when a terminal order cleared.
  */
-export async function getValidStoredCustomerActiveOrder(
+export async function resolveStoredCustomerActiveOrder(
   slug: string,
   sessionId?: string,
   token?: string,
   fetchImpl: typeof fetch = fetch
-): Promise<OrderRecord | null> {
+): Promise<ResolvedActiveOrderResult> {
   const cached = getStoredCustomerActiveOrder(slug);
-  if (!cached) return null;
+  if (!cached) return { order: null, shouldRotateSession: false };
 
   if (cached.status === 'completed' || cached.status === 'cancelled') {
     clearStoredCustomerActiveOrder(slug);
-    return null;
+    return { order: null, shouldRotateSession: true };
   }
 
   if (!sessionId || !token || !cached.orderId) {
-    return cached;
+    return { order: cached, shouldRotateSession: false };
   }
 
   try {
@@ -190,22 +181,46 @@ export async function getValidStoredCustomerActiveOrder(
     );
     if (fresh.status === 'completed' || fresh.status === 'cancelled') {
       clearStoredCustomerActiveOrder(slug);
-      return null;
+      return { order: null, shouldRotateSession: true };
     }
     storeCustomerActiveOrder(slug, fresh);
-    return fresh;
+    return { order: fresh, shouldRotateSession: false };
   } catch (err) {
     if (err instanceof CustomerApiError && err.statusCode > 0) {
       clearStoredCustomerActiveOrder(slug);
-      return null;
+      return { order: null, shouldRotateSession: false };
     }
-    return cached;
+    return { order: cached, shouldRotateSession: false };
   }
 }
 
 /**
- * Ensures an active session exists without duplicate creation.
+ * Validates the cached active order against the server and cleans up terminal/invalid orders.
  */
+export async function getValidStoredCustomerActiveOrder(
+  slug: string,
+  sessionId?: string,
+  token?: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<OrderRecord | null> {
+  const result = await resolveStoredCustomerActiveOrder(slug, sessionId, token, fetchImpl);
+  return result.order;
+}
+
+/**
+ * Clears cached session/order/drafts and initializes a fresh server session.
+ */
+export async function rotateCustomerSession(
+  slug: string,
+  customFetch: typeof fetch = fetch
+): Promise<CustomerSessionResponse> {
+  clearStoredCustomerSession(slug);
+  const created = await createCustomerSession(slug, customFetch);
+  storeCustomerSession(slug, created);
+  return created;
+}
+
+/** Ensures an active session exists without duplicate creation. */
 export async function ensureCustomerSession(
   slug: string,
   customFetch: typeof fetch = fetch
