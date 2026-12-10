@@ -192,7 +192,7 @@ _(Test-only in-memory mock DB lives in `apps/api/src/mock-db.ts` and `mock-db-ag
 ### Component Domains (`apps/web/app/`)
 
 - **Storefront (`s/[slug]/`):** `CustomerStudioView` → `DocumentPrintWorkflow` (`photo-dropzone.tsx`, `photo-uploader.tsx`, `document-config-form.tsx`, `document-rate-selector.tsx`, `order-summary-card.tsx`, `customer-payment-card.tsx`, `components/ui/slide-to-pay.tsx`, `order-confirmation-view.tsx`).
-- **Operator Portal (`components/`):** `OperatorPortal` → `OperatorPortalHeader` + `PortalScopeContainer` + `OperatorStudioHub` (KPI bar + tablist) + `PortalModals` (`OrderFulfillmentView`, `PrinterPageSetupView`, `ShopSetupWizard`, `ShopProfileModal`, `ShopPaymentModal`, `StudioSubscriptionModal`, `StaffManagementModal`, `StudioQrModal`, `AgentPairingModal`, `CounterPaymentModal`, `OrderHandoverConfirmModal`).
+- **Operator Portal (`components/`):** `OperatorPortal` → `OperatorPortalHeader` + `PortalScopeContainer` + `OperatorStudioHub` (KPI bar + tablist) + `PortalModals` (`OrderFulfillmentView`, `PrinterPageSetupView`, `ProfileSettingsView`, `ShopSetupWizard`, `ShopPaymentModal`, `StudioSubscriptionModal`, `StaffManagementModal`, `StudioQrModal`, `AgentPairingModal`, `CounterPaymentModal`, `OrderHandoverConfirmModal`).
 - **Platform Admin (`admin/`):** `AdminPortalView` (KPI grid, `AdminShopTable`, `AdminPrinterPricingView`, `AdminSubscriptionsView`, `AdminPlansView`, `AdminUserTable`, `AdminDeletedUsersView`, `AdminAuditTable`, `AdminStudioReportsPanel`).
 
 ---

@@ -70,6 +70,8 @@ describe('Portal URL Tab Route SSOT (Issue #198)', () => {
       expect(parseOperatorTab(`?tab=${view}`)).toBe(view);
       expect(buildPortalTabUrl('/portal', '', '', view)).toBe(`/portal?tab=${view}`);
     }
+    // Backward-compatible mapping for legacy Profile tab bookmarks
+    expect(parseOperatorTab('?tab=user_profile')).toBe('profile');
   });
 
   it('defaults missing or invalid ?tab values to orders without redirect loops and preserves unrelated params', () => {

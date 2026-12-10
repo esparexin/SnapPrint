@@ -8,11 +8,10 @@ import { ShopRazorpayForm } from '../app/components/shop-razorpay-form';
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
 describe('ShopProfileFields Accessibility & Labels', () => {
-  it('binds labels to inputs via matching htmlFor and id attributes', () => {
+  it('binds labels to inputs via matching htmlFor and id attributes and omits unused tagline', () => {
     const html = renderToStaticMarkup(
       React.createElement(ShopProfileFields, {
-        tagline: 'Fast Prints',
-        setTagline: vi.fn(),
+        studioName: 'Vikram Prints',
         contactPhone: '9876543210',
         setContactPhone: vi.fn(),
         address: '123 Main St',
@@ -20,8 +19,12 @@ describe('ShopProfileFields Accessibility & Labels', () => {
       })
     );
 
-    expect(html).toContain('for="shop-tagline-input"');
-    expect(html).toContain('id="shop-tagline-input"');
+    expect(html).not.toContain('shop-tagline-input');
+
+    expect(html).toContain('for="shop-name-readonly"');
+    expect(html).toContain('id="shop-name-readonly"');
+    expect(html).toContain('value="Vikram Prints"');
+    expect(html).toContain('readOnly=""');
 
     expect(html).toContain('for="shop-contact-phone-input"');
     expect(html).toContain('id="shop-contact-phone-input"');
@@ -35,8 +38,6 @@ describe('ShopProfileFields Accessibility & Labels', () => {
   it('omits Accepting Customer Orders status card and Pause Orders button', () => {
     const html = renderToStaticMarkup(
       React.createElement(ShopProfileFields, {
-        tagline: '',
-        setTagline: vi.fn(),
         contactPhone: '',
         setContactPhone: vi.fn(),
         address: '',

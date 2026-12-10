@@ -3,12 +3,12 @@
 import React from 'react';
 
 export interface ShopProfileFieldsProps {
-  tagline: string;
-  setTagline: (val: string) => void;
+  studioName?: string;
   contactPhone: string;
   setContactPhone: (val: string) => void;
   address: string;
   setAddress: (val: string) => void;
+  disabled?: boolean;
 }
 
 const fieldLabelStyle: React.CSSProperties = {
@@ -29,27 +29,34 @@ const fieldInputStyle: React.CSSProperties = {
 };
 
 export function ShopProfileFields({
-  tagline,
-  setTagline,
+  studioName = '',
   contactPhone,
   setContactPhone,
   address,
   setAddress,
+  disabled = false,
 }: ShopProfileFieldsProps) {
   return (
     <>
       <div>
-        <label htmlFor="shop-tagline-input" style={fieldLabelStyle}>
-          Shop Tagline
+        <label htmlFor="shop-name-readonly" style={fieldLabelStyle}>
+          Shop Name
         </label>
         <input
-          id="shop-tagline-input"
+          id="shop-name-readonly"
           type="text"
-          placeholder="e.g. Fast A4 Xerox & High-Speed Prints"
-          value={tagline}
-          onChange={(e) => setTagline(e.target.value)}
-          style={fieldInputStyle}
+          value={studioName}
+          readOnly
+          aria-readonly="true"
+          style={{
+            ...fieldInputStyle,
+            backgroundColor: '#f8fafc',
+            color: '#475569',
+          }}
         />
+        <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+          Permanent shop name (read-only).
+        </p>
       </div>
 
       <div>
@@ -64,14 +71,18 @@ export function ShopProfileFields({
           maxLength={10}
           placeholder="e.g. 9876512340"
           value={contactPhone}
+          disabled={disabled}
           onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
           style={fieldInputStyle}
         />
+        <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+          Shown on your customer storefront and order notices.
+        </p>
       </div>
 
       <div>
         <label htmlFor="shop-address-input" style={fieldLabelStyle}>
-          Counter Location Address
+          Shop Address
         </label>
         <input
           id="shop-address-input"
@@ -79,6 +90,7 @@ export function ShopProfileFields({
           maxLength={140}
           placeholder="e.g. Shop #4, Main Road, Hanamkonda"
           value={address}
+          disabled={disabled}
           onChange={(e) => setAddress(e.target.value)}
           style={fieldInputStyle}
         />

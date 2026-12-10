@@ -1813,6 +1813,44 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   }
 }
 
+.portal-profile-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.portal-account-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+@media (min-width: 640px) {
+  .portal-profile-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .portal-profile-grid-3 > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 768px) {
+  .portal-account-grid-3 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+}
+
+@media (min-width: 960px) {
+  .portal-profile-grid-3 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+  .portal-profile-grid-3 > :last-child {
+    grid-column: auto;
+  }
+}
+
 @media (pointer: coarse) {
   .portal-tab,
   .portal-menu-action,
