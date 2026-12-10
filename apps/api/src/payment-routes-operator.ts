@@ -15,6 +15,7 @@ import type { PaymentGatewayService } from './payment/gateway-service.js';
 import { syncPendingGatewayPaymentsForOrder } from './payment-sync.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import { findOrderById } from './repositories/order.repository.js';
+import { enrichOrderWithAssetRetention } from './repositories/order-retention.repository.js';
 import { listPaymentsByOrder } from './repositories/payment.repository.js';
 import { getStudioSubscription } from './repositories/subscription.repository.js';
 
@@ -73,9 +74,12 @@ export const operatorPaymentRoutes: FastifyPluginAsync<OperatorPaymentRouteOptio
         });
       }
 
+      const enrichedOrder = result.order
+        ? await enrichOrderWithAssetRetention(db, studioId, result.order)
+        : null;
       return reply.status(200).send({
         payment: PaymentRecordSchema.parse(result.payment),
-        order: result.order ? OrderRecordSchema.parse(result.order) : null,
+        order: enrichedOrder ? OrderRecordSchema.parse(enrichedOrder) : null,
       });
     }
   );

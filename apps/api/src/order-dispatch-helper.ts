@@ -4,16 +4,42 @@ import { Db } from 'mongodb';
 import {
   ORDER_AUDIT_ACTIONS,
   OrderAuditEvent,
+  OrderListResponseSchema,
   OrderRecord,
   OrderStatus,
 } from '@snapprint/contracts';
 import { resolvePrinterForJob } from '@snapprint/domain';
 import { updateOrderStatus } from './repositories/order.repository.js';
 import {
+  enrichOrderWithAssetRetention,
+  enrichOrdersWithAssetRetention,
+} from './repositories/order-retention.repository.js';
+import {
   autoDispatchOrderPrintJobs,
   listStudioPrintersWithLiveness,
 } from './repositories/printer.repository.js';
 import { notifyStudioPendingJobs } from './studio-job-wakeup.js';
+
+export async function buildEnrichedOrderListResponse(
+  db: Db,
+  studioId: string,
+  orders: readonly OrderRecord[],
+  totalCount: number,
+  limit: number,
+  skip: number
+) {
+  const now = new Date();
+  const enriched = await enrichOrdersWithAssetRetention(db, studioId, orders, now);
+  return OrderListResponseSchema.parse({
+    orders: enriched,
+    totalCount,
+    limit,
+    skip,
+    serverTime: now.toISOString(),
+  });
+}
+
+export { enrichOrderWithAssetRetention };
 
 export function buildOrderStatusAuditEvent(params: {
   fromStatus: OrderStatus;

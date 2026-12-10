@@ -13,7 +13,7 @@ import {
   resolveFormatLabel,
   resolvePrinterForJob,
 } from '@snapprint/domain';
-import { resolveItemsWithMeta } from './photo-asset.repository.js';
+import { resolveAccessibleOrderItems } from './order-asset-admission.repository.js';
 import { StudioPrinterDocument } from './printer.repository.js';
 import { getStudioActivePrintersAndCapabilities } from './printer-allowance.repository.js';
 import {
@@ -77,13 +77,14 @@ export async function prepareOrderAdmission<
   }>;
   rates?: StudioPrintRatesContract;
 }> {
-  const [itemsWithMeta, printerData] = await Promise.all([
-    resolveItemsWithMeta(db, studioId, sessionId, items),
+  const [admissionItems, printerData] = await Promise.all([
+    resolveAccessibleOrderItems(db, studioId, sessionId, items),
     getStudioActivePrintersAndCapabilities(db, studioId),
   ]);
-  if (!itemsWithMeta) {
-    return { error: { status: 404, code: 'ASSET_NOT_FOUND', message: 'Asset not found.' } };
+  if (!admissionItems.ok) {
+    return { error: admissionItems.error };
   }
+  const itemsWithMeta = admissionItems.items;
 
   const activePrinters = printerData.activePrinters;
   const customSummaries = buildCustomSummaryList(printerData.customSizes);

@@ -24,6 +24,7 @@ import {
   findOrderBySessionAndId,
   findOrderByStudioAndIdempotency,
 } from './repositories/order.repository.js';
+import { enrichOrderWithAssetRetention } from './repositories/order-retention.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 import { prepareOrderAdmission } from './repositories/printer-allowance.repository.js';
 import { StorageService } from './storage/storage-service.js';
@@ -159,9 +160,10 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         updatedAt: nowIso,
       });
 
-      emitOrderCreatedEvent(created);
+      const enrichedCreated = await enrichOrderWithAssetRetention(db, studio.id, created);
+      emitOrderCreatedEvent(enrichedCreated);
 
-      return reply.status(201).send(OrderRecordSchema.parse(created));
+      return reply.status(201).send(OrderRecordSchema.parse(enrichedCreated));
     }
   );
 
@@ -188,7 +190,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         config,
         opts?.gateway
       );
-      return reply.status(200).send(OrderRecordSchema.parse(view));
+      const enrichedView = await enrichOrderWithAssetRetention(db, session.studioId, view);
+      return reply.status(200).send(OrderRecordSchema.parse(enrichedView));
     }
   );
 };

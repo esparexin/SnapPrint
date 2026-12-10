@@ -1,6 +1,14 @@
 import { Db } from 'mongodb';
 import { isSubscriptionActive } from '@snapprint/domain';
 import { findOrderById } from './repositories/order.repository.js';
+import { findPhotoAssetsByStudioAndAssetIds } from './repositories/photo-asset.repository.js';
+import {
+  checkJobAssetAccessible,
+  failClaimedExpiredPrintJob,
+  reconcileExpiredPrintJobsForAsset,
+} from './repositories/print-job-retention.repository.js';
+import { recordOrderDocumentExpiredAudit } from './repositories/order-retention.repository.js';
+import { isDocumentAccessible } from '@snapprint/domain';
 import {
   atomicClaimNextPendingJobs,
   hasPendingPrintJobs,
@@ -128,7 +136,24 @@ export async function claimEligibleStudioJobs(
       }
     }
   }
-  return eligibleJobs;
+  const assetMap = await findPhotoAssetsByStudioAndAssetIds(
+    db,
+    studioId,
+    eligibleJobs.map((j) => j.assetId)
+  );
+  const now = new Date();
+  const validJobs: PrintJobDocument[] = [];
+  for (const job of eligibleJobs) {
+    const asset = assetMap.get(job.assetId);
+    if (asset && !isDocumentAccessible(asset, now)) {
+      await failClaimedExpiredPrintJob(db, studioId, job.jobId, now);
+      await reconcileExpiredPrintJobsForAsset(db, studioId, job.assetId, now);
+      await recordOrderDocumentExpiredAudit(db, studioId, job.orderId, job.assetId, now);
+      continue;
+    }
+    validJobs.push(job);
+  }
+  return validJobs;
 }
 
 export async function verifyAgentJobFulfillmentAccess(
@@ -162,7 +187,7 @@ export async function requeuePaidPrintJob(
   jobId: string
 ): Promise<
   | { ok: true; job: PrintJobDocument }
-  | { ok: false; statusCode: 403 | 404; code: string; message: string }
+  | { ok: false; statusCode: 403 | 404 | 410; code: string; message: string }
 > {
   const existingJob = await findPrintJobById(db, studioId, jobId);
   if (existingJob) {
@@ -173,6 +198,20 @@ export async function requeuePaidPrintJob(
         statusCode: 403,
         code: 'PAYMENT_REQUIRED_BEFORE_PRINT',
         message: 'Confirmed payment is required before requeuing a print job.',
+      };
+    }
+    const assetCheck = await checkJobAssetAccessible(
+      db,
+      studioId,
+      existingJob.orderId,
+      existingJob.assetId
+    );
+    if (!assetCheck.ok) {
+      return {
+        ok: false,
+        statusCode: assetCheck.statusCode as 410,
+        code: assetCheck.code,
+        message: assetCheck.message,
       };
     }
   }
