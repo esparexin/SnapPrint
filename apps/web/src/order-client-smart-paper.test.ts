@@ -135,12 +135,32 @@ describe('Smart Paper quote client', () => {
         },
       ],
     };
+    const layoutHash = 'a'.repeat(64);
     const response = {
-      items: [],
+      items: [
+        {
+          assetId: 'asset_smart_paper_123456',
+          filename: 'Smart Paper Layout — Copy 1 — Group 1.pdf',
+          paperSize: 'A4',
+          colorMode: 'black_and_white',
+          sides: 'single_sided',
+          orientation: 'portrait',
+          scaling: 'actual_size',
+          pageSelection: 'all',
+          copies: 1,
+          documentPageCount: 1,
+          selectedPagesCount: 1,
+          sheetsCount: 1,
+          unitPriceMinor: 200,
+          subtotalMinor: 200,
+          smartPaperLayoutHash: layoutHash,
+        },
+      ],
       totalSheets: 1,
       totalAmountMinor: 200,
       currency: 'INR',
       calculatedAt: new Date().toISOString(),
+      smartPaperLayout: { layout, layoutHash },
     };
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -148,7 +168,7 @@ describe('Smart Paper quote client', () => {
       json: async () => response,
     });
 
-    await requestPrintQuote(
+    const quote = await requestPrintQuote(
       'paper-shop',
       'session_smart_paper_123456',
       'test-token',
@@ -168,6 +188,7 @@ describe('Smart Paper quote client', () => {
       layout
     );
 
+    expect(quote.totalSheets).toBe(1);
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('/quote'),
       expect.objectContaining({ body: expect.stringContaining('"smartPaperLayout"') })

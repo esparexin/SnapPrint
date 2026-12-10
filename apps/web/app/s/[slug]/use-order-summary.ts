@@ -1,19 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  DocumentPrintConfig,
-  OrderRecord,
-  QuoteResponse,
-  SmartPaperLayout,
-} from '@snapprint/contracts';
+import type * as C from '@snapprint/contracts';
+import * as domain from '@snapprint/domain';
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
-import {
-  buildDraftOrderSubmission,
-  clearStoredDraftState,
-  getDraftCustomerInfo,
-  updateDraftCustomerField,
-} from '../../../src/storefront-draft-storage';
+import * as draft from '../../../src/storefront-draft-storage';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
 import { mapOrderSubmitError } from './order-summary-styles';
 
@@ -21,39 +12,47 @@ interface UseOrderSummaryOptions {
   slug: string;
   sessionId: string;
   token: string;
-  configs: DocumentPrintConfig[];
+  configs: C.DocumentPrintConfig[];
   pageCounts?: Record<string, number>;
-  smartPaperLayout?: SmartPaperLayout;
-  onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
+  smartPaperLayout?: C.SmartPaperLayout;
+  onOrderSubmitted: (order: C.OrderRecord, method?: 'cash' | 'online') => void;
 }
 
 const activeOrderSubmissions = new Set<string>();
 
+type QuoteState = { key: string; quote: C.QuoteResponse } | null;
+
 export function useOrderSummary(opts: UseOrderSummaryOptions) {
   const { slug, sessionId, token, configs, pageCounts, smartPaperLayout, onOrderSubmitted } = opts;
-  const [quote, setQuote] = useState<QuoteResponse | null>(null);
+  const [quoteState, setQuoteState] = useState<QuoteState>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [customerInfo, setCustomerInfo] = useState(() => getDraftCustomerInfo(slug, sessionId));
+  const [customerInfo, setCustomerInfo] = useState(() =>
+    draft.getDraftCustomerInfo(slug, sessionId)
+  );
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
-  const configHash = JSON.stringify(configs);
-  const pageCountsHash = JSON.stringify(pageCounts ?? {});
-  const layoutHash = JSON.stringify(smartPaperLayout ?? null);
+  const payloadHash = JSON.stringify([configs, pageCounts ?? {}, smartPaperLayout ?? null]);
+  const requestKey = `${slug}:${sessionId}:${token}:${payloadHash}`;
+  const isCompat = (q: C.QuoteResponse) =>
+    !smartPaperLayout || domain.isCompatibleSmartPaperQuote(smartPaperLayout, q);
+  const quote =
+    quoteState?.key === requestKey && isCompat(quoteState.quote) ? quoteState.quote : null;
 
-  useEffect(() => setCustomerInfo(getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
+  useEffect(() => setCustomerInfo(draft.getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
 
   useEffect(() => {
     let mounted = true;
     const controller = new AbortController();
-    if (configs.length === 0 || !sessionId || !token) {
-      return setQuote(null), setError(null), setLoadingQuote(false);
-    }
+    const clearQuote = (msg: string | null) => {
+      setQuoteState(null);
+      setLoadingQuote(false);
+      setError(msg);
+    };
+    if (configs.length === 0 || !sessionId || !token) return clearQuote(null);
     const pageError = getPageSelectionValidationError(configs, pageCounts);
-    if (pageError) {
-      return setQuote(null), setLoadingQuote(false), setError(pageError);
-    }
+    if (pageError) return clearQuote(pageError);
 
     async function loadQuote() {
       setLoadingQuote(true);
@@ -67,11 +66,11 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
           controller.signal,
           smartPaperLayout
         );
-        if (mounted) setQuote(nextQuote);
+        if (mounted) setQuoteState({ key: requestKey, quote: nextQuote });
       } catch (cause) {
         if (controller.signal.aborted) return;
         if (mounted) {
-          setQuote(null);
+          setQuoteState(null);
           setError(cause instanceof Error ? cause.message : 'Failed to calculate quote');
         }
       } finally {
@@ -85,7 +84,7 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [slug, sessionId, token, configHash, pageCountsHash, layoutHash]);
+  }, [slug, sessionId, token, requestKey]);
 
   async function submitOrder(
     method: 'cash' | 'online' = 'cash',
@@ -93,6 +92,11 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
   ) {
     const lockKey = `${slug}:${sessionId}`;
     if (configs.length === 0 || submitting || activeOrderSubmissions.has(lockKey)) return;
+    if (!quote || !isCompat(quote)) {
+      setSliderResetKey((k) => k + 1);
+      if (smartPaperLayout) setError(domain.SMART_PAPER_LAYOUT_CONFIRMATION_ERROR);
+      return;
+    }
     if (limitGuard?.isOverLimit) {
       limitGuard.reopenNotice();
       return setSliderResetKey((k) => k + 1);
@@ -107,7 +111,7 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
     setSubmitting(true);
     setError(null);
     try {
-      const payload = buildDraftOrderSubmission(
+      const payload = draft.buildDraftOrderSubmission(
         slug,
         sessionId,
         configs,
@@ -115,7 +119,7 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
         smartPaperLayout
       );
       const order = await submitPrintOrder(slug, sessionId, token, payload);
-      clearStoredDraftState(slug, sessionId);
+      draft.clearStoredDraftState(slug, sessionId);
       onOrderSubmitted(order, method);
     } catch (cause) {
       setError(mapOrderSubmitError(cause, slug));
@@ -126,6 +130,9 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
     }
   }
 
+  const updateField = (field: 'customerName' | 'customerPhone', v: string) =>
+    draft.updateDraftCustomerField(slug, sessionId, field, v, setCustomerInfo);
+
   return {
     quote,
     loadingQuote,
@@ -133,10 +140,8 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
     error,
     customerName: customerInfo.name,
     customerPhone: customerInfo.phone,
-    setCustomerName: (v: string) =>
-      updateDraftCustomerField(slug, sessionId, 'customerName', v, setCustomerInfo),
-    setCustomerPhone: (v: string) =>
-      updateDraftCustomerField(slug, sessionId, 'customerPhone', v, setCustomerInfo),
+    setCustomerName: (v: string) => updateField('customerName', v),
+    setCustomerPhone: (v: string) => updateField('customerPhone', v),
     sliderResetKey,
     focusPhoneSignal,
     submitOrder,
