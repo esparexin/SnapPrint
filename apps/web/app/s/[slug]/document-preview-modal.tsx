@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { CustomPaperSizeSummary, DocumentPrintConfig } from '@snapprint/contracts';
-import { PrintPreviewSurface } from '../../components/print-preview-surface';
+import { PreviewPageMeta, PrintPreviewSurface } from '../../components/print-preview-surface';
 import { useCustomerDocumentPreview } from '../../hooks/use-customer-document-preview';
 import { useDialog } from '../../hooks/use-dialog';
 import { DocumentPreviewFooter } from './document-preview-footer';
@@ -45,6 +45,8 @@ export function DocumentPreviewModal({
     onClose,
     enableSwipeDown: true,
   });
+  const [pageMeta, setPageMeta] = useState<PreviewPageMeta | null>(null);
+  const jumpToPageRef = useRef<((nextIdx: number) => void) | null>(null);
 
   return (
     <div
@@ -59,7 +61,6 @@ export function DocumentPreviewModal({
         <DocumentPreviewHeader
           filename={filename}
           config={config}
-          pageCount={pageCount}
           customPaperSizes={customPaperSizes}
           onClose={onClose}
         />
@@ -74,8 +75,18 @@ export function DocumentPreviewModal({
           loading={loading}
           error={error}
           onRetry={retry}
+          jumpToPageRef={jumpToPageRef}
+          onPageMetaChange={setPageMeta}
         />
-        <DocumentPreviewFooter config={config} pageCount={pageCount} onAdjust={onAdjust} />
+        <DocumentPreviewFooter
+          config={config}
+          pageCount={pageCount}
+          activeIndex={pageMeta?.activeIndex}
+          selectedPages={pageMeta?.selectedPages}
+          isPdf={pageMeta?.isPdf}
+          onJumpToPage={(nextIdx) => jumpToPageRef.current?.(nextIdx)}
+          onAdjust={onAdjust}
+        />
       </div>
     </div>
   );

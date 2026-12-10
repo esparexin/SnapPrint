@@ -1,12 +1,17 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CustomPaperSizeSummary, DocumentPrintConfig } from '@snapprint/contracts';
 import * as previewHelpers from '../../src/print-preview-helpers';
 import { usePdfDocument } from '../hooks/use-pdf-document';
 import { FileTextIcon } from '../s/[slug]/storefront-icons';
 import { PdfPageSheet } from './pdf-page-sheet';
-import { PrintPreviewToolbar } from './print-preview-toolbar';
+
+export type PreviewPageMeta = {
+  activeIndex: number;
+  selectedPages: readonly number[];
+  isPdf: boolean;
+};
 
 interface PrintPreviewSurfaceProps {
   blob: Blob | null;
@@ -19,48 +24,51 @@ interface PrintPreviewSurfaceProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  jumpToPageRef?: React.MutableRefObject<((nextIdx: number) => void) | null>;
+  onPageMetaChange?: (meta: PreviewPageMeta) => void;
 }
 
-export function PrintPreviewSurface(props: PrintPreviewSurfaceProps) {
-  const { blob, blobUrl, mimeType, filename, pageCount, config, customPaperSizes } = props;
-  const { loading, error, onRetry } = props;
-  const isPdf = previewHelpers.isPdfAsset(filename, mimeType);
-  const {
-    pdfDoc,
-    numPages,
-    loading: pdfLoading,
-    error: pdfError,
-  } = usePdfDocument(blob, isPdf && !loading && !error);
-  const [imgDims, setImgDims] = useState<{ w: number; h: number }>({ w: 1, h: 1 });
+export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
+  const isPdf = previewHelpers.isPdfAsset(p.filename, p.mimeType);
+  const pdf = usePdfDocument(p.blob, isPdf && !p.loading && !p.error);
+  const [imgDims, setImgDims] = useState({ w: 1, h: 1 });
   const [activeIndex, setActiveIndex] = useState(0);
   const sheetRefs = useRef<Array<HTMLDivElement | null>>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const totalPages = isPdf ? numPages || Math.max(1, pageCount) : 1;
-  const pageSelectionInfo = isPdf
-    ? previewHelpers.resolveSelectedPageNumbers(config.pageSelection, totalPages)
-    : { pages: [1], isValid: true };
-  const selectedPages = pageSelectionInfo.pages;
-  const safeIndex = Math.min(activeIndex, Math.max(0, selectedPages.length - 1));
+  const totalPages = isPdf ? pdf.numPages || Math.max(1, p.pageCount) : 1;
+  const pageInfo = useMemo(
+    () =>
+      isPdf
+        ? previewHelpers.resolveSelectedPageNumbers(p.config.pageSelection, totalPages)
+        : { pages: [1], isValid: true },
+    [isPdf, p.config.pageSelection, totalPages]
+  );
+  const pages = pageInfo.pages;
+  const safeIndex = Math.min(activeIndex, Math.max(0, pages.length - 1));
+  const activeError = p.error || (isPdf ? pdf.error : null);
+  const ready = !p.loading && !(isPdf && pdf.loading) && !activeError && !!p.blobUrl;
 
+  useEffect(() => setActiveIndex(0), [p.config.assetId, p.config.pageSelection]);
   useEffect(() => {
-    setActiveIndex(0);
-  }, [config.assetId, config.pageSelection]);
+    if (ready && p.onPageMetaChange)
+      p.onPageMetaChange({ activeIndex: safeIndex, selectedPages: pages, isPdf });
+  }, [ready, p.onPageMetaChange, safeIndex, pages, isPdf]);
 
   const jumpToPage = (nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(selectedPages.length - 1, nextIdx));
+    const clamped = Math.max(0, Math.min(pages.length - 1, nextIdx));
     setActiveIndex(clamped);
     sheetRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
+  if (p.jumpToPageRef) p.jumpToPageRef.current = jumpToPage;
 
   const handleScroll = () => {
     const el = scrollRef.current;
-    if (!el || selectedPages.length <= 1) return;
-    const tops = selectedPages.map((_, i) => sheetRefs.current[i]?.offsetTop ?? null);
-    setActiveIndex(
-      previewHelpers.findClosestVisiblePageIndex(el.scrollTop, el.clientHeight, el.offsetTop, tops)
-    );
+    if (!el || pages.length <= 1) return;
+    const tops = pages.map((_, i) => sheetRefs.current[i]?.offsetTop ?? null);
+    const fn = previewHelpers.findClosestVisiblePageIndex;
+    setActiveIndex(fn(el.scrollTop, el.clientHeight, el.offsetTop, tops));
   };
-  if (loading || (isPdf && !error && pdfLoading))
+  if (p.loading || (isPdf && !p.error && pdf.loading))
     return (
       <div className="sf-preview-body">
         <div role="status" aria-live="polite" className="sf-preview-status">
@@ -69,71 +77,64 @@ export function PrintPreviewSurface(props: PrintPreviewSurfaceProps) {
         </div>
       </div>
     );
-  const activeError = error || (isPdf ? pdfError : null);
   if (activeError)
     return (
       <div className="sf-preview-body">
         <div role="alert" className="sf-preview-error-box">
           <p className="sf-preview-error-text">{activeError}</p>
-          <button type="button" onClick={onRetry} className="sf-preview-retry-btn">
+          <button type="button" onClick={p.onRetry} className="sf-preview-retry-btn">
             Retry Preview
           </button>
         </div>
       </div>
     );
-  if (!blobUrl) return <div className="sf-preview-body" />;
-  const imgGeom = previewHelpers.resolvePreviewSheetGeometry(
+  if (!p.blobUrl) return <div className="sf-preview-body" />;
+  const g = previewHelpers.resolvePreviewSheetGeometry(
     imgDims.w,
     imgDims.h,
-    config,
-    customPaperSizes
+    p.config,
+    p.customPaperSizes
   );
-  const modeLabel = config.colorMode === 'black_and_white' ? 'Black & White' : 'Colour';
-  const onImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) =>
-    setImgDims({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 });
-  const sheetStyle = previewHelpers.getPreviewSheetFrameStyle(
-    imgGeom.paperWidthMm,
-    imgGeom.paperHeightMm
-  );
+  const modeLabel = p.config.colorMode === 'black_and_white' ? 'Black & White' : 'Colour';
+  const sheetStyle = previewHelpers.getPreviewSheetFrameStyle(g.paperWidthMm, g.paperHeightMm);
   const scrollCls =
-    selectedPages.length <= 1 ? 'sf-preview-scroll sf-preview-scroll--single' : 'sf-preview-scroll';
+    pages.length <= 1 ? 'sf-preview-scroll sf-preview-scroll--single' : 'sf-preview-scroll';
 
   return (
     <div className="sf-preview-surface">
-      <PrintPreviewToolbar
-        activeIndex={safeIndex}
-        selectedPages={selectedPages}
-        isPdf={isPdf}
-        onJumpToPage={jumpToPage}
-      />
-      {pageSelectionInfo.error && (
+      {pageInfo.error && (
         <div role="status" className="sf-preview-range-notice">
-          Page range &ldquo;{config.pageSelection}&rdquo; is invalid ({pageSelectionInfo.error}).
-          Showing all {totalPages} pages.
+          Page range &ldquo;{p.config.pageSelection}&rdquo; is invalid ({pageInfo.error}). Showing
+          all {totalPages} pages.
         </div>
       )}
       <div ref={scrollRef} onScroll={handleScroll} className={scrollCls}>
-        {isPdf && pdfDoc ? (
-          selectedPages.map((pageNum, idx) => (
+        {isPdf && pdf.pdfDoc ? (
+          pages.map((pageNum, idx) => (
             <PdfPageSheet
-              key={`${pageNum}-${config.paperSize}-${config.orientation}`}
-              pdfDoc={pdfDoc}
+              key={`${pageNum}-${p.config.paperSize}-${p.config.orientation}`}
+              pdfDoc={pdf.pdfDoc!}
               pageNumber={pageNum}
               displayIndex={idx}
-              totalSelected={selectedPages.length}
-              config={config}
-              customPaperSizes={customPaperSizes}
+              totalSelected={pages.length}
+              config={p.config}
+              customPaperSizes={p.customPaperSizes}
               registerRef={(el) => void (sheetRefs.current[idx] = el)}
             />
           ))
         ) : (
           <div className="sf-preview-sheet" style={sheetStyle}>
             <img
-              src={blobUrl}
-              alt={filename}
-              onLoad={onImgLoad}
+              src={p.blobUrl}
+              alt={p.filename}
+              onLoad={(e) =>
+                setImgDims({
+                  w: e.currentTarget.naturalWidth || 1,
+                  h: e.currentTarget.naturalHeight || 1,
+                })
+              }
               className="sf-preview-img"
-              style={{ filter: imgGeom.isGrayscale ? 'grayscale(100%)' : 'none' }}
+              style={{ filter: g.isGrayscale ? 'grayscale(100%)' : 'none' }}
             />
           </div>
         )}

@@ -8,7 +8,6 @@ interface Props {
   placementIndex: number;
   isDuplex: boolean;
   onStartCrop?: () => void;
-  onToggleCard?: (assetId: string) => void;
   onFrameCard?: (assetId: string) => void;
   updatePlacement: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => void;
 }
@@ -18,7 +17,6 @@ export function SmartPaperPlacementControls({
   placementIndex,
   isDuplex,
   onStartCrop,
-  onToggleCard,
   onFrameCard,
   updatePlacement,
 }: Props) {
@@ -27,18 +25,12 @@ export function SmartPaperPlacementControls({
     <div className="sf-placement-controls">
       <div className="sf-placement-btn-row">
         {!isCard && onStartCrop && (
-          <button type="button" onClick={onStartCrop} className="sf-adjust-btn">
-            Crop
-          </button>
-        )}
-        {onToggleCard && (
           <button
             type="button"
-            aria-pressed={isCard}
-            onClick={() => onToggleCard(placement.assetId)}
-            className={isCard ? 'sf-adjust-btn sf-adjust-btn--active' : 'sf-adjust-btn'}
+            onClick={onStartCrop}
+            className="sf-adjust-btn sf-adjust-btn--outline"
           >
-            Standard Card
+            Crop
           </button>
         )}
         {isCard && onFrameCard && (

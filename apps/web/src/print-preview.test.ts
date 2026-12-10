@@ -141,7 +141,8 @@ describe('Print Preview Helpers & Controlled Surface', () => {
       })
     );
     expect(bwHtml).toContain('grayscale(100%)');
-    expect(bwHtml).toContain('Page 1 of 1');
+    expect(bwHtml).not.toContain('sf-preview-toolbar');
+    expect(bwHtml).not.toContain('Page 1 of 1');
     expect(bwHtml).toContain('Black &amp; White output');
     expect(bwHtml).not.toContain('<iframe');
     expect(bwHtml).not.toContain('Open PDF in new tab');
@@ -164,7 +165,7 @@ describe('Print Preview Helpers & Controlled Surface', () => {
     expect(colorHtml).toContain('Colour output');
   });
 
-  it('renders single Close action in header and concise selection summary in footer', () => {
+  it('renders single Close action without duplicate page count in header and compact page/nav summary in footer', () => {
     const headerHtml = renderToStaticMarkup(
       React.createElement(DocumentPreviewHeader, {
         filename: 'syllabus.pdf',
@@ -174,17 +175,34 @@ describe('Print Preview Helpers & Controlled Surface', () => {
       })
     );
     expect(headerHtml).toContain('Print Preview: syllabus.pdf');
-    expect(headerHtml).toContain('A4 · Portrait · Colour · Duplex · 5 Pages');
+    expect(headerHtml).toContain('A4 · Portrait · Colour · Duplex');
+    expect(headerHtml).not.toContain('5 Pages');
     expect(headerHtml).toContain('aria-label="Close"');
+
+    const singleFooterHtml = renderToStaticMarkup(
+      React.createElement(DocumentPreviewFooter, {
+        config: { ...baseConfig, pageSelection: 'all', copies: 1 },
+        pageCount: 1,
+        onAdjust: vi.fn(),
+      })
+    );
+    expect(singleFooterHtml).toContain('Page 1 of 1');
+    expect(singleFooterHtml).toContain('Copies: 1');
+    expect(singleFooterHtml).toContain('Adjust');
+    expect(singleFooterHtml).not.toContain('Previous page');
 
     const footerHtml = renderToStaticMarkup(
       React.createElement(DocumentPreviewFooter, {
         config: { ...baseConfig, pageSelection: '2-4', copies: 3 },
         pageCount: 5,
+        isPdf: true,
+        onJumpToPage: vi.fn(),
       })
     );
-    expect(footerHtml).toContain('Selected Pages: 2-4');
+    expect(footerHtml).toContain('Page 1 of 3 (Source p.2)');
     expect(footerHtml).toContain('Copies: 3');
+    expect(footerHtml).toContain('aria-label="Previous page"');
+    expect(footerHtml).toContain('aria-label="Next page"');
     expect(footerHtml).not.toContain('Close Preview');
   });
 });

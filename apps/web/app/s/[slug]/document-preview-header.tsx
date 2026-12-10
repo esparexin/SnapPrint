@@ -7,7 +7,7 @@ import { resolveFormatLabel } from './format-size-label';
 interface DocumentPreviewHeaderProps {
   filename: string;
   config: DocumentPrintConfig;
-  pageCount: number;
+  pageCount?: number;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   onClose: () => void;
 }
@@ -21,7 +21,6 @@ function formatOrientationLabel(orientation: DocumentPrintConfig['orientation'])
 export function DocumentPreviewHeader({
   filename,
   config,
-  pageCount,
   customPaperSizes,
   onClose,
 }: DocumentPreviewHeaderProps) {
@@ -63,7 +62,7 @@ export function DocumentPreviewHeader({
             whiteSpace: 'nowrap',
           }}
         >
-          {`${resolveFormatLabel(config.paperSize, customPaperSizes)} · ${formatOrientationLabel(config.orientation)} · ${config.colorMode === 'color' ? 'Colour' : 'Black & White'} · ${config.sides === 'double_sided' ? 'Duplex' : 'Single-Sided'} · ${pageCount} ${pageCount === 1 ? 'Page' : 'Pages'}`}
+          {`${resolveFormatLabel(config.paperSize, customPaperSizes)} · ${formatOrientationLabel(config.orientation)} · ${config.colorMode === 'color' ? 'Colour' : 'Black & White'} · ${config.sides === 'double_sided' ? 'Duplex' : 'Single-Sided'}`}
         </div>
       </div>
       <button

@@ -117,7 +117,6 @@ export function SmartPaperAdjustmentEditor(p: Props) {
             onDismissInCanvasAdd={ed.dismissInCanvasAdd}
             onOpenAddPrompt={p.onAddDocument ? () => setAddPromptOpen(true) : undefined}
             onStartCrop={(index) => ed.setSubEditor({ kind: 'crop', index })}
-            onToggleCard={ed.toggleCard}
             onFrameCard={(id) => ed.setSubEditor({ kind: 'card', assetId: id })}
           />
         )}

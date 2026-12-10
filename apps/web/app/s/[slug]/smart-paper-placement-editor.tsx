@@ -36,15 +36,13 @@ interface Props {
   onDismissInCanvasAdd?: () => void;
   onOpenAddPrompt?: () => void;
   onStartCrop?: (placementIndex: number) => void;
-  onToggleCard?: (assetId: string) => void;
   onFrameCard?: (assetId: string) => void;
 }
 
 export function SmartPaperPlacementEditor(props: Props) {
   const { layout, docs, customPaperSizes, faceIdx, selectedIdx, onSelectIdx, onSelectFace } = props;
   const { updatePlacement, onRemovePlacement, onAddToActiveSheet, onOpenAddPrompt } = props;
-  const { inCanvasAddDismissed, onDismissInCanvasAdd, onStartCrop, onToggleCard, onFrameCard } =
-    props;
+  const { inCanvasAddDismissed, onDismissInCanvasAdd, onStartCrop, onFrameCard } = props;
   const isUploading = (props.uploadStatus?.uploadingCount ?? 0) > 0;
   const view = useMemo(
     () => computeEditorFaceView(layout, docs, customPaperSizes, faceIdx),
@@ -135,7 +133,6 @@ export function SmartPaperPlacementEditor(props: Props) {
           placementIndex={activeEntry.index}
           isDuplex={activeGroup.sides === 'double_sided'}
           onStartCrop={onStartCrop ? () => onStartCrop(activeEntry.index) : undefined}
-          onToggleCard={onToggleCard}
           onFrameCard={onFrameCard}
           updatePlacement={updatePlacement}
         />

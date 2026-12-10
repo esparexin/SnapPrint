@@ -4,6 +4,7 @@ import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/s
 import { describe, expect, it, vi } from 'vitest';
 import { PrintPreviewSurface } from '../app/components/print-preview-surface';
 import { SmartPaperInCanvasAddBox } from '../app/s/[slug]/smart-paper-canvas-add';
+import { SmartPaperPlacementControls } from '../app/s/[slug]/smart-paper-placement-controls';
 import { SmartPaperPlacementTile } from '../app/s/[slug]/smart-paper-placement-tile';
 
 const render = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
@@ -85,5 +86,33 @@ describe('Smart Paper Section 2 UI defects', () => {
     );
     expect(preview).toContain('sf-preview-scroll--single');
     expect(preview).toContain('--sf-preview-sheet-h');
+    expect(preview).not.toContain('sf-preview-toolbar');
+
+    const controlsHtml = render(
+      React.createElement(SmartPaperPlacementControls, {
+        placement: tileProps.placement,
+        placementIndex: 0,
+        isDuplex: false,
+        onStartCrop: noop,
+        onFrameCard: noop,
+        updatePlacement: noop,
+      })
+    );
+    expect(controlsHtml).toContain('Crop');
+    expect(controlsHtml).toContain('sf-adjust-btn sf-adjust-btn--outline');
+    expect(controlsHtml).not.toContain('Standard Card');
+
+    const savedCardHtml = render(
+      React.createElement(SmartPaperPlacementControls, {
+        placement: { ...tileProps.placement, frameMode: 'standard_card' },
+        placementIndex: 0,
+        isDuplex: false,
+        onStartCrop: noop,
+        onFrameCard: noop,
+        updatePlacement: noop,
+      })
+    );
+    expect(savedCardHtml).toContain('Frame Card');
+    expect(savedCardHtml).not.toContain('Standard Card');
   });
 });
