@@ -15,6 +15,7 @@ interface Props {
   sourceWidth: number;
   sourceHeight: number;
   crop?: SmartPaperCrop;
+  isGrayscale?: boolean;
   onChangeCrop: (crop: SmartPaperCrop | undefined) => void;
   onDone: () => void;
 }
@@ -29,6 +30,7 @@ export function SmartPaperCardFramer({
   sourceWidth,
   sourceHeight,
   crop,
+  isGrayscale,
   onChangeCrop,
   onDone,
 }: Props) {
@@ -83,7 +85,12 @@ export function SmartPaperCardFramer({
             src={displayUrl}
             alt={filename}
             draggable={false}
-            style={{ ...getCropPreviewBoxStyle(activeCrop), maxWidth: 'none', userSelect: 'none' }}
+            style={{
+              ...getCropPreviewBoxStyle(activeCrop),
+              maxWidth: 'none',
+              userSelect: 'none',
+              filter: isGrayscale ? 'grayscale(100%)' : 'none',
+            }}
           />
         )}
         {isPdf && pdf.errors.card && !displayUrl && (

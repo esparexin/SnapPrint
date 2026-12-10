@@ -22,6 +22,7 @@ interface Props {
   paperWidthMm: number;
   paperHeightMm: number;
   isSelected: boolean;
+  isGrayscale?: boolean;
   canRemove: boolean;
   transientRotateDeltaDeg?: number;
   isOverlapping?: boolean;
@@ -85,6 +86,7 @@ export function SmartPaperPlacementTile(props: Props) {
               style={{
                 ...getCropPreviewBoxStyle(placement.crop),
                 objectFit: placement.crop ? undefined : 'contain',
+                filter: props.isGrayscale ? 'grayscale(100%)' : 'none',
               }}
             />
           </div>

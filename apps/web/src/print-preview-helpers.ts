@@ -86,6 +86,14 @@ export function resolvePreviewSheetGeometry(
   };
 }
 
+export function getPreviewSheetFrameStyle(paperWidthMm: number, paperHeightMm: number) {
+  const ratio = Math.max(0.1, paperWidthMm / Math.max(1, paperHeightMm));
+  return {
+    aspectRatio: `${paperWidthMm} / ${paperHeightMm}`,
+    maxWidth: `min(100%, calc(var(--sf-preview-sheet-h, 52dvh) * ${ratio.toFixed(4)}))`,
+  };
+}
+
 export function findClosestVisiblePageIndex(
   scrollTop: number,
   clientHeight: number,

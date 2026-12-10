@@ -9,12 +9,8 @@ import {
   findOverlappingIndices,
   resolveTilePreview,
 } from './smart-paper-sheet-labels';
-import {
-  SmartPaperBelowAddButton,
-  SmartPaperInCanvasAddBox,
-  SmartPaperPlacementControls,
-  SmartPaperSheetTabs,
-} from './smart-paper-placement-controls';
+import { SmartPaperBelowAddButton, SmartPaperInCanvasAddBox } from './smart-paper-canvas-add';
+import { SmartPaperPlacementControls, SmartPaperSheetTabs } from './smart-paper-placement-controls';
 import { SmartPaperPlacementTile } from './smart-paper-placement-tile';
 import { buildVisiblePdfRequests, usePdfPagePreviews } from './use-pdf-page-previews';
 import { usePlacementGestures } from './use-placement-gestures';
@@ -26,6 +22,7 @@ interface Props {
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   faceIdx: number;
   selectedIdx: number;
+  uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
   onSelectIdx: (idx: number) => void;
   onSelectFace: (idx: number) => void;
   updatePlacement: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => void;
@@ -48,6 +45,7 @@ export function SmartPaperPlacementEditor(props: Props) {
   const { updatePlacement, onRemovePlacement, onAddToActiveSheet, onOpenAddPrompt } = props;
   const { inCanvasAddDismissed, onDismissInCanvasAdd, onStartCrop, onToggleCard, onFrameCard } =
     props;
+  const isUploading = (props.uploadStatus?.uploadingCount ?? 0) > 0;
   const view = useMemo(
     () => computeEditorFaceView(layout, docs, customPaperSizes, faceIdx),
     [layout, docs, customPaperSizes, faceIdx]
@@ -65,7 +63,7 @@ export function SmartPaperPlacementEditor(props: Props) {
   const transient = gestures.transient;
   const overlapping = findOverlappingIndices(visible, transient);
   const inCanvasStyle =
-    onAddToActiveSheet && !inCanvasAddDismissed
+    (onAddToActiveSheet || isUploading) && !inCanvasAddDismissed
       ? getInCanvasAddBox(emptyRegion, paperW, paperH, canvasPx)
       : null;
   const addTarget = {
@@ -73,10 +71,14 @@ export function SmartPaperPlacementEditor(props: Props) {
     sheetNumber: activeFace.sheetNumber,
     side: activeFace.side,
   };
+  const uploadLabel = props.uploadStatus?.activeFilename
+    ? `Uploading ${props.uploadStatus.activeFilename}...`
+    : 'Uploading...';
   const tileSpec = {
     paperWidthMm: paperW,
     paperHeightMm: paperH,
     canRemove: layout.placements.length > 1,
+    isGrayscale: activeGroup.colorMode === 'black_and_white',
   };
 
   return (
@@ -118,8 +120,11 @@ export function SmartPaperPlacementEditor(props: Props) {
           {inCanvasStyle && (
             <SmartPaperInCanvasAddBox
               style={inCanvasStyle}
-              onAdd={() => onAddToActiveSheet?.(addTarget)}
-              onDismiss={onDismissInCanvasAdd}
+              isUploading={isUploading}
+              uploadingLabel={uploadLabel}
+              isGestureActive={Boolean(transient)}
+              onAdd={() => !isUploading && onAddToActiveSheet?.(addTarget)}
+              onDismiss={isUploading ? undefined : onDismissInCanvasAdd}
             />
           )}
         </div>
@@ -135,7 +140,9 @@ export function SmartPaperPlacementEditor(props: Props) {
           updatePlacement={updatePlacement}
         />
       )}
-      {!inCanvasStyle && onOpenAddPrompt && <SmartPaperBelowAddButton onClick={onOpenAddPrompt} />}
+      {!inCanvasStyle && onOpenAddPrompt && (
+        <SmartPaperBelowAddButton isUploading={isUploading} onClick={onOpenAddPrompt} />
+      )}
     </div>
   );
 }

@@ -40,7 +40,7 @@ interface Props {
   pageCounts: Record<string, number>;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   previewTarget: { doc: UploadedDocInfo; config: DocumentPrintConfig } | null;
-  uploadStatus?: { uploadingCount: number; error: string | null };
+  uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
   sp: SmartPaperModalBindings;
 }
 

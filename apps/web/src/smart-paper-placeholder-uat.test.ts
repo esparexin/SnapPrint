@@ -6,11 +6,11 @@ import { OrderRecord, SmartPaperLayout } from '@snapprint/contracts';
 import { planAddDocumentsToLayout } from '@snapprint/domain';
 import { SmartPaperOrderSummary } from '../app/components/smart-paper-order-summary';
 import { OrderItemsBreakdown } from '../app/s/[slug]/order-items-breakdown';
-import { deriveInitialAdjustmentSeed } from '../app/s/[slug]/smart-paper-layout-builder';
 import {
   SmartPaperBelowAddButton,
   SmartPaperInCanvasAddBox,
-} from '../app/s/[slug]/smart-paper-placement-controls';
+} from '../app/s/[slug]/smart-paper-canvas-add';
+import { deriveInitialAdjustmentSeed } from '../app/s/[slug]/smart-paper-layout-builder';
 import { SmartPaperPlacementEditor } from '../app/s/[slug]/smart-paper-placement-editor';
 
 const render = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;

@@ -72,7 +72,10 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
     setError(plan.insufficientSpaceMessage);
     if (plan.unplacedAssetIds.length === 0) {
       if (plan.targetFace) setFaceIdx(resolveTargetFaceIndex(plan.layout, plan.targetFace));
-      if (plan.layout.placements.length > prevCount) setSelectedIdx?.(prevCount);
+      const newIdx = plan.layout.placements.findIndex(
+        (p, i) => i >= prevCount || ids.includes(p.assetId)
+      );
+      if (newIdx >= 0) setSelectedIdx?.(newIdx);
     }
   };
 

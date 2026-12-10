@@ -83,6 +83,7 @@ async function drawPlacement(
   } else if (source.mimeType.startsWith('image/')) {
     const orientedBuffer = await sharp(source.data).rotate().toBuffer();
     let pipeline = sharp(orientedBuffer);
+    if (layout.colorMode === 'black_and_white') pipeline = pipeline.grayscale();
     if (placement.crop) {
       const meta = await pipeline.metadata();
       const imgW = meta.width ?? 1;

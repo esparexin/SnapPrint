@@ -81,7 +81,7 @@ export function getPlacementCanvasBoxStyle(
     boxShadow: selected ? '0 0 0 2px rgba(2, 132, 199, 0.18)' : 'none',
     transform: transientRotateDeg ? `rotate(${transientRotateDeg}deg)` : undefined,
     transformOrigin: 'center center',
-    zIndex: selected ? 3 : 1,
+    zIndex: selected ? 10 : 1,
     touchAction: 'none',
   };
 }

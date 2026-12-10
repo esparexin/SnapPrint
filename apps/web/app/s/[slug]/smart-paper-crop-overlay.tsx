@@ -14,6 +14,7 @@ interface Props {
   pageNumber: number;
   fallbackAspectRatio: number;
   initialCrop?: SmartPaperCrop;
+  isGrayscale?: boolean;
   onApply: (crop: SmartPaperCrop | undefined) => void;
   onCancel: () => void;
 }
@@ -25,6 +26,7 @@ export function SmartPaperCropOverlay({
   pageNumber,
   fallbackAspectRatio,
   initialCrop,
+  isGrayscale,
   onApply,
   onCancel,
 }: Props) {
@@ -64,6 +66,7 @@ export function SmartPaperCropOverlay({
               alt={filename}
               draggable={false}
               className="sf-crop-img"
+              style={{ filter: isGrayscale ? 'grayscale(100%)' : 'none' }}
               onLoad={(e) => {
                 const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
                 if (!isPdf && w > 0 && h > 0) setNaturalAspect(w / h);

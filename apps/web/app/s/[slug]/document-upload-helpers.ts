@@ -188,11 +188,13 @@ export function syncSessionPhotos(
 }
 
 export function summarizeUploadStatus(
-  items: ReadonlyArray<{ status: string }>,
+  items: ReadonlyArray<{ status: string; file?: { name: string } }>,
   feedback: WorkflowFeedback | null
-): { uploadingCount: number; error: string | null } {
+): { uploadingCount: number; activeFilename?: string; error: string | null } {
+  const active = items.find((i) => i.status === 'uploading' || i.status === 'pending');
   return {
     uploadingCount: items.filter((i) => i.status === 'uploading' || i.status === 'pending').length,
+    activeFilename: active?.file?.name,
     error: feedback?.kind === 'error' ? feedback.message : null,
   };
 }
@@ -232,7 +234,7 @@ export function attachPickerCancelListener(
         pickerOpenRef.current = false;
         onCancelled?.();
       }
-    }, 350);
+    }, 900);
   };
   window.addEventListener('focus', onFocus);
 }

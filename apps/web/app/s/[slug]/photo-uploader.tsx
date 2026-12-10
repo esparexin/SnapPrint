@@ -57,6 +57,10 @@ export function PhotoUploader(props: PhotoUploaderProps) {
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     pickerOpenRef.current = false;
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
     if (e.target.files && e.target.files.length > 0) {
       onFilesSelected(Array.from(e.target.files));
       e.target.value = '';

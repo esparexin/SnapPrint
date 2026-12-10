@@ -25,7 +25,7 @@ interface Props {
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   initialLayout?: SmartPaperLayout;
   initialAddMode?: 'same_page' | 'different_page' | null;
-  uploadStatus?: { uploadingCount: number; error: string | null };
+  uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
   onActivePageChange?: (pageNum: number) => void;
   onPrepareUpload?: (spec: TargetSpec | undefined, onCancel: () => void) => void;
   onApply: (layout: SmartPaperLayout) => void;
@@ -64,6 +64,7 @@ export function SmartPaperAdjustmentEditor(p: Props) {
     mode: 'same_page' | 'different_page',
     face?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
   ) => {
+    if ((p.uploadStatus?.uploadingCount ?? 0) > 0) return;
     ed.setPendingAdd(mode, face);
     const spec = mode === 'same_page' ? ed.getActiveFaceSpec(face ?? ed.activeFace) : undefined;
     p.onPrepareUpload?.(spec, () => ed.setPendingAdd(null));
@@ -89,7 +90,7 @@ export function SmartPaperAdjustmentEditor(p: Props) {
     >
       <div className="dialog-content sf-adjust-dialog" onClick={(e) => e.stopPropagation()}>
         <div {...dlg.swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        <SmartPaperDocSelector uploadingCount={p.uploadStatus?.uploadingCount} />
+        <SmartPaperDocSelector />
         <SmartPaperActiveSubEditor
           {...shared}
           configs={p.configs}
@@ -106,6 +107,7 @@ export function SmartPaperAdjustmentEditor(p: Props) {
             layout={ed.layout}
             faceIdx={ed.faceIdx}
             selectedIdx={ed.selectedIdx}
+            uploadStatus={p.uploadStatus}
             onSelectIdx={ed.setSelectedIdx}
             onSelectFace={ed.setFaceIdx}
             updatePlacement={ed.updatePlacement}

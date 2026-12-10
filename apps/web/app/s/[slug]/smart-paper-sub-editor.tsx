@@ -78,17 +78,33 @@ export function SmartPaperActiveSubEditor(props: SubProps) {
     cropsByAsset: cropsMap,
     aspectRatios,
   });
+  const cardBw = card
+    ? (configs.find((c) => c.assetId === card.assetId)?.colorMode ?? layout?.colorMode) ===
+      'black_and_white'
+    : false;
+  const cropPlacement =
+    subEditor?.kind === 'crop' ? layout?.placements[subEditor.index] : undefined;
+  const cropBw = cropPlacement
+    ? (configs.find((c) => c.assetId === cropPlacement.assetId)?.colorMode ?? layout?.colorMode) ===
+      'black_and_white'
+    : false;
   return (
     <>
       {card && (
         <SmartPaperCardFramer
           {...card}
+          isGrayscale={cardBw}
           onChangeCrop={(c) => onCardCropChange(card.assetId, c)}
           onDone={onCloseSubEditor}
         />
       )}
       {crop && (
-        <SmartPaperCropOverlay {...crop} onApply={onApplyCrop} onCancel={onCloseSubEditor} />
+        <SmartPaperCropOverlay
+          {...crop}
+          isGrayscale={cropBw}
+          onApply={onApplyCrop}
+          onCancel={onCloseSubEditor}
+        />
       )}
     </>
   );
