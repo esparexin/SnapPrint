@@ -1,3 +1,4 @@
+import React from 'react';
 import { OrderRecord } from '@snapprint/contracts';
 import { resolveFormatLabel, resolveSmartPaperOutputGroups } from '@snapprint/domain';
 
@@ -12,10 +13,12 @@ export function SmartPaperOrderSummary({ order }: { order: OrderRecord }) {
     const paperLabel =
       order.items[0]?.paperSizeLabel ?? resolveFormatLabel(group?.paperSize ?? layout.paperSize);
     const sidesLabel = (group?.sides ?? layout.sides) === 'double_sided' ? 'Duplex' : '1-Sided';
+    const sheetsLabel = sheetCount === 1 ? '1 sheet/layout' : `${sheetCount} sheets/layout`;
+    const layoutsLabel = layout.copies === 1 ? '1 layout' : `${layout.copies} layouts`;
     return (
       <div style={{ color: '#475569', fontSize: '11px' }}>
-        Smart Paper · {layout.sources.length} sources · {paperLabel} · {sheetCount} sheets/layout ×{' '}
-        {layout.copies} layouts · {sidesLabel}
+        Smart Paper · {layout.sources.length} sources · {paperLabel} · {sheetsLabel} ×{' '}
+        {layoutsLabel} · {sidesLabel}
       </div>
     );
   }

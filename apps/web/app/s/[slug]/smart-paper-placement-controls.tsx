@@ -103,6 +103,34 @@ export function SmartPaperSheetTabs({
   );
 }
 
+export function SmartPaperInCanvasAddBox(p: {
+  style: React.CSSProperties;
+  onAdd: () => void;
+  onDismiss?: () => void;
+}) {
+  return (
+    <div className="sf-canvas-add-wrap" style={p.style}>
+      <button type="button" className="sf-canvas-add-btn" onClick={p.onAdd}>
+        Add Photo / Document
+      </button>
+      {p.onDismiss && (
+        <button
+          type="button"
+          aria-label="Hide in-page Add Photo / Document placeholder"
+          title="Hide placeholder"
+          className="sf-canvas-add-dismiss"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => (e.stopPropagation(), p.onDismiss?.())}
+        >
+          <span aria-hidden="true" className="sf-canvas-add-dismiss-dot">
+            ×
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SmartPaperBelowAddButton({ onClick }: { onClick: () => void }) {
   return (
     <div className="sf-below-add-wrap">

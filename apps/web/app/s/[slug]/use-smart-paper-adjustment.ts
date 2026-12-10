@@ -45,6 +45,7 @@ export function useSmartPaperAdjustment(
   const [error, setError] = useState<string | null>(null);
   const [faceIdx, setFaceIdx] = useState(0);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [inCanvasAddDismissed, setInCanvasAddDismissed] = useState(false);
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
   const pdfFirstPages = usePdfPagePreviews(useMemo(() => buildPdfAspectRequests(docs), [docs]));
   const aspectRatios = useMemo(
@@ -96,6 +97,8 @@ export function useSmartPaperAdjustment(
     incompatibleIds: sync.incompatibleIds,
     setPendingAdd: sync.setPendingAdd,
     error,
+    inCanvasAddDismissed,
+    dismissInCanvasAdd: () => setInCanvasAddDismissed(true),
     setCardCrop,
     getActiveFaceSpec: (face: { groupId: string } | undefined = sync.activeFace) =>
       resolveFacePrintSpec(layout, face, resolveSmartPaperOutputGroups),

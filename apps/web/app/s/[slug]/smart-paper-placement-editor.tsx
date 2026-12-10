@@ -11,6 +11,7 @@ import {
 } from './smart-paper-sheet-labels';
 import {
   SmartPaperBelowAddButton,
+  SmartPaperInCanvasAddBox,
   SmartPaperPlacementControls,
   SmartPaperSheetTabs,
 } from './smart-paper-placement-controls';
@@ -34,6 +35,8 @@ interface Props {
     sheetNumber: number;
     side: 'front' | 'back';
   }) => void;
+  inCanvasAddDismissed?: boolean;
+  onDismissInCanvasAdd?: () => void;
   onOpenAddPrompt?: () => void;
   onStartCrop?: (placementIndex: number) => void;
   onToggleCard?: (assetId: string) => void;
@@ -43,7 +46,8 @@ interface Props {
 export function SmartPaperPlacementEditor(props: Props) {
   const { layout, docs, customPaperSizes, faceIdx, selectedIdx, onSelectIdx, onSelectFace } = props;
   const { updatePlacement, onRemovePlacement, onAddToActiveSheet, onOpenAddPrompt } = props;
-  const { onStartCrop, onToggleCard, onFrameCard } = props;
+  const { inCanvasAddDismissed, onDismissInCanvasAdd, onStartCrop, onToggleCard, onFrameCard } =
+    props;
   const view = useMemo(
     () => computeEditorFaceView(layout, docs, customPaperSizes, faceIdx),
     [layout, docs, customPaperSizes, faceIdx]
@@ -60,9 +64,10 @@ export function SmartPaperPlacementEditor(props: Props) {
   const activeEntry = visible.find((v) => v.index === selectedIdx) ?? visible[0];
   const transient = gestures.transient;
   const overlapping = findOverlappingIndices(visible, transient);
-  const inCanvasStyle = onAddToActiveSheet
-    ? getInCanvasAddBox(emptyRegion, paperW, paperH, canvasPx)
-    : null;
+  const inCanvasStyle =
+    onAddToActiveSheet && !inCanvasAddDismissed
+      ? getInCanvasAddBox(emptyRegion, paperW, paperH, canvasPx)
+      : null;
   const addTarget = {
     groupId: activeGroup.groupId,
     sheetNumber: activeFace.sheetNumber,
@@ -111,14 +116,11 @@ export function SmartPaperPlacementEditor(props: Props) {
             );
           })}
           {inCanvasStyle && (
-            <button
-              type="button"
-              className="sf-canvas-add-btn"
+            <SmartPaperInCanvasAddBox
               style={inCanvasStyle}
-              onClick={() => onAddToActiveSheet?.(addTarget)}
-            >
-              Add Photo / Document
-            </button>
+              onAdd={() => onAddToActiveSheet?.(addTarget)}
+              onDismiss={onDismissInCanvasAdd}
+            />
           )}
         </div>
       </div>

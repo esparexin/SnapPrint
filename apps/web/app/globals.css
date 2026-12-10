@@ -1236,8 +1236,14 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   pointer-events: none;
 }
 
-.sf-canvas-add-btn {
+.sf-canvas-add-wrap {
   position: absolute;
+  z-index: 2;
+}
+
+.sf-canvas-add-btn {
+  width: 100%;
+  height: 100%;
   border: 1.5px dashed #0284c7;
   border-radius: 6px;
   background: rgba(240, 249, 255, 0.85);
@@ -1248,13 +1254,50 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 6px;
+  padding: 6px 28px 6px 8px;
   cursor: pointer;
-  z-index: 2;
 }
 
 .sf-canvas-add-btn:hover {
   background: #e0f2fe;
+}
+
+.sf-canvas-add-dismiss {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  z-index: 3;
+}
+
+.sf-canvas-add-dismiss-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  border: 1px solid #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.sf-canvas-add-dismiss:hover .sf-canvas-add-dismiss-dot {
+  background: #e2e8f0;
+  color: #0f172a;
 }
 
 .sf-below-add-wrap {
