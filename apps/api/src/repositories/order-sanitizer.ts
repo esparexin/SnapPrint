@@ -82,6 +82,20 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
     printerId: typeof item.printerId === 'string' ? item.printerId : undefined,
     printerName: typeof item.printerName === 'string' ? item.printerName : undefined,
     paperSizeLabel: typeof item.paperSizeLabel === 'string' ? item.paperSizeLabel : undefined,
+    uploadedAt: typeof item.uploadedAt === 'string' ? item.uploadedAt : undefined,
+    expiresAt: typeof item.expiresAt === 'string' ? item.expiresAt : undefined,
+    deletionStatus:
+      item.deletionStatus === 'active' ||
+      item.deletionStatus === 'deletion_pending' ||
+      item.deletionStatus === 'deleted'
+        ? item.deletionStatus
+        : undefined,
+    deletionReason:
+      item.deletionReason === 'retention_expired' ||
+      item.deletionReason === 'manual_operator_delete' ||
+      item.deletionReason === 'customer_session_delete'
+        ? item.deletionReason
+        : undefined,
     isDeleted: typeof item.isDeleted === 'boolean' ? item.isDeleted : undefined,
     deletedAt: typeof item.deletedAt === 'string' ? item.deletedAt : undefined,
   };

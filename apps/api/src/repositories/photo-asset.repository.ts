@@ -1,5 +1,12 @@
 import { Db } from 'mongodb';
-import { AllowedMimeType, PhotoAsset, PhotoAssetSchema } from '@snapprint/contracts';
+import {
+  AllowedMimeType,
+  DocumentDeletionReason,
+  DocumentDeletionStatus,
+  PhotoAsset,
+  PhotoAssetSchema,
+} from '@snapprint/contracts';
+import { calculateDocumentExpiry } from '@snapprint/domain';
 
 export const PHOTO_ASSETS_COLLECTION = 'photo_assets';
 
@@ -20,6 +27,23 @@ export interface PhotoAssetDocument {
   pageCount?: number | null;
   storageKey: string;
   createdAt: Date;
+  expiresAt?: Date | null;
+  deletionStatus?: DocumentDeletionStatus | null;
+  deletedAt?: Date | null;
+  deletionReason?: DocumentDeletionReason | null;
+  deletionAttempts?: number | null;
+  lastDeletionError?: string | null;
+  nextDeletionAttemptAt?: Date | null;
+  deletionLockUntil?: Date | null;
+  deletionLockedBy?: string | null;
+  permanentFailureAt?: Date | null;
+  updatedAt?: Date | null;
+}
+
+function toIsoOpt(val?: Date | string | null): string | undefined {
+  if (!val) return undefined;
+  const d = val instanceof Date ? val : new Date(val);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
 export function toPhotoAssetContract(doc: PhotoAssetDocument): PhotoAsset {
@@ -39,16 +63,24 @@ export function toPhotoAssetContract(doc: PhotoAssetDocument): PhotoAsset {
     physicalHeightMm: doc.physicalHeightMm ?? undefined,
     pageCount: doc.pageCount ?? undefined,
     storageKey: doc.storageKey,
-    createdAt:
-      doc.createdAt instanceof Date
-        ? doc.createdAt.toISOString()
-        : new Date(doc.createdAt).toISOString(),
+    createdAt: toIsoOpt(doc.createdAt) ?? new Date().toISOString(),
+    expiresAt: toIsoOpt(doc.expiresAt),
+    deletionStatus: doc.deletionStatus ?? undefined,
+    deletedAt: toIsoOpt(doc.deletedAt),
+    deletionReason: doc.deletionReason ?? undefined,
+    deletionAttempts: doc.deletionAttempts ?? undefined,
+    lastDeletionError: doc.lastDeletionError ?? undefined,
+    nextDeletionAttemptAt: toIsoOpt(doc.nextDeletionAttemptAt),
   });
 }
 
 export async function createPhotoAssetRecord(db: Db, asset: PhotoAsset): Promise<PhotoAsset> {
   const parsed = PhotoAssetSchema.parse(asset);
   const now = new Date(parsed.createdAt);
+  const createdAt = Number.isNaN(now.getTime()) ? new Date() : now;
+  const expiresAt = parsed.expiresAt
+    ? new Date(parsed.expiresAt)
+    : calculateDocumentExpiry(createdAt);
 
   const doc: PhotoAssetDocument = {
     assetId: parsed.assetId,
@@ -58,7 +90,10 @@ export async function createPhotoAssetRecord(db: Db, asset: PhotoAsset): Promise
     mimeType: parsed.mimeType,
     fileSizeBytes: parsed.fileSizeBytes,
     storageKey: parsed.storageKey,
-    createdAt: Number.isNaN(now.getTime()) ? new Date() : now,
+    createdAt,
+    expiresAt: Number.isNaN(expiresAt.getTime()) ? calculateDocumentExpiry(createdAt) : expiresAt,
+    deletionStatus: parsed.deletionStatus ?? 'active',
+    deletionAttempts: parsed.deletionAttempts ?? 0,
     ...(parsed.widthPx !== undefined ? { widthPx: parsed.widthPx } : {}),
     ...(parsed.heightPx !== undefined ? { heightPx: parsed.heightPx } : {}),
     ...(parsed.dpiX !== undefined ? { dpiX: parsed.dpiX } : {}),
@@ -129,7 +164,7 @@ export async function countPhotoAssetsBySession(
 ): Promise<number> {
   return db
     .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
-    .countDocuments({ studioId, sessionId });
+    .countDocuments({ studioId, sessionId, deletionStatus: { $ne: 'deleted' } });
 }
 
 export async function deletePhotoAssetRecord(
@@ -157,43 +192,24 @@ export async function findPhotoAssetByStudioAndAssetId(
   return doc ? toPhotoAssetContract(doc) : null;
 }
 
-export async function resolveItemsWithMeta<T extends { assetId: string }>(
+export async function findPhotoAssetsByStudioAndAssetIds(
   db: Db,
   studioId: string,
-  sessionId: string,
-  items: readonly T[]
-): Promise<Array<{
-  config: T;
-  filename: string;
-  mimeType: AllowedMimeType;
-  documentPageCount: number;
-  hasReliablePhysicalSize?: boolean;
-  physicalWidthMm?: number;
-  physicalHeightMm?: number;
-}> | null> {
-  const assetIds = Array.from(new Set(items.map((i) => i.assetId)));
-  const assetMap = await findPhotoAssetsByIds(db, studioId, sessionId, assetIds);
-  const result: Array<{
-    config: T;
-    filename: string;
-    mimeType: AllowedMimeType;
-    documentPageCount: number;
-    hasReliablePhysicalSize?: boolean;
-    physicalWidthMm?: number;
-    physicalHeightMm?: number;
-  }> = [];
-  for (const item of items) {
-    const asset = assetMap.get(item.assetId);
-    if (!asset) return null;
-    result.push({
-      config: item,
-      filename: asset.originalFilename,
-      mimeType: asset.mimeType,
-      documentPageCount: asset.pageCount || 1,
-      hasReliablePhysicalSize: asset.hasReliablePhysicalSize,
-      physicalWidthMm: asset.physicalWidthMm,
-      physicalHeightMm: asset.physicalHeightMm,
-    });
+  assetIds: readonly string[]
+): Promise<Map<string, PhotoAsset>> {
+  const uniqueIds = Array.from(new Set(assetIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return new Map();
+
+  const docs = await db
+    .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
+    .find({ studioId, assetId: { $in: uniqueIds } }, { projection: { _id: 0 } })
+    .toArray();
+
+  const map = new Map<string, PhotoAsset>();
+  for (const doc of docs) {
+    map.set(doc.assetId, toPhotoAssetContract(doc));
   }
-  return result;
+  return map;
 }
+
+export { resolveItemsWithMeta } from './order-asset-admission.repository.js';

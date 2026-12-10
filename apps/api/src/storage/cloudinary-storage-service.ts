@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { StorageService } from './storage-service.js';
+import { StorageDeleteResult, StorageService } from './storage-service.js';
 
 export interface CloudinaryStorageConfig {
   cloudName: string;
@@ -184,46 +184,53 @@ export class CloudinaryStorageService implements StorageService {
   }
 
   async delete(storageKey: string): Promise<boolean> {
+    const res = await this.deleteWithResult(storageKey);
+    return res.outcome === 'deleted';
+  }
+
+  async deleteWithResult(storageKey: string): Promise<StorageDeleteResult> {
     const fullPublicId = this.buildFullPublicId(storageKey);
     const timestamp = Math.floor(Date.now() / 1000);
     const resourceTypes: Array<'image' | 'raw'> = ['image', 'raw'];
     const strippedId = fullPublicId.replace(/\.[^/.]+$/, '');
     const idTargets = strippedId !== fullPublicId ? [strippedId, fullPublicId] : [fullPublicId];
+    let transientError: string | undefined;
+    let permanentError: string | undefined;
 
     for (const resourceType of resourceTypes) {
       for (const targetId of idTargets) {
-        const signParams: Record<string, string | number> = {
-          public_id: targetId,
-          timestamp,
-        };
-        const signature = generateCloudinarySignature(signParams, this.apiSecret);
-
+        const signature = generateCloudinarySignature(
+          { public_id: targetId, timestamp },
+          this.apiSecret
+        );
         const formData = new FormData();
         formData.append('public_id', targetId);
         formData.append('timestamp', String(timestamp));
         formData.append('api_key', this.apiKey);
         formData.append('signature', signature);
-
         const destroyUrl = `https://api.cloudinary.com/v1_1/${this.cloudName}/${resourceType}/destroy`;
         try {
-          const res = await this.fetchFn(destroyUrl, {
-            method: 'POST',
-            body: formData,
-          });
+          const res = await this.fetchFn(destroyUrl, { method: 'POST', body: formData });
           if (res.ok) {
             const result = (await res.json().catch(() => ({}))) as { result?: string };
             if (result.result === 'ok') {
               this.urlCache.delete(storageKey);
-              return true;
+              return { outcome: 'deleted' };
             }
+          } else if (res.status === 400 || res.status === 401 || res.status === 403) {
+            permanentError = `Cloudinary delete rejected with status ${res.status}`;
+          } else {
+            transientError = `Cloudinary delete failed with status ${res.status}`;
           }
-        } catch {
-          // Try other target or resource type
+        } catch (err) {
+          transientError = err instanceof Error ? err.message : 'Cloudinary delete network failure';
         }
       }
     }
 
     this.urlCache.delete(storageKey);
-    return false;
+    if (transientError) return { outcome: 'transient_failure', errorMessage: transientError };
+    if (permanentError) return { outcome: 'permanent_failure', errorMessage: permanentError };
+    return { outcome: 'not_found' };
   }
 }

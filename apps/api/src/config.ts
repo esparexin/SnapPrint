@@ -61,6 +61,13 @@ const ConfigSchema = z
     mongoUri: z.string().min(1).optional(),
     mongoDbName: z.string().min(1).default('snapprint'),
     storageBaseDir: z.string().optional(),
+    documentCleanupEnabled: z.preprocess((val) => {
+      if (typeof val === 'string') {
+        if (val.toLowerCase() === 'true') return true;
+        if (val.toLowerCase() === 'false') return false;
+      }
+      return val;
+    }, z.boolean().optional()),
     logLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     sessionSecret: z.string().min(32).default(INSECURE_DEV_SESSION_SECRET),
     cookieSecret: z.string().min(32).default(INSECURE_DEV_COOKIE_SECRET),
@@ -149,6 +156,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mongoUri: env.MONGODB_URI,
     mongoDbName: env.MONGODB_DB_NAME,
     storageBaseDir: env.STORAGE_BASE_DIR,
+    documentCleanupEnabled: env.DOCUMENT_CLEANUP_ENABLED,
     logLevel: env.LOG_LEVEL,
     sessionSecret: env.SESSION_SECRET,
     cookieSecret: env.COOKIE_SECRET,
