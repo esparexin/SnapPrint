@@ -54,7 +54,7 @@ interface SubProps {
   subEditor: { kind: 'card'; assetId: string } | { kind: 'crop'; index: number } | null;
   aspectRatios: Map<string, number>;
   onCardCropChange: (assetId: string, c: SmartPaperLayout['placements'][number]['crop']) => void;
-  onApplyCrop: (c: SmartPaperLayout['placements'][number]['crop']) => void;
+  onApplyCrop: (c: SmartPaperLayout['placements'][number]['crop'], resolvedAspect?: number) => void;
   onCloseSubEditor: () => void;
 }
 

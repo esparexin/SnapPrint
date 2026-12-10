@@ -177,6 +177,38 @@ export function computeCropDragStep(
   );
 }
 
+export function measureAdjustDialogPaperMaxHeight(dialog: HTMLElement | null): number | null {
+  if (!dialog) return null;
+  const body = dialog.querySelector('.sf-adjust-body') as HTMLElement | null;
+  const canvas = dialog.querySelector('.sf-paper-canvas') as HTMLElement | null;
+  if (!body || !canvas) return null;
+  const maxDialogH =
+    parseFloat(getComputedStyle(dialog).maxHeight) ||
+    Math.floor((window.visualViewport?.height ?? window.innerHeight) * 0.94);
+  const chromeH =
+    dialog.offsetHeight - body.offsetHeight + (body.scrollHeight - canvas.clientHeight);
+  return Math.max(150, Math.floor(maxDialogH - chromeH - 6));
+}
+
+export function observeAdjustDialogBudget(el: HTMLElement | null): (() => void) | undefined {
+  if (!el || typeof window === 'undefined') return undefined;
+  const sync = () => {
+    const maxH = measureAdjustDialogPaperMaxHeight(el);
+    if (maxH) el.style.setProperty('--sf-paper-max-h', `${maxH}px`);
+  };
+  const rafId = requestAnimationFrame(sync);
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+  ro?.observe(el);
+  window.addEventListener('resize', sync);
+  window.visualViewport?.addEventListener('resize', sync);
+  return () => {
+    cancelAnimationFrame(rafId);
+    ro?.disconnect();
+    window.removeEventListener('resize', sync);
+    window.visualViewport?.removeEventListener('resize', sync);
+  };
+}
+
 export function observeElementBox(
   el: HTMLElement | null,
   onSize: (size: { width: number; height: number }) => void

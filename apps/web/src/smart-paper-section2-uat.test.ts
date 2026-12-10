@@ -4,6 +4,7 @@ import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/s
 import { describe, expect, it, vi } from 'vitest';
 import { PrintPreviewSurface } from '../app/components/print-preview-surface';
 import { SmartPaperInCanvasAddBox } from '../app/s/[slug]/smart-paper-canvas-add';
+import { SmartPaperEditorActions } from '../app/s/[slug]/smart-paper-editor-actions';
 import { SmartPaperPlacementControls } from '../app/s/[slug]/smart-paper-placement-controls';
 import { SmartPaperPlacementTile } from '../app/s/[slug]/smart-paper-placement-tile';
 
@@ -114,5 +115,47 @@ describe('Smart Paper Section 2 UI defects', () => {
     );
     expect(savedCardHtml).toContain('Frame Card');
     expect(savedCardHtml).not.toContain('Standard Card');
+
+    const normalFooter = render(
+      React.createElement(SmartPaperEditorActions, {
+        confirmExitOpen: false,
+        isValid: true,
+        onContinueEditing: noop,
+        onDiscardExit: noop,
+        onSave: noop,
+        onCancel: noop,
+      })
+    );
+    expect(normalFooter.match(/Save &amp; Continue/g)?.length).toBe(1);
+    expect(normalFooter).toContain('Cancel');
+    expect(normalFooter).not.toContain('Continue Editing');
+
+    const confirmFooter = render(
+      React.createElement(SmartPaperEditorActions, {
+        confirmExitOpen: true,
+        isValid: true,
+        onContinueEditing: noop,
+        onDiscardExit: noop,
+        onSave: noop,
+        onCancel: noop,
+      })
+    );
+    expect(confirmFooter.match(/Save &amp; Continue/g)?.length).toBe(1);
+    expect(confirmFooter).toContain('Continue Editing');
+    expect(confirmFooter).toContain('Discard &amp; Exit');
+    expect(confirmFooter).not.toContain('Cancel');
+    expect(confirmFooter).not.toContain('sf-confirm-exit-box');
+
+    const croppedTile = render(
+      React.createElement(SmartPaperPlacementTile, {
+        ...tileProps,
+        placement: {
+          ...tileProps.placement,
+          crop: { xRatio: 0.1, yRatio: 0.1, widthRatio: 0.5, heightRatio: 0.8 },
+        },
+      })
+    );
+    expect(croppedTile).toContain('max-width:none');
+    expect(croppedTile).toContain('max-height:none');
   });
 });

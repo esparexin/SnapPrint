@@ -36,7 +36,8 @@ export function hasMismatchedLayoutSources(
 
 export function computeAspectRatioMap(
   docs: UploadedDocInfo[],
-  pdfPages?: Record<string, RenderedPdfPage>
+  pdfPages?: Record<string, RenderedPdfPage>,
+  naturalAspects?: ReadonlyMap<string, number>
 ): Map<string, number> {
   const ratios = new Map<string, number>();
   for (const doc of docs) {
@@ -49,6 +50,7 @@ export function computeAspectRatioMap(
         ratios.set(id, page.widthPx / page.heightPx);
     }
   }
+  naturalAspects?.forEach((ratio, id) => ratios.set(id, ratio));
   return ratios;
 }
 
@@ -114,10 +116,16 @@ export function getCropPreviewBoxStyle(crop?: SmartPaperCrop): CSSProperties {
   };
 }
 
-export function toggleSetItem(current: Set<string>, item: string): Set<string> {
-  const next = new Set(current);
-  if (next.has(item)) next.delete(item);
-  else next.add(item);
+export function mergeAspectRatioEntry(
+  prev: Map<string, number>,
+  assetId: string,
+  ratio: number
+): Map<string, number> {
+  if (!Number.isFinite(ratio) || ratio <= 0) return prev;
+  const cur = prev.get(assetId);
+  if (cur !== undefined && Math.abs(cur - ratio) <= 0.005) return prev;
+  const next = new Map(prev);
+  next.set(assetId, ratio);
   return next;
 }
 

@@ -168,4 +168,40 @@ describe('Smart Paper editor regressions', () => {
     );
     expect(effective.map((c) => c.assetId)).toEqual(['asset_a_1234567890', 'asset_c_1234567890']);
   });
+
+  it('preserves portrait crop aspect ratio proportionally without stretching thin crops', () => {
+    const layout: SmartPaperLayout = {
+      version: 1,
+      paperSize: 'A4',
+      paperWidthMm: 210,
+      paperHeightMm: 297,
+      colorMode: 'black_and_white',
+      sides: 'single_sided',
+      copies: 1,
+      sources: [{ assetId: 'asset_port_1234567', pageSelection: '1', copies: 1 }],
+      placements: [
+        {
+          assetId: 'asset_port_1234567',
+          pageNumber: 1,
+          sourceCopyNumber: 1,
+          sheetNumber: 1,
+          side: 'front',
+          xMm: 0,
+          yMm: 0,
+          widthMm: 40,
+          heightMm: 80,
+          rotationDegrees: 0,
+        },
+      ],
+    };
+    // Portrait source (0.5) cropped to thin vertical strip (0.2 x 0.9) => aspect = 0.5 * 0.2 / 0.9 = 0.1111
+    const patched = patchAssetCropInLayout(
+      layout,
+      'asset_port_1234567',
+      { xRatio: 0.2, yRatio: 0.05, widthRatio: 0.2, heightRatio: 0.9 },
+      0.5
+    );
+    const p = patched.placements[0]!;
+    expect(p.widthMm / p.heightMm).toBeCloseTo(0.5 * (0.2 / 0.9), 2);
+  });
 });

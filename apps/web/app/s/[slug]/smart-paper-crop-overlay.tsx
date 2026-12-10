@@ -15,7 +15,7 @@ interface Props {
   fallbackAspectRatio: number;
   initialCrop?: SmartPaperCrop;
   isGrayscale?: boolean;
-  onApply: (crop: SmartPaperCrop | undefined) => void;
+  onApply: (crop: SmartPaperCrop | undefined, resolvedAspect?: number) => void;
   onCancel: () => void;
 }
 
@@ -39,15 +39,12 @@ export function SmartPaperCropOverlay({
   );
   const rendered = usePdfPagePreviews(pdfReq).pages.crop;
   const imageUrl = isPdf ? rendered?.objectUrl : previewUrl;
-  const aspect = Math.max(
-    0.1,
-    rendered?.widthPx && rendered?.heightPx
-      ? rendered.widthPx / rendered.heightPx
-      : (naturalAspect ?? fallbackAspectRatio)
-  );
+  const resolvedSourceAspect =
+    rendered?.widthPx && rendered?.heightPx ? rendered.widthPx / rendered.heightPx : naturalAspect;
+  const aspect = Math.max(0.1, resolvedSourceAspect ?? fallbackAspectRatio);
   const stageStyle = {
     aspectRatio: `${aspect}`,
-    width: `min(100%, calc(40dvh * ${aspect.toFixed(4)}))`,
+    width: `min(100%, calc(36dvh * ${aspect.toFixed(4)}))`,
   };
 
   return (
@@ -102,7 +99,9 @@ export function SmartPaperCropOverlay({
         </button>
         <button
           type="button"
-          onClick={() => onApply(isFullCropBox(crop) ? undefined : crop)}
+          onClick={() =>
+            onApply(isFullCropBox(crop) ? undefined : crop, resolvedSourceAspect ?? undefined)
+          }
           className="sf-adjust-btn--primary"
         >
           Apply Crop

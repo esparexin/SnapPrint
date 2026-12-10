@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
@@ -13,7 +13,6 @@ import { deriveInitialAdjustmentSeed } from './smart-paper-layout-builder';
 import {
   applyPlacementRemovalStep,
   deriveEffectiveConfigsFromLayout,
-  patchAssetCardInLayout,
   patchAssetCropInLayout,
   patchPlacementItem,
 } from './smart-paper-layout-mutations';
@@ -21,8 +20,8 @@ import { resolveFacePrintSpec } from './smart-paper-sheet-labels';
 import {
   computeAspectRatioMap,
   formatAdjustmentValidationError,
+  mergeAspectRatioEntry,
   SubEditorState,
-  toggleSetItem,
   tryBuildSmartPaperLayout,
 } from './smart-paper-ui-helpers';
 import { buildPdfAspectRequests, usePdfPagePreviews } from './use-pdf-page-previews';
@@ -39,7 +38,7 @@ export function useSmartPaperAdjustment(
 ) {
   const seed = useMemo(() => deriveInitialAdjustmentSeed(configs, initialLayout), []);
   const [combinedIds] = useState<Set<string>>(seed.combined);
-  const [cardIds, setCardIds] = useState<Set<string>>(seed.cards);
+  const [cardIds] = useState<Set<string>>(seed.cards);
   const [cropsByAsset, setCropsByAsset] = useState<Map<string, SmartPaperCrop>>(seed.crops);
   const [subEditor, setSubEditor] = useState<SubEditorState>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +46,16 @@ export function useSmartPaperAdjustment(
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [inCanvasAddDismissed, setInCanvasAddDismissed] = useState(false);
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
+  const [naturalAspects, setNaturalAspects] = useState<Map<string, number>>(() => new Map());
   const pdfFirstPages = usePdfPagePreviews(useMemo(() => buildPdfAspectRequests(docs), [docs]));
   const aspectRatios = useMemo(
-    () => computeAspectRatioMap(docs, pdfFirstPages.pages),
-    [docs, pdfFirstPages.pages]
+    () => computeAspectRatioMap(docs, pdfFirstPages.pages, naturalAspects),
+    [docs, pdfFirstPages.pages, naturalAspects]
+  );
+  const reportNaturalAspect = useCallback(
+    (assetId: string, ratio: number) =>
+      setNaturalAspects((prev) => mergeAspectRatioEntry(prev, assetId, ratio)),
+    []
   );
   const [layout, setLayout] = useState<SmartPaperLayout | null>(() => {
     if (initialLayout) return initialLayout;
@@ -74,18 +79,25 @@ export function useSmartPaperAdjustment(
     configs: effConfigs,
   });
 
-  const setCardCrop = (assetId: string, crop: SmartPaperCrop | undefined) => {
+  const setCardCrop = (
+    assetId: string,
+    crop: SmartPaperCrop | undefined,
+    resolvedAspect?: number
+  ) => {
     const next = new Map(cropsByAsset);
     if (crop) next.set(assetId, crop);
     else next.delete(assetId);
     setCropsByAsset(next);
-    setLayout((c) => (c ? patchAssetCropInLayout(c, assetId, crop, aspectRatios.get(assetId)) : c));
+    if (resolvedAspect && resolvedAspect > 0) reportNaturalAspect(assetId, resolvedAspect);
+    const ratio = resolvedAspect && resolvedAspect > 0 ? resolvedAspect : aspectRatios.get(assetId);
+    setLayout((c) => (c ? patchAssetCropInLayout(c, assetId, crop, ratio) : c));
   };
 
   return {
     subEditor,
     setSubEditor,
     aspectRatios,
+    reportNaturalAspect,
     layout,
     faces: sync.faces,
     faceIdx: sync.safeFaceIdx,
@@ -107,19 +119,10 @@ export function useSmartPaperAdjustment(
     isDirty: JSON.stringify(layout) !== baselineJson || sync.unplacedIds.length > 0,
     isValid: sync.unplacedIds.length === 0 && Boolean(sync.validation?.valid),
     retryUnplaced: (m: 'same_page' | 'different_page') => sync.applyAddedIds(sync.unplacedIds, m),
-    applyPlacementCrop: (crop: SmartPaperCrop | undefined) => {
+    applyPlacementCrop: (crop: SmartPaperCrop | undefined, resolvedAspect?: number) => {
       const t = subEditor?.kind === 'crop' ? layout?.placements[subEditor.index] : undefined;
-      if (t) setCardCrop(t.assetId, crop);
+      if (t) setCardCrop(t.assetId, crop, resolvedAspect);
       setSubEditor(null);
-    },
-    toggleCard: (assetId: string) => {
-      const next = toggleSetItem(cardIds, assetId);
-      const on = next.has(assetId);
-      setCardIds(next);
-      setSubEditor(on ? { kind: 'card', assetId } : null);
-      const ar = aspectRatios.get(assetId);
-      const crop = cropsByAsset.get(assetId);
-      setLayout((c) => (c ? patchAssetCardInLayout(c, assetId, on, ar, crop) : c));
     },
     updatePlacement: (i: number, patch: Partial<SmartPaperLayout['placements'][number]>) => {
       manualEditRef.current = true;

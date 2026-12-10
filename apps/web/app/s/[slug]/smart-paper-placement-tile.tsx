@@ -3,16 +3,11 @@
 import React, { useRef } from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
 import { getEffectivePlacementDimensions, ResizeCorner } from '@snapprint/domain';
-import {
-  computePlacementKeyPatch,
-  getRotatedPlacementInnerStyle,
-  RESIZE_CORNER_DEFS,
-  RESIZE_HANDLE_MIN_SIZE_PX,
-} from './smart-paper-gesture-helpers';
+import * as sg from './smart-paper-gesture-helpers';
 import { getCropPreviewBoxStyle, getPlacementCanvasBoxStyle } from './smart-paper-ui-helpers';
 
 type Placement = SmartPaperLayout['placements'][number];
-export { RESIZE_HANDLE_MIN_SIZE_PX };
+export const RESIZE_HANDLE_MIN_SIZE_PX = sg.RESIZE_HANDLE_MIN_SIZE_PX;
 
 interface Props {
   placement: Placement;
@@ -32,36 +27,34 @@ interface Props {
   onTilePointerDown: (e: React.PointerEvent) => void;
   onResizePointerDown: (e: React.PointerEvent, corner: ResizeCorner) => void;
   onRotatePointerDown: (e: React.PointerEvent, tileEl: HTMLElement | null) => void;
+  onImgAspect?: (ratio: number) => void;
 }
 
 export function SmartPaperPlacementTile(props: Props) {
-  const { placement, index, filename, imgSrc, paperWidthMm, paperHeightMm, isSelected } = props;
-  const { canRemove, transientRotateDeltaDeg, isOverlapping, onSelect, onUpdate } = props;
-  const { onRemove, onTilePointerDown, onResizePointerDown, onRotatePointerDown } = props;
+  const { placement, filename, imgSrc, paperWidthMm, paperHeightMm, isSelected } = props;
+  const { canRemove, transientRotateDeltaDeg, isOverlapping, onSelect, onUpdate, onRemove } = props;
+  const { onTilePointerDown, onResizePointerDown, onRotatePointerDown, onImgAspect } = props;
   const tileRef = useRef<HTMLDivElement>(null);
   const { widthMm, heightMm } = getEffectivePlacementDimensions(placement);
-  const key = `${placement.assetId}-${placement.pageNumber}-${placement.sourceCopyNumber}-${index}`;
 
   return (
     <div
       ref={tileRef}
-      key={key}
       role="button"
       tabIndex={0}
       aria-label={`Select ${filename} page ${placement.pageNumber}. Use arrow keys to move, R to rotate, plus and minus to resize.`}
       onClick={onSelect}
       onKeyDown={(e) => {
-        const patch = computePlacementKeyPatch(
+        const patch = sg.computePlacementKeyPatch(
           e.key,
           e.shiftKey,
           placement,
           paperWidthMm,
           paperHeightMm
         );
-        if (patch) {
-          e.preventDefault();
-          onUpdate(patch);
-        }
+        if (!patch) return;
+        e.preventDefault();
+        onUpdate(patch);
       }}
       onPointerDown={onTilePointerDown}
       style={getPlacementCanvasBoxStyle(
@@ -78,14 +71,21 @@ export function SmartPaperPlacementTile(props: Props) {
     >
       <div className="sf-placement-clip">
         {imgSrc ? (
-          <div style={getRotatedPlacementInnerStyle(placement)}>
+          <div style={sg.getRotatedPlacementInnerStyle(placement)}>
             <img
               src={imgSrc}
               alt={`${filename} page ${placement.pageNumber}`}
               draggable={false}
+              onLoad={(e) => {
+                const t = e.currentTarget;
+                if (t.naturalWidth > 0 && t.naturalHeight > 0)
+                  onImgAspect?.(t.naturalWidth / t.naturalHeight);
+              }}
               style={{
                 ...getCropPreviewBoxStyle(placement.crop),
-                objectFit: placement.crop ? undefined : 'contain',
+                ...(placement.crop
+                  ? { maxWidth: 'none', maxHeight: 'none' }
+                  : { objectFit: 'contain' }),
                 filter: props.isGrayscale ? 'grayscale(100%)' : 'none',
               }}
             />
@@ -118,17 +118,14 @@ export function SmartPaperPlacementTile(props: Props) {
             disabled={!canRemove}
             className="sf-tile-delete-btn"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
+            onClick={(e) => (e.stopPropagation(), onRemove())}
           >
             <span aria-hidden="true" className="sf-tile-delete-dot">
               ×
             </span>
           </button>
           {placement.frameMode !== 'standard_card' &&
-            RESIZE_CORNER_DEFS.map((c) => (
+            sg.RESIZE_CORNER_DEFS.map((c) => (
               <div
                 key={c.id}
                 role="slider"

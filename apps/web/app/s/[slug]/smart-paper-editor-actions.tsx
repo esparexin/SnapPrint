@@ -20,11 +20,15 @@ export function SmartPaperEditorActions({
   onCancel,
 }: Props) {
   return (
-    <>
-      {confirmExitOpen && (
-        <div role="alertdialog" aria-label="Unsaved layout changes" className="sf-confirm-exit-box">
-          <p className="sf-confirm-exit-text">You have unsaved layout adjustments.</p>
-          <div className="sf-adjust-action-group">
+    <div
+      className="sf-adjust-footer"
+      role={confirmExitOpen ? 'alertdialog' : undefined}
+      aria-label={confirmExitOpen ? 'Unsaved layout changes' : undefined}
+    >
+      {confirmExitOpen ? (
+        <>
+          <span className="sf-confirm-exit-text">Unsaved layout changes.</span>
+          <div className="sf-adjust-action-group sf-adjust-action-group--primary">
             <button type="button" onClick={onContinueEditing} className="sf-adjust-btn">
               Continue Editing
             </button>
@@ -44,9 +48,8 @@ export function SmartPaperEditorActions({
               Save &amp; Continue
             </button>
           </div>
-        </div>
-      )}
-      <div className="sf-adjust-footer">
+        </>
+      ) : (
         <div className="sf-adjust-action-group sf-adjust-action-group--primary">
           <button type="button" onClick={onCancel} className="sf-adjust-btn">
             Cancel
@@ -60,7 +63,7 @@ export function SmartPaperEditorActions({
             Save &amp; Continue
           </button>
         </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 }

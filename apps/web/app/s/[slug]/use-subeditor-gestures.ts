@@ -4,18 +4,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { SmartPaperCrop } from '@snapprint/contracts';
 import { computeStandardCardCrop, deriveStandardCardTransform } from '@snapprint/domain';
-import {
-  bindCardWheelZoom,
-  CardGestureState,
-  clampCardTransform,
-  computeCropDragStep,
-  createCropDragState,
-  CropDragState,
-  CropHandle,
-  handleCardPointer,
-  observeElementBox,
-  PointerPoint,
-} from './smart-paper-gesture-helpers';
+import * as sg from './smart-paper-gesture-helpers';
 import { DEFAULT_VISUAL_CROP } from './smart-paper-layout-mutations';
 import { safeCapturePointer } from './smart-paper-ui-helpers';
 
@@ -51,15 +40,15 @@ function useLatestRaf<T>(apply: (value: T) => void) {
 export function useCropOverlayGestures(initialCrop?: SmartPaperCrop) {
   const [crop, setCrop] = useState<SmartPaperCrop>(initialCrop ?? DEFAULT_VISUAL_CROP);
   const boxRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<CropDragState | null>(null);
+  const dragRef = useRef<sg.CropDragState | null>(null);
   const raf = useLatestRaf<SmartPaperCrop>(setCrop);
 
   return {
     crop,
     setCrop,
     boxRef,
-    startHandleDrag: (e: React.PointerEvent, handle: CropHandle) => {
-      const next = createCropDragState(handle, crop, boxRef.current, e);
+    startHandleDrag: (e: React.PointerEvent, handle: sg.CropHandle) => {
+      const next = sg.createCropDragState(handle, crop, boxRef.current, e);
       if (!next) return;
       e.preventDefault();
       e.stopPropagation();
@@ -69,7 +58,7 @@ export function useCropOverlayGestures(initialCrop?: SmartPaperCrop) {
     moveHandleDrag: (e: React.PointerEvent) => {
       const d = dragRef.current;
       if (d && d.pointerId === e.pointerId)
-        raf.schedule(computeCropDragStep(d, e.clientX, e.clientY));
+        raf.schedule(sg.computeCropDragStep(d, e.clientX, e.clientY));
     },
     endDrag: (e: React.PointerEvent) => {
       if (dragRef.current?.pointerId !== e.pointerId) return;
@@ -89,11 +78,11 @@ export function useCardFramerGestures(
 ) {
   const [tf, setTf] = useState(() => deriveStandardCardTransform(effW, effH, crop));
   const frameBoxRef = useRef<HTMLDivElement>(null);
-  const pointersRef = useRef<Map<number, PointerPoint>>(new Map());
-  const gestureRef = useRef<CardGestureState>({ drag: null, pinch: null });
+  const pointersRef = useRef<Map<number, sg.PointerPoint>>(new Map());
+  const gestureRef = useRef<sg.CardGestureState>({ drag: null, pinch: null });
   const raf = useLatestRaf<{ panX: number; panY: number; zoom: number }>(setTf);
   const commitAuthoritative = (panX: number, panY: number, zoom: number) => {
-    const next = clampCardTransform(panX, panY, zoom);
+    const next = sg.clampCardTransform(panX, panY, zoom);
     setTf(next);
     onChangeCrop(computeStandardCardCrop(effW, effH, next.panX, next.panY, next.zoom));
   };
@@ -102,7 +91,7 @@ export function useCardFramerGestures(
 
   useEffect(
     () =>
-      bindCardWheelZoom(frameBoxRef.current, (d) => {
+      sg.bindCardWheelZoom(frameBoxRef.current, (d) => {
         const { tf: cur, commitAuthoritative: apply } = stateRef.current;
         apply(cur.panX, cur.panY, cur.zoom + d);
       }),
@@ -116,7 +105,7 @@ export function useCardFramerGestures(
     commitAuthoritative,
     onPointer: (phase: 'down' | 'move' | 'up', e: React.PointerEvent) => {
       if (phase === 'down') (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-      const next = handleCardPointer(
+      const next = sg.handleCardPointer(
         phase,
         pointersRef.current,
         gestureRef.current,
@@ -136,6 +125,13 @@ export function useCardFramerGestures(
 
 export function useElementBoxSize(ref: React.RefObject<HTMLElement | null>, depKey: string) {
   const [size, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => observeElementBox(ref.current, setSize), [ref, depKey]);
+  useEffect(() => sg.observeElementBox(ref.current, setSize), [ref, depKey]);
   return size;
+}
+
+export function useAdjustDialogPaperBudget(
+  ref: React.RefObject<HTMLElement | null>,
+  depKey: string
+) {
+  useEffect(() => sg.observeAdjustDialogBudget(ref.current), [ref, depKey]);
 }

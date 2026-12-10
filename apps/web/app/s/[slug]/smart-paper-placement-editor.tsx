@@ -4,11 +4,7 @@ import React, { useMemo } from 'react';
 import { CustomPaperSizeSummary, SmartPaperLayout } from '@snapprint/contracts';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { getInCanvasAddBox } from './smart-paper-gesture-helpers';
-import {
-  computeEditorFaceView,
-  findOverlappingIndices,
-  resolveTilePreview,
-} from './smart-paper-sheet-labels';
+import * as sl from './smart-paper-sheet-labels';
 import { SmartPaperBelowAddButton, SmartPaperInCanvasAddBox } from './smart-paper-canvas-add';
 import { SmartPaperPlacementControls, SmartPaperSheetTabs } from './smart-paper-placement-controls';
 import { SmartPaperPlacementTile } from './smart-paper-placement-tile';
@@ -37,15 +33,14 @@ interface Props {
   onOpenAddPrompt?: () => void;
   onStartCrop?: (placementIndex: number) => void;
   onFrameCard?: (assetId: string) => void;
+  onReportNaturalAspect?: (assetId: string, ratio: number) => void;
 }
 
 export function SmartPaperPlacementEditor(props: Props) {
-  const { layout, docs, customPaperSizes, faceIdx, selectedIdx, onSelectIdx, onSelectFace } = props;
-  const { updatePlacement, onRemovePlacement, onAddToActiveSheet, onOpenAddPrompt } = props;
-  const { inCanvasAddDismissed, onDismissInCanvasAdd, onStartCrop, onFrameCard } = props;
+  const { layout, docs, customPaperSizes, faceIdx, selectedIdx } = props;
   const isUploading = (props.uploadStatus?.uploadingCount ?? 0) > 0;
   const view = useMemo(
-    () => computeEditorFaceView(layout, docs, customPaperSizes, faceIdx),
+    () => sl.computeEditorFaceView(layout, docs, customPaperSizes, faceIdx),
     [layout, docs, customPaperSizes, faceIdx]
   );
   const pdfPreviews = usePdfPagePreviews(
@@ -53,15 +48,21 @@ export function SmartPaperPlacementEditor(props: Props) {
   );
   const { faces, activeFace, activeGroup, visible, paperW, paperH, emptyRegion, canvasStyle } =
     view;
-  const gestures = usePlacementGestures(layout, paperW, paperH, updatePlacement, onSelectIdx);
+  const gestures = usePlacementGestures(
+    layout,
+    paperW,
+    paperH,
+    props.updatePlacement,
+    props.onSelectIdx
+  );
   const canvasPx = useElementBoxSize(gestures.canvasRef, `${paperW}:${paperH}:${faceIdx}`);
   if (!activeFace || !activeGroup) return null;
 
   const activeEntry = visible.find((v) => v.index === selectedIdx) ?? visible[0];
   const transient = gestures.transient;
-  const overlapping = findOverlappingIndices(visible, transient);
+  const overlapping = sl.findOverlappingIndices(visible, transient);
   const inCanvasStyle =
-    (onAddToActiveSheet || isUploading) && !inCanvasAddDismissed
+    (props.onAddToActiveSheet || isUploading) && !props.inCanvasAddDismissed
       ? getInCanvasAddBox(emptyRegion, paperW, paperH, canvasPx)
       : null;
   const addTarget = {
@@ -81,7 +82,7 @@ export function SmartPaperPlacementEditor(props: Props) {
 
   return (
     <div>
-      <SmartPaperSheetTabs faces={faces} faceIdx={faceIdx} onSelectFace={onSelectFace} />
+      <SmartPaperSheetTabs faces={faces} faceIdx={faceIdx} onSelectFace={props.onSelectFace} />
       <div className="sf-paper-stage">
         <div
           ref={gestures.canvasRef}
@@ -93,7 +94,7 @@ export function SmartPaperPlacementEditor(props: Props) {
           style={canvasStyle}
         >
           {visible.map(({ p, index }) => {
-            const { filename, imgSrc } = resolveTilePreview(p, docs, pdfPreviews.pages);
+            const { filename, imgSrc } = sl.resolveTilePreview(p, docs, pdfPreviews.pages);
             const tr = transient?.index === index ? transient : undefined;
             return (
               <SmartPaperPlacementTile
@@ -106,12 +107,13 @@ export function SmartPaperPlacementEditor(props: Props) {
                 isSelected={activeEntry?.index === index}
                 transientRotateDeltaDeg={tr?.visualRotateDeltaDeg}
                 isOverlapping={overlapping.has(index)}
-                onSelect={() => onSelectIdx(index)}
-                onUpdate={(patch) => updatePlacement(index, patch)}
-                onRemove={() => onRemovePlacement(index)}
+                onSelect={() => props.onSelectIdx(index)}
+                onUpdate={(patch) => props.updatePlacement(index, patch)}
+                onRemove={() => props.onRemovePlacement(index)}
                 onTilePointerDown={(e) => gestures.onTileDown(e, index, p)}
                 onResizePointerDown={(e, c) => gestures.onResizeDown(e, index, p, c)}
                 onRotatePointerDown={(e, el) => gestures.onRotateDown(e, index, p, el)}
+                onImgAspect={(r) => props.onReportNaturalAspect?.(p.assetId, r)}
               />
             );
           })}
@@ -121,8 +123,8 @@ export function SmartPaperPlacementEditor(props: Props) {
               isUploading={isUploading}
               uploadingLabel={uploadLabel}
               isGestureActive={Boolean(transient)}
-              onAdd={() => !isUploading && onAddToActiveSheet?.(addTarget)}
-              onDismiss={isUploading ? undefined : onDismissInCanvasAdd}
+              onAdd={() => !isUploading && props.onAddToActiveSheet?.(addTarget)}
+              onDismiss={isUploading ? undefined : props.onDismissInCanvasAdd}
             />
           )}
         </div>
@@ -132,13 +134,13 @@ export function SmartPaperPlacementEditor(props: Props) {
           placement={activeEntry.p}
           placementIndex={activeEntry.index}
           isDuplex={activeGroup.sides === 'double_sided'}
-          onStartCrop={onStartCrop ? () => onStartCrop(activeEntry.index) : undefined}
-          onFrameCard={onFrameCard}
-          updatePlacement={updatePlacement}
+          onStartCrop={props.onStartCrop ? () => props.onStartCrop?.(activeEntry.index) : undefined}
+          onFrameCard={props.onFrameCard}
+          updatePlacement={props.updatePlacement}
         />
       )}
-      {!inCanvasStyle && onOpenAddPrompt && (
-        <SmartPaperBelowAddButton isUploading={isUploading} onClick={onOpenAddPrompt} />
+      {!inCanvasStyle && props.onOpenAddPrompt && (
+        <SmartPaperBelowAddButton isUploading={isUploading} onClick={props.onOpenAddPrompt} />
       )}
     </div>
   );

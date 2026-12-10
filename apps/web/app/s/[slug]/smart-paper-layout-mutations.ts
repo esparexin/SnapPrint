@@ -8,35 +8,6 @@ import { clampPlacementPosition } from '@snapprint/domain';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import { computeFirstSelectedPdfPage, type SubEditorState } from './smart-paper-ui-helpers';
 
-export function patchAssetCardInLayout(
-  layout: SmartPaperLayout,
-  assetId: string,
-  enableCard: boolean,
-  aspectRatio: number | undefined,
-  crop: SmartPaperCrop | undefined
-): SmartPaperLayout {
-  return {
-    ...layout,
-    placements: layout.placements.map((p) => {
-      if (p.assetId !== assetId) return p;
-      const g = layout.groups?.find((x) => x.groupId === p.groupId);
-      const pW = g?.paperWidthMm ?? layout.paperWidthMm;
-      const pH = g?.paperHeightMm ?? layout.paperHeightMm;
-      const ratio = aspectRatio && aspectRatio > 0 ? aspectRatio : pW / pH;
-      const nextW = enableCard ? 85.6 : Math.min(p.widthMm, pW);
-      const nextH = enableCard ? 53.98 : Number(Math.min(pH, nextW / ratio).toFixed(2));
-      const next = {
-        ...p,
-        frameMode: (enableCard ? 'standard_card' : 'visual') as 'standard_card' | 'visual',
-        widthMm: nextW,
-        heightMm: nextH,
-        crop,
-      };
-      return { ...next, ...clampPlacementPosition(next, pW, pH, next.xMm, next.yMm) };
-    }),
-  };
-}
-
 export function patchAssetCropInLayout(
   layout: SmartPaperLayout,
   assetId: string,
@@ -61,6 +32,14 @@ export function patchAssetCropInLayout(
       const targetArea = Math.max(100, p.widthMm * p.heightMm);
       let nextW = Math.sqrt(targetArea * cropAspect);
       let nextH = nextW / cropAspect;
+      if (nextW < 15) {
+        nextW = 15;
+        nextH = nextW / cropAspect;
+      }
+      if (nextH < 15) {
+        nextH = 15;
+        nextW = nextH * cropAspect;
+      }
       if (nextW > maxUnrotatedW) {
         nextW = maxUnrotatedW;
         nextH = nextW / cropAspect;
@@ -72,8 +51,8 @@ export function patchAssetCropInLayout(
       const next = {
         ...p,
         crop,
-        widthMm: Number(Math.max(15, nextW).toFixed(2)),
-        heightMm: Number(Math.max(15, nextH).toFixed(2)),
+        widthMm: Number(Math.max(1, nextW).toFixed(2)),
+        heightMm: Number(Math.max(1, nextH).toFixed(2)),
       };
       return { ...next, ...clampPlacementPosition(next, pW, pH, next.xMm, next.yMm) };
     }),
