@@ -235,10 +235,13 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
 
     const normalRes = await call('orders', {
       idempotencyKey: 'idem_sp_e2e_normal',
-      items: [configs[1]!],
+      items: configs,
     });
     expect(normalRes.statusCode).toBe(201);
-    expect(normalRes.json().items[0].assetId).toBe(a2);
+    const normalOrder = normalRes.json();
+    expect(normalOrder.items).toHaveLength(2);
+    expect(normalOrder).toMatchObject({ totalSheets: 2, totalAmountMinor: 400 });
+    expect(normalOrder.items.map((i: { assetId: string }) => i.assetId)).toEqual([a1, a2]);
     await ctx.app.close();
   });
 });

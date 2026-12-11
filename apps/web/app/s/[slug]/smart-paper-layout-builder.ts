@@ -193,8 +193,9 @@ export function buildSmartPaperLayout(
 }
 
 export function deriveInitialAdjustmentSeed(
-  _configs: DocumentPrintConfig[],
-  initialLayout?: SmartPaperLayout
+  configs: DocumentPrintConfig[],
+  initialLayout?: SmartPaperLayout,
+  pageCounts?: Record<string, number>
 ) {
   const combined = new Set<string>();
   const cards = new Set<string>();
@@ -207,6 +208,17 @@ export function deriveInitialAdjustmentSeed(
       if (p.frameMode === 'standard_card') cards.add(p.assetId);
       if (p.crop && !crops.has(p.assetId)) crops.set(p.assetId, p.crop);
     }
+  } else if (pageCounts) {
+    const bySpec = new Map<string, string[]>();
+    for (const c of configs) {
+      const range = parsePageRange(c.pageSelection, pageCounts[c.assetId] ?? 1);
+      if (!range.valid || range.pages.length !== 1 || c.copies !== 1) continue;
+      const specKey = `${c.paperSize}:${c.colorMode}:${c.sides}:${c.orientation}`;
+      const list = bySpec.get(specKey) ?? [];
+      list.push(c.assetId);
+      bySpec.set(specKey, list);
+    }
+    bySpec.forEach((ids) => ids.length >= 2 && ids.forEach((id) => combined.add(id)));
   }
   return { combined, cards, crops };
 }

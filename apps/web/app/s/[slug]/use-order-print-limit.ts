@@ -1,18 +1,29 @@
 import { useEffect, useState } from 'react';
-import { DocumentPrintConfig, StudioPublicCapabilities } from '@snapprint/contracts';
-import { calculateOrderTotalSheets, evaluateOrderPrintLimit } from '@snapprint/domain';
+import {
+  DocumentPrintConfig,
+  SmartPaperLayout,
+  StudioPublicCapabilities,
+} from '@snapprint/contracts';
+import {
+  calculateOrderTotalSheets,
+  calculateSmartPaperLayoutPricing,
+  evaluateOrderPrintLimit,
+} from '@snapprint/domain';
 
 export function useOrderPrintLimit(
   configs: DocumentPrintConfig[],
   pageCounts: Record<string, number> | undefined,
   quoteTotalSheets: number | undefined,
-  capabilities: StudioPublicCapabilities | undefined
+  capabilities: StudioPublicCapabilities | undefined,
+  smartPaperLayout?: SmartPaperLayout
 ) {
   const [dismissed, setDismissed] = useState(false);
 
-  const computedSheets = calculateOrderTotalSheets(
-    configs.map((c) => ({ config: c, documentPageCount: pageCounts?.[c.assetId] ?? 1 }))
-  );
+  const computedSheets = smartPaperLayout
+    ? calculateSmartPaperLayoutPricing(smartPaperLayout).totalSheets
+    : calculateOrderTotalSheets(
+        configs.map((c) => ({ config: c, documentPageCount: pageCounts?.[c.assetId] ?? 1 }))
+      );
 
   const limitEval = evaluateOrderPrintLimit(quoteTotalSheets ?? computedSheets ?? 0, capabilities);
   const isOverLimit = !limitEval.allowed && limitEval.limit !== undefined;

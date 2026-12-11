@@ -19,6 +19,7 @@ interface DocumentConfigFormProps {
   capabilities?: StudioPublicCapabilities;
   isRemoving?: boolean;
   isExpanded?: boolean;
+  smartPaperActive?: boolean;
   onToggleExpand?: () => void;
   onUpdate: (updated: DocumentPrintConfig) => void;
   onPreview: () => void;
@@ -44,6 +45,7 @@ export function DocumentConfigForm({
   capabilities,
   isRemoving = false,
   isExpanded = true,
+  smartPaperActive = false,
   onToggleExpand,
   onUpdate,
   onPreview,
@@ -126,6 +128,7 @@ export function DocumentConfigForm({
             }
             printRates={printRates}
             capabilities={capabilities}
+            smartPaperActive={smartPaperActive}
             onUpdate={onUpdate}
           />
           <DocumentCopiesStepper
