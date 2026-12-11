@@ -77,7 +77,7 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
 
     const resA = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_cust_a_12345678/documents/${assetA1}/download`,
+      url: `/studios/${studioId}/orders/ord_cust_a_12345678/documents/${assetA1}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
     expect(resA.statusCode).toBe(200);
@@ -86,7 +86,7 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
 
     const resMismatch = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_cust_a_12345678/documents/${assetB1}/download`,
+      url: `/studios/${studioId}/orders/ord_cust_a_12345678/documents/${assetB1}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
     expect(resMismatch.statusCode).toBe(404);
@@ -184,7 +184,7 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
 
     const dlUnicode = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_delete_check_123/documents/${assetId}/download`,
+      url: `/studios/${studioId}/orders/ord_delete_check_123/documents/${assetId}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
     expect(dlUnicode.statusCode).toBe(200);
@@ -214,7 +214,7 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
 
     const previewRes = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_delete_check_123/documents/${assetId}/download`,
+      url: `/studios/${studioId}/orders/ord_delete_check_123/documents/${assetId}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
     expect(previewRes.statusCode).toBe(410);

@@ -1,15 +1,35 @@
-import { CustomPaperSizeSummary, DocumentPrintConfig, PaperSize } from '@snapprint/contracts';
 import {
-  calculateFitGeometry,
+  CustomPaperSizeSummary,
+  DocumentPrintConfig,
+  PaperSize,
+  PrintableMarginsMm,
+  PrintScaling,
+  StudioPublicCapabilities,
+} from '@snapprint/contracts';
+import {
+  computeScaledDrawBoxMm,
+  getPrintableAreaMm,
+  isPdfDocument,
   PAPER_DIMENSIONS,
   parsePageRange,
   PhysicalDimensions,
+  resolveEffectiveOrientation,
+  ZERO_PRINTABLE_MARGINS_MM,
 } from '@snapprint/domain';
+
+export * from './print-preview-labels.js';
 
 export interface SelectedPageNumbersResult {
   pages: number[];
   isValid: boolean;
   error?: string;
+}
+
+export interface BoxPercent {
+  leftPct: number;
+  topPct: number;
+  widthPct: number;
+  heightPct: number;
 }
 
 export interface PreviewSheetGeometry {
@@ -19,16 +39,32 @@ export interface PreviewSheetGeometry {
   paperAspectRatio: number;
   isGrayscale: boolean;
   isActualSize: boolean;
+  scaling: PrintScaling;
+  drawBoxPct: BoxPercent;
+  printableBoxPct: BoxPercent;
+  hasReportedMargins: boolean;
+  exceedsPrintableBounds: boolean;
+  scalingReliable: boolean;
+}
+
+export interface PreviewGeometryOptions {
+  contentWidthMm?: number;
+  contentHeightMm?: number;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
+  hasReliablePhysicalSize?: boolean;
+  capabilities?: StudioPublicCapabilities;
 }
 
 const MM_PER_CM = 10;
 const MM_PER_INCH = 25.4;
 
 export function isPdfAsset(filename: string, mimeType?: string | null): boolean {
-  if (mimeType) {
-    return mimeType.toLowerCase().includes('pdf');
-  }
-  return filename.toLowerCase().endsWith('.pdf');
+  return isPdfDocument(filename, mimeType);
+}
+
+export function pdfPointsToMm(points: number): number {
+  return (points * MM_PER_INCH) / 72;
 }
 
 export function resolvePaperPhysicalDimensions(
@@ -38,14 +74,9 @@ export function resolvePaperPhysicalDimensions(
   const custom = customPaperSizes?.find((c) => c.id === paperSize);
   if (custom) {
     const factor = custom.unit === 'cm' ? MM_PER_CM : custom.unit === 'in' ? MM_PER_INCH : 1;
-    const widthMm = custom.width * factor;
-    const heightMm = custom.height * factor;
-    return {
-      widthMm,
-      heightMm,
-      widthInches: widthMm / MM_PER_INCH,
-      heightInches: heightMm / MM_PER_INCH,
-    };
+    const w = custom.width * factor;
+    const h = custom.height * factor;
+    return { widthMm: w, heightMm: h, widthInches: w / MM_PER_INCH, heightInches: h / MM_PER_INCH };
   }
   return PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS.A4;
 }
@@ -56,9 +87,7 @@ export function resolveSelectedPageNumbers(
 ): SelectedPageNumbersResult {
   const safeTotal = Math.max(1, totalPages);
   const res = parsePageRange(pageSelection, safeTotal);
-  if (res.valid) {
-    return { pages: res.pages, isValid: true };
-  }
+  if (res.valid) return { pages: res.pages, isValid: true };
   return {
     pages: Array.from({ length: safeTotal }, (_, i) => i + 1),
     isValid: false,
@@ -66,51 +95,96 @@ export function resolveSelectedPageNumbers(
   };
 }
 
+export function resolvePreviewPortraitMargins(
+  paperSize: PaperSize,
+  capabilities?: StudioPublicCapabilities
+): { margins: PrintableMarginsMm; hasReportedMargins: boolean } {
+  const reported =
+    capabilities?.paperSizeCapabilities?.[paperSize]?.printableMarginsMm ??
+    capabilities?.printableMarginsMm;
+  return reported
+    ? { margins: reported, hasReportedMargins: true }
+    : { margins: ZERO_PRINTABLE_MARGINS_MM, hasReportedMargins: false };
+}
+
+function toBoxPct(
+  leftMm: number,
+  topMm: number,
+  widthMm: number,
+  heightMm: number,
+  sheetW: number,
+  sheetH: number
+): BoxPercent {
+  const safeW = Math.max(0.01, sheetW);
+  const safeH = Math.max(0.01, sheetH);
+  return {
+    leftPct: (leftMm / safeW) * 100,
+    topPct: (topMm / safeH) * 100,
+    widthPct: (widthMm / safeW) * 100,
+    heightPct: (heightMm / safeH) * 100,
+  };
+}
+
 export function resolvePreviewSheetGeometry(
   sourceWidthPx: number,
   sourceHeightPx: number,
   config: DocumentPrintConfig,
-  customPaperSizes?: readonly CustomPaperSizeSummary[]
+  customPaperSizes?: readonly CustomPaperSizeSummary[],
+  options?: PreviewGeometryOptions
 ): PreviewSheetGeometry {
   const safeW = sourceWidthPx > 0 ? sourceWidthPx : 1;
   const safeH = sourceHeightPx > 0 ? sourceHeightPx : 1;
-  const dims = resolvePaperPhysicalDimensions(config.paperSize, customPaperSizes);
-  const fit = calculateFitGeometry(safeW, safeH, config.paperSize, config.orientation, dims);
+  const paperDims = resolvePaperPhysicalDimensions(config.paperSize, customPaperSizes);
+  const { margins, hasReportedMargins } = resolvePreviewPortraitMargins(
+    config.paperSize,
+    options?.capabilities
+  );
+  const scaling: PrintScaling = config.scaling ?? 'fit_to_page';
+  const cWidthMm = options?.contentWidthMm ?? options?.physicalWidthMm;
+  const cHeightMm = options?.contentHeightMm ?? options?.physicalHeightMm;
+  const hasExplicitMm = Boolean(cWidthMm && cWidthMm > 0 && cHeightMm && cHeightMm > 0);
+  const hasReliablePhysical = options?.hasReliablePhysicalSize !== false && hasExplicitMm;
+  const effOrientation = hasExplicitMm
+    ? resolveEffectiveOrientation(config.orientation, cWidthMm!, cHeightMm!)
+    : resolveEffectiveOrientation(config.orientation, safeW, safeH);
+
+  const area = getPrintableAreaMm(paperDims.widthMm, paperDims.heightMm, effOrientation, margins);
+  const box = computeScaledDrawBoxMm({
+    contentWidthMm: hasReliablePhysical ? cWidthMm! : safeW,
+    contentHeightMm: hasReliablePhysical ? cHeightMm! : safeH,
+    basePaperWidthMm: paperDims.widthMm,
+    basePaperHeightMm: paperDims.heightMm,
+    orientation: effOrientation,
+    scaling: hasReliablePhysical ? scaling : 'fit_to_page',
+    portraitMargins: margins,
+  });
+
   return {
-    paperWidthMm: fit.paperWidthMm,
-    paperHeightMm: fit.paperHeightMm,
-    orientation: fit.orientation,
-    paperAspectRatio: fit.paperWidthMm / fit.paperHeightMm,
+    paperWidthMm: box.sheetWidthMm,
+    paperHeightMm: box.sheetHeightMm,
+    orientation: box.orientation,
+    paperAspectRatio: box.sheetWidthMm / box.sheetHeightMm,
     isGrayscale: config.colorMode === 'black_and_white',
-    isActualSize: config.scaling === 'actual_size',
+    isActualSize: scaling === 'actual_size',
+    scaling,
+    drawBoxPct: toBoxPct(
+      box.offsetXFromPaperMm,
+      box.offsetYFromPaperMm,
+      box.drawWidthMm,
+      box.drawHeightMm,
+      box.sheetWidthMm,
+      box.sheetHeightMm
+    ),
+    printableBoxPct: toBoxPct(
+      area.margins.leftMm,
+      area.margins.topMm,
+      area.printableWidthMm,
+      area.printableHeightMm,
+      box.sheetWidthMm,
+      box.sheetHeightMm
+    ),
+    hasReportedMargins,
+    exceedsPrintableBounds: hasReliablePhysical ? box.exceedsPrintableBounds : false,
+    scalingReliable: scaling === 'fit_to_page' || hasReliablePhysical,
   };
-}
-
-export function getPreviewSheetFrameStyle(paperWidthMm: number, paperHeightMm: number) {
-  const ratio = Math.max(0.1, paperWidthMm / Math.max(1, paperHeightMm));
-  return {
-    aspectRatio: `${paperWidthMm} / ${paperHeightMm}`,
-    maxWidth: `min(100%, calc(var(--sf-preview-sheet-h, 52dvh) * ${ratio.toFixed(4)}))`,
-  };
-}
-
-export function findClosestVisiblePageIndex(
-  scrollTop: number,
-  clientHeight: number,
-  containerOffsetTop: number,
-  elementOffsetTops: ReadonlyArray<number | null>
-): number {
-  const targetY = scrollTop + clientHeight * 0.35;
-  let closestIdx = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < elementOffsetTops.length; i++) {
-    const offsetTop = elementOffsetTops[i];
-    if (offsetTop === null) continue;
-    const dist = Math.abs(offsetTop - containerOffsetTop - targetY);
-    if (dist < bestDist) {
-      bestDist = dist;
-      closestIdx = i;
-    }
-  }
-  return closestIdx;
 }

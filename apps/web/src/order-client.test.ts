@@ -199,6 +199,10 @@ describe('Order & Quotation Client', () => {
     const result = await fetchOperatorDocumentBlob('std_1', 'ord_1', 'asset_1');
     expect(result.mimeType).toBe('application/pdf');
     expect(result.blob).toBe(mockBlob);
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/studios/std_1/orders/ord_1/documents/asset_1/preview'),
+      expect.any(Object)
+    );
 
     // Error case
     global.fetch = vi.fn().mockResolvedValue({

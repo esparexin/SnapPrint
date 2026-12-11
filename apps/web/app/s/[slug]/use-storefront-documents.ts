@@ -14,7 +14,8 @@ import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
 import * as actions from './storefront-document-actions';
 import {
-  clearStorefrontDocumentDraft,
+  buildDocumentPageCounts,
+  createStorefrontDocumentHandlers,
   runStorefrontSessionSyncEffect,
 } from './storefront-session-sync';
 
@@ -26,7 +27,7 @@ export function useStorefrontDocuments(
   hasActiveOrder = false,
   onSessionCreated?: (s: CustomerSessionResponse) => void,
   capabilities?: StudioPublicCapabilities,
-  onAssetUploaded?: (assetId: string) => void
+  onAssetUploaded?: (assetId: string, isImage: boolean) => void
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [configs, setConfigs] = useState<DocumentPrintConfig[]>(() =>
@@ -66,6 +67,7 @@ export function useStorefrontDocuments(
     () => docHelpers.toCompletedDocs(items).filter((d) => !detachedIds.has(d.assetId)),
     [items, detachedIds]
   );
+  const pageCounts = useMemo(() => buildDocumentPageCounts(docs), [docs]);
   const activeConfigs = useMemo(
     () => docHelpers.reconcileDocumentConfigs(docs, configs, capabilities),
     [docs, configs, capabilities]
@@ -109,21 +111,24 @@ export function useStorefrontDocuments(
   );
   const syncConfigsFromLayout = useCallback(
     (layout: SmartPaperLayout) => {
+      const eligibleIds = docHelpers.getSmartPaperImageAssetIds(docs);
       const { nextConfigs, detachedIds: d } = actions.buildSyncedLayoutConfigs(
         slug,
         sessionId,
         activeConfigsRef.current,
-        layout
+        layout,
+        eligibleIds
       );
       if (d.length > 0) setDetachedIds((prev) => new Set([...prev, ...d]));
       setConfigs(nextConfigs);
       return nextConfigs;
     },
-    [slug, sessionId]
+    [slug, sessionId, docs]
   );
   return {
     items,
     docs,
+    pageCounts,
     activeConfigs,
     removingKeys,
     feedback,
@@ -131,18 +136,14 @@ export function useStorefrontDocuments(
     handleUpdateConfig,
     inheritAssetSpec,
     syncConfigsFromLayout,
-    resetDocuments: () => {
-      clearStorefrontDocumentDraft({ ...ctx, epochRef, syncAbortRef, items });
-      setDetachedIds(new Set());
-    },
-    handleFilesSelected: (f: File[]) =>
-      actions.queueSelectedDocumentFiles(f, items.length, setFeedback, setItems, uploadFile),
-    handleCancelUpload: (id: string) => actions.cancelQueuedDocumentUpload(id, items, setItems),
-    handleRetryUpload: (id: string) => {
-      const it = items.find((i) => i.id === id);
-      if (it) uploadFile(it);
-    },
-    handleDeleteItem: (id: string) => rm(id, false),
-    handleRemoveAsset: (assetId: string) => rm(assetId, true),
+    ...createStorefrontDocumentHandlers({
+      ...ctx,
+      epochRef,
+      syncAbortRef,
+      items,
+      setDetachedIds,
+      uploadFile,
+      rm,
+    }),
   };
 }

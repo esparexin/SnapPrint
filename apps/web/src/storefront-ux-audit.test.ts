@@ -51,7 +51,7 @@ describe('Storefront UX Audit & Accessibility Fixes', () => {
     const selectIds = Array.from(html.matchAll(/<select id="([^"]+)"/g), (m) => m[1]);
     expect(selectIds).toHaveLength(2);
     expect(selectIds[0]).not.toBe(selectIds[1]);
-    expect(html).toContain('Page 99 exceeds 5 total pages.');
+    expect(html).toContain('Page 99 exceeds total document page count of 5.');
     expect(html).toContain('aria-invalid="true"');
   });
 

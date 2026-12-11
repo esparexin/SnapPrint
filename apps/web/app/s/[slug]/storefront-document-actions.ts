@@ -5,7 +5,7 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { resolveSmartPaperOutputGroups } from '@snapprint/domain';
+import { isSupportedSmartPaperImage, resolveSmartPaperOutputGroups } from '@snapprint/domain';
 import { saveDraftConfigs } from '../../../src/storefront-draft-storage';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
@@ -21,7 +21,7 @@ export async function performUploadAction(params: {
   onSessionCreated?: (session: CustomerSessionResponse) => void;
   patchItem: (id: string, p: Partial<UploadItem>) => void;
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
-  onAssetUploaded?: (assetId: string) => void;
+  onAssetUploaded?: (assetId: string, isImage: boolean) => void;
 }): Promise<void> {
   const {
     slug,
@@ -54,7 +54,10 @@ export async function performUploadAction(params: {
     if (startEpoch !== getEpoch() || abort.signal.aborted) return;
     safePatch(docHelpers.makeCompletedUploadPatch(asset));
     setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
-    onAssetUploaded?.(asset.assetId);
+    onAssetUploaded?.(
+      asset.assetId,
+      isSupportedSmartPaperImage(asset.originalFilename, asset.mimeType)
+    );
   } catch (err) {
     if (startEpoch !== getEpoch()) return;
     const msg = err instanceof Error ? err.message : 'Upload failed';
@@ -128,15 +131,22 @@ export function queueSelectedDocumentFiles(
   itemsCount: number,
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void,
   setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void,
-  uploadFile: (item: UploadItem, mimeType?: AllowedMimeType) => void
-): void {
+  uploadFile: (item: UploadItem, mimeType?: AllowedMimeType) => void,
+  imageOnly = false
+): number {
   setFeedback(null);
-  const { queued, error } = docHelpers.validateAndQueueFiles(files, itemsCount);
+  const { queued, error } = docHelpers.validateAndQueueFiles(
+    files,
+    itemsCount,
+    undefined,
+    imageOnly
+  );
   if (error) setFeedback({ kind: 'error', message: error });
   if (queued.length > 0) {
     setItems((prev) => [...prev, ...queued.map((q) => q.item)]);
     queued.forEach(({ item, mimeType }) => uploadFile(item, mimeType));
   }
+  return queued.length;
 }
 
 export function cancelQueuedDocumentUpload(
@@ -154,7 +164,8 @@ export function buildSyncedLayoutConfigs(
   slug: string,
   sessionId: string,
   activeConfigs: readonly DocumentPrintConfig[],
-  layout: SmartPaperLayout
+  layout: SmartPaperLayout,
+  eligibleAssetIds?: ReadonlySet<string>
 ): { nextConfigs: DocumentPrintConfig[]; detachedIds: string[] } {
   const sourceByAsset = new Map(layout.sources.map((s) => [s.assetId, s]));
   const groupByAsset = new Map<
@@ -166,15 +177,17 @@ export function buildSyncedLayoutConfigs(
       groupByAsset.set(id, { paperSize: g.paperSize, colorMode: g.colorMode, sides: g.sides });
     }
   }
+  const isManaged = (assetId: string) => (eligibleAssetIds ? eligibleAssetIds.has(assetId) : true);
   const nextConfigs = activeConfigs
-    .filter((c) => sourceByAsset.has(c.assetId))
+    .filter((c) => sourceByAsset.has(c.assetId) || !isManaged(c.assetId))
     .map((c) => {
-      const s = sourceByAsset.get(c.assetId)!;
+      const s = sourceByAsset.get(c.assetId);
+      if (!s) return c;
       const g = groupByAsset.get(c.assetId);
       return { ...c, ...(g ?? {}), copies: s.copies, pageSelection: s.pageSelection };
     });
   const detachedIds = activeConfigs
-    .filter((c) => !sourceByAsset.has(c.assetId))
+    .filter((c) => isManaged(c.assetId) && !sourceByAsset.has(c.assetId))
     .map((c) => c.assetId);
   saveDraftConfigs(slug, sessionId, nextConfigs);
   return { nextConfigs, detachedIds };

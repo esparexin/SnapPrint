@@ -64,6 +64,31 @@ describe('Order Preview UI Components', () => {
     expect(html).not.toContain('<iframe');
   });
 
+  it('renders read-only PDF canvas viewer without iframe, download, print, share, or config controls', () => {
+    const pdfBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const html = renderToStaticMarkup(
+      React.createElement(OrderPreviewBody, {
+        isCancelled: false,
+        isDeleted: false,
+        loading: false,
+        error: null,
+        blob: pdfBlob,
+        blobUrl: 'blob:http://localhost:3000/456-def',
+        mimeType: 'application/pdf',
+        filename: 'contract.pdf',
+        orderNumber: 'ORD-102',
+        onRetry: vi.fn(),
+      })
+    );
+    expect(html).toContain('Read-only PDF preview: contract.pdf');
+    expect(html).toContain('<canvas');
+    expect(html).not.toContain('<iframe');
+    expect(html).not.toContain('Download');
+    expect(html).not.toContain('Open in New Tab');
+    expect(html).not.toContain('Paper Size');
+    expect(html).not.toContain('Adjust');
+  });
+
   it('renders Close and Delete Now actions without Download File button', () => {
     const activeHtml = renderToStaticMarkup(
       React.createElement(OrderPreviewActions, {

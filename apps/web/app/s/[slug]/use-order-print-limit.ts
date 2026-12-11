@@ -19,11 +19,17 @@ export function useOrderPrintLimit(
 ) {
   const [dismissed, setDismissed] = useState(false);
 
-  const computedSheets = smartPaperLayout
-    ? calculateSmartPaperLayoutPricing(smartPaperLayout).totalSheets
-    : calculateOrderTotalSheets(
-        configs.map((c) => ({ config: c, documentPageCount: pageCounts?.[c.assetId] ?? 1 }))
-      );
+  const spIds = new Set(smartPaperLayout?.sources.map((s) => s.assetId));
+  const normalConfigs = smartPaperLayout ? configs.filter((c) => !spIds.has(c.assetId)) : configs;
+  const normalSheets =
+    normalConfigs.length > 0
+      ? (calculateOrderTotalSheets(
+          normalConfigs.map((c) => ({ config: c, documentPageCount: pageCounts?.[c.assetId] ?? 1 }))
+        ) ?? 0)
+      : 0;
+  const computedSheets =
+    (smartPaperLayout ? calculateSmartPaperLayoutPricing(smartPaperLayout).totalSheets : 0) +
+    normalSheets;
 
   const limitEval = evaluateOrderPrintLimit(quoteTotalSheets ?? computedSheets ?? 0, capabilities);
   const isOverLimit = !limitEval.allowed && limitEval.limit !== undefined;

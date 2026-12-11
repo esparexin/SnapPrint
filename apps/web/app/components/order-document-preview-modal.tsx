@@ -39,7 +39,7 @@ export function OrderDocumentPreviewModal({
   const isDeleted = retentionState === 'deleted';
   const isExpired = retentionState === 'deletion_pending';
 
-  const { blobUrl, mimeType, loading, error, loadPreview } = useOrderDocumentPreview(
+  const { blob, blobUrl, mimeType, loading, error, loadPreview } = useOrderDocumentPreview(
     studioId,
     order.orderId,
     item.assetId,
@@ -112,6 +112,7 @@ export function OrderDocumentPreviewModal({
           isExpired={isExpired}
           loading={loading}
           error={error}
+          blob={blob}
           blobUrl={blobUrl}
           mimeType={mimeType}
           filename={item.filename}

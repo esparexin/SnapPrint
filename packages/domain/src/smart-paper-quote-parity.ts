@@ -25,12 +25,17 @@ function hasMatchingSmartPaperAck(
   const pricing = calculateSmartPaperLayoutPricing(parsedSubmitted.data);
   const groups = resolveSmartPaperOutputGroups(parsedSubmitted.data);
   const expectedCopies = Math.max(1, Math.min(100, parsedSubmitted.data.copies));
-  if (items.length !== expectedCopies * groups.length) return false;
-  if (totalSheets !== pricing.totalSheets) return false;
-  if (items.some((item) => item.smartPaperLayoutHash !== ack.layoutHash)) return false;
-  return (
-    items.reduce((sum, item) => sum + item.sheetsCount * item.copies, 0) === pricing.totalSheets
-  );
+  const layoutItems = items.filter((item) => item.smartPaperLayoutHash !== undefined);
+  if (layoutItems.length !== expectedCopies * groups.length) return false;
+  if (layoutItems.some((item) => item.smartPaperLayoutHash !== ack.layoutHash)) return false;
+  if (
+    layoutItems.reduce((sum, item) => sum + item.sheetsCount * item.copies, 0) !==
+    pricing.totalSheets
+  ) {
+    return false;
+  }
+  const combinedTotalSheets = items.reduce((sum, item) => sum + item.sheetsCount * item.copies, 0);
+  return totalSheets === combinedTotalSheets;
 }
 
 export function isCompatibleSmartPaperQuote(

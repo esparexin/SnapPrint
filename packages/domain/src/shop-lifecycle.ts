@@ -106,6 +106,7 @@ export function calculateOrderTotalSheets(
   let total = 0;
   for (const item of items) {
     if (!Number.isFinite(item.documentPageCount) || item.documentPageCount < 1) return null;
+    if (!item.config.pageSelection?.trim()) return null;
     try {
       const { sheetsCount, copies } = calculateItemSheetsCount(
         item.config.pageSelection,

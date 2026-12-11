@@ -143,7 +143,7 @@ export async function fetchOperatorDocumentBlob(
   customFetch: typeof fetch = fetch
 ): Promise<{ blob: Blob; mimeType: string }> {
   return requestApiBlob<OrderApiError>(
-    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/download`,
+    `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/preview`,
     {
       method: 'GET',
       credentials: 'include',

@@ -2,15 +2,13 @@
 
 import React, { useRef } from 'react';
 import { UploadLimits } from '@snapprint/contracts';
-import { UPLOAD_FILE_ACCEPT } from '@snapprint/domain';
+import { UPLOAD_FILE_ACCEPT, UPLOAD_IMAGE_ACCEPT } from '@snapprint/domain';
 import {
   attachPickerCancelListener,
-  DISMISS_FEEDBACK_BTN_STYLE,
-  getFeedbackBannerStyle,
   UploadedDocInfo,
   WorkflowFeedback,
 } from './document-print-workflow-helpers';
-import { PhotoDropzone } from './photo-dropzone';
+import { PhotoDropzone, UploadFeedbackBanner } from './photo-dropzone';
 import { PhotoItemCard, UploadItem } from './photo-item-card';
 import { PlusIcon } from './storefront-icons';
 
@@ -20,12 +18,12 @@ interface PhotoUploaderProps {
   items: UploadItem[];
   feedback?: WorkflowFeedback | null;
   onDismissFeedback?: () => void;
-  onFilesSelected: (files: File[]) => void;
+  onFilesSelected: (files: File[], imageOnly?: boolean) => void;
   onPickerCancelled?: () => void;
   onRetry: (id: string) => void;
   onCancel: (id: string) => void;
   onDelete: (id: string) => void;
-  registerUploadTrigger?: (trigger: () => void) => void;
+  registerUploadTrigger?: (trigger: (imageOnly?: boolean) => void) => void;
 }
 
 export function PhotoUploader(props: PhotoUploaderProps) {
@@ -33,16 +31,31 @@ export function PhotoUploader(props: PhotoUploaderProps) {
   const { onRetry, onCancel, onDelete, registerUploadTrigger } = props;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pickerOpenRef = useRef(false);
+  const pickerImageOnlyRef = useRef(false);
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingItems = items.filter((i) => i.status !== 'completed');
   const isAtLimit = items.length >= UploadLimits.maxFilesPerSession;
 
-  const openPicker = React.useCallback(() => {
-    if (isAtLimit) return;
-    pickerOpenRef.current = true;
-    attachPickerCancelListener(pickerOpenRef, focusTimerRef, onPickerCancelled);
-    fileInputRef.current?.click();
-  }, [isAtLimit, onPickerCancelled]);
+  const resetPickerMode = React.useCallback(() => {
+    pickerImageOnlyRef.current = false;
+    if (fileInputRef.current) fileInputRef.current.accept = UPLOAD_FILE_ACCEPT;
+  }, []);
+  const handleCancelled = React.useCallback(
+    () => (resetPickerMode(), onPickerCancelled?.()),
+    [resetPickerMode, onPickerCancelled]
+  );
+  const openPicker = React.useCallback(
+    (imageOnly = false) => {
+      if (isAtLimit) return;
+      pickerOpenRef.current = true;
+      pickerImageOnlyRef.current = imageOnly;
+      if (fileInputRef.current)
+        fileInputRef.current.accept = imageOnly ? UPLOAD_IMAGE_ACCEPT : UPLOAD_FILE_ACCEPT;
+      attachPickerCancelListener(pickerOpenRef, focusTimerRef, handleCancelled);
+      fileInputRef.current?.click();
+    },
+    [isAtLimit, handleCancelled]
+  );
 
   React.useEffect(
     () => () => {
@@ -50,23 +63,18 @@ export function PhotoUploader(props: PhotoUploaderProps) {
     },
     []
   );
-
-  React.useEffect(() => {
-    registerUploadTrigger?.(openPicker);
-  }, [registerUploadTrigger, openPicker]);
+  React.useEffect(() => registerUploadTrigger?.(openPicker), [registerUploadTrigger, openPicker]);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     pickerOpenRef.current = false;
-    if (focusTimerRef.current) {
-      clearTimeout(focusTimerRef.current);
-      focusTimerRef.current = null;
-    }
+    if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = null;
+    const imageOnly = pickerImageOnlyRef.current;
+    resetPickerMode();
     if (e.target.files && e.target.files.length > 0) {
-      onFilesSelected(Array.from(e.target.files));
+      onFilesSelected(Array.from(e.target.files), imageOnly);
       e.target.value = '';
-    } else {
-      onPickerCancelled?.();
-    }
+    } else onPickerCancelled?.();
   }
 
   const addTitle = isAtLimit
@@ -83,31 +91,11 @@ export function PhotoUploader(props: PhotoUploaderProps) {
         onChange={handleFileChange}
         style={{ display: 'none' }}
       />
-      {feedback && (
-        <div
-          role={feedback.kind === 'error' ? 'alert' : 'status'}
-          aria-live={feedback.kind === 'error' ? 'assertive' : 'polite'}
-          style={getFeedbackBannerStyle(feedback.kind)}
-        >
-          <span style={{ minWidth: 0, flex: 1, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-            {feedback.message}
-          </span>
-          {onDismissFeedback && (
-            <button
-              type="button"
-              onClick={onDismissFeedback}
-              aria-label="Dismiss status message"
-              style={DISMISS_FEEDBACK_BTN_STYLE}
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      )}
+      {feedback && <UploadFeedbackBanner feedback={feedback} onDismiss={onDismissFeedback} />}
       {items.length === 0 ? (
         <PhotoDropzone
-          onBrowse={openPicker}
-          onFilesSelected={onFilesSelected}
+          onBrowse={() => openPicker(false)}
+          onFilesSelected={(f) => onFilesSelected(f, false)}
           disabled={isAtLimit}
         />
       ) : (
@@ -115,7 +103,7 @@ export function PhotoUploader(props: PhotoUploaderProps) {
           <div className="sf-fab-inner">
             <button
               type="button"
-              onClick={openPicker}
+              onClick={() => openPicker(false)}
               disabled={isAtLimit}
               className="sf-fab"
               aria-label="Upload additional documents or photos"

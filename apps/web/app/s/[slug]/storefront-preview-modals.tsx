@@ -5,7 +5,9 @@ import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   SmartPaperLayout,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { isPdfDocument, isSupportedSmartPaperImage } from '@snapprint/domain';
 import { DocumentPreviewModal } from './document-preview-modal';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
@@ -28,7 +30,7 @@ interface SmartPaperModalBindings {
   setEditorOpen: (open: boolean) => void;
   closeEditor: () => void;
   applyLayout: (layout: SmartPaperLayout) => void;
-  triggerUpload: () => void;
+  triggerUpload: (imageOnly?: boolean) => void;
 }
 
 interface Props {
@@ -39,8 +41,10 @@ interface Props {
   configs: DocumentPrintConfig[];
   pageCounts: Record<string, number>;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  capabilities?: StudioPublicCapabilities;
   previewTarget: { doc: UploadedDocInfo; config: DocumentPrintConfig } | null;
   uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
+  onUpdateConfig?: (assetId: string, updated: DocumentPrintConfig) => void;
   sp: SmartPaperModalBindings;
 }
 
@@ -52,10 +56,22 @@ export function StorefrontPreviewModals({
   configs,
   pageCounts,
   customPaperSizes,
+  capabilities,
   previewTarget,
   uploadStatus,
+  onUpdateConfig,
   sp,
 }: Props) {
+  const previewIsPdf = previewTarget
+    ? isPdfDocument(previewTarget.doc.filename, previewTarget.doc.mimeType)
+    : false;
+  const imageDocs = docs.filter((d) => isSupportedSmartPaperImage(d.filename, d.mimeType));
+  const imageIds = new Set(imageDocs.map((d) => d.assetId));
+  const imageConfigs = configs.filter((c) => imageIds.has(c.assetId));
+  const imagePageCounts = Object.fromEntries(
+    imageDocs.map((d) => [d.assetId, pageCounts[d.assetId] ?? d.pageCount])
+  );
+
   return (
     <>
       {sp.pendingAddAssetId && !sp.editorOpen && (
@@ -73,24 +89,40 @@ export function StorefrontPreviewModals({
           sessionId={sessionId}
           token={token}
           filename={previewTarget.doc.filename}
+          mimeType={previewTarget.doc.mimeType}
           pageCount={previewTarget.doc.pageCount}
           config={previewTarget.config}
           localPreviewUrl={previewTarget.doc.previewUrl}
           customPaperSizes={customPaperSizes}
+          capabilities={capabilities}
+          docPhysicalMeta={{
+            physicalWidthMm: previewTarget.doc.physicalWidthMm,
+            physicalHeightMm: previewTarget.doc.physicalHeightMm,
+            hasReliablePhysicalSize: previewTarget.doc.hasReliablePhysicalSize,
+          }}
           smartPaperLayout={sp.smartPaperLayout}
           docs={docs}
           onClose={() => sp.setPreviewAssetId(null)}
-          onAdjust={() => {
-            sp.setPreviewAssetId(null);
-            sp.setEditorOpen(true);
-          }}
+          onAdjust={
+            !previewIsPdf
+              ? () => {
+                  sp.setPreviewAssetId(null);
+                  sp.setEditorOpen(true);
+                }
+              : undefined
+          }
+          onUpdateConfig={
+            onUpdateConfig
+              ? (updated) => onUpdateConfig(previewTarget.config.assetId, updated)
+              : undefined
+          }
         />
       )}
-      {sp.editorOpen && configs.length > 0 && (
+      {sp.editorOpen && imageConfigs.length > 0 && (
         <SmartPaperAdjustmentEditor
-          docs={docs}
-          configs={configs}
-          pageCounts={pageCounts}
+          docs={imageDocs}
+          configs={imageConfigs}
+          pageCounts={imagePageCounts}
           customPaperSizes={customPaperSizes}
           initialLayout={sp.editorInitialLayout}
           initialAddMode={sp.initialAddMode}
@@ -98,7 +130,7 @@ export function StorefrontPreviewModals({
           onActivePageChange={sp.setActivePageNumber}
           onPrepareUpload={sp.prepareInEditorUpload}
           onApply={sp.applyLayout}
-          onAddDocument={sp.triggerUpload}
+          onAddDocument={() => sp.triggerUpload(true)}
           onClose={sp.closeEditor}
         />
       )}

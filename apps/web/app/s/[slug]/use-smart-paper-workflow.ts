@@ -8,8 +8,18 @@ import {
   type WorkflowDraftScope,
   writeWorkflowDraft,
 } from '../../../src/storefront-draft-storage';
-import { createSmartPaperStableActions, WorkflowFeedback } from './document-print-workflow-helpers';
-import { buildWorkflowSelectionKey } from './smart-paper-sheet-labels';
+import {
+  createSmartPaperStableActions,
+  filterSmartPaperImageConfigs,
+  resolveUploadedAssetAction,
+  UploadedDocInfo,
+  WorkflowFeedback,
+} from './document-print-workflow-helpers';
+import {
+  buildAppliedLayoutSelection,
+  buildWorkflowSelectionKey,
+  createWorkflowRefs,
+} from './smart-paper-sheet-labels';
 
 type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
 
@@ -20,7 +30,8 @@ export function useSmartPaperWorkflow(
   onRemoveAsset?: (assetId: string) => void,
   onSyncLayoutConfigs?: (layout: SmartPaperLayout) => DocumentPrintConfig[],
   onInheritUploadSpec?: (assetId: string, spec: TargetSpec) => void,
-  draftScope?: WorkflowDraftScope
+  draftScope?: WorkflowDraftScope,
+  docs?: UploadedDocInfo[]
 ) {
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -28,23 +39,17 @@ export function useSmartPaperWorkflow(
   const [initialAddMode, setInitialAddMode] = useState<'same_page' | 'different_page' | null>(null);
   const [activePageNumber, setActivePageNumber] = useState(1);
   const [layoutSel, setLayoutSel] = useState(() => readWorkflowDraft(draftScope));
-  const refs = useRef({
-    editorOpen,
-    layoutSel,
-    scope: draftScope,
-    prevScope: draftScope ? `${draftScope.slug}:${draftScope.sessionId}` : '',
-    hadDocs: Boolean(draftScope?.hasDocs),
-    added: new Set<string>(),
-    spec: null as TargetSpec | null,
-    onCancel: null as (() => void) | null,
-    upload: null as (() => void) | null,
-  });
+  const refs = useRef(createWorkflowRefs(editorOpen, layoutSel, draftScope));
   refs.current.editorOpen = editorOpen;
   refs.current.layoutSel = layoutSel;
   refs.current.scope = draftScope;
+  const { spConfigs, spPageCounts } = useMemo(
+    () => filterSmartPaperImageConfigs(activeConfigs, pageCounts, docs),
+    [activeConfigs, pageCounts, docs]
+  );
   const selectionKey = useMemo(
-    () => buildWorkflowSelectionKey(activeConfigs, pageCounts),
-    [activeConfigs, pageCounts]
+    () => buildWorkflowSelectionKey(spConfigs, spPageCounts),
+    [spConfigs, spPageCounts]
   );
 
   const clearTransient = useCallback(() => {
@@ -59,8 +64,8 @@ export function useSmartPaperWorkflow(
       refs,
       layoutSel,
       selectionKey,
-      activeConfigs,
-      pageCounts,
+      activeConfigs: spConfigs,
+      pageCounts: spPageCounts,
       paused: Boolean(editorOpen || pendingAddAssetId || initialAddMode),
       setLayoutSel,
       onCleared: () =>
@@ -78,34 +83,28 @@ export function useSmartPaperWorkflow(
     editorOpen,
     pendingAddAssetId,
     initialAddMode,
-    activeConfigs,
-    pageCounts,
+    spConfigs,
+    spPageCounts,
     setFeedback,
   ]);
 
   const handleAssetUploaded = useCallback(
-    (assetId: string) => {
-      if (refs.current.editorOpen) {
-        refs.current.added.add(assetId);
-        if (refs.current.spec) onInheritUploadSpec?.(assetId, refs.current.spec);
-        refs.current.spec = null;
-        return;
-      }
-      if (refs.current.layoutSel) {
-        refs.current.added.add(assetId);
-        setPendingAddAssetId(assetId);
-        return;
-      }
-      setPreviewAssetId((c) => c ?? assetId);
-    },
+    (assetId: string, isImage = true) =>
+      resolveUploadedAssetAction({
+        refs,
+        assetId,
+        isImage,
+        onInheritUploadSpec,
+        setPendingAddAssetId,
+        setPreviewAssetId,
+      }),
     [onInheritUploadSpec]
   );
   const applyLayout = useCallback(
     (layout: SmartPaperLayout) => {
       clearTransient();
       const next = onSyncLayoutConfigs ? onSyncLayoutConfigs(layout) : activeConfigs;
-      const counts = Object.fromEntries(next.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]));
-      const nextSel = { key: buildWorkflowSelectionKey(next, counts), layout };
+      const nextSel = buildAppliedLayoutSelection(layout, next, pageCounts);
       setLayoutSel(nextSel);
       writeWorkflowDraft(refs.current.scope, nextSel);
     },

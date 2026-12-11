@@ -5,7 +5,9 @@ import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   SmartPaperLayout,
+  StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { isPdfDocument } from '@snapprint/domain';
 import { PreviewPageMeta, PrintPreviewSurface } from '../../components/print-preview-surface';
 import { SmartPaperPreviewSurface } from '../../components/smart-paper-preview-surface';
 import { useCustomerDocumentPreview } from '../../hooks/use-customer-document-preview';
@@ -19,14 +21,22 @@ interface DocumentPreviewModalProps {
   sessionId: string;
   token: string;
   filename: string;
+  mimeType?: string;
   pageCount: number;
   config: DocumentPrintConfig;
   localPreviewUrl?: string;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
+  capabilities?: StudioPublicCapabilities;
+  docPhysicalMeta?: {
+    physicalWidthMm?: number;
+    physicalHeightMm?: number;
+    hasReliablePhysicalSize?: boolean;
+  };
   smartPaperLayout?: SmartPaperLayout;
   docs?: UploadedDocInfo[];
   onClose: () => void;
   onAdjust?: () => void;
+  onUpdateConfig?: (updated: DocumentPrintConfig) => void;
 }
 
 export function DocumentPreviewModal({
@@ -34,14 +44,18 @@ export function DocumentPreviewModal({
   sessionId,
   token,
   filename,
+  mimeType: propMimeType,
   pageCount,
   config,
   localPreviewUrl,
   customPaperSizes,
+  capabilities,
+  docPhysicalMeta,
   smartPaperLayout,
   docs,
   onClose,
   onAdjust,
+  onUpdateConfig,
 }: DocumentPreviewModalProps) {
   const hasLayoutPreview = Boolean(
     smartPaperLayout &&
@@ -97,6 +111,8 @@ export function DocumentPreviewModal({
             pageCount={pageCount}
             config={config}
             customPaperSizes={customPaperSizes}
+            capabilities={capabilities}
+            docPhysicalMeta={docPhysicalMeta}
             loading={loading}
             error={error}
             onRetry={retry}
@@ -109,9 +125,10 @@ export function DocumentPreviewModal({
           pageCount={pageCount}
           activeIndex={pageMeta?.activeIndex}
           selectedPages={pageMeta?.selectedPages}
-          isPdf={pageMeta?.isPdf}
+          isPdf={pageMeta?.isPdf ?? isPdfDocument(filename, mimeType ?? propMimeType)}
           onJumpToPage={(nextIdx) => jumpToPageRef.current?.(nextIdx)}
           onAdjust={onAdjust}
+          onUpdateConfig={onUpdateConfig}
         />
       </div>
     </div>

@@ -22,13 +22,13 @@ export function SmartPaperInCanvasAddBox(p: {
         className="sf-canvas-add-btn"
         onClick={p.onAdd}
       >
-        <span>{p.isUploading ? p.uploadingLabel || 'Uploading...' : 'Add Photo / Document'}</span>
+        <span>{p.isUploading ? p.uploadingLabel || 'Uploading...' : 'Add Photo'}</span>
         {p.isUploading && <span aria-hidden="true" className="sf-canvas-add-progress" />}
       </button>
       {p.onDismiss && !p.isUploading && (
         <button
           type="button"
-          aria-label="Hide in-page Add Photo / Document placeholder"
+          aria-label="Hide in-page Add Photo placeholder"
           title="Hide placeholder"
           className="sf-canvas-add-dismiss"
           onPointerDown={(e) => e.stopPropagation()}
@@ -53,7 +53,7 @@ export function SmartPaperBelowAddButton(p: { isUploading?: boolean; onClick: ()
         onClick={p.onClick}
         className="sf-adjust-btn sf-adjust-btn--outline sf-below-add-btn"
       >
-        {p.isUploading ? 'Uploading...' : 'Add Photo / Document'}
+        {p.isUploading ? 'Uploading...' : 'Add Photo'}
       </button>
     </div>
   );
