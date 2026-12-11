@@ -4,7 +4,7 @@ import {
   SmartPaperCrop,
   SmartPaperLayout,
 } from '@snapprint/contracts';
-import { applyCropToVisualPlacement } from '@snapprint/domain';
+import { applyCropToVisualPlacement, isPdfDocument } from '@snapprint/domain';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import { computeFirstSelectedPdfPage, type SubEditorState } from './smart-paper-ui-helpers';
 
@@ -123,7 +123,7 @@ export function resolveAdjustmentTargets(
         assetId: cardDoc.assetId,
         filename: cardDoc.filename,
         previewUrl: cardDoc.previewUrl,
-        isPdf: cardDoc.filename.toLowerCase().endsWith('.pdf'),
+        isPdf: isPdfDocument(cardDoc.filename, cardDoc.mimeType),
         pageNumber: computeFirstSelectedPdfPage(cardCfg?.pageSelection ?? '1', cardDoc.pageCount),
         sourceWidth: cardDoc.widthPx ?? 856,
         sourceHeight: cardDoc.heightPx ?? 540,
@@ -138,7 +138,7 @@ export function resolveAdjustmentTargets(
       ? {
           filename: cropDoc.filename,
           previewUrl: cropDoc.previewUrl,
-          isPdf: cropDoc.filename.toLowerCase().endsWith('.pdf'),
+          isPdf: isPdfDocument(cropDoc.filename, cropDoc.mimeType),
           pageNumber: cropPlacement.pageNumber,
           fallbackAspectRatio: aspectRatios.get(cropDoc.assetId) ?? 210 / 297,
           initialCrop: cropPlacement.crop,

@@ -235,7 +235,7 @@ export function planAddDocumentsToLayout(input: {
   const validated = validateSmartPaperLayout(candidate, pageMap);
   let msg: string | null = null;
   if (incompatibleAssetIds.length > 0) {
-    msg = `The added document has different print settings (paper size, colour, or sides) than Page ${activeSheet}. Move it to a Different Page to keep its print settings, or update its settings to match Page ${activeSheet}.`;
+    msg = `The added photo has different print settings (paper size, colour, or sides) than Page ${activeSheet}. Move it to a Different Page to keep its print settings, or update its settings to match Page ${activeSheet}.`;
   } else if (unplacedAssetIds.length > 0) {
     msg = `Not enough free space on Page ${activeSheet} for the new photo without moving or shrinking existing items. Move it to a Different Page, or resize an existing item and retry.`;
   }

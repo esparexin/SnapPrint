@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classifyUploadWorkflow,
   isPdfDocument,
+  isSupportedPrintDocument,
   isSupportedSmartPaperImage,
   normalizeDeclaredMimeType,
   resolveUploadMimeType,
@@ -79,8 +81,17 @@ describe('Upload Policy Logic', () => {
     expect(UPLOAD_FILE_ACCEPT).toContain('image/png');
     expect(UPLOAD_IMAGE_ACCEPT).not.toContain('.pdf');
     expect(isPdfDocument('book.pdf')).toBe(true);
+    expect(isPdfDocument('book.pdf', 'application/octet-stream')).toBe(true);
+    expect(isPdfDocument('book.pdf', 'binary/octet-stream')).toBe(true);
     expect(isPdfDocument('scan', 'application/pdf')).toBe(true);
+    expect(isPdfDocument('scan', 'application/x-pdf')).toBe(true);
+    expect(isPdfDocument('photo.jpg', 'application/octet-stream')).toBe(false);
+    expect(classifyUploadWorkflow('book.pdf', 'application/octet-stream')).toBe('document');
+    expect(classifyUploadWorkflow('photo.heic', 'image/heic')).toBe('image');
+    expect(isSupportedPrintDocument('book.pdf', 'application/octet-stream')).toBe(true);
+    expect(isSupportedPrintDocument('photo.png', 'image/png')).toBe(false);
     expect(isSupportedSmartPaperImage('photo.jpg')).toBe(true);
     expect(isSupportedSmartPaperImage('book.pdf')).toBe(false);
+    expect(isSupportedSmartPaperImage('book.pdf', 'application/octet-stream')).toBe(false);
   });
 });

@@ -126,7 +126,7 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
     pendingFaceRef.current = undefined;
     if (!mode) {
       setUnplacedIds((prev) => Array.from(new Set([...prev, ...added])));
-      setError('Choose Same Page or Different Page to place the added document.');
+      setError('Choose Same Page or Different Page to place the added photo.');
       return;
     }
     applyAddedIds(added, mode, face);

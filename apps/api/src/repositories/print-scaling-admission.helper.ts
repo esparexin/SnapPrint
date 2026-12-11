@@ -1,5 +1,6 @@
 import {
   CustomPaperSize,
+  isImageMimeType,
   MIN_PRINT_SCALING_AGENT_VERSION,
   PrintableMarginsMm,
   PrintOrientation,
@@ -45,7 +46,7 @@ export function validateItemScalingAdmission(input: {
   const scaling = config.scaling ?? 'fit_to_page';
   if (scaling === 'fit_to_page') return null;
 
-  if (mimeType && mimeType !== 'application/pdf' && hasReliablePhysicalSize !== true) {
+  if (mimeType && isImageMimeType(mimeType) && hasReliablePhysicalSize !== true) {
     return {
       status: 422,
       code: 'UNRELIABLE_IMAGE_PHYSICAL_SIZE',

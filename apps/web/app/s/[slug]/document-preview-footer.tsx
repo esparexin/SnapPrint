@@ -27,7 +27,10 @@ export function DocumentPreviewFooter({
   onUpdateConfig,
 }: DocumentPreviewFooterProps) {
   const pagesInputId = useId();
-  const [editingPages, setEditingPages] = useState(false);
+  const canEditPdfPages = Boolean(isPdf && (pageCount ?? 1) > 1 && onUpdateConfig);
+  const [editingPages, setEditingPages] = useState(
+    Boolean(canEditPdfPages && !config.pageSelection.trim())
+  );
   const [draftPages, setDraftPages] = useState(config.pageSelection);
   const [draftError, setDraftError] = useState<string | null>(null);
   const pages =
@@ -41,7 +44,6 @@ export function DocumentPreviewFooter({
     sourcePage !== undefined &&
     sourcePage !== safeIdx + 1;
   const showNav = total > 1 && onJumpToPage;
-  const canEditPdfPages = Boolean(isPdf && (pageCount ?? 1) > 1 && onUpdateConfig);
   const primaryAction = canEditPdfPages ? (
     <button
       type="button"

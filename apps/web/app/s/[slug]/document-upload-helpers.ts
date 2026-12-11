@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import {
   AllowedMimeType,
   CustomerSessionResponse,
@@ -41,6 +40,7 @@ export function mapAssetsToUploadItems(
     .map((a) => ({
       id: a.assetId,
       file: new File([], a.originalFilename, { type: a.mimeType }),
+      mimeType: a.mimeType,
       previewUrl: getPhotoPreviewUrl(slug, sessionId, a.assetId, token),
       status: 'completed',
       assetId: a.assetId,
@@ -89,6 +89,7 @@ export function validateAndQueueFiles(
       item: {
         id: `upload_${Math.random().toString(36).substring(2)}_${Date.now()}`,
         file,
+        mimeType,
         previewUrl: createPreviewUrl(file),
         status: 'pending',
       },
@@ -159,9 +160,7 @@ export async function deleteDocumentAsset(
   token: string,
   item: UploadItem
 ): Promise<void> {
-  if (item.assetId) {
-    await deleteSessionPhoto(slug, sessionId, item.assetId, token);
-  }
+  if (item.assetId) await deleteSessionPhoto(slug, sessionId, item.assetId, token);
   revokePreviewUrlIfBlob(item.previewUrl);
 }
 
@@ -169,6 +168,7 @@ export function makeCompletedUploadPatch(asset: PhotoAsset): Partial<UploadItem>
   return {
     status: 'completed',
     assetId: asset.assetId,
+    mimeType: asset.mimeType,
     widthPx: asset.widthPx,
     heightPx: asset.heightPx,
     hasReliablePhysicalSize: asset.hasReliablePhysicalSize,
@@ -194,40 +194,6 @@ export function syncSessionPhotos(
       }
     })
     .catch(() => {});
-}
-
-export function summarizeUploadStatus(
-  items: ReadonlyArray<{ status: string; file?: { name: string } }>,
-  feedback: WorkflowFeedback | null
-): { uploadingCount: number; activeFilename?: string; error: string | null } {
-  const active = items.find((i) => i.status === 'uploading' || i.status === 'pending');
-  return {
-    uploadingCount: items.filter((i) => i.status === 'uploading' || i.status === 'pending').length,
-    activeFilename: active?.file?.name,
-    error: feedback?.kind === 'error' ? feedback.message : null,
-  };
-}
-
-export function getFeedbackBannerStyle(kind: WorkflowFeedback['kind']): CSSProperties {
-  const ok = kind === 'success';
-  return {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '10px',
-    padding: '10px 14px',
-    backgroundColor: ok ? '#f0fdf4' : '#fef2f2',
-    border: `1px solid ${ok ? '#bbf7d0' : '#fecaca'}`,
-    borderRadius: '8px',
-    color: ok ? '#166534' : '#b91c1c',
-    fontSize: '13px',
-    marginBottom: '14px',
-    fontWeight: 500,
-    wordBreak: 'break-word',
-    overflowWrap: 'anywhere',
-    minWidth: 0,
-    maxWidth: '100%',
-  };
 }
 
 export function attachPickerCancelListener(

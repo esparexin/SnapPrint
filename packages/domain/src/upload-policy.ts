@@ -1,4 +1,11 @@
-import { AllowedMimeType, AllowedMimeTypes, UploadLimits } from '@snapprint/contracts';
+import {
+  AllowedImageMimeTypes,
+  AllowedMimeType,
+  AllowedMimeTypes,
+  classifyMimeTypeWorkflow,
+  UploadLimits,
+  UploadWorkflowKind,
+} from '@snapprint/contracts';
 
 const EXTENSION_MIME_MAP: Record<string, AllowedMimeType> = {
   '.pdf': 'application/pdf',
@@ -10,29 +17,43 @@ const EXTENSION_MIME_MAP: Record<string, AllowedMimeType> = {
 };
 
 const MIME_ALIAS_MAP: Record<string, AllowedMimeType> = {
+  'application/x-pdf': 'application/pdf',
   'image/x-png': 'image/png',
   'image/jpg': 'image/jpeg',
   'image/pjpeg': 'image/jpeg',
 };
 
 export const UPLOAD_FILE_ACCEPT = `${AllowedMimeTypes.join(',')},.pdf,.jpg,.jpeg,.png,.webp,.heic`;
-export const UPLOAD_IMAGE_ACCEPT =
-  'image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic';
+export const UPLOAD_IMAGE_ACCEPT = `${AllowedImageMimeTypes.join(',')},.jpg,.jpeg,.png,.webp,.heic`;
+
+/** Classifies a file into its storefront preparation workflow ('image' or 'document'). */
+export function classifyUploadWorkflow(
+  filename: string,
+  mimeType?: string | null
+): UploadWorkflowKind | null {
+  const resolved = resolveUploadMimeType(filename, mimeType ?? undefined);
+  return resolved ? classifyMimeTypeWorkflow(resolved) : null;
+}
 
 /** Returns true when a file metadata pair represents a PDF document. */
 export function isPdfDocument(filename: string, mimeType?: string | null): boolean {
   if (mimeType) {
     const normalized = normalizeDeclaredMimeType(mimeType);
-    return normalized === 'application/pdf' || mimeType.toLowerCase().includes('pdf');
+    if (normalized) {
+      return normalized === 'application/pdf' || normalized.includes('pdf');
+    }
   }
   return filename.toLowerCase().endsWith('.pdf');
 }
 
-/** Returns true when a file metadata pair represents a supported image (not a PDF). */
+/** Returns true when a file metadata pair represents a supported independent document (e.g. PDF). */
+export function isSupportedPrintDocument(filename: string, mimeType?: string | null): boolean {
+  return classifyUploadWorkflow(filename, mimeType) === 'document';
+}
+
+/** Returns true when a file metadata pair represents a supported image eligible for Smart Paper. */
 export function isSupportedSmartPaperImage(filename: string, mimeType?: string | null): boolean {
-  if (isPdfDocument(filename, mimeType)) return false;
-  const resolved = resolveUploadMimeType(filename, mimeType ?? undefined);
-  return resolved !== null && resolved !== 'application/pdf';
+  return classifyUploadWorkflow(filename, mimeType) === 'image';
 }
 
 /** Normalizes browser/OS MIME headers and aliases while treating generic binary headers as undeclared. */

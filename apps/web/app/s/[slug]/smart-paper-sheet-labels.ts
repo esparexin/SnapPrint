@@ -7,6 +7,7 @@ import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import {
   findLargestEmptyRegionOnFace,
   getEffectivePlacementDimensions,
+  isPdfDocument,
   resolveFormatLabel,
   resolveSmartPaperOutputGroups,
 } from '@snapprint/domain';
@@ -140,23 +141,6 @@ export function buildWorkflowSelectionKey(
   return `${JSON.stringify(configs)}:${JSON.stringify(pageCounts)}`;
 }
 
-export function createWorkflowRefs<
-  TLayout,
-  TScope extends { slug: string; sessionId: string; hasDocs: boolean },
->(editorOpen: boolean, layoutSel: TLayout, draftScope?: TScope) {
-  return {
-    editorOpen,
-    layoutSel,
-    scope: draftScope,
-    prevScope: draftScope ? `${draftScope.slug}:${draftScope.sessionId}` : '',
-    hadDocs: Boolean(draftScope?.hasDocs),
-    added: new Set<string>(),
-    spec: null as Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'> | null,
-    onCancel: null as (() => void) | null,
-    upload: null as ((imageOnly?: boolean) => void) | null,
-  };
-}
-
 export function buildAppliedLayoutSelection(
   layout: SmartPaperLayout,
   configs: readonly DocumentPrintConfig[],
@@ -206,7 +190,7 @@ export function resolveTilePreview(
 ) {
   const doc = docs.find((d) => d.assetId === p.assetId);
   const filename = doc?.filename ?? 'Document';
-  const isPdf = filename.toLowerCase().endsWith('.pdf');
+  const isPdf = isPdfDocument(filename, doc?.mimeType);
   return {
     filename,
     imgSrc: isPdf ? pdfPages[`${p.assetId}:${p.pageNumber}`]?.objectUrl : doc?.previewUrl,

@@ -7,7 +7,7 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isPdfDocument, isSupportedSmartPaperImage } from '@snapprint/domain';
+import { isSupportedSmartPaperImage } from '@snapprint/domain';
 import { DocumentPreviewModal } from './document-preview-modal';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
@@ -20,6 +20,7 @@ interface SmartPaperModalBindings {
   smartPaperLayout?: SmartPaperLayout;
   editorInitialLayout?: SmartPaperLayout;
   pendingAddAssetId?: string | null;
+  pendingExcludeIds?: readonly string[];
   initialAddMode?: 'same_page' | 'different_page' | null;
   activePageNumber: number;
   setActivePageNumber: (n: number) => void;
@@ -62,10 +63,14 @@ export function StorefrontPreviewModals({
   onUpdateConfig,
   sp,
 }: Props) {
-  const previewIsPdf = previewTarget
-    ? isPdfDocument(previewTarget.doc.filename, previewTarget.doc.mimeType)
-    : false;
-  const imageDocs = docs.filter((d) => isSupportedSmartPaperImage(d.filename, d.mimeType));
+  const canAdjustPreview = Boolean(
+    previewTarget &&
+      isSupportedSmartPaperImage(previewTarget.doc.filename, previewTarget.doc.mimeType)
+  );
+  const excludeSet = new Set(sp.pendingExcludeIds ?? []);
+  const imageDocs = docs.filter(
+    (d) => isSupportedSmartPaperImage(d.filename, d.mimeType) && !excludeSet.has(d.assetId)
+  );
   const imageIds = new Set(imageDocs.map((d) => d.assetId));
   const imageConfigs = configs.filter((c) => imageIds.has(c.assetId));
   const imagePageCounts = Object.fromEntries(
@@ -104,7 +109,7 @@ export function StorefrontPreviewModals({
           docs={docs}
           onClose={() => sp.setPreviewAssetId(null)}
           onAdjust={
-            !previewIsPdf
+            canAdjustPreview
               ? () => {
                   sp.setPreviewAssetId(null);
                   sp.setEditorOpen(true);

@@ -139,7 +139,9 @@ describe('Multi-Printer Capability Matrix, Pricing & Custom Paper Meta E2E', () 
       headers: { authorization: `Bearer ${token}` },
       payload: {
         idempotencyKey: 'idem_cps_dispatch_01',
-        items: [{ assetId, paperSize: 'cps_poster_12x18', colorMode: 'color' }],
+        items: [
+          { assetId, paperSize: 'cps_poster_12x18', colorMode: 'color', pageSelection: 'all' },
+        ],
       },
     });
     expect(ordRes.statusCode, ordRes.body).toBe(201);

@@ -217,6 +217,7 @@ describe('Printer Configuration & Sync Persistence E2E (PR 1)', () => {
             paperSize: 'A3',
             colorMode: 'black_and_white',
             sides: 'double_sided',
+            pageSelection: 'all',
             copies: 1,
           },
         ],

@@ -2,6 +2,7 @@ import {
   type DocumentPrintConfig,
   type SmartPaperLayout,
   SmartPaperLayoutSchema,
+  type UploadWorkflowKind,
 } from '@snapprint/contracts';
 import { validateSmartPaperLayout } from '@snapprint/domain';
 
@@ -63,9 +64,7 @@ export function clearAllDraftStatesForSlug(slug: string): void {
   try {
     for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
       const key = window.sessionStorage.key(i);
-      if (key && key.startsWith(prefix)) {
-        window.sessionStorage.removeItem(key);
-      }
+      if (key && key.startsWith(prefix)) window.sessionStorage.removeItem(key);
     }
   } catch {
     /* ignore */
@@ -73,9 +72,8 @@ export function clearAllDraftStatesForSlug(slug: string): void {
 }
 
 function createIdempotencyToken(): string {
-  if (typeof globalThis.crypto?.randomUUID === 'function') {
+  if (typeof globalThis.crypto?.randomUUID === 'function')
     return `idem_${globalThis.crypto.randomUUID()}`;
-  }
   return `idem_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
 }
 
@@ -196,12 +194,13 @@ export function isWorkflowDraftStillValid(
   selectionKey: string,
   configs: ReadonlyArray<{ assetId: string }>,
   pageCounts: Record<string, number>,
-  sc?: WorkflowDraftScope
+  sc?: WorkflowDraftScope,
+  workflowKinds?: ReadonlyMap<string, UploadWorkflowKind>
 ): boolean {
   if (layoutSel.key !== selectionKey) return false;
   if (!sc) return true;
   const counts = new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]));
-  return validateSmartPaperLayout(layoutSel.layout, counts).valid;
+  return validateSmartPaperLayout(layoutSel.layout, counts, workflowKinds).valid;
 }
 
 export function reconcileWorkflowDraft(p: {
@@ -210,6 +209,7 @@ export function reconcileWorkflowDraft(p: {
   selectionKey: string;
   activeConfigs: ReadonlyArray<{ assetId: string }>;
   pageCounts: Record<string, number>;
+  workflowKinds?: ReadonlyMap<string, UploadWorkflowKind>;
   paused: boolean;
   setLayoutSel: (v: { key: string; layout: SmartPaperLayout } | null) => void;
   onCleared: () => void;
@@ -232,7 +232,11 @@ export function reconcileWorkflowDraft(p: {
     return;
   }
   cur.hadDocs = true;
-  if (!isWorkflowDraftStillValid(p.layoutSel, p.selectionKey, p.activeConfigs, p.pageCounts, sc)) {
+  const counts = new Map(p.activeConfigs.map((c) => [c.assetId, p.pageCounts[c.assetId] ?? 1]));
+  const ok =
+    p.layoutSel.key === p.selectionKey &&
+    validateSmartPaperLayout(p.layoutSel.layout, counts, p.workflowKinds).valid;
+  if (!ok) {
     p.setLayoutSel(null);
     writeWorkflowDraft(sc, null);
     p.onCleared();

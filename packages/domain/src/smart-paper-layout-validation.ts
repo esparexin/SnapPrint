@@ -3,6 +3,7 @@ import {
   SmartPaperLayout,
   SmartPaperLayoutSchema,
   SmartPaperPlacement,
+  UploadWorkflowKind,
 } from '@snapprint/contracts';
 import { parsePageRange } from './page-range.js';
 import {
@@ -28,7 +29,8 @@ function getPlacementSize(placement: SmartPaperPlacement) {
 
 export function validateSmartPaperLayout(
   input: unknown,
-  sourcePageCounts: ReadonlyMap<string, number>
+  sourcePageCounts: ReadonlyMap<string, number>,
+  sourceWorkflowKinds?: ReadonlyMap<string, UploadWorkflowKind>
 ): SmartPaperLayoutValidation {
   const parsed = SmartPaperLayoutSchema.safeParse(input);
   if (!parsed.success) {
@@ -67,6 +69,14 @@ export function validateSmartPaperLayout(
       errors.push({
         code: 'UNKNOWN_SOURCE',
         message: 'A layout source does not belong to this order session.',
+      });
+      continue;
+    }
+    const kind = sourceWorkflowKinds?.get(source.assetId);
+    if (kind && kind !== 'image') {
+      errors.push({
+        code: 'INVALID_LAYOUT',
+        message: 'Smart Paper layouts support images only.',
       });
       continue;
     }

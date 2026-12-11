@@ -101,7 +101,8 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
     pageInfo.error,
     p.config.pageSelection,
     totalPages,
-    activeGeom
+    activeGeom,
+    pageInfo.isUnconfirmed
   );
   const scrollCls =
     pages.length <= 1 ? 'sf-preview-scroll sf-preview-scroll--single' : 'sf-preview-scroll';

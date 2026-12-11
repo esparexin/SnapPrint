@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   DocumentPrintConfig,
   PaperSize,
@@ -6,13 +7,13 @@ import {
 } from '@snapprint/contracts';
 import {
   isDocumentExpired,
-  isPdfDocument,
-  isSupportedSmartPaperImage,
+  isSupportedPrintDocument,
   validateExplicitPageRange,
 } from '@snapprint/domain';
 import { UploadItem } from './photo-item-card';
 
 export * from './document-upload-helpers';
+export * from './smart-paper-workflow-actions';
 
 export interface UploadedDocInfo {
   assetId: string;
@@ -41,7 +42,7 @@ export const createDefaultConfig = (
     ? !sizeCaps.supportsBw && sizeCaps.supportsColor
     : capabilities?.supportsBlackAndWhite === false && capabilities?.supportsColor === true;
   const isMultiPagePdf = doc
-    ? isPdfDocument(doc.filename, doc.mimeType) && doc.pageCount > 1
+    ? isSupportedPrintDocument(doc.filename, doc.mimeType) && doc.pageCount > 1
     : false;
   return {
     assetId,
@@ -68,7 +69,7 @@ export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
       filename: i.file.name,
       pageCount: i.pageCount || 1,
       previewUrl: i.previewUrl,
-      mimeType: i.file.type || undefined,
+      mimeType: i.mimeType || i.file.type || undefined,
       widthPx: i.widthPx,
       heightPx: i.heightPx,
       hasReliablePhysicalSize: i.hasReliablePhysicalSize,
@@ -82,11 +83,17 @@ export function reconcileDocumentConfigs(
   prevConfigs: DocumentPrintConfig[],
   capabilities?: StudioPublicCapabilities
 ): DocumentPrintConfig[] {
-  return docs.map(
-    (doc) =>
-      prevConfigs.find((cfg) => cfg.assetId === doc.assetId) ||
-      createDefaultConfig(doc.assetId, capabilities, doc)
-  );
+  return docs.map((doc) => {
+    const existing = prevConfigs.find((cfg) => cfg.assetId === doc.assetId);
+    if (!existing) return createDefaultConfig(doc.assetId, capabilities, doc);
+    const isMultiPage = isSupportedPrintDocument(doc.filename, doc.mimeType) && doc.pageCount > 1;
+    if (typeof existing.pageSelection !== 'string') {
+      return { ...existing, pageSelection: isMultiPage ? '' : 'all' };
+    }
+    return !isMultiPage && !existing.pageSelection.trim()
+      ? { ...existing, pageSelection: 'all' }
+      : existing;
+  });
 }
 
 export function resolvePreviewTarget(
@@ -128,108 +135,38 @@ export const DISMISS_FEEDBACK_BTN_STYLE = {
   flexShrink: 0,
 } as const;
 
-type Spec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
-
-export function getSmartPaperImageAssetIds(docs: readonly UploadedDocInfo[]): Set<string> {
-  return new Set(
-    docs.filter((d) => isSupportedSmartPaperImage(d.filename, d.mimeType)).map((d) => d.assetId)
-  );
-}
-
-export function filterSmartPaperImageConfigs(
-  configs: DocumentPrintConfig[],
-  pageCounts: Record<string, number>,
-  docs?: UploadedDocInfo[]
-) {
-  if (!docs) return { spConfigs: configs, spPageCounts: pageCounts };
-  const ids = getSmartPaperImageAssetIds(docs);
-  const spConfigs = configs.filter((c) => ids.has(c.assetId));
-  const spPageCounts = Object.fromEntries(
-    spConfigs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1])
-  );
-  return { spConfigs, spPageCounts };
-}
-
-export function resolveUploadedAssetAction(p: {
-  refs: {
-    current: { editorOpen: boolean; layoutSel: unknown; added: Set<string>; spec: Spec | null };
-  };
-  assetId: string;
-  isImage: boolean;
-  onInheritUploadSpec?: (assetId: string, spec: Spec) => void;
-  setPendingAddAssetId: (id: string) => void;
-  setPreviewAssetId: (fn: (c: string | null) => string | null) => void;
-}) {
-  if (p.refs.current.editorOpen) {
-    p.refs.current.added.add(p.assetId);
-    if (p.refs.current.spec) p.onInheritUploadSpec?.(p.assetId, p.refs.current.spec);
-    p.refs.current.spec = null;
-    return;
-  }
-  if (p.refs.current.layoutSel && p.isImage) {
-    p.refs.current.added.add(p.assetId);
-    p.setPendingAddAssetId(p.assetId);
-    return;
-  }
-  p.setPreviewAssetId((c) => c ?? p.assetId);
-}
-
-export function createSmartPaperStableActions(p: {
-  refs: {
-    current: {
-      added: Set<string>;
-      spec: Spec | null;
-      onCancel: (() => void) | null;
-      upload: ((imageOnly?: boolean) => void) | null;
-      scope?: { slug: string; sessionId: string; hasDocs: boolean };
-    };
-  };
-  clearTransient: () => void;
-  onRemoveAsset?: (assetId: string) => void;
-  setInitialAddMode: (m: 'same_page' | 'different_page' | null) => void;
-  setPendingAddAssetId: React.Dispatch<React.SetStateAction<string | null>>;
-  setEditorOpen: (open: boolean) => void;
-  setPreviewAssetId: (id: string | null) => void;
-  setActivePageNumber: (n: number) => void;
-  clearLayout: (scope?: { slug: string; sessionId: string; hasDocs: boolean }) => void;
-}) {
+export function summarizeUploadStatus(
+  items: ReadonlyArray<{ status: string; file?: { name: string } }>,
+  feedback: import('./document-upload-helpers').WorkflowFeedback | null
+): { uploadingCount: number; activeFilename?: string; error: string | null } {
+  const active = items.find((i) => i.status === 'uploading' || i.status === 'pending');
   return {
-    closeEditor: () => {
-      p.refs.current.added.forEach((id) => p.onRemoveAsset?.(id));
-      p.clearTransient();
-    },
-    prepareInEditorUpload: (spec: Spec | undefined, onCancel: () => void) => {
-      p.refs.current.spec = spec ?? null;
-      p.refs.current.onCancel = onCancel;
-    },
-    notifyPickerCancelled: () => {
-      p.refs.current.spec = null;
-      p.refs.current.onCancel?.();
-      p.refs.current.onCancel = null;
-    },
-    resolvePendingAdd: (mode: 'same_page' | 'different_page') => {
-      p.setInitialAddMode(mode);
-      p.setPendingAddAssetId(null);
-      p.setEditorOpen(true);
-    },
-    cancelPendingAdd: () =>
-      p.setPendingAddAssetId((c) => {
-        if (c) {
-          p.refs.current.added.delete(c);
-          p.onRemoveAsset?.(c);
-        }
-        return null;
-      }),
-    registerUploadTrigger: (fn: (imageOnly?: boolean) => void) => {
-      p.refs.current.upload = fn;
-    },
-    triggerUpload: (imageOnly?: boolean) => p.refs.current.upload?.(imageOnly),
-    resetSmartPaper: () => {
-      p.clearTransient();
-      p.setPreviewAssetId(null);
-      p.setPendingAddAssetId(null);
-      p.setActivePageNumber(1);
-      p.clearLayout(p.refs.current.scope);
-    },
+    uploadingCount: items.filter((i) => i.status === 'uploading' || i.status === 'pending').length,
+    activeFilename: active?.file?.name,
+    error: feedback?.kind === 'error' ? feedback.message : null,
+  };
+}
+
+export function getFeedbackBannerStyle(
+  kind: import('./document-upload-helpers').WorkflowFeedback['kind']
+): CSSProperties {
+  const ok = kind === 'success';
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '10px',
+    padding: '10px 14px',
+    backgroundColor: ok ? '#f0fdf4' : '#fef2f2',
+    border: `1px solid ${ok ? '#bbf7d0' : '#fecaca'}`,
+    borderRadius: '8px',
+    color: ok ? '#166534' : '#b91c1c',
+    fontSize: '13px',
+    marginBottom: '14px',
+    fontWeight: 500,
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    minWidth: 0,
+    maxWidth: '100%',
   };
 }

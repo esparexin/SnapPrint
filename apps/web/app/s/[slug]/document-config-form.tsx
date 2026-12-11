@@ -6,6 +6,7 @@ import {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { isSupportedPrintDocument } from '@snapprint/domain';
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, TrashIcon } from './storefront-icons';
@@ -13,6 +14,7 @@ import { ChevronDownIcon, ChevronUpIcon, EyeIcon, TrashIcon } from './storefront
 interface DocumentConfigFormProps {
   config: DocumentPrintConfig;
   filename: string;
+  mimeType?: string;
   pageCount: number;
   hasReliablePhysicalSize?: boolean;
   printRates?: StudioPrintRatesContract;
@@ -39,6 +41,7 @@ const filenameStyle: React.CSSProperties = {
 export function DocumentConfigForm({
   config,
   filename,
+  mimeType,
   pageCount,
   hasReliablePhysicalSize,
   printRates,
@@ -52,6 +55,7 @@ export function DocumentConfigForm({
   onRemove,
 }: DocumentConfigFormProps) {
   const isSinglePage = pageCount === 1;
+  const isDoc = isSupportedPrintDocument(filename, mimeType);
   const pageLabel = `${pageCount} ${isSinglePage ? 'Page' : 'Pages'}`;
 
   return (
@@ -123,9 +127,7 @@ export function DocumentConfigForm({
           <DocumentOptionsGrid
             config={config}
             pageCount={pageCount}
-            hasReliablePhysicalSize={
-              hasReliablePhysicalSize ?? filename.toLowerCase().endsWith('.pdf')
-            }
+            hasReliablePhysicalSize={hasReliablePhysicalSize ?? isDoc}
             printRates={printRates}
             capabilities={capabilities}
             smartPaperActive={smartPaperActive}

@@ -110,8 +110,8 @@ export function useStorefrontDocuments(
     [slug, sessionId, capabilities]
   );
   const syncConfigsFromLayout = useCallback(
-    (layout: SmartPaperLayout) => {
-      const eligibleIds = docHelpers.getSmartPaperImageAssetIds(docs);
+    (layout: SmartPaperLayout, excludeIds?: ReadonlySet<string>) => {
+      const eligibleIds = docHelpers.getSmartPaperImageAssetIds(docs, excludeIds);
       const { nextConfigs, detachedIds: d } = actions.buildSyncedLayoutConfigs(
         slug,
         sessionId,

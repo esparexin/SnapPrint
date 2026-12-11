@@ -1,11 +1,14 @@
 'use client';
 
 import React from 'react';
+import type { AllowedMimeType } from '@snapprint/contracts';
+import { isSupportedPrintDocument } from '@snapprint/domain';
 import { AlertIcon, FileTextIcon, TrashIcon } from './storefront-icons';
 
 export interface UploadItem {
   id: string;
   file: File;
+  mimeType?: AllowedMimeType;
   previewUrl: string;
   status: 'pending' | 'uploading' | 'completed' | 'failed';
   error?: string;
@@ -49,8 +52,7 @@ const errorBoxStyle: React.CSSProperties = {
 
 export function PhotoItemCard({ item, onRetry, onCancel, onDelete }: PhotoItemCardProps) {
   const sizeMb = (item.file.size / (1024 * 1024)).toFixed(2);
-  const isPdf =
-    item.file.type === 'application/pdf' || item.file.name.toLowerCase().endsWith('.pdf');
+  const isPdf = isSupportedPrintDocument(item.file.name, item.mimeType ?? item.file.type);
 
   return (
     <div className="sf-upload-item">
