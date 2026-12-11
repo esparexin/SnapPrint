@@ -49,6 +49,10 @@ const nextConfig: NextConfig = {
     },
   ],
   webpack: (config, { isServer, webpack }) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      canvas: false,
+    };
     config.resolve.extensionAlias = {
       '.js': ['.ts', '.tsx', '.js', '.jsx'],
       '.mjs': ['.mts', '.mjs'],

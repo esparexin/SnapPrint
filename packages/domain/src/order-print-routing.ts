@@ -15,6 +15,7 @@ export interface OrderItemForPrintRouting {
   sides: 'single_sided' | 'double_sided' | 'single' | 'double';
   orientation?: PrintOrientation;
   scaling?: PrintScaling;
+  isPrecomposedOutput?: boolean;
   copies: number;
   pageSelection?: string;
   itemId?: string;
@@ -41,6 +42,7 @@ export interface GeneratedPrintJobDescriptor {
   sides: 'single' | 'double';
   orientation?: PrintOrientation;
   scaling?: PrintScaling;
+  isPrecomposedOutput?: boolean;
   copies: number;
   filename: string;
   pageRange?: string;
@@ -112,6 +114,7 @@ export function createPrintJobsForOrder(
       sides: normalizedSides,
       ...(item.orientation ? { orientation: item.orientation } : {}),
       ...(item.scaling ? { scaling: item.scaling } : {}),
+      ...(item.isPrecomposedOutput ? { isPrecomposedOutput: true } : {}),
       copies: Math.max(1, item.copies || 1),
       filename: item.filename,
       pageRange,

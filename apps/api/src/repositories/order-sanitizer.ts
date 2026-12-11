@@ -11,6 +11,7 @@ import {
   PrintOrientation,
   PrintScaling,
   QuoteItemBreakdown,
+  SmartPaperLayoutSnapshotSchema,
 } from '@snapprint/contracts';
 import { OrderDocument } from './order.repository.js';
 
@@ -55,10 +56,14 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
   const colorModes: ColorMode[] = ['black_and_white', 'color'];
   const sides: PrintSides[] = ['single_sided', 'double_sided'];
   const orientations: PrintOrientation[] = ['portrait', 'landscape', 'auto'];
-  const scalings: PrintScaling[] = ['fit_to_page', 'actual_size'];
+  const scalings: PrintScaling[] = ['fit_to_page', 'shrink_to_fit', 'actual_size'];
   const parsedSize = PaperSizeSchema.safeParse(item.paperSize);
 
   return {
+    itemId:
+      typeof item.itemId === 'string' && item.itemId.length >= 1 && item.itemId.length <= 128
+        ? item.itemId
+        : undefined,
     assetId: typeof item.assetId === 'string' ? item.assetId : 'unknown_asset_id',
     filename: typeof item.filename === 'string' && item.filename ? item.filename : 'document.pdf',
     paperSize: parsedSize.success ? (parsedSize.data as PaperSize) : 'A4',
@@ -82,6 +87,12 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
     printerId: typeof item.printerId === 'string' ? item.printerId : undefined,
     printerName: typeof item.printerName === 'string' ? item.printerName : undefined,
     paperSizeLabel: typeof item.paperSizeLabel === 'string' ? item.paperSizeLabel : undefined,
+    smartPaperLayoutHash:
+      typeof item.smartPaperLayoutHash === 'string' ? item.smartPaperLayoutHash : undefined,
+    outputHashSha256:
+      typeof item.outputHashSha256 === 'string' && /^[a-f0-9]{64}$/.test(item.outputHashSha256)
+        ? item.outputHashSha256
+        : undefined,
     uploadedAt: typeof item.uploadedAt === 'string' ? item.uploadedAt : undefined,
     expiresAt: typeof item.expiresAt === 'string' ? item.expiresAt : undefined,
     deletionStatus:
@@ -171,6 +182,10 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
     ? doc.events.map(sanitizeAuditEvent).filter((e): e is OrderAuditEvent => e !== null)
     : [];
 
+  const parsedLayout = doc.smartPaperLayout
+    ? SmartPaperLayoutSnapshotSchema.safeParse(doc.smartPaperLayout)
+    : undefined;
+
   return OrderRecordSchema.parse({
     orderId: rawOrderId,
     orderNumber: rawOrderNumber,
@@ -187,6 +202,7 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
     status,
     paidAmountMinor: typeof doc.paidAmountMinor === 'number' ? doc.paidAmountMinor : 0,
     paymentStatus,
+    smartPaperLayout: parsedLayout?.success ? parsedLayout.data : undefined,
     events,
     createdAt: toIsoString(doc.createdAt),
     updatedAt: toIsoString(doc.updatedAt),

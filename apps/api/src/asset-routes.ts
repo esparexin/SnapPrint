@@ -48,7 +48,6 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
         reply
       );
       if (!studio) return;
-
       const intent = await validateUploadIntent(
         db,
         studio.id,
@@ -57,7 +56,6 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
         reply
       );
       if (!intent) return;
-
       const assetId = randomUUID();
       const storageKey = buildPrivateStorageKey(
         studio.id,
@@ -65,15 +63,14 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
         assetId,
         intent.filename
       );
-
-      const response = UploadIntentResponseSchema.parse({
-        assetId,
-        storageKey,
-        uploadUrl: `/public/studios/${studio.slug}/sessions/${session.sessionId}/assets/upload?assetId=${assetId}`,
-        expiresAt: session.expiresAt,
-      });
-
-      return reply.status(200).send(response);
+      return reply.status(200).send(
+        UploadIntentResponseSchema.parse({
+          assetId,
+          storageKey,
+          uploadUrl: `/public/studios/${studio.slug}/sessions/${session.sessionId}/assets/upload?assetId=${assetId}`,
+          expiresAt: session.expiresAt,
+        })
+      );
     }
   );
 
@@ -202,12 +199,16 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     async (request, reply) => {
       const session = authenticateCustomerSession(request, reply, config.sessionSecret);
       if (!session) return;
-      const db = getEffectiveDb();
-      const asset = await resolveSessionPhotoAsset(db, session, request.params.assetId, reply);
+      const asset = await resolveSessionPhotoAsset(
+        getEffectiveDb(),
+        session,
+        request.params.assetId,
+        reply
+      );
       if (!asset) return;
 
       const delRes = await deleteCustomerSessionAsset({
-        db,
+        db: getEffectiveDb(),
         storage: getEffectiveStorage(),
         studioId: session.studioId,
         sessionId: session.sessionId,

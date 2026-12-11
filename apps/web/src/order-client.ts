@@ -11,7 +11,13 @@ import {
   QuoteRequestSchema,
   QuoteResponse,
   QuoteResponseSchema,
+  SmartPaperLayout,
 } from '@snapprint/contracts';
+import {
+  isCompatibleSmartPaperOrder,
+  isCompatibleSmartPaperQuote,
+  SMART_PAPER_LAYOUT_CONFIRMATION_ERROR,
+} from '@snapprint/domain';
 import { ApiClientError, ErrorFactory, requestApiBlob, requestApiJson } from './api-client.js';
 
 export class OrderApiError extends ApiClientError {
@@ -29,16 +35,18 @@ export async function requestPrintQuote(
   sessionId: string,
   token: string,
   items: DocumentPrintConfig[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  smartPaperLayout?: SmartPaperLayout
 ): Promise<QuoteResponse> {
-  QuoteRequestSchema.parse({ items });
+  const payload = { items, ...(smartPaperLayout ? { smartPaperLayout } : {}) };
+  QuoteRequestSchema.parse(payload);
 
-  return requestApiJson<QuoteResponse, OrderApiError>(
+  const quote = await requestApiJson<QuoteResponse, OrderApiError>(
     `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/quote`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-      json: { items },
+      json: payload,
       signal,
       rethrowAbort: true,
       createError: createOrderError,
@@ -46,6 +54,14 @@ export async function requestPrintQuote(
       schema: QuoteResponseSchema,
     }
   );
+  if (smartPaperLayout && !isCompatibleSmartPaperQuote(smartPaperLayout, quote)) {
+    throw new OrderApiError(
+      SMART_PAPER_LAYOUT_CONFIRMATION_ERROR,
+      422,
+      'SMART_PAPER_LAYOUT_UNCONFIRMED'
+    );
+  }
+  return quote;
 }
 
 export async function submitPrintOrder(
@@ -54,7 +70,7 @@ export async function submitPrintOrder(
   token: string,
   payload: OrderSubmissionRequest
 ): Promise<OrderRecord> {
-  return requestApiJson<OrderRecord, OrderApiError>(
+  const order = await requestApiJson<OrderRecord, OrderApiError>(
     `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders`,
     {
       method: 'POST',
@@ -65,6 +81,14 @@ export async function submitPrintOrder(
       schema: OrderRecordSchema,
     }
   );
+  if (payload.smartPaperLayout && !isCompatibleSmartPaperOrder(payload.smartPaperLayout, order)) {
+    throw new OrderApiError(
+      SMART_PAPER_LAYOUT_CONFIRMATION_ERROR,
+      422,
+      'SMART_PAPER_LAYOUT_UNCONFIRMED'
+    );
+  }
+  return order;
 }
 
 export async function fetchOrderDetails(

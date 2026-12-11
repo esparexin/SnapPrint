@@ -187,6 +187,18 @@ export function syncSessionPhotos(
     .catch(() => {});
 }
 
+export function summarizeUploadStatus(
+  items: ReadonlyArray<{ status: string; file?: { name: string } }>,
+  feedback: WorkflowFeedback | null
+): { uploadingCount: number; activeFilename?: string; error: string | null } {
+  const active = items.find((i) => i.status === 'uploading' || i.status === 'pending');
+  return {
+    uploadingCount: items.filter((i) => i.status === 'uploading' || i.status === 'pending').length,
+    activeFilename: active?.file?.name,
+    error: feedback?.kind === 'error' ? feedback.message : null,
+  };
+}
+
 export function getFeedbackBannerStyle(kind: WorkflowFeedback['kind']): CSSProperties {
   const ok = kind === 'success';
   return {
@@ -207,4 +219,22 @@ export function getFeedbackBannerStyle(kind: WorkflowFeedback['kind']): CSSPrope
     minWidth: 0,
     maxWidth: '100%',
   };
+}
+
+export function attachPickerCancelListener(
+  pickerOpenRef: { current: boolean },
+  focusTimerRef: { current: ReturnType<typeof setTimeout> | null },
+  onCancelled?: () => void
+): void {
+  const onFocus = () => {
+    window.removeEventListener('focus', onFocus);
+    if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = setTimeout(() => {
+      if (pickerOpenRef.current) {
+        pickerOpenRef.current = false;
+        onCancelled?.();
+      }
+    }, 900);
+  };
+  window.addEventListener('focus', onFocus);
 }

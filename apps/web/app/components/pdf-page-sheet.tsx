@@ -3,7 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { CustomPaperSizeSummary, DocumentPrintConfig } from '@snapprint/contracts';
-import { resolvePreviewSheetGeometry } from '../../src/print-preview-helpers';
+import {
+  getPreviewSheetFrameStyle,
+  resolvePreviewSheetGeometry,
+} from '../../src/print-preview-helpers';
 
 interface PdfPageSheetProps {
   pdfDoc: PDFDocumentProxy;
@@ -115,7 +118,7 @@ export function PdfPageSheet({
       }}
       data-page-number={pageNumber}
       className="sf-preview-sheet"
-      style={{ aspectRatio: `${geometry.paperWidthMm} / ${geometry.paperHeightMm}` }}
+      style={getPreviewSheetFrameStyle(geometry.paperWidthMm, geometry.paperHeightMm)}
     >
       {renderError ? (
         <span className="sf-preview-page-error">{renderError}</span>

@@ -20,6 +20,7 @@ import {
   STANDARD_PAPER_CATALOGUE,
   StandardPaperSizes,
 } from './print-options.js';
+import { SmartPaperLayoutSchema, SmartPaperLayoutSnapshotSchema } from './smart-paper.js';
 
 export {
   ColorModeSchema,
@@ -86,10 +87,12 @@ export type DocumentPrintConfig = z.infer<typeof DocumentPrintConfigSchema>;
 
 export const QuoteRequestSchema = z.object({
   items: z.array(DocumentPrintConfigSchema).min(1).max(50),
+  smartPaperLayout: SmartPaperLayoutSchema.optional(),
 });
 export type QuoteRequest = z.infer<typeof QuoteRequestSchema>;
 
 export const QuoteItemBreakdownSchema = z.object({
+  itemId: z.string().min(1).max(128).optional(),
   assetId: z.string(),
   filename: z.string(),
   paperSize: PaperSizeSchema,
@@ -107,6 +110,14 @@ export const QuoteItemBreakdownSchema = z.object({
   printerId: z.string().optional(),
   printerName: z.string().optional(),
   paperSizeLabel: z.string().optional(),
+  smartPaperLayoutHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  outputHashSha256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   uploadedAt: z.string().datetime().optional(),
   expiresAt: z.string().datetime().optional(),
   deletionStatus: DocumentDeletionStatusSchema.optional(),
@@ -122,6 +133,7 @@ export const QuoteResponseSchema = z.object({
   totalAmountMinor: z.number().int().nonnegative(),
   currency: z.literal('INR'),
   calculatedAt: z.string().datetime(),
+  smartPaperLayout: SmartPaperLayoutSnapshotSchema.optional(),
 });
 export type QuoteResponse = z.infer<typeof QuoteResponseSchema>;
 
@@ -141,6 +153,7 @@ export const OrderSubmissionRequestSchema = z.object({
   customerPhone: z.string().min(10).max(20).optional(),
   notes: z.string().max(500).optional(),
   items: z.array(DocumentPrintConfigSchema).min(1).max(50),
+  smartPaperLayout: SmartPaperLayoutSchema.optional(),
 });
 export type OrderSubmissionRequest = z.infer<typeof OrderSubmissionRequestSchema>;
 
@@ -174,6 +187,7 @@ export const OrderRecordSchema = z.object({
   paidAmountMinor: z.number().int().nonnegative().default(0).optional(),
   paymentStatus: OrderPaymentStatusSchema.default('UNPAID').optional(),
   printJobSummary: OrderPrintJobSummarySchema.optional(),
+  smartPaperLayout: SmartPaperLayoutSnapshotSchema.optional(),
   events: z.array(OrderAuditEventSchema).default([]),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

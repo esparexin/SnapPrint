@@ -1,6 +1,8 @@
 import {
   AllowedMimeType,
   CustomerSessionResponse,
+  DocumentPrintConfig,
+  SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { saveDraftConfigs } from '../../../src/storefront-draft-storage';
@@ -18,6 +20,7 @@ export async function performUploadAction(params: {
   onSessionCreated?: (session: CustomerSessionResponse) => void;
   patchItem: (id: string, p: Partial<UploadItem>) => void;
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
+  onAssetUploaded?: (assetId: string) => void;
 }): Promise<void> {
   const {
     slug,
@@ -29,6 +32,7 @@ export async function performUploadAction(params: {
     onSessionCreated,
     patchItem,
     setFeedback,
+    onAssetUploaded,
   } = params;
   const mime = params.mimeType ?? docHelpers.inferUploadMimeType(item.file) ?? 'application/pdf';
   const abort = new AbortController();
@@ -49,6 +53,7 @@ export async function performUploadAction(params: {
     if (startEpoch !== getEpoch() || abort.signal.aborted) return;
     safePatch(docHelpers.makeCompletedUploadPatch(asset));
     setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
+    onAssetUploaded?.(asset.assetId);
   } catch (err) {
     if (startEpoch !== getEpoch()) return;
     const msg = err instanceof Error ? err.message : 'Upload failed';
@@ -142,4 +147,63 @@ export function cancelQueuedDocumentUpload(
   setItems((prev) =>
     prev.map((i) => (i.id === id ? { ...i, status: 'failed', error: 'Upload cancelled' } : i))
   );
+}
+
+export function buildSyncedLayoutConfigs(
+  slug: string,
+  sessionId: string,
+  activeConfigs: readonly DocumentPrintConfig[],
+  layout: SmartPaperLayout
+): { nextConfigs: DocumentPrintConfig[]; detachedIds: string[] } {
+  const sourceByAsset = new Map(layout.sources.map((s) => [s.assetId, s]));
+  const nextConfigs = activeConfigs
+    .filter((c) => sourceByAsset.has(c.assetId))
+    .map((c) => {
+      const s = sourceByAsset.get(c.assetId)!;
+      return { ...c, copies: s.copies, pageSelection: s.pageSelection };
+    });
+  const detachedIds = activeConfigs
+    .filter((c) => !sourceByAsset.has(c.assetId))
+    .map((c) => c.assetId);
+  saveDraftConfigs(slug, sessionId, nextConfigs);
+  return { nextConfigs, detachedIds };
+}
+
+export function applyTargetSpecToConfigs(
+  slug: string,
+  sessionId: string,
+  prev: readonly DocumentPrintConfig[],
+  assetId: string,
+  spec: Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>,
+  capabilities?: StudioPublicCapabilities
+): DocumentPrintConfig[] {
+  const base =
+    prev.find((c) => c.assetId === assetId) ??
+    docHelpers.createDefaultConfig(assetId, capabilities);
+  const updated: DocumentPrintConfig = { ...base, ...spec };
+  const next = prev.some((c) => c.assetId === assetId)
+    ? prev.map((c) => (c.assetId === assetId ? updated : c))
+    : [...prev, updated];
+  saveDraftConfigs(slug, sessionId, next);
+  return next;
+}
+
+export function triggerAssetRemoval(params: {
+  key: string;
+  byAssetId: boolean;
+  items: UploadItem[];
+  slug: string;
+  sessionId: string;
+  token: string;
+  removingSet: Set<string>;
+  setRemovingKeys: (fn: (prev: string[]) => string[]) => void;
+  setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void;
+  setConfigs: (fn: (prev: DocumentPrintConfig[]) => DocumentPrintConfig[]) => void;
+  setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
+}) {
+  const { key, byAssetId, items, ...rest } = params;
+  const item = items.find((i) => (byAssetId ? i.assetId === key : i.id === key));
+  const lock = item?.assetId || item?.id;
+  if (!item || !lock || rest.removingSet.has(lock)) return Promise.resolve();
+  return removeDocumentAssetAction({ ...rest, item, lock });
 }

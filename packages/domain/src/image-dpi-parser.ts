@@ -66,21 +66,27 @@ function parsePngPhys(buf: Uint8Array): ImagePhysicalDpi {
   return {};
 }
 
-function parseExifTiffDpi(tiff: Uint8Array): ImagePhysicalDpi {
-  if (tiff.length < 14) return {};
+interface ParsedExifMeta {
+  dpi: ImagePhysicalDpi;
+  orientation?: number;
+}
+
+function parseExifTiffMeta(tiff: Uint8Array): ParsedExifMeta {
+  if (tiff.length < 14) return { dpi: {} };
   const le = tiff[0] === 0x49 && tiff[1] === 0x49;
   const be = tiff[0] === 0x4d && tiff[1] === 0x4d;
-  if (!le && !be) return {};
+  if (!le && !be) return { dpi: {} };
   const u16 = (off: number) => (le ? readUint16LE(tiff, off) : readUint16BE(tiff, off));
   const u32 = (off: number) => (le ? readUint32LE(tiff, off) : readUint32BE(tiff, off));
-  if (u16(2) !== 42) return {};
+  if (u16(2) !== 42) return { dpi: {} };
   const ifdOff = u32(4);
-  if (ifdOff + 2 > tiff.length) return {};
+  if (ifdOff + 2 > tiff.length) return { dpi: {} };
   const entries = u16(ifdOff);
   let unit = 2; // EXIF spec default is inches only when unit tag accompanies explicit resolution
   let hasUnitTag = false;
   let resX: number | undefined;
   let resY: number | undefined;
+  let orientation: number | undefined;
 
   for (let i = 0; i < entries; i++) {
     const e = ifdOff + 2 + i * 12;
@@ -88,7 +94,10 @@ function parseExifTiffDpi(tiff: Uint8Array): ImagePhysicalDpi {
     const tag = u16(e);
     const type = u16(e + 2);
     const count = u32(e + 4);
-    if (tag === 0x0128 && count === 1) {
+    if (tag === 0x0112 && type === 3 && count === 1) {
+      const val = u16(e + 8);
+      if (val >= 1 && val <= 8) orientation = val;
+    } else if (tag === 0x0128 && count === 1) {
       unit = u16(e + 8);
       hasUnitTag = true;
     } else if ((tag === 0x011a || tag === 0x011b) && type === 5 && count === 1) {
@@ -104,23 +113,27 @@ function parseExifTiffDpi(tiff: Uint8Array): ImagePhysicalDpi {
       }
     }
   }
-  if (!hasUnitTag || (unit !== 2 && unit !== 3) || !resX || !resY) return {};
+  if (!hasUnitTag || (unit !== 2 && unit !== 3) || !resX || !resY) return { dpi: {}, orientation };
   const scale = unit === 3 ? 2.54 : 1;
-  const dpiX = validDpi(resX * scale);
-  const dpiY = validDpi(resY * scale);
-  return dpiX && dpiY ? { dpiX, dpiY } : {};
+  const rawX = validDpi(resX * scale);
+  const rawY = validDpi(resY * scale);
+  const swap = orientation !== undefined && orientation >= 5 && orientation <= 8;
+  const dpiX = swap ? rawY : rawX;
+  const dpiY = swap ? rawX : rawY;
+  return { dpi: dpiX && dpiY ? { dpiX, dpiY } : {}, orientation };
 }
 
-function parseJpegDpi(buf: Uint8Array): ImagePhysicalDpi {
+function scanJpegExifMeta(buf: Uint8Array): ParsedExifMeta {
   let offset = 2;
-  let exifDpi: ImagePhysicalDpi = {};
+  let jfifDpi: ImagePhysicalDpi | undefined;
+  let exifMeta: ParsedExifMeta = { dpi: {} };
   while (offset + 4 < buf.length) {
     if (buf[offset] !== 0xff) break;
     const marker = buf[offset + 1]!;
     if (marker === 0xd9 || marker === 0xda) break;
     const len = readUint16BE(buf, offset + 2);
     if (len < 2 || offset + 2 + len > buf.length) break;
-    if (marker === 0xe0 && len >= 14) {
+    if (marker === 0xe0 && len >= 14 && !jfifDpi) {
       const id = String.fromCharCode(
         buf[offset + 4]!,
         buf[offset + 5]!,
@@ -135,7 +148,7 @@ function parseJpegDpi(buf: Uint8Array): ImagePhysicalDpi {
           const scale = units === 2 ? 2.54 : 1;
           const dpiX = validDpi(xDensity * scale);
           const dpiY = validDpi(yDensity * scale);
-          if (dpiX && dpiY) return { dpiX, dpiY };
+          if (dpiX && dpiY) jfifDpi = { dpiX, dpiY };
         }
       }
     } else if (marker === 0xe1 && len >= 14) {
@@ -146,12 +159,16 @@ function parseJpegDpi(buf: Uint8Array): ImagePhysicalDpi {
         buf[offset + 7]!
       );
       if (hdr === 'Exif' && buf[offset + 8] === 0 && buf[offset + 9] === 0) {
-        exifDpi = parseExifTiffDpi(buf.subarray(offset + 10, offset + 2 + len));
+        exifMeta = parseExifTiffMeta(buf.subarray(offset + 10, offset + 2 + len));
       }
     }
     offset += 2 + len;
   }
-  return exifDpi;
+  return { dpi: jfifDpi ?? exifMeta.dpi, orientation: exifMeta.orientation };
+}
+
+export function extractJpegExifOrientation(buf: Uint8Array): number | undefined {
+  return detectImageMimeType(buf) === 'image/jpeg' ? scanJpegExifMeta(buf).orientation : undefined;
 }
 
 /**
@@ -161,6 +178,6 @@ function parseJpegDpi(buf: Uint8Array): ImagePhysicalDpi {
 export function extractImagePhysicalDpi(buf: Uint8Array): ImagePhysicalDpi {
   const mime = detectImageMimeType(buf);
   if (mime === 'image/png') return parsePngPhys(buf);
-  if (mime === 'image/jpeg') return parseJpegDpi(buf);
+  if (mime === 'image/jpeg') return scanJpegExifMeta(buf).dpi;
   return {};
 }

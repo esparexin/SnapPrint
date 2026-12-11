@@ -13,6 +13,10 @@ export interface UploadedDocInfo {
   assetId: string;
   filename: string;
   pageCount: number;
+  previewUrl?: string;
+  mimeType?: string;
+  widthPx?: number;
+  heightPx?: number;
   hasReliablePhysicalSize?: boolean;
   physicalWidthMm?: number;
   physicalHeightMm?: number;
@@ -54,6 +58,10 @@ export function toCompletedDocs(items: UploadItem[]): UploadedDocInfo[] {
       assetId: i.assetId!,
       filename: i.file.name,
       pageCount: i.pageCount || 1,
+      previewUrl: i.previewUrl,
+      mimeType: i.file.type || undefined,
+      widthPx: i.widthPx,
+      heightPx: i.heightPx,
       hasReliablePhysicalSize: i.hasReliablePhysicalSize,
       physicalWidthMm: i.physicalWidthMm,
       physicalHeightMm: i.physicalHeightMm,
@@ -97,4 +105,81 @@ export function getPageSelectionValidationError(
     }
   }
   return null;
+}
+
+export const DISMISS_FEEDBACK_BTN_STYLE = {
+  background: 'transparent',
+  border: 'none',
+  color: 'inherit',
+  cursor: 'pointer',
+  fontWeight: 700,
+  minWidth: '44px',
+  minHeight: '44px',
+  margin: '-8px -8px -8px 0',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+} as const;
+
+type Spec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
+
+export function createSmartPaperStableActions(p: {
+  refs: {
+    current: {
+      added: Set<string>;
+      spec: Spec | null;
+      onCancel: (() => void) | null;
+      upload: (() => void) | null;
+      scope?: { slug: string; sessionId: string; hasDocs: boolean };
+    };
+  };
+  clearTransient: () => void;
+  onRemoveAsset?: (assetId: string) => void;
+  setInitialAddMode: (m: 'same_page' | 'different_page' | null) => void;
+  setPendingAddAssetId: React.Dispatch<React.SetStateAction<string | null>>;
+  setEditorOpen: (open: boolean) => void;
+  setPreviewAssetId: (id: string | null) => void;
+  setActivePageNumber: (n: number) => void;
+  clearLayout: (scope?: { slug: string; sessionId: string; hasDocs: boolean }) => void;
+}) {
+  return {
+    closeEditor: () => {
+      p.refs.current.added.forEach((id) => p.onRemoveAsset?.(id));
+      p.clearTransient();
+    },
+    prepareInEditorUpload: (spec: Spec | undefined, onCancel: () => void) => {
+      p.refs.current.spec = spec ?? null;
+      p.refs.current.onCancel = onCancel;
+    },
+    notifyPickerCancelled: () => {
+      p.refs.current.spec = null;
+      p.refs.current.onCancel?.();
+      p.refs.current.onCancel = null;
+    },
+    resolvePendingAdd: (mode: 'same_page' | 'different_page') => {
+      p.setInitialAddMode(mode);
+      p.setPendingAddAssetId(null);
+      p.setEditorOpen(true);
+    },
+    cancelPendingAdd: () =>
+      p.setPendingAddAssetId((c) => {
+        if (c) {
+          p.refs.current.added.delete(c);
+          p.onRemoveAsset?.(c);
+        }
+        return null;
+      }),
+    registerUploadTrigger: (fn: () => void) => {
+      p.refs.current.upload = fn;
+    },
+    triggerUpload: () => p.refs.current.upload?.(),
+    resetSmartPaper: () => {
+      p.clearTransient();
+      p.setPreviewAssetId(null);
+      p.setPendingAddAssetId(null);
+      p.setActivePageNumber(1);
+      p.clearLayout(p.refs.current.scope);
+    },
+  };
 }

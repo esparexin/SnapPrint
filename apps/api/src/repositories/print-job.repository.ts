@@ -27,6 +27,7 @@ export interface PrintJobDocument {
   sides: 'single' | 'double';
   orientation?: PrintOrientation;
   scaling?: PrintScaling;
+  isPrecomposedOutput?: boolean;
   copies: number;
   filename: string;
   pageRange?: string;
@@ -58,6 +59,7 @@ export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
     sides: doc.sides,
     ...(doc.orientation ? { orientation: doc.orientation } : {}),
     ...(doc.scaling ? { scaling: doc.scaling } : {}),
+    ...(doc.isPrecomposedOutput ? { isPrecomposedOutput: true } : {}),
     copies: doc.copies,
     filename: doc.filename,
     pageRange: doc.pageRange,
@@ -104,6 +106,7 @@ export async function createPrintJobs(
       sides: j.sides,
       ...(j.orientation ? { orientation: j.orientation } : {}),
       ...(j.scaling ? { scaling: j.scaling } : {}),
+      ...(j.isPrecomposedOutput ? { isPrecomposedOutput: true } : {}),
       copies: j.copies,
       filename: j.filename,
       pageRange: j.pageRange,

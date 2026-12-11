@@ -10,6 +10,7 @@ import {
   findPhotoAssetById,
   findPhotoAssetByStudioAndAssetId,
 } from './repositories/photo-asset.repository.js';
+import { purgeCompletedOrderAssets } from './repositories/photo-asset-cleanup.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface OperatorDocumentRouteOptions {
@@ -125,9 +126,10 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       const resolved = await resolveOrderAndItem(db, reply, studioId, orderId, assetId);
       if (!resolved) return reply;
 
+      const storage = getEffectiveStorage();
       const delResult = await deleteOrderDocumentByOperator({
         db,
-        storage: getEffectiveStorage(),
+        storage,
         studioId,
         order: resolved.order,
         assetId,
@@ -137,6 +139,18 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       if (!delResult.ok) {
         return sendErr(reply, delResult.statusCode, delResult.code, delResult.message);
       }
+
+      await purgeCompletedOrderAssets(
+        db,
+        storage,
+        studioId,
+        resolved.order.sessionId,
+        orderId,
+        assetId,
+        resolved.order.smartPaperLayout?.layout.sources,
+        resolved.order.items.every((item) => item.assetId === assetId || Boolean(item.isDeleted)),
+        request.log
+      );
 
       return reply.status(200).send(
         DocumentDeletionResponseSchema.parse({

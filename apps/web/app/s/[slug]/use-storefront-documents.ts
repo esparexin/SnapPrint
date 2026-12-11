@@ -5,19 +5,14 @@ import {
   AllowedMimeType,
   CustomerSessionResponse,
   DocumentPrintConfig,
+  SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { loadDraftConfigs } from '../../../src/storefront-draft-storage';
 import { useAutoDismiss } from '../../hooks/use-auto-dismiss';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
-import {
-  cancelQueuedDocumentUpload,
-  performUploadAction,
-  persistUpdatedConfigList,
-  queueSelectedDocumentFiles,
-  removeDocumentAssetAction,
-} from './storefront-document-actions';
+import * as actions from './storefront-document-actions';
 import {
   clearStorefrontDocumentDraft,
   runStorefrontSessionSyncEffect,
@@ -29,17 +24,19 @@ export function useStorefrontDocuments(
   token: string,
   isNewSession = false,
   hasActiveOrder = false,
-  onSessionCreated?: (session: CustomerSessionResponse) => void,
-  capabilities?: StudioPublicCapabilities
+  onSessionCreated?: (s: CustomerSessionResponse) => void,
+  capabilities?: StudioPublicCapabilities,
+  onAssetUploaded?: (assetId: string) => void
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [configs, setConfigs] = useState<DocumentPrintConfig[]>(() =>
     loadDraftConfigs(slug, sessionId)
   );
+  const [detachedIds, setDetachedIds] = useState<Set<string>>(() => new Set());
   const [removingKeys, setRemovingKeys] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<docHelpers.WorkflowFeedback | null>(null);
   const removingRef = useRef<Set<string>>(new Set());
-  const sessionEpochRef = useRef(0);
+  const epochRef = useRef(0);
   const prevSessionRef = useRef(sessionId);
   const syncAbortRef = useRef<AbortController | null>(null);
   const activeOrderRef = useRef(hasActiveOrder);
@@ -47,71 +44,83 @@ export function useStorefrontDocuments(
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
+  const ctx = { slug, sessionId, token, setItems, setConfigs, setFeedback };
   useAutoDismiss(feedback?.kind === 'success' ? feedback : null, () => setFeedback(null));
-
   useEffect(
     () =>
       runStorefrontSessionSyncEffect({
-        slug,
-        sessionId,
-        token,
+        ...ctx,
         isNewSession,
         hasActiveOrder,
         configsLength: configs.length,
         prevSessionRef,
-        epochRef: sessionEpochRef,
+        epochRef,
         syncAbortRef,
         items: itemsRef.current,
         isActiveOrder: () => activeOrderRef.current,
-        setItems,
-        setConfigs,
-        setFeedback,
       }),
     [slug, sessionId, token, isNewSession, hasActiveOrder]
   );
 
-  const docs = useMemo(() => docHelpers.toCompletedDocs(items), [items]);
+  const docs = useMemo(
+    () => docHelpers.toCompletedDocs(items).filter((d) => !detachedIds.has(d.assetId)),
+    [items, detachedIds]
+  );
   const activeConfigs = useMemo(
     () => docHelpers.reconcileDocumentConfigs(docs, configs, capabilities),
     [docs, configs, capabilities]
   );
+  const activeConfigsRef = useRef(activeConfigs);
+  activeConfigsRef.current = activeConfigs;
 
   const uploadFile = useCallback(
     (item: UploadItem, mimeType?: AllowedMimeType) =>
-      performUploadAction({
-        slug,
-        sessionId,
-        token,
+      actions.performUploadAction({
+        ...ctx,
         item,
         mimeType,
-        startEpoch: sessionEpochRef.current,
-        getEpoch: () => sessionEpochRef.current,
+        startEpoch: epochRef.current,
+        getEpoch: () => epochRef.current,
         onSessionCreated,
-        patchItem: (id, p) =>
-          setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...p } : i))),
-        setFeedback,
+        onAssetUploaded,
+        patchItem: (id, p) => setItems((v) => v.map((i) => (i.id === id ? { ...i, ...p } : i))),
       }),
-    [slug, sessionId, token]
+    [slug, sessionId, token, onAssetUploaded]
   );
-
-  const removeDocument = (key: string, byAssetId: boolean) => {
-    const item = items.find((i) => (byAssetId ? i.assetId === key : i.id === key));
-    const lock = item?.assetId || item?.id;
-    if (!item || !lock || removingRef.current.has(lock)) return Promise.resolve();
-    return removeDocumentAssetAction({
-      slug,
-      sessionId,
-      token,
-      item,
-      lock,
+  const rm = (key: string, byAssetId: boolean) =>
+    actions.triggerAssetRemoval({
+      ...ctx,
+      key,
+      byAssetId,
+      items,
       removingSet: removingRef.current,
       setRemovingKeys,
-      setItems,
-      setConfigs,
-      setFeedback,
     });
-  };
-
+  const handleUpdateConfig = (assetId: string, updated: DocumentPrintConfig) =>
+    setConfigs((p) =>
+      actions.persistUpdatedConfigList(slug, sessionId, docs, p, assetId, updated, capabilities)
+    );
+  const inheritAssetSpec = useCallback(
+    (assetId: string, spec: Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>) =>
+      setConfigs((p) =>
+        actions.applyTargetSpecToConfigs(slug, sessionId, p, assetId, spec, capabilities)
+      ),
+    [slug, sessionId, capabilities]
+  );
+  const syncConfigsFromLayout = useCallback(
+    (layout: SmartPaperLayout) => {
+      const { nextConfigs, detachedIds: d } = actions.buildSyncedLayoutConfigs(
+        slug,
+        sessionId,
+        activeConfigsRef.current,
+        layout
+      );
+      if (d.length > 0) setDetachedIds((prev) => new Set([...prev, ...d]));
+      setConfigs(nextConfigs);
+      return nextConfigs;
+    },
+    [slug, sessionId]
+  );
   return {
     items,
     docs,
@@ -119,29 +128,21 @@ export function useStorefrontDocuments(
     removingKeys,
     feedback,
     setFeedback,
-    handleFilesSelected: (files: File[]) =>
-      queueSelectedDocumentFiles(files, items.length, setFeedback, setItems, uploadFile),
-    handleCancelUpload: (id: string) => cancelQueuedDocumentUpload(id, items, setItems),
-    handleRetryUpload: (id: string) => {
-      const item = items.find((i) => i.id === id);
-      if (item) uploadFile(item);
+    handleUpdateConfig,
+    inheritAssetSpec,
+    syncConfigsFromLayout,
+    resetDocuments: () => {
+      clearStorefrontDocumentDraft({ ...ctx, epochRef, syncAbortRef, items });
+      setDetachedIds(new Set());
     },
-    handleDeleteItem: (id: string) => removeDocument(id, false),
-    handleRemoveAsset: (assetId: string) => removeDocument(assetId, true),
-    handleUpdateConfig: (assetId: string, updated: DocumentPrintConfig) =>
-      setConfigs((prev) =>
-        persistUpdatedConfigList(slug, sessionId, docs, prev, assetId, updated, capabilities)
-      ),
-    resetDocuments: () =>
-      clearStorefrontDocumentDraft({
-        slug,
-        sessionId,
-        epochRef: sessionEpochRef,
-        syncAbortRef,
-        items: itemsRef.current,
-        setItems,
-        setConfigs,
-        setFeedback,
-      }),
+    handleFilesSelected: (f: File[]) =>
+      actions.queueSelectedDocumentFiles(f, items.length, setFeedback, setItems, uploadFile),
+    handleCancelUpload: (id: string) => actions.cancelQueuedDocumentUpload(id, items, setItems),
+    handleRetryUpload: (id: string) => {
+      const it = items.find((i) => i.id === id);
+      if (it) uploadFile(it);
+    },
+    handleDeleteItem: (id: string) => rm(id, false),
+    handleRemoveAsset: (assetId: string) => rm(assetId, true),
   };
 }

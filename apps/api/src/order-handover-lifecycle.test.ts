@@ -152,7 +152,7 @@ describe('Order Handover Verification & Post-Handover Document Deletion Lifecycl
       assetId,
       studioId,
       sessionId: sessId,
-      originalFilename: 'Invoice — Receipt №1.pdf',
+      originalFilename: 'Smart Paper Layout — invoice.pdf',
       mimeType: 'application/pdf',
       fileSizeBytes: 60,
       pageCount: 3,

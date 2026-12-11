@@ -9,6 +9,13 @@ interface OrderItemsBreakdownProps {
   customPaperSizes?: readonly CustomPaperSizeSummary[];
 }
 
+function formatBreakdownTitle(item: QuoteItemBreakdown, totalItems: number): string {
+  if (!item.smartPaperLayoutHash) return item.filename;
+  const groupMatch = item.filename.match(/Group\s+(\d+)/i);
+  if (totalItems <= 1 || !groupMatch) return 'Custom Page Layout';
+  return `Custom Page Layout (${groupMatch[1]})`;
+}
+
 export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreakdownProps) {
   return (
     <div style={{ display: 'grid', gap: '6px', marginBottom: '10px', minWidth: 0, width: '100%' }}>
@@ -39,7 +46,7 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
             }}
           >
             <div
-              title={item.filename}
+              title={formatBreakdownTitle(item, items.length)}
               style={{
                 fontWeight: 600,
                 fontSize: '12.5px',
@@ -51,7 +58,7 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
                 flex: 1,
               }}
             >
-              {item.filename}
+              {formatBreakdownTitle(item, items.length)}
             </div>
             <div
               style={{

@@ -74,6 +74,7 @@ export const PrintJobRecordSchema = z.object({
   sides: z.enum(['single', 'double']),
   orientation: PrintOrientationSchema.optional(),
   scaling: PrintScalingSchema.optional(),
+  isPrecomposedOutput: z.boolean().optional(),
   copies: z.number().int().min(1).max(100).default(1),
   filename: z.string().trim().min(1).max(256),
   pageRange: z.string().optional(),

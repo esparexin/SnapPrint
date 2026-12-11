@@ -1,4 +1,5 @@
 import { AllowedImageMimeType } from '@snapprint/contracts';
+import { extractJpegExifOrientation } from './image-dpi-parser.js';
 
 /**
  * Pure domain logic for inspecting image file magic bytes and parsing header dimensions.
@@ -76,7 +77,11 @@ export function extractImageDimensions(buf: Uint8Array): {
       if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
         const height = (buf[offset + 5] << 8) | buf[offset + 6];
         const width = (buf[offset + 7] << 8) | buf[offset + 8];
-        return { widthPx: width, heightPx: height };
+        const orientation = extractJpegExifOrientation(buf);
+        const swapped = orientation !== undefined && orientation >= 5 && orientation <= 8;
+        return swapped
+          ? { widthPx: height, heightPx: width }
+          : { widthPx: width, heightPx: height };
       }
 
       if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS

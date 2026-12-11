@@ -7,7 +7,8 @@ export function useCustomerDocumentPreview(
   slug: string,
   sessionId: string,
   assetId: string,
-  token: string
+  token: string,
+  localPreviewUrl?: string
 ) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -21,6 +22,30 @@ export function useCustomerDocumentPreview(
   }, []);
 
   useEffect(() => {
+    if (localPreviewUrl && localPreviewUrl.startsWith('blob:')) {
+      let cancelled = false;
+      setLoading(true);
+      setError(null);
+      setBlob(null);
+      setBlobUrl(localPreviewUrl);
+      setMimeType(null);
+      fetch(localPreviewUrl)
+        .then((res) => res.blob())
+        .then((localBlob) => {
+          if (cancelled) return;
+          setBlob(localBlob);
+          setMimeType(localBlob.type || null);
+        })
+        .catch(() => {
+          // Keep blobUrl fallback if local blob URL cannot be read via fetch.
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
     if (!slug || !sessionId || !assetId || !token) {
       setBlob(null);
       setBlobUrl(null);
@@ -60,7 +85,7 @@ export function useCustomerDocumentPreview(
       controller.abort();
       if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
     };
-  }, [slug, sessionId, assetId, token, attempt]);
+  }, [slug, sessionId, assetId, token, localPreviewUrl, attempt]);
 
   return { blob, blobUrl, mimeType, loading, error, retry };
 }
