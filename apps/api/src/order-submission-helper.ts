@@ -13,6 +13,7 @@ import {
   evaluateOrderPrintLimit,
   formatOrderPrintLimitMessage,
   PricingMatrix,
+  validateMultiPageSelectionConfirmation,
 } from '@snapprint/domain';
 import {
   createOrderRecord,
@@ -163,8 +164,9 @@ export async function executeCustomerOrderSubmission(params: {
   studio: Studio;
   sessionId: string;
   payload: OrderSubmissionRequest;
+  omittedPageSelectionAssetIds?: ReadonlySet<string>;
 }): Promise<OrderSubmissionResult> {
-  const { db, storage, log, studio, sessionId, payload } = params;
+  const { db, storage, log, studio, sessionId, payload, omittedPageSelectionAssetIds } = params;
   const existing = await findOrderByStudioAndIdempotency(db, studio.id, payload.idempotencyKey);
   if (existing) return resolveIdempotentReplay(db, studio.id, sessionId, existing, payload);
 
@@ -190,6 +192,13 @@ export async function executeCustomerOrderSubmission(params: {
         code: admission.error.code,
         message: admission.error.message,
       };
+    }
+    const omittedErr = validateMultiPageSelectionConfirmation(
+      admission.items!,
+      omittedPageSelectionAssetIds
+    );
+    if (omittedErr) {
+      return { ok: false, status: 400, code: 'VALIDATION_ERROR', message: omittedErr };
     }
     const nowIso = new Date().toISOString();
     const { order: saved, created } = await submitCustomerOrderIdempotent(

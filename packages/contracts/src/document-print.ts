@@ -80,7 +80,7 @@ export const DocumentPrintConfigSchema = z.object({
   sides: PrintSidesSchema.default('single_sided'),
   orientation: PrintOrientationSchema.default('portrait'),
   scaling: PrintScalingSchema.default('fit_to_page'),
-  pageSelection: z.string().min(1).max(200).default('all'),
+  pageSelection: z.string().trim().min(1).max(200).default('all'),
   copies: z.number().int().min(1).max(100).default(1),
 });
 export type DocumentPrintConfig = z.infer<typeof DocumentPrintConfigSchema>;

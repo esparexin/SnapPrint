@@ -84,7 +84,10 @@ describe('Document 24-Hour Retention: Storefront, Storage Outcomes & Tenant Isol
       method: 'POST',
       url: `/public/studios/${env.slug}/sessions/${env.sessionId}/orders`,
       headers: { authorization: `Bearer ${env.token}` },
-      payload: { idempotencyKey: 'idem_act_1', items: [{ assetId: activeAsset.assetId }] },
+      payload: {
+        idempotencyKey: 'idem_act_1',
+        items: [{ assetId: activeAsset.assetId, pageSelection: 'all' }],
+      },
     });
     expect(activeOrdRes.statusCode).toBe(201);
     expect(activeOrdRes.json().items[0].expiresAt).toBe(activeAsset.expiresAt.toISOString());

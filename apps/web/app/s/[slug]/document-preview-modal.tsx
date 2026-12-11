@@ -7,7 +7,7 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isPdfDocument } from '@snapprint/domain';
+import { isPdfDocument, isSupportedSmartPaperImage } from '@snapprint/domain';
 import { PreviewPageMeta, PrintPreviewSurface } from '../../components/print-preview-surface';
 import { SmartPaperPreviewSurface } from '../../components/smart-paper-preview-surface';
 import { useCustomerDocumentPreview } from '../../hooks/use-customer-document-preview';
@@ -57,17 +57,19 @@ export function DocumentPreviewModal({
   onAdjust,
   onUpdateConfig,
 }: DocumentPreviewModalProps) {
-  const hasLayoutPreview = Boolean(
-    smartPaperLayout &&
-      docs &&
-      smartPaperLayout.placements.some((p) => p.assetId === config.assetId)
-  );
   const { blob, blobUrl, mimeType, loading, error, retry } = useCustomerDocumentPreview(
     slug,
     sessionId,
     config.assetId,
     token,
     localPreviewUrl
+  );
+  const resolvedMimeType = mimeType ?? propMimeType;
+  const hasLayoutPreview = Boolean(
+    smartPaperLayout &&
+      docs &&
+      isSupportedSmartPaperImage(filename, resolvedMimeType) &&
+      smartPaperLayout.placements.some((p) => p.assetId === config.assetId)
   );
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: true,

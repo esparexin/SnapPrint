@@ -5,7 +5,7 @@ import {
   QuoteItemBreakdown,
   QuoteResponse,
 } from '@snapprint/contracts';
-import { parsePageRange } from './page-range.js';
+import { parsePageRange, validateExplicitPageRange } from './page-range.js';
 
 /**
  * Standard Xerox & Document Print Shop Rates in minor units (paise, 100 paise = 1 INR).
@@ -55,6 +55,10 @@ export function calculateItemSheetsCount(
   sides: DocumentPrintConfig['sides'],
   rawCopies: number
 ): { selectedPagesCount: number; sheetsCount: number; copies: number; isDuplex: boolean } {
+  const explicitCheck = validateExplicitPageRange(pageSelection, documentPageCount);
+  if (!explicitCheck.valid) {
+    throw new Error(explicitCheck.error || 'Invalid page selection range.');
+  }
   const rangeResult = parsePageRange(pageSelection, documentPageCount);
   if (!rangeResult.valid) {
     throw new Error(rangeResult.error || 'Invalid page selection range.');

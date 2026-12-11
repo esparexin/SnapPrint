@@ -1,6 +1,7 @@
 import { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { Db } from 'mongodb';
 import { OrderRecordSchema, OrderSubmissionRequestSchema } from '@snapprint/contracts';
+import { collectOmittedPageSelectionAssetIds } from '@snapprint/domain';
 import { authenticateCustomerSession, verifyStudioSessionOwnership } from './asset-auth.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -52,6 +53,7 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         return sendError(reply, 403, avail.reason, avail.reason);
       }
 
+      const omittedPageSelectionAssetIds = collectOmittedPageSelectionAssetIds(request.body);
       const bodyResult = OrderSubmissionRequestSchema.safeParse(request.body);
       if (!bodyResult.success) {
         return sendError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
@@ -64,6 +66,7 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
         studio,
         sessionId: session.sessionId,
         payload: bodyResult.data,
+        omittedPageSelectionAssetIds,
       });
       if (!result.ok) {
         return sendError(reply, result.status, result.code, result.message);

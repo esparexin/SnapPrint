@@ -17,7 +17,7 @@ import { MemoryStorageService } from './storage/storage-service.js';
 
 const studioId = 'studio_sp_crop_d10';
 const sessionId = 'session_sp_crop_d10_1234';
-const pdfId = 'asset_sp_crop_pdf_123456';
+const pdfId = 'asset_sp_crop_img0_12345';
 const imgId = 'asset_sp_crop_img_123456';
 const baseCfg: DocumentPrintConfig = {
   assetId: pdfId,
@@ -34,18 +34,22 @@ describe('Smart Paper mixed rates, cropped card composition, audit event & D10 c
   it('prices mixed-printer groups with representative rates, composes cropped 90-deg cards, logs event & purges safely', async () => {
     const { db, photoAssets } = createMockDb();
     const storage = new MemoryStorageService();
-    const srcPdf = await PDFDocument.create();
-    srcPdf.addPage([210, 297]);
-    const pdfBytes = new Uint8Array(await srcPdf.save());
-    const pdfKey = `studios/${studioId}/sessions/${sessionId}/${pdfId}/doc.pdf`;
-    await storage.put(pdfKey, pdfBytes, 'application/pdf');
+    const img0Bytes = new Uint8Array(
+      await sharp({
+        create: { width: 200, height: 280, channels: 3, background: { r: 200, g: 120, b: 10 } },
+      })
+        .png()
+        .toBuffer()
+    );
+    const pdfKey = `studios/${studioId}/sessions/${sessionId}/${pdfId}/photo-bw.png`;
+    await storage.put(pdfKey, img0Bytes, 'image/png');
     photoAssets.push({
       assetId: pdfId,
       studioId,
       sessionId,
-      originalFilename: 'doc.pdf',
-      mimeType: 'application/pdf',
-      fileSizeBytes: pdfBytes.byteLength,
+      originalFilename: 'photo-bw.png',
+      mimeType: 'image/png',
+      fileSizeBytes: img0Bytes.byteLength,
       pageCount: 1,
       storageKey: pdfKey,
       createdAt: new Date(),
@@ -151,10 +155,17 @@ describe('Smart Paper mixed rates, cropped card composition, audit event & D10 c
       },
     };
     const items = [
-      { config: baseCfg, filename: 'doc.pdf', documentPageCount: 1, rates: g1Rates },
+      {
+        config: baseCfg,
+        filename: 'photo-bw.png',
+        mimeType: 'image/png' as const,
+        documentPageCount: 1,
+        rates: g1Rates,
+      },
       {
         config: { ...baseCfg, assetId: imgId, colorMode: 'color' as const },
         filename: 'card.png',
+        mimeType: 'image/png' as const,
         documentPageCount: 1,
         rates: g2Rates,
       },

@@ -123,6 +123,7 @@ describe('Platform Admin Printer Agent Sync & Storefront Integration', () => {
             paperSize: 'A6',
             colorMode: 'black_and_white',
             sides: 'single_sided',
+            pageSelection: 'all',
             copies: 1,
           },
         ],

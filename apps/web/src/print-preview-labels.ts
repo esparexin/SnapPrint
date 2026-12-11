@@ -33,8 +33,12 @@ export function resolvePreviewNotice(
   pageError: string | undefined,
   pageSelection: string,
   totalPages: number,
-  geometry: PreviewSheetGeometry
+  geometry: PreviewSheetGeometry,
+  isUnconfirmed?: boolean
 ): string | null {
+  if (isUnconfirmed) {
+    return 'Confirm which pages to print (e.g. all, 1, 1-5) before placing your order.';
+  }
   if (pageError) {
     return `Page range "${pageSelection}" is invalid (${pageError}). Showing all ${totalPages} pages.`;
   }

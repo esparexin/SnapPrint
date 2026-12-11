@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parsePageRange, validateExplicitPageRange } from './page-range.js';
+import {
+  collectOmittedPageSelectionAssetIds,
+  parsePageRange,
+  validateExplicitPageRange,
+  validateMultiPageSelectionConfirmation,
+} from './page-range.js';
 
 describe('Page Range Domain Logic', () => {
   it('parses "all" or empty string to all document pages', () => {
@@ -66,5 +71,28 @@ describe('Page Range Domain Logic', () => {
     expect(validateExplicitPageRange('1-3', 5).pages).toEqual([1, 2, 3]);
     expect(validateExplicitPageRange('1,3,5', 5).pages).toEqual([1, 3, 5]);
     expect(validateExplicitPageRange('1-8', 5).valid).toBe(false);
+  });
+
+  it('rejects omitted or blank page selections on multi-page items while preserving single-page defaults', () => {
+    const omitted = collectOmittedPageSelectionAssetIds({
+      items: [
+        { assetId: 'asset_multi_123456' },
+        { assetId: 'asset_single_12345', pageSelection: 'all' },
+      ],
+    });
+    expect(omitted.has('asset_multi_123456')).toBe(true);
+    expect(omitted.has('asset_single_12345')).toBe(false);
+    expect(
+      validateMultiPageSelectionConfirmation(
+        [{ config: { assetId: 'asset_multi_123456' }, documentPageCount: 4 }],
+        omitted
+      )
+    ).toBe('Confirm which pages to print for multi-page documents.');
+    expect(
+      validateMultiPageSelectionConfirmation(
+        [{ config: { assetId: 'asset_multi_123456' }, documentPageCount: 1 }],
+        omitted
+      )
+    ).toBeNull();
   });
 });

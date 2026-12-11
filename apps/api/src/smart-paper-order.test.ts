@@ -20,7 +20,7 @@ const config: DocumentPrintConfig = {
   sides: 'single_sided',
   orientation: 'portrait',
   scaling: 'actual_size',
-  pageSelection: '1',
+  pageSelection: 'all',
   copies: 1,
 };
 
@@ -32,7 +32,7 @@ const layout: SmartPaperLayout = {
   colorMode: 'black_and_white',
   sides: 'single_sided',
   copies: 1,
-  sources: [{ assetId: sourceAssetId, pageSelection: '1', copies: 1 }],
+  sources: [{ assetId: sourceAssetId, pageSelection: 'all', copies: 1 }],
   placements: [
     {
       assetId: sourceAssetId,
@@ -53,22 +53,25 @@ const layout: SmartPaperLayout = {
 async function createFixture() {
   const { db, photoAssets, orders } = createMockDb();
   const storage = new MemoryStorageService();
-  const sourcePdf = await PDFDocument.create();
-  sourcePdf.addPage([210, 297]);
-  const sourceBytes = new Uint8Array(await sourcePdf.save());
-  const source = {
+  const buf = await sharp({
+    create: { width: 160, height: 100, channels: 3, background: { r: 20, g: 120, b: 220 } },
+  })
+    .png()
+    .toBuffer();
+  const sourceBytes = new Uint8Array(buf);
+  const key = `studios/${studioId}/sessions/${sessionId}/${sourceAssetId}/source.png`;
+  photoAssets.push({
     assetId: sourceAssetId,
     studioId,
     sessionId,
-    originalFilename: 'source.pdf',
-    mimeType: 'application/pdf' as const,
+    originalFilename: 'source.png',
+    mimeType: 'image/png',
     fileSizeBytes: sourceBytes.byteLength,
     pageCount: 1,
-    storageKey: `studios/${studioId}/sessions/${sessionId}/${sourceAssetId}/source.pdf`,
+    storageKey: key,
     createdAt: new Date(),
-  };
-  photoAssets.push(source);
-  await storage.put(source.storageKey, sourceBytes, 'application/pdf');
+  });
+  await storage.put(key, sourceBytes, 'image/png');
   return { db, photoAssets, orders, storage };
 }
 
@@ -90,7 +93,7 @@ describe('Smart Paper order flow', () => {
     const quote = await buildSmartPaperQuote(
       fixture.db,
       studioId,
-      [{ config, filename: 'source.pdf', documentPageCount: 1 }],
+      [{ config, filename: 'source.png', mimeType: 'image/png', documentPageCount: 1 }],
       layout
     );
     expect(quote.totalSheets).toBe(1);
@@ -103,7 +106,7 @@ describe('Smart Paper order flow', () => {
       fixture.storage,
       logger.log,
       orderBase,
-      [{ config, filename: 'source.pdf', documentPageCount: 1 }],
+      [{ config, filename: 'source.png', mimeType: 'image/png', documentPageCount: 1 }],
       undefined,
       layout
     );
@@ -123,17 +126,12 @@ describe('Smart Paper order flow', () => {
 
   it('rejects layouts that omit selected source pages', async () => {
     const { db } = await createFixture();
+    const badCfg = { ...config, pageSelection: '1-2' };
     await expect(
       buildSmartPaperQuote(
         db,
         studioId,
-        [
-          {
-            config: { ...config, pageSelection: '1-2' },
-            filename: 'source.pdf',
-            documentPageCount: 2,
-          },
-        ],
+        [{ config: badCfg, filename: 'source.png', mimeType: 'image/png', documentPageCount: 2 }],
         layout
       )
     ).rejects.toMatchObject({ code: 'LAYOUT_SOURCE_MISMATCH', statusCode: 422 });
@@ -144,7 +142,7 @@ describe('Smart Paper order flow', () => {
     const copyLayout: SmartPaperLayout = {
       ...layout,
       copies: 2,
-      sources: [{ assetId: sourceAssetId, pageSelection: '1', copies: 2 }],
+      sources: [{ assetId: sourceAssetId, pageSelection: 'all', copies: 2 }],
       placements: [
         { ...layout.placements[0]!, sourceCopyNumber: 1, xMm: 0 },
         { ...layout.placements[0]!, sourceCopyNumber: 2, xMm: 100 },
@@ -154,7 +152,7 @@ describe('Smart Paper order flow', () => {
     const quote = await buildSmartPaperQuote(
       fixture.db,
       studioId,
-      [{ config: copyConfig, filename: 'source.pdf', documentPageCount: 1 }],
+      [{ config: copyConfig, filename: 'source.png', mimeType: 'image/png', documentPageCount: 1 }],
       copyLayout
     );
     expect(quote.items).toHaveLength(2);
@@ -167,7 +165,7 @@ describe('Smart Paper order flow', () => {
       fixture.storage,
       logger.log,
       { ...orderBase, orderId: 'order_smart_paper_copies_123' },
-      [{ config: copyConfig, filename: 'source.pdf', documentPageCount: 1 }],
+      [{ config: copyConfig, filename: 'source.png', mimeType: 'image/png', documentPageCount: 1 }],
       undefined,
       copyLayout
     );
@@ -190,7 +188,7 @@ describe('Smart Paper order flow', () => {
         fixture.storage,
         logger.log,
         { ...orderBase, orderId: 'x' },
-        [{ config, filename: 'source.pdf', documentPageCount: 1 }],
+        [{ config, filename: 'source.png', mimeType: 'image/png', documentPageCount: 1 }],
         undefined,
         layout
       )
@@ -211,7 +209,7 @@ describe('Smart Paper order flow', () => {
         fixture.storage,
         logger.log,
         orderBase,
-        [{ config, filename: 'source.pdf', documentPageCount: 1 }],
+        [{ config, filename: 'source.png', mimeType: 'image/png', documentPageCount: 1 }],
         undefined,
         layout
       )

@@ -9,8 +9,10 @@ import {
 import {
   calculateOrderQuote,
   calculateSmartPaperLayoutPricing,
+  classifyUploadWorkflow,
   hashSmartPaperLayout,
-  isPdfDocument,
+  isSupportedPrintDocument,
+  isSupportedSmartPaperImage,
   PricingMatrix,
   resolveSmartPaperOutputGroups,
   validateSmartPaperLayout,
@@ -56,9 +58,16 @@ export async function buildSmartPaperQuote(
   const layoutSources = new Map(layout.sources.map((source) => [source.assetId, source]));
   const layoutItems = items.filter((item) => layoutSources.has(item.config.assetId));
   const normalItems = items.filter((item) => !layoutSources.has(item.config.assetId));
+  if (layoutItems.some((item) => !isSupportedSmartPaperImage(item.filename, item.mimeType))) {
+    throw new SmartPaperOrderError(
+      422,
+      'SMART_PAPER_IMAGES_ONLY',
+      'Smart Paper layouts support supported images only. PDFs and other documents must remain independent print items.'
+    );
+  }
   if (
     layoutSources.size !== layoutItems.length ||
-    normalItems.some((item) => !isPdfDocument(item.filename, item.mimeType))
+    normalItems.some((item) => !isSupportedPrintDocument(item.filename, item.mimeType))
   ) {
     throw new SmartPaperOrderError(
       422,
@@ -84,7 +93,13 @@ export async function buildSmartPaperQuote(
   const sourcePageCounts = new Map(
     layoutItems.map((item) => [item.config.assetId, item.documentPageCount])
   );
-  const validation = validateSmartPaperLayout(layout, sourcePageCounts);
+  const sourceWorkflowKinds = new Map(
+    layoutItems.map((item) => [
+      item.config.assetId,
+      classifyUploadWorkflow(item.filename, item.mimeType) ?? 'image',
+    ])
+  );
+  const validation = validateSmartPaperLayout(layout, sourcePageCounts, sourceWorkflowKinds);
   if (!validation.valid) {
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', validation.errors[0]!.message);
   }

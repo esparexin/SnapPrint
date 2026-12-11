@@ -71,7 +71,7 @@ describe('Quote Regression: PDF Null Dimensions, Deleted Assets & Ownership', ()
       headers: { authorization: `Bearer ${token}` },
       payload: {
         items: [
-          { assetId: pdfId, colorMode: 'black_and_white', copies: 1 },
+          { assetId: pdfId, colorMode: 'black_and_white', pageSelection: 'all', copies: 1 },
           { assetId: pngId, colorMode: 'color', copies: 2 },
         ],
       },
@@ -103,13 +103,23 @@ describe('Quote Regression: PDF Null Dimensions, Deleted Assets & Ownership', ()
       createdAt: new Date(),
     });
 
-    // Empty printRates falls back to default rates
+    // Omitted pageSelection on multi-page PDF is rejected instead of silently printing all pages
+    const omittedRes = await ctx.app.inject({
+      method: 'POST',
+      url: `/public/studios/${slug}/sessions/${sessionId}/quote`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { items: [{ assetId: pdfId }] },
+    });
+    expect(omittedRes.statusCode).toBe(400);
+    expect(JSON.parse(omittedRes.payload).code).toBe('VALIDATION_ERROR');
+
+    // Empty printRates falls back to default rates when multi-page selection is confirmed
     ctx.studios[0].settings.printRates = {};
     const okRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${slug}/sessions/${sessionId}/quote`,
       headers: { authorization: `Bearer ${token}` },
-      payload: { items: [{ assetId: pdfId }] },
+      payload: { items: [{ assetId: pdfId, pageSelection: 'all' }] },
     });
     expect(okRes.statusCode).toBe(200);
 

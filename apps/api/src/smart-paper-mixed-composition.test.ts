@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import { degrees, PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { SmartPaperLayout } from '@snapprint/contracts';
 import { composeSmartPaperPdf } from './smart-paper-composer.js';
@@ -10,23 +11,27 @@ import { MemoryStorageService } from './storage/storage-service.js';
 const studioId = 'studio_mixed_smart_paper';
 const sessionId = 'session_mixed_smart_paper';
 
-async function createPdfAsset(
+async function createPngAsset(
   photoAssets: ReturnType<typeof createMockDb>['photoAssets'],
   storage: MemoryStorageService,
   assetId: string,
   filename: string
 ) {
-  const source = await PDFDocument.create();
-  source.addPage([210, 297]);
-  const bytes = new Uint8Array(await source.save());
+  const bytes = new Uint8Array(
+    await sharp({
+      create: { width: 210, height: 297, channels: 3, background: { r: 20, g: 120, b: 220 } },
+    })
+      .png()
+      .toBuffer()
+  );
   const storageKey = `studios/${studioId}/sessions/${sessionId}/${assetId}/${filename}`;
-  await storage.put(storageKey, bytes, 'application/pdf');
+  await storage.put(storageKey, bytes, 'image/png');
   photoAssets.push({
     assetId,
     studioId,
     sessionId,
     originalFilename: filename,
-    mimeType: 'application/pdf',
+    mimeType: 'image/png',
     fileSizeBytes: bytes.byteLength,
     pageCount: 1,
     storageKey,
@@ -40,8 +45,8 @@ describe('Smart Paper mixed-group composition', () => {
     const storage = new MemoryStorageService();
     const bwAsset = 'asset_mixed_smart_paper_bw';
     const colorAsset = 'asset_mixed_smart_paper_color';
-    await createPdfAsset(fixture.photoAssets, storage, bwAsset, 'bw.pdf');
-    await createPdfAsset(fixture.photoAssets, storage, colorAsset, 'color.pdf');
+    await createPngAsset(fixture.photoAssets, storage, bwAsset, 'bw.png');
+    await createPngAsset(fixture.photoAssets, storage, colorAsset, 'color.png');
 
     const bwGroup = {
       groupId: 'group_A4_bw',
@@ -133,7 +138,8 @@ describe('Smart Paper mixed-group composition', () => {
             pageSelection: '1',
             copies: 1,
           },
-          filename: 'bw.pdf',
+          filename: 'bw.png',
+          mimeType: 'image/png',
           documentPageCount: 1,
         },
         {
@@ -147,7 +153,8 @@ describe('Smart Paper mixed-group composition', () => {
             pageSelection: '1',
             copies: 1,
           },
-          filename: 'color.pdf',
+          filename: 'color.png',
+          mimeType: 'image/png',
           documentPageCount: 1,
         },
       ],

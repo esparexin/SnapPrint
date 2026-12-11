@@ -120,7 +120,9 @@ describe('Printer Print Type, Hardware Status, Backup Routing & Multi-Printer E2
       method: 'POST',
       url: `/public/studios/${s.slug}/sessions/${s.sessionId}/quote`,
       headers: { authorization: `Bearer ${s.token}` },
-      payload: { items: [{ assetId: s.assetId, paperSize: 'A4', colorMode: 'color' }] },
+      payload: {
+        items: [{ assetId: s.assetId, paperSize: 'A4', colorMode: 'color', pageSelection: 'all' }],
+      },
     });
     expect(colorQuote.statusCode).toBe(200);
 
@@ -226,14 +228,17 @@ describe('Printer Print Type, Hardware Status, Backup Routing & Multi-Printer E2
     const pubFailover = await ctx.app.inject({ method: 'GET', url: `/public/studios/${s.slug}` });
     expect(pubFailover.json().isAcceptingOrders).toBe(true);
 
+    const failoverItem = {
+      assetId: s.assetId,
+      paperSize: 'A4' as const,
+      colorMode: 'black_and_white' as const,
+      pageSelection: 'all',
+    };
     const orderRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${s.slug}/sessions/${s.sessionId}/orders`,
       headers: { authorization: `Bearer ${s.token}` },
-      payload: {
-        idempotencyKey: 'idem_failover_01',
-        items: [{ assetId: s.assetId, paperSize: 'A4', colorMode: 'black_and_white' }],
-      },
+      payload: { idempotencyKey: 'idem_failover_01', items: [failoverItem] },
     });
     expect(orderRes.statusCode).toBe(201);
     expect(orderRes.json().items[0].printerId).toBe('prn_backup_ready');

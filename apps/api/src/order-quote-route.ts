@@ -1,7 +1,12 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Db } from 'mongodb';
 import { QuoteRequestSchema, QuoteResponseSchema } from '@snapprint/contracts';
-import { calculateOrderQuote, PricingMatrix } from '@snapprint/domain';
+import {
+  calculateOrderQuote,
+  collectOmittedPageSelectionAssetIds,
+  PricingMatrix,
+  validateMultiPageSelectionConfirmation,
+} from '@snapprint/domain';
 import { authenticateCustomerSession, verifyStudioSessionOwnership } from './asset-auth.js';
 import type { AppConfig } from './config.js';
 import { prepareOrderAdmission } from './repositories/printer-allowance.repository.js';
@@ -30,6 +35,7 @@ export async function registerCustomerOrderQuoteRoute(
       );
       if (!studio) return;
 
+      const omittedPageSelectionAssetIds = collectOmittedPageSelectionAssetIds(request.body);
       const bodyResult = QuoteRequestSchema.safeParse(request.body);
       if (!bodyResult.success) {
         return sendQuoteError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
@@ -49,6 +55,13 @@ export async function registerCustomerOrderQuoteRoute(
           admission.error.code,
           admission.error.message
         );
+      }
+      const omittedErr = validateMultiPageSelectionConfirmation(
+        admission.items!,
+        omittedPageSelectionAssetIds
+      );
+      if (omittedErr) {
+        return sendQuoteError(reply, 400, 'VALIDATION_ERROR', omittedErr);
       }
 
       try {

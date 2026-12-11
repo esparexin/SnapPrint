@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { OrderRecordInput, PhotoAsset, SmartPaperLayout } from '@snapprint/contracts';
 import {
   buildPrivateStorageKey,
+  classifyUploadWorkflow,
   getSmartPaperPrintablePageCount,
   resolveSmartPaperOutputGroups,
   validateSmartPaperLayout,
@@ -38,7 +39,13 @@ export async function composeAndStoreSmartPaperAssets(
   const pageCounts = new Map(
     Array.from(assets.values()).map((asset) => [asset.assetId, asset.pageCount ?? 1])
   );
-  const validation = validateSmartPaperLayout(layout, pageCounts);
+  const workflowKinds = new Map(
+    Array.from(assets.values()).map((asset) => [
+      asset.assetId,
+      classifyUploadWorkflow(asset.originalFilename, asset.mimeType) ?? 'document',
+    ])
+  );
+  const validation = validateSmartPaperLayout(layout, pageCounts, workflowKinds);
   if (!validation.valid) {
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', validation.errors[0]!.message);
   }

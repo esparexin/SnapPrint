@@ -11,12 +11,7 @@ export const AllowedImageMimeTypes = [
 export const AllowedImageMimeTypeSchema = z.enum(AllowedImageMimeTypes);
 export type AllowedImageMimeType = z.infer<typeof AllowedImageMimeTypeSchema>;
 
-export const AllowedDocumentMimeTypes = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-] as const;
+export const AllowedDocumentMimeTypes = ['application/pdf'] as const;
 
 export const AllowedDocumentMimeTypeSchema = z.enum(AllowedDocumentMimeTypes);
 export type AllowedDocumentMimeType = z.infer<typeof AllowedDocumentMimeTypeSchema>;
@@ -31,6 +26,24 @@ export const AllowedMimeTypes = [
 
 export const AllowedMimeTypeSchema = z.enum(AllowedMimeTypes);
 export type AllowedMimeType = z.infer<typeof AllowedMimeTypeSchema>;
+
+export const UploadWorkflowKinds = ['image', 'document'] as const;
+export const UploadWorkflowKindSchema = z.enum(UploadWorkflowKinds);
+export type UploadWorkflowKind = z.infer<typeof UploadWorkflowKindSchema>;
+
+export function isImageMimeType(mimeType: string): mimeType is AllowedImageMimeType {
+  return (AllowedImageMimeTypes as readonly string[]).includes(mimeType);
+}
+
+export function isDocumentMimeType(mimeType: string): mimeType is AllowedDocumentMimeType {
+  return (AllowedDocumentMimeTypes as readonly string[]).includes(mimeType);
+}
+
+export function classifyMimeTypeWorkflow(mimeType: string): UploadWorkflowKind | null {
+  if (isImageMimeType(mimeType)) return 'image';
+  if (isDocumentMimeType(mimeType)) return 'document';
+  return null;
+}
 
 export const UploadLimits = {
   maxFileSize: 50 * 1024 * 1024, // 50MB

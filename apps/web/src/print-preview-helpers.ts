@@ -14,6 +14,7 @@ import {
   parsePageRange,
   PhysicalDimensions,
   resolveEffectiveOrientation,
+  validateExplicitPageRange,
   ZERO_PRINTABLE_MARGINS_MM,
 } from '@snapprint/domain';
 
@@ -22,6 +23,7 @@ export * from './print-preview-labels.js';
 export interface SelectedPageNumbersResult {
   pages: number[];
   isValid: boolean;
+  isUnconfirmed?: boolean;
   error?: string;
 }
 
@@ -86,6 +88,18 @@ export function resolveSelectedPageNumbers(
   totalPages: number
 ): SelectedPageNumbersResult {
   const safeTotal = Math.max(1, totalPages);
+  if (safeTotal > 1) {
+    const explicit = validateExplicitPageRange(pageSelection, safeTotal);
+    if (!explicit.valid) {
+      return {
+        pages: Array.from({ length: safeTotal }, (_, i) => i + 1),
+        isValid: false,
+        isUnconfirmed: explicit.isEmpty,
+        error: explicit.error,
+      };
+    }
+    return { pages: explicit.pages, isValid: true };
+  }
   const res = parsePageRange(pageSelection, safeTotal);
   if (res.valid) return { pages: res.pages, isValid: true };
   return {

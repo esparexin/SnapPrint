@@ -138,3 +138,36 @@ export function validateExplicitPageRange(
     error: parsed.error,
   };
 }
+
+/** Collects assetIds whose raw request items omitted `pageSelection` before DTO defaults run. */
+export function collectOmittedPageSelectionAssetIds(rawBody: unknown): Set<string> {
+  const omitted = new Set<string>();
+  if (!rawBody || typeof rawBody !== 'object') return omitted;
+  const items = (rawBody as { items?: unknown }).items;
+  if (!Array.isArray(items)) return omitted;
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as { assetId?: unknown; pageSelection?: unknown };
+    if (
+      typeof rec.assetId === 'string' &&
+      (typeof rec.pageSelection !== 'string' || rec.pageSelection.trim().length === 0)
+    ) {
+      omitted.add(rec.assetId);
+    }
+  }
+  return omitted;
+}
+
+/** Rejects multi-page documents whose page selection was omitted instead of explicitly confirmed. */
+export function validateMultiPageSelectionConfirmation(
+  items: ReadonlyArray<{ config: { assetId: string }; documentPageCount: number }>,
+  omittedAssetIds?: ReadonlySet<string>
+): string | null {
+  if (!omittedAssetIds || omittedAssetIds.size === 0) return null;
+  for (const item of items) {
+    if (item.documentPageCount > 1 && omittedAssetIds.has(item.config.assetId)) {
+      return 'Confirm which pages to print for multi-page documents.';
+    }
+  }
+  return null;
+}
