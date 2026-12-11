@@ -8,7 +8,7 @@ import { validateSmartPaperLayout } from '@snapprint/domain';
 
 export interface StorefrontDraftState {
   configsByAsset?: Record<string, DocumentPrintConfig>;
-  smartPaperLayoutDraft?: { key: string; layout: SmartPaperLayout } | null;
+  smartPaperLayoutDraft?: { layout: SmartPaperLayout } | null;
   customerName?: string;
   customerPhone?: string;
   pendingIdempotencyKey?: string;
@@ -126,17 +126,17 @@ export function saveDraftConfigs(
 export function loadDraftSmartPaperLayout(
   slug: string,
   sessionId: string
-): { key: string; layout: SmartPaperLayout } | null {
+): { layout: SmartPaperLayout } | null {
   const draft = getStoredDraftState(slug, sessionId)?.smartPaperLayoutDraft;
-  if (!draft || typeof draft.key !== 'string') return null;
+  if (!draft) return null;
   const parsed = SmartPaperLayoutSchema.safeParse(draft.layout);
-  return parsed.success ? { key: draft.key, layout: parsed.data } : null;
+  return parsed.success ? { layout: parsed.data } : null;
 }
 
 export function saveDraftSmartPaperLayout(
   slug: string,
   sessionId: string,
-  draft: { key: string; layout: SmartPaperLayout } | null
+  draft: { layout: SmartPaperLayout } | null
 ): void {
   if (!slug || !sessionId) return;
   storeDraftState(slug, sessionId, { smartPaperLayoutDraft: draft });
@@ -184,34 +184,19 @@ export function readWorkflowDraft(sc?: WorkflowDraftScope) {
 
 export function writeWorkflowDraft(
   sc: WorkflowDraftScope | undefined,
-  sel: { key: string; layout: SmartPaperLayout } | null
+  sel: { layout: SmartPaperLayout } | null
 ) {
   if (sc) saveDraftSmartPaperLayout(sc.slug, sc.sessionId, sel);
 }
 
-export function isWorkflowDraftStillValid(
-  layoutSel: { key: string; layout: SmartPaperLayout },
-  selectionKey: string,
-  configs: ReadonlyArray<{ assetId: string }>,
-  pageCounts: Record<string, number>,
-  sc?: WorkflowDraftScope,
-  workflowKinds?: ReadonlyMap<string, UploadWorkflowKind>
-): boolean {
-  if (layoutSel.key !== selectionKey) return false;
-  if (!sc) return true;
-  const counts = new Map(configs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]));
-  return validateSmartPaperLayout(layoutSel.layout, counts, workflowKinds).valid;
-}
-
 export function reconcileWorkflowDraft(p: {
   refs: { current: { scope?: WorkflowDraftScope; prevScope: string; hadDocs: boolean } };
-  layoutSel: { key: string; layout: SmartPaperLayout } | null;
-  selectionKey: string;
+  layoutSel: { layout: SmartPaperLayout } | null;
   activeConfigs: ReadonlyArray<{ assetId: string }>;
   pageCounts: Record<string, number>;
   workflowKinds?: ReadonlyMap<string, UploadWorkflowKind>;
   paused: boolean;
-  setLayoutSel: (v: { key: string; layout: SmartPaperLayout } | null) => void;
+  setLayoutSel: (v: { layout: SmartPaperLayout } | null) => void;
   onCleared: () => void;
 }): void {
   const cur = p.refs.current;
@@ -234,7 +219,7 @@ export function reconcileWorkflowDraft(p: {
   cur.hadDocs = true;
   const counts = new Map(p.activeConfigs.map((c) => [c.assetId, p.pageCounts[c.assetId] ?? 1]));
   const ok =
-    p.layoutSel.key === p.selectionKey &&
+    counts.size === p.layoutSel.layout.sources.length &&
     validateSmartPaperLayout(p.layoutSel.layout, counts, p.workflowKinds).valid;
   if (!ok) {
     p.setLayoutSel(null);

@@ -1,6 +1,9 @@
 import type { SmartPaperLayout } from '@snapprint/contracts';
 import { parsePageRange } from './page-range.js';
-import { resolveSmartPaperOutputGroups } from './smart-paper-output-groups.js';
+import {
+  compactSmartPaperFaces,
+  resolveSmartPaperOutputGroups,
+} from './smart-paper-output-groups.js';
 
 type Placement = SmartPaperLayout['placements'][number];
 
@@ -22,38 +25,6 @@ function formatPageSelectionFromNumbers(pages: readonly number[]): string {
   }
   parts.push(start === end ? `${start}` : `${start}-${end}`);
   return parts.join(',');
-}
-
-function compactGroupFaces(
-  placements: readonly Placement[],
-  groupId: string,
-  sides: 'single_sided' | 'double_sided'
-): Placement[] {
-  const groupPlacements = placements.filter((p) => (p.groupId ?? 'default') === groupId);
-  if (groupPlacements.length === 0) return [];
-  const faces: Array<{ sheet: number; side: 'front' | 'back' }> = [];
-  const seen = new Set<string>();
-  const sorted = [...groupPlacements].sort(
-    (a, b) => a.sheetNumber - b.sheetNumber || (a.side === b.side ? 0 : a.side === 'front' ? -1 : 1)
-  );
-  for (const p of sorted) {
-    const key = `${p.sheetNumber}:${p.side}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      faces.push({ sheet: p.sheetNumber, side: p.side });
-    }
-  }
-  const mapping = new Map<string, { sheetNumber: number; side: 'front' | 'back' }>();
-  faces.forEach((face, idx) => {
-    mapping.set(`${face.sheet}:${face.side}`, {
-      sheetNumber: sides === 'double_sided' ? Math.floor(idx / 2) + 1 : idx + 1,
-      side: sides === 'double_sided' ? (idx % 2 === 0 ? 'front' : 'back') : 'front',
-    });
-  });
-  return groupPlacements.map((p) => {
-    const next = mapping.get(`${p.sheetNumber}:${p.side}`)!;
-    return { ...p, sheetNumber: next.sheetNumber, side: next.side };
-  });
 }
 
 export function removePlacementFromLayout(
@@ -117,7 +88,12 @@ export function removePlacementFromLayout(
     p.groupId ? p : { ...p, groupId: defaultGroupId }
   );
   for (const g of nextGroups) {
-    compactedPlacements.push(...compactGroupFaces(normalized, g.groupId, g.sides));
+    compactedPlacements.push(
+      ...compactSmartPaperFaces(
+        normalized.filter((p) => p.groupId === g.groupId),
+        g.sides
+      )
+    );
   }
 
   const primaryGroup = nextGroups[0];

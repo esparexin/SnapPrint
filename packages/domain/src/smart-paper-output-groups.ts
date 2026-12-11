@@ -117,3 +117,32 @@ export function validateSmartPaperOutputGroups(layout: SmartPaperLayout): string
   }
   return errors;
 }
+
+export function compactSmartPaperFaces(
+  placements: readonly SmartPaperPlacement[],
+  sides: 'single_sided' | 'double_sided'
+): SmartPaperPlacement[] {
+  const faces: Array<{ sheet: number; side: 'front' | 'back' }> = [];
+  const seen = new Set<string>();
+  const sorted = [...placements].sort(
+    (a, b) => a.sheetNumber - b.sheetNumber || (a.side === b.side ? 0 : a.side === 'front' ? -1 : 1)
+  );
+  for (const p of sorted) {
+    const key = `${p.sheetNumber}:${p.side}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      faces.push({ sheet: p.sheetNumber, side: p.side });
+    }
+  }
+  const mapping = new Map<string, { sheetNumber: number; side: 'front' | 'back' }>();
+  faces.forEach((face, idx) => {
+    mapping.set(`${face.sheet}:${face.side}`, {
+      sheetNumber: sides === 'double_sided' ? Math.floor(idx / 2) + 1 : idx + 1,
+      side: sides === 'double_sided' ? (idx % 2 === 0 ? 'front' : 'back') : 'front',
+    });
+  });
+  return placements.map((p) => {
+    const next = mapping.get(`${p.sheetNumber}:${p.side}`)!;
+    return { ...p, sheetNumber: next.sheetNumber, side: next.side };
+  });
+}

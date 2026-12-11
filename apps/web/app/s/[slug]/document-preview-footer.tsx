@@ -58,7 +58,7 @@ export function DocumentPreviewFooter({
     </button>
   ) : !isPdf && onAdjust ? (
     <button type="button" onClick={onAdjust} className="sf-adjust-btn">
-      Adjust
+      Edit Image
     </button>
   ) : null;
 

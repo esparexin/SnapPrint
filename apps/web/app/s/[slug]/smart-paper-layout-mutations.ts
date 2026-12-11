@@ -4,7 +4,11 @@ import {
   SmartPaperCrop,
   SmartPaperLayout,
 } from '@snapprint/contracts';
-import { applyCropToVisualPlacement, isPdfDocument } from '@snapprint/domain';
+import {
+  applyCropToVisualPlacement,
+  isPdfDocument,
+  isSupportedSmartPaperImage,
+} from '@snapprint/domain';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import { computeFirstSelectedPdfPage, type SubEditorState } from './smart-paper-ui-helpers';
 
@@ -134,12 +138,12 @@ export function resolveAdjustmentTargets(
     subEditor?.kind === 'crop' ? layout?.placements[subEditor.index] : undefined;
   const cropDoc = cropPlacement ? docs.find((d) => d.assetId === cropPlacement.assetId) : undefined;
   const crop =
-    cropPlacement && cropDoc?.previewUrl
+    cropPlacement &&
+    cropDoc?.previewUrl &&
+    isSupportedSmartPaperImage(cropDoc.filename, cropDoc.mimeType)
       ? {
           filename: cropDoc.filename,
           previewUrl: cropDoc.previewUrl,
-          isPdf: isPdfDocument(cropDoc.filename, cropDoc.mimeType),
-          pageNumber: cropPlacement.pageNumber,
           fallbackAspectRatio: aspectRatios.get(cropDoc.assetId) ?? 210 / 297,
           initialCrop: cropPlacement.crop,
         }

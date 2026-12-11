@@ -2,60 +2,80 @@
 
 import React from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
+import { computePlacementKeyPatch } from './smart-paper-gesture-helpers';
+import { TrashIcon } from './storefront-icons';
 
 interface Props {
-  placement: SmartPaperLayout['placements'][number];
-  placementIndex: number;
+  selection?: { p: SmartPaperLayout['placements'][number]; index: number };
   isDuplex: boolean;
-  onStartCrop?: () => void;
-  onFrameCard?: (assetId: string) => void;
-  updatePlacement: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => void;
+  canRemove: boolean;
+  onRotatePointerDown: (event: React.PointerEvent) => void;
+  paper: { widthMm: number; heightMm: number };
+  onUpdate: (index: number, patch: Partial<SmartPaperLayout['placements'][number]>) => void;
+  onRemove: (index: number) => void;
+  children?: React.ReactNode;
 }
 
 export function SmartPaperPlacementControls({
-  placement,
-  placementIndex,
+  selection,
   isDuplex,
-  onStartCrop,
-  onFrameCard,
-  updatePlacement,
+  canRemove,
+  onRotatePointerDown,
+  paper,
+  onUpdate,
+  onRemove,
+  children,
 }: Props) {
-  const isCard = placement.frameMode === 'standard_card';
   return (
-    <div className="sf-placement-controls">
-      <div className="sf-placement-btn-row">
-        {!isCard && onStartCrop && (
+    <div className="sf-placement-controls" role="group" aria-label="Image controls">
+      {selection && (
+        <>
           <button
             type="button"
-            onClick={onStartCrop}
-            className="sf-adjust-btn sf-adjust-btn--outline"
+            aria-label="Rotate image"
+            title="Rotate image"
+            className="sf-adjust-btn sf-edit-icon-btn sf-rotate-handle"
+            onPointerDown={onRotatePointerDown}
+            onClick={(event) => {
+              if (event.detail !== 0) return;
+              const patch = computePlacementKeyPatch(
+                'r',
+                false,
+                selection.p,
+                paper.widthMm,
+                paper.heightMm
+              );
+              if (patch) onUpdate(selection.index, patch);
+            }}
           >
-            Crop
+            <span aria-hidden="true">↻</span>
           </button>
-        )}
-        {isCard && onFrameCard && (
           <button
             type="button"
-            onClick={() => onFrameCard(placement.assetId)}
-            className="sf-adjust-btn"
+            aria-label="Remove image from sheet"
+            title="Remove image"
+            className="sf-adjust-btn sf-adjust-btn--danger sf-edit-icon-btn"
+            disabled={!canRemove}
+            onClick={() => onRemove(selection.index)}
           >
-            Frame Card
+            <TrashIcon size={18} />
           </button>
-        )}
-        {isDuplex && (
-          <button
-            type="button"
-            onClick={() =>
-              updatePlacement(placementIndex, {
-                side: placement.side === 'front' ? 'back' : 'front',
-              })
-            }
-            className="sf-adjust-btn"
-          >
-            {placement.side === 'front' ? 'Front' : 'Back'}
-          </button>
-        )}
-      </div>
+          {isDuplex && (
+            <button
+              type="button"
+              onClick={() =>
+                onUpdate(selection.index, {
+                  side: selection.p.side === 'front' ? 'back' : 'front',
+                })
+              }
+              className="sf-adjust-btn"
+            >
+              {selection.p.side === 'front' ? 'Front' : 'Back'}
+            </button>
+          )}
+        </>
+      )}
+      {children}
     </div>
   );
 }

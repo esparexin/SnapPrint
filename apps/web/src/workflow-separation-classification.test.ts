@@ -103,7 +103,7 @@ describe('Generic MIME PDF classification & page confirmation', () => {
         },
       })
     );
-    expect(modalHtml).not.toContain('>Adjust<');
+    expect(modalHtml).not.toContain('>Edit Image<');
     expect(modalHtml).toContain('sf-preview-pages-form');
 
     const staleLayout: SmartPaperLayout = {

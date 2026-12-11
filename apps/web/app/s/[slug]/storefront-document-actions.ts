@@ -160,35 +160,51 @@ export function cancelQueuedDocumentUpload(
   );
 }
 
+export type LayoutOrientationUpdate = {
+  assetIds: readonly string[];
+  orientation: DocumentPrintConfig['orientation'];
+};
+
 export function buildSyncedLayoutConfigs(
   slug: string,
   sessionId: string,
   activeConfigs: readonly DocumentPrintConfig[],
   layout: SmartPaperLayout,
-  eligibleAssetIds?: ReadonlySet<string>
+  eligibleAssetIds?: ReadonlySet<string>,
+  orientationUpdate?: LayoutOrientationUpdate
 ): { nextConfigs: DocumentPrintConfig[]; detachedIds: string[] } {
   const sourceByAsset = new Map(layout.sources.map((s) => [s.assetId, s]));
-  const groupByAsset = new Map<
-    string,
-    Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>
-  >();
-  for (const g of resolveSmartPaperOutputGroups(layout)) {
-    for (const id of g.sourceAssetIds) {
-      groupByAsset.set(id, { paperSize: g.paperSize, colorMode: g.colorMode, sides: g.sides });
+  const groupByAsset = new Map(
+    resolveSmartPaperOutputGroups(layout).flatMap((group) =>
+      group.sourceAssetIds.map((assetId) => [assetId, group] as const)
+    )
+  );
+  const detachedIds: string[] = [];
+  const nextConfigs = activeConfigs.flatMap((config) => {
+    const { assetId } = config;
+    const source = sourceByAsset.get(assetId);
+    const group = groupByAsset.get(assetId);
+    if (source && group) {
+      const { paperSize, colorMode, sides } = group;
+      const orientation = orientationUpdate?.assetIds.includes(assetId)
+        ? orientationUpdate.orientation
+        : config.orientation;
+      return [
+        {
+          ...config,
+          paperSize,
+          colorMode,
+          sides,
+          orientation,
+          copies: source.copies,
+          pageSelection: source.pageSelection,
+        },
+      ];
     }
-  }
-  const isManaged = (assetId: string) => (eligibleAssetIds ? eligibleAssetIds.has(assetId) : true);
-  const nextConfigs = activeConfigs
-    .filter((c) => sourceByAsset.has(c.assetId) || !isManaged(c.assetId))
-    .map((c) => {
-      const s = sourceByAsset.get(c.assetId);
-      if (!s) return c;
-      const g = groupByAsset.get(c.assetId);
-      return { ...c, ...(g ?? {}), copies: s.copies, pageSelection: s.pageSelection };
-    });
-  const detachedIds = activeConfigs
-    .filter((c) => isManaged(c.assetId) && !sourceByAsset.has(c.assetId))
-    .map((c) => c.assetId);
+    if (eligibleAssetIds && !eligibleAssetIds.has(assetId)) return [config];
+    detachedIds.push(assetId);
+    return [];
+  });
   saveDraftConfigs(slug, sessionId, nextConfigs);
   return { nextConfigs, detachedIds };
 }

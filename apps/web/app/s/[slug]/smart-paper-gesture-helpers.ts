@@ -212,7 +212,7 @@ export function getInCanvasAddBox(
   if (!region) return null;
   if (
     (region.widthMm / paperW) * canvasPx.width < 96 ||
-    (region.heightMm / paperH) * canvasPx.height < 44
+    (region.heightMm / paperH) * canvasPx.height < RESIZE_HANDLE_MIN_SIZE_PX + 12
   ) {
     return null;
   }

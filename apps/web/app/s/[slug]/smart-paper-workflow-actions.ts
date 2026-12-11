@@ -64,34 +64,14 @@ export function buildSmartPaperFilterState(
   return filterSmartPaperImageConfigs(activeConfigs, pageCounts, docs, exclude);
 }
 
-export function buildAppliedLayoutUpdate(
-  layout: SmartPaperLayout,
-  pendingQueue: readonly string[],
-  activeConfigs: DocumentPrintConfig[],
-  pageCounts: Record<string, number>,
-  onSyncLayoutConfigs:
-    | ((layout: SmartPaperLayout, excludeIds?: ReadonlySet<string>) => DocumentPrintConfig[])
-    | undefined,
-  buildSel: (
-    layout: SmartPaperLayout,
-    configs: readonly DocumentPrintConfig[],
-    counts: Record<string, number>
-  ) => { key: string; layout: SmartPaperLayout }
-) {
-  const pendingSet = new Set(pendingQueue);
-  const next = onSyncLayoutConfigs ? onSyncLayoutConfigs(layout, pendingSet) : activeConfigs;
-  return buildSel(layout, next, pageCounts);
-}
-
 export function runSmartPaperReconcile(p: {
   refs: { current: { scope?: WorkflowDraftScope; prevScope: string; hadDocs: boolean } };
-  layoutSel: { key: string; layout: SmartPaperLayout } | null;
-  selectionKey: string;
+  layoutSel: { layout: SmartPaperLayout } | null;
   activeConfigs: ReadonlyArray<{ assetId: string }>;
   pageCounts: Record<string, number>;
   workflowKinds?: ReadonlyMap<string, UploadWorkflowKind>;
   paused: boolean;
-  setLayoutSel: (v: { key: string; layout: SmartPaperLayout } | null) => void;
+  setLayoutSel: (v: { layout: SmartPaperLayout } | null) => void;
   setFeedback: (fb: WorkflowFeedback | null) => void;
 }) {
   const { setFeedback, ...rest } = p;
@@ -100,7 +80,7 @@ export function runSmartPaperReconcile(p: {
     onCleared: () =>
       setFeedback({
         kind: 'success',
-        message: 'Print settings or photos changed; custom page layout was cleared.',
+        message: 'The selected images changed and the saved layout was cleared.',
       }),
   });
 }

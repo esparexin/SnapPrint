@@ -38,7 +38,7 @@ export function DocumentOptionsGrid({
   smartPaperActive = false,
   onUpdate,
 }: DocumentOptionsGridProps) {
-  const isSinglePage = pageCount === 1;
+  const isSinglePage = pageCount === 1 && !smartPaperActive;
 
   const availableSizes = useMemo(
     () => resolveAvailablePaperSizes(capabilities, printRates),

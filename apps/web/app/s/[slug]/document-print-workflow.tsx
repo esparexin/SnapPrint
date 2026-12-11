@@ -13,38 +13,24 @@ import { PhotoUploader } from './photo-uploader';
 import { StorefrontDocumentList } from './storefront-document-list';
 import { StorefrontPreviewModals } from './storefront-preview-modals';
 import { useActiveCustomerOrder } from './use-active-customer-order';
+import { useSmartPaperSettings } from './use-smart-paper-settings';
 import { useSmartPaperWorkflow } from './use-smart-paper-workflow';
 import { useStorefrontDocuments } from './use-storefront-documents';
 
 export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
-  const {
-    slug,
-    studioName,
-    contactPhone,
-    sessionId = '',
-    token = '',
-    isNewSession = false,
-  } = props;
-  const {
-    payment,
-    isAcceptingOrders = true,
-    printRates,
-    capabilities,
-    onSessionCreated,
-    onRotateSession,
-  } = props;
-  const uploadedCbRef = useRef<((assetId: string, isImage: boolean) => void) | undefined>(
-    undefined
-  );
+  const { slug, sessionId = '', token = '', isNewSession = false, capabilities } = props;
+  const session = { slug, sessionId, token };
+  const printOptions = { capabilities, customPaperSizes: capabilities?.customPaperSizes };
+  const uploadedCbRef = useRef<(assetId: string, isImage: boolean) => void>(null);
   const { submittedOrder, setSubmittedOrder, submittedMethod, setSubmittedMethod } =
-    useActiveCustomerOrder({ slug, sessionId, token, isNewSession, onRotateSession });
+    useActiveCustomerOrder({ ...session, isNewSession, onRotateSession: props.onRotateSession });
   const docState = useStorefrontDocuments(
     slug,
     sessionId,
     token,
     isNewSession,
     Boolean(submittedOrder),
-    onSessionCreated,
+    props.onSessionCreated,
     capabilities,
     (id, isImg) => uploadedCbRef.current?.(id, isImg)
   );
@@ -59,6 +45,13 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     slug && sessionId ? { slug, sessionId, hasDocs: docs.length > 0 } : undefined,
     docs
   );
+  const { onUpdateConfig, resetConfirmation } = useSmartPaperSettings(
+    sp,
+    activeConfigs,
+    pageCounts,
+    docState.handleUpdateConfig,
+    capabilities?.customPaperSizes
+  );
   uploadedCbRef.current = sp.handleAssetUploaded;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
   const previewTarget = resolvePreviewTarget(docs, activeConfigs, sp.previewAssetId);
@@ -69,7 +62,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     setSubmittedOrder(null);
     sp.resetSmartPaper();
     docState.resetDocuments();
-    void onRotateSession?.();
+    void props.onRotateSession?.();
   };
   const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
     customerStore.storeCustomerActiveOrder(slug, order);
@@ -83,10 +76,10 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     return (
       <OrderConfirmationView
         order={submittedOrder}
-        studioName={studioName}
+        studioName={props.studioName}
         slug={slug}
         sessionToken={token}
-        payment={payment}
+        payment={props.payment}
         customPaperSizes={capabilities?.customPaperSizes}
         initialPaymentMethod={submittedMethod}
         onNewOrder={handleResetOrder}
@@ -96,7 +89,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
 
   return (
     <div className={activeConfigs.length > 0 ? 'sf-workflow--has-sticky' : undefined}>
-      {isAcceptingOrders === false && <CustomerOfflineBanner />}
+      {props.isAcceptingOrders === false && <CustomerOfflineBanner />}
       <section className="sf-section">
         <PhotoUploader
           items={items}
@@ -115,33 +108,39 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       <StorefrontDocumentList
         docs={docs}
         activeConfigs={activeConfigs}
-        printRates={printRates}
+        printRates={props.printRates}
         capabilities={capabilities}
         removingKeys={removingKeys}
         expandedIds={expandedIds}
         smartPaperLayout={sp.smartPaperLayout}
         onToggleExpand={toggleExpand}
-        onUpdateConfig={docState.handleUpdateConfig}
+        onUpdateConfig={onUpdateConfig}
         onPreview={sp.setPreviewAssetId}
         onRemoveAsset={docState.handleRemoveAsset}
       />
       {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
-            {...{ slug, sessionId, token, pageCounts, isAcceptingOrders, contactPhone, payment }}
+            {...session}
+            {...printOptions}
+            {...{
+              pageCounts,
+              isAcceptingOrders: props.isAcceptingOrders,
+              contactPhone: props.contactPhone,
+              payment: props.payment,
+            }}
             configs={activeConfigs}
             smartPaperLayout={sp.smartPaperLayout}
             onOrderSubmitted={handleOrderSubmitted}
-            customPaperSizes={capabilities?.customPaperSizes}
-            capabilities={capabilities}
           />
         </section>
       )}
       <StorefrontPreviewModals
-        {...{ slug, sessionId, token, docs, pageCounts, previewTarget, sp, capabilities }}
+        {...session}
+        {...printOptions}
+        {...{ docs, pageCounts, previewTarget, sp, resetConfirmation }}
         configs={activeConfigs}
-        customPaperSizes={capabilities?.customPaperSizes}
-        onUpdateConfig={docState.handleUpdateConfig}
+        onUpdateConfig={onUpdateConfig}
         uploadStatus={summarizeUploadStatus(items, feedback)}
       />
     </div>

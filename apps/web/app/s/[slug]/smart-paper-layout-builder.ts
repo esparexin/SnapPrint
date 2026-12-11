@@ -4,11 +4,11 @@ import {
   SmartPaperCrop,
   SmartPaperLayout,
   STANDARD_CARD_DIMENSIONS_MM,
-  STANDARD_PAPER_CATALOGUE,
 } from '@snapprint/contracts';
 import {
   arrangeSmartPaperDocuments,
-  convertLengthToMillimetres,
+  compactSmartPaperFaces,
+  resolveSmartPaperPaperDimensions,
   parsePageRange,
   removePlacementFromLayout,
   SmartPaperSourceDocument,
@@ -20,43 +20,6 @@ export interface SmartPaperBuildOptions {
   standardCardAssetIds?: ReadonlySet<string>;
   cropsByAsset?: ReadonlyMap<string, SmartPaperCrop>;
   aspectRatiosByAsset?: ReadonlyMap<string, number>;
-}
-
-function resolvePaperSizeMm(
-  config: DocumentPrintConfig,
-  customPaperSizes: readonly CustomPaperSizeSummary[]
-): { widthMm: number; heightMm: number } {
-  const standard = STANDARD_PAPER_CATALOGUE.find((size) => size.id === config.paperSize);
-  const custom = customPaperSizes.find((size) => size.id === config.paperSize);
-  const baseW =
-    standard?.widthMm ?? (custom ? convertLengthToMillimetres(custom.width, custom.unit) : 210);
-  const baseH =
-    standard?.heightMm ?? (custom ? convertLengthToMillimetres(custom.height, custom.unit) : 297);
-  return config.orientation === 'landscape'
-    ? { widthMm: baseH, heightMm: baseW }
-    : { widthMm: baseW, heightMm: baseH };
-}
-
-function pairDuplexFaces(
-  placements: SmartPaperLayout['placements']
-): SmartPaperLayout['placements'] {
-  const faceOrder: Array<{ sheet: number; side: 'front' | 'back' }> = [];
-  const faceMap = new Map<string, number>();
-  for (const placement of placements) {
-    const key = `${placement.sheetNumber}:${placement.side}`;
-    if (!faceMap.has(key)) {
-      faceMap.set(key, faceOrder.length);
-      faceOrder.push({ sheet: placement.sheetNumber, side: placement.side });
-    }
-  }
-  return placements.map((placement) => {
-    const faceIndex = faceMap.get(`${placement.sheetNumber}:${placement.side}`) ?? 0;
-    return {
-      ...placement,
-      sheetNumber: Math.floor(faceIndex / 2) + 1,
-      side: faceIndex % 2 === 0 ? 'front' : 'back',
-    };
-  });
 }
 
 export function buildSmartPaperLayout(
@@ -87,7 +50,9 @@ export function buildSmartPaperLayout(
     const range = parsePageRange(config.pageSelection, pageCount);
     if (!range.valid) throw new Error(range.error || 'Invalid page selection.');
 
-    const paperDims = resolvePaperSizeMm(config, customPaperSizes);
+    const paperDims =
+      resolveSmartPaperPaperDimensions(config, customPaperSizes) ??
+      resolveSmartPaperPaperDimensions({ ...config, paperSize: 'A4' })!;
     const isCard = cardIds.has(config.assetId);
     const isCombined = combinedIds.has(config.assetId);
     const groupId = isCombined
@@ -147,12 +112,12 @@ export function buildSmartPaperLayout(
       group.sourcePages
     ).map((placement) => ({ ...placement, groupId: group.groupId }));
     if (group.config.sides === 'double_sided') {
-      groupPlacements = pairDuplexFaces(groupPlacements);
+      groupPlacements = compactSmartPaperFaces(groupPlacements, 'double_sided');
     }
     placements = placements.concat(groupPlacements);
   }
 
-  const firstPaper = resolvePaperSizeMm(firstConfig, customPaperSizes);
+  const firstPaper = groups.values().next().value!;
   const next: SmartPaperLayout = {
     version: 1,
     paperSize: firstConfig.paperSize,

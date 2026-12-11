@@ -7,10 +7,12 @@ import { planAddDocumentsToLayout } from '@snapprint/domain';
 import { SmartPaperOrderSummary } from '../app/components/smart-paper-order-summary';
 import { OrderItemsBreakdown } from '../app/s/[slug]/order-items-breakdown';
 import {
-  SmartPaperBelowAddButton,
+  SmartPaperAddButton,
   SmartPaperInCanvasAddBox,
 } from '../app/s/[slug]/smart-paper-canvas-add';
 import { deriveInitialAdjustmentSeed } from '../app/s/[slug]/smart-paper-layout-builder';
+import { computeEditorFaceView } from '../app/s/[slug]/smart-paper-sheet-labels';
+import { SmartPaperEditorActions } from '../app/s/[slug]/smart-paper-editor-actions';
 import { SmartPaperPlacementEditor } from '../app/s/[slug]/smart-paper-placement-editor';
 
 const render = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
@@ -24,8 +26,18 @@ const twoPhotoLayout: SmartPaperLayout = {
   sides: 'single_sided',
   copies: 1,
   sources: [
-    { assetId: 'asset_a_1234567890', pageSelection: 'all', copies: 1, groupId: 'cmb_a' },
-    { assetId: 'asset_b_1234567890', pageSelection: 'all', copies: 1, groupId: 'cmb_a' },
+    {
+      assetId: 'asset_a_1234567890',
+      pageSelection: 'all',
+      copies: 1,
+      groupId: 'cmb_a',
+    },
+    {
+      assetId: 'asset_b_1234567890',
+      pageSelection: 'all',
+      copies: 1,
+      groupId: 'cmb_a',
+    },
   ],
   groups: [
     {
@@ -69,16 +81,28 @@ const twoPhotoLayout: SmartPaperLayout = {
 };
 
 describe('Smart Paper UAT placeholder dismissal & summary consistency', () => {
-  it('moves Add Photo below paper when dismissed without altering placements', () => {
+  it('uses the compact Add Photo action when the placeholder is hidden', () => {
     const docs = [
-      { assetId: 'asset_a_1234567890', filename: 'a.jpg', pageCount: 1, previewUrl: '/a.jpg' },
-      { assetId: 'asset_b_1234567890', filename: 'b.jpg', pageCount: 1, previewUrl: '/b.jpg' },
+      {
+        assetId: 'asset_a_1234567890',
+        filename: 'a.jpg',
+        pageCount: 1,
+        previewUrl: '/a.jpg',
+      },
+      {
+        assetId: 'asset_b_1234567890',
+        filename: 'b.jpg',
+        pageCount: 1,
+        previewUrl: '/b.jpg',
+      },
     ];
+    const view = computeEditorFaceView(twoPhotoLayout, docs, undefined, 0);
     const baseProps = {
+      view,
+      selection: view.visible[0],
       layout: twoPhotoLayout,
       docs,
       faceIdx: 0,
-      selectedIdx: 0,
       onSelectIdx: vi.fn(),
       onSelectFace: vi.fn(),
       updatePlacement: vi.fn(),
@@ -96,19 +120,40 @@ describe('Smart Paper UAT placeholder dismissal & summary consistency', () => {
     );
     expect(withBox).toContain('sf-canvas-add-wrap');
     expect(withBox).toContain('sf-canvas-add-dismiss');
-    expect(withBox).toContain('Add Photo');
+    expect(withBox).toContain('aria-label="Add Photo"');
+    expect(withBox).toContain('<svg');
+    expect(withBox).not.toContain('>Add Photo<');
 
     const dismissed = render(
-      React.createElement(SmartPaperPlacementEditor, { ...baseProps, inCanvasAddDismissed: true })
+      React.createElement(SmartPaperPlacementEditor, {
+        ...baseProps,
+        inCanvasAddDismissed: true,
+      })
     );
     expect(dismissed).not.toContain('sf-canvas-add-wrap');
     expect(dismissed).not.toContain('sf-canvas-add-dismiss');
-    expect(dismissed).toContain('sf-below-add-btn');
+    expect(dismissed.match(/aria-label="Add Photo"/g)).toHaveLength(1);
+    expect(dismissed).toContain('sf-edit-add-btn');
     expect(dismissed).toContain('a.jpg');
     expect(dismissed).toContain('b.jpg');
-    expect(render(React.createElement(SmartPaperBelowAddButton, { onClick: vi.fn() }))).toContain(
+    expect(render(React.createElement(SmartPaperAddButton, { onClick: vi.fn() }))).toContain(
       'Add Photo'
     );
+  });
+
+  it('keeps Crop, Cancel and Save & Continue in one action row', () => {
+    const markup = render(
+      React.createElement(SmartPaperEditorActions, {
+        confirmExitOpen: false,
+        isValid: true,
+        onCrop: vi.fn(),
+        onCancel: vi.fn(),
+        onSave: vi.fn(),
+        onContinueEditing: vi.fn(),
+        onDiscardExit: vi.fn(),
+      })
+    );
+    expect(markup).toMatch(/sf-edit-image-action-row.*>Crop<.*>Cancel<.*>Save &amp; Continue</);
   });
 
   it('displays 2 sources on 1 sheet accurately and preserves reopen seed', () => {
@@ -116,7 +161,12 @@ describe('Smart Paper UAT placeholder dismissal & summary consistency', () => {
       baseLayout: {
         ...twoPhotoLayout,
         sources: [twoPhotoLayout.sources[0]!],
-        groups: [{ ...twoPhotoLayout.groups![0]!, sourceAssetIds: ['asset_a_1234567890'] }],
+        groups: [
+          {
+            ...twoPhotoLayout.groups![0]!,
+            sourceAssetIds: ['asset_a_1234567890'],
+          },
+        ],
         placements: [twoPhotoLayout.placements[0]!],
       },
       configs: twoPhotoLayout.sources.map((s) => ({

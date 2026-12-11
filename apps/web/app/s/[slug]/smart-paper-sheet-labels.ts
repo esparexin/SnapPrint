@@ -134,24 +134,6 @@ export function findOverlappingIndices(
   return overlapping;
 }
 
-export function buildWorkflowSelectionKey(
-  configs: ReadonlyArray<unknown>,
-  pageCounts: Record<string, number>
-): string {
-  return `${JSON.stringify(configs)}:${JSON.stringify(pageCounts)}`;
-}
-
-export function buildAppliedLayoutSelection(
-  layout: SmartPaperLayout,
-  configs: readonly DocumentPrintConfig[],
-  pageCounts: Record<string, number>
-): { key: string; layout: SmartPaperLayout } {
-  const inLayout = new Set(layout.sources.map((s) => s.assetId));
-  const spNext = configs.filter((c) => inLayout.has(c.assetId));
-  const counts = Object.fromEntries(spNext.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]));
-  return { key: buildWorkflowSelectionKey(spNext, counts), layout };
-}
-
 export function resolveSmartPaperPreviewGroup(
   layout: SmartPaperLayout,
   assetId: string,
@@ -159,7 +141,7 @@ export function resolveSmartPaperPreviewGroup(
   customPaperSizes?: readonly CustomPaperSizeSummary[]
 ) {
   const groups = resolveSmartPaperOutputGroups(layout);
-  const group = groups.find((g) => g.placements.some((p) => p.assetId === assetId)) ?? groups[0];
+  const group = groups.find((g) => g.sourceAssetIds.includes(assetId));
   if (!group) return null;
   const faces = listLayoutSheetFaces([group], docs, customPaperSizes);
   const facePlacements = faces.map(
@@ -205,10 +187,11 @@ export function computeEditorFaceView(
 ) {
   const groups = resolveSmartPaperOutputGroups(layout);
   const faces = listLayoutSheetFaces(groups, docs, customPaperSizes);
+  const safeFaceIdx = Math.min(faceIdx, Math.max(0, faces.length - 1));
   const { activeFace, activeGroup, visible } = resolveVisiblePlacements(
     groups,
     faces,
-    faceIdx,
+    safeFaceIdx,
     layout.placements
   );
   const paperW = activeGroup?.paperWidthMm ?? layout.paperWidthMm;
@@ -222,6 +205,7 @@ export function computeEditorFaceView(
     faces,
     activeFace,
     activeGroup,
+    safeFaceIdx,
     visible,
     paperW,
     paperH,
