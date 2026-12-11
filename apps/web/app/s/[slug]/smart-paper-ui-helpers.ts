@@ -98,7 +98,6 @@ export function getPaperCanvasStyle(paperWidthMm: number, paperHeightMm: number)
     aspectRatio: `${paperWidthMm} / ${paperHeightMm}`,
     border: '1px solid #cbd5e1',
     borderRadius: '4px',
-    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.1)',
     background: '#ffffff',
     overflow: 'visible',
     touchAction: 'none',
@@ -231,4 +230,14 @@ export function resolveVisiblePlacements<
           )
       : [];
   return { activeFace, activeGroup, visible };
+}
+
+export function resolveCropSubEditor(selection?: {
+  p: SmartPaperLayout['placements'][number];
+  index: number;
+}): SubEditorState {
+  if (!selection) return null;
+  return selection.p.frameMode === 'standard_card'
+    ? { kind: 'card', assetId: selection.p.assetId }
+    : { kind: 'crop', index: selection.index };
 }

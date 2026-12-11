@@ -21,6 +21,7 @@ import {
   computeAspectRatioMap,
   formatAdjustmentValidationError,
   mergeAspectRatioEntry,
+  resolveCropSubEditor,
   SubEditorState,
   tryBuildSmartPaperLayout,
 } from './smart-paper-ui-helpers';
@@ -78,7 +79,6 @@ export function useSmartPaperAdjustment(
     ...{ aspectRatios, faceIdx, setLayout, setBaselineJson, setError, setFaceIdx, setSelectedIdx },
     configs: effConfigs,
   });
-
   const setCardCrop = (
     assetId: string,
     crop: SmartPaperCrop | undefined,
@@ -93,18 +93,20 @@ export function useSmartPaperAdjustment(
     const ratio = resolvedAspect && resolvedAspect > 0 ? resolvedAspect : aspectRatios.get(assetId);
     setLayout((c) => (c ? patchAssetCropInLayout(c, assetId, crop, ratio) : c));
   };
-
+  const visible = sync.view?.visible;
+  const selection = visible?.find(({ index }) => index === selectedIdx) ?? visible?.[0];
   return {
     subEditor,
     setSubEditor,
     aspectRatios,
     reportNaturalAspect,
     layout,
-    faces: sync.faces,
+    view: sync.view,
     faceIdx: sync.safeFaceIdx,
     activeFace: sync.activeFace,
     setFaceIdx,
-    selectedIdx,
+    selection,
+    startCrop: () => setSubEditor(resolveCropSubEditor(selection)),
     setSelectedIdx,
     unplacedIds: sync.unplacedIds,
     incompatibleIds: sync.incompatibleIds,

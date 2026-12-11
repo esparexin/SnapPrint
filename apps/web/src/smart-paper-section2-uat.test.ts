@@ -42,19 +42,16 @@ describe('Smart Paper Section 2 UI defects', () => {
         heightMm: 60,
         rotationDegrees: 0 as const,
       },
-      index: 0,
       filename: 'a.jpg',
       imgSrc: '/a.jpg',
       paperWidthMm: 210,
       paperHeightMm: 297,
       isSelected: true,
-      canRemove: true,
+      compactResize: false,
       onSelect: noop,
       onUpdate: noop,
-      onRemove: noop,
       onTilePointerDown: noop,
       onResizePointerDown: noop,
-      onRotatePointerDown: noop,
     };
     expect(
       render(React.createElement(SmartPaperPlacementTile, { ...tileProps, isGrayscale: true }))
@@ -91,35 +88,24 @@ describe('Smart Paper Section 2 UI defects', () => {
 
     const controlsHtml = render(
       React.createElement(SmartPaperPlacementControls, {
-        placement: tileProps.placement,
-        placementIndex: 0,
+        selection: { p: tileProps.placement, index: 0 },
         isDuplex: false,
-        onStartCrop: noop,
-        onFrameCard: noop,
-        updatePlacement: noop,
+        canRemove: true,
+        paper: { widthMm: 210, heightMm: 297 },
+        onRotatePointerDown: noop,
+        onUpdate: noop,
+        onRemove: noop,
       })
     );
-    expect(controlsHtml).toContain('Crop');
-    expect(controlsHtml).toContain('sf-adjust-btn sf-adjust-btn--outline');
-    expect(controlsHtml).not.toContain('Standard Card');
-
-    const savedCardHtml = render(
-      React.createElement(SmartPaperPlacementControls, {
-        placement: { ...tileProps.placement, frameMode: 'standard_card' },
-        placementIndex: 0,
-        isDuplex: false,
-        onStartCrop: noop,
-        onFrameCard: noop,
-        updatePlacement: noop,
-      })
-    );
-    expect(savedCardHtml).toContain('Frame Card');
-    expect(savedCardHtml).not.toContain('Standard Card');
+    expect(controlsHtml).toContain('aria-label="Rotate image"');
+    expect(controlsHtml).toContain('aria-label="Remove image from sheet"');
+    expect(controlsHtml).not.toContain('Crop');
 
     const normalFooter = render(
       React.createElement(SmartPaperEditorActions, {
         confirmExitOpen: false,
         isValid: true,
+        onCrop: noop,
         onContinueEditing: noop,
         onDiscardExit: noop,
         onSave: noop,
@@ -127,6 +113,8 @@ describe('Smart Paper Section 2 UI defects', () => {
       })
     );
     expect(normalFooter.match(/Save &amp; Continue/g)?.length).toBe(1);
+    expect(normalFooter).toContain('sf-adjust-btn sf-adjust-btn--outline');
+    expect(normalFooter).toContain('>Crop<');
     expect(normalFooter).toContain('Cancel');
     expect(normalFooter).not.toContain('Continue Editing');
 
@@ -157,5 +145,11 @@ describe('Smart Paper Section 2 UI defects', () => {
     );
     expect(croppedTile).toContain('max-width:none');
     expect(croppedTile).toContain('max-height:none');
+    expect(croppedTile.match(/role="slider"/g)).toHaveLength(3);
+    const compactTile = render(
+      React.createElement(SmartPaperPlacementTile, { ...tileProps, compactResize: true })
+    );
+    expect(compactTile.match(/role="slider"/g)).toHaveLength(1);
+    expect(compactTile).toContain('Resize from bottom-right corner');
   });
 });

@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { planAddDocumentsToLayout, resolveSmartPaperOutputGroups } from '@snapprint/domain';
+import { planAddDocumentsToLayout } from '@snapprint/domain';
 import { removeAssetsFromLayout } from './smart-paper-layout-builder';
 import type { SmartPaperSyncInput } from './smart-paper-layout-mutations';
-import { listLayoutSheetFaces, resolveTargetFaceIndex } from './smart-paper-sheet-labels';
+import { computeEditorFaceView, resolveTargetFaceIndex } from './smart-paper-sheet-labels';
 import {
   computeAspectRatioSignature,
   tryBuildSmartPaperLayout,
@@ -17,15 +17,11 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   const { docs, initialAddMode, initialTargetFace, layout } = input;
   const { configs, pageCounts, customPaperSizes, aspectRatios, faceIdx } = input;
   const { setLayout, setError, setFaceIdx, setSelectedIdx } = input;
-  const faces = useMemo(
-    () =>
-      layout
-        ? listLayoutSheetFaces(resolveSmartPaperOutputGroups(layout), docs, customPaperSizes)
-        : [],
-    [layout, docs, customPaperSizes]
+  const view = useMemo(
+    () => (layout ? computeEditorFaceView(layout, docs, customPaperSizes, faceIdx) : null),
+    [layout, docs, customPaperSizes, faceIdx]
   );
-  const safeFaceIdx = Math.min(faceIdx, Math.max(0, faces.length - 1));
-  const activeFace = faces[safeFaceIdx];
+  const activeFace = view?.activeFace;
   const validation = useMemo(
     () => validateAdjustmentLayout(layout, configs, pageCounts),
     [layout, configs, pageCounts]
@@ -133,8 +129,8 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   }, [configs]);
 
   return {
-    faces,
-    safeFaceIdx,
+    view,
+    safeFaceIdx: view?.safeFaceIdx ?? 0,
     activeFace,
     validation,
     unplacedIds,

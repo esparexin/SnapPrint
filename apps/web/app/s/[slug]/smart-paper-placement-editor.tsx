@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { CustomPaperSizeSummary, SmartPaperLayout } from '@snapprint/contracts';
+import React, { useMemo, useRef } from 'react';
+import { SmartPaperLayout } from '@snapprint/contracts';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
-import { getInCanvasAddBox } from './smart-paper-gesture-helpers';
+import { getEffectivePlacementDimensions } from '@snapprint/domain';
+import { getInCanvasAddBox, RESIZE_HANDLE_MIN_SIZE_PX } from './smart-paper-gesture-helpers';
 import * as sl from './smart-paper-sheet-labels';
-import { SmartPaperBelowAddButton, SmartPaperInCanvasAddBox } from './smart-paper-canvas-add';
+import { SmartPaperAddButton, SmartPaperInCanvasAddBox } from './smart-paper-canvas-add';
 import { SmartPaperPlacementControls, SmartPaperSheetTabs } from './smart-paper-placement-controls';
 import { SmartPaperPlacementTile } from './smart-paper-placement-tile';
 import { buildVisiblePdfRequests, usePdfPagePreviews } from './use-pdf-page-previews';
@@ -15,9 +16,9 @@ import { useElementBoxSize } from './use-subeditor-gestures';
 interface Props {
   layout: SmartPaperLayout;
   docs: UploadedDocInfo[];
-  customPaperSizes?: readonly CustomPaperSizeSummary[];
+  view: ReturnType<typeof sl.computeEditorFaceView>;
   faceIdx: number;
-  selectedIdx: number;
+  selection?: Props['view']['visible'][number];
   uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
   onSelectIdx: (idx: number) => void;
   onSelectFace: (idx: number) => void;
@@ -31,18 +32,13 @@ interface Props {
   inCanvasAddDismissed?: boolean;
   onDismissInCanvasAdd?: () => void;
   onOpenAddPrompt?: () => void;
-  onStartCrop?: (placementIndex: number) => void;
-  onFrameCard?: (assetId: string) => void;
   onReportNaturalAspect?: (assetId: string, ratio: number) => void;
 }
 
 export function SmartPaperPlacementEditor(props: Props) {
-  const { layout, docs, customPaperSizes, faceIdx, selectedIdx } = props;
+  const { layout, docs, faceIdx, view, selection } = props;
   const isUploading = (props.uploadStatus?.uploadingCount ?? 0) > 0;
-  const view = useMemo(
-    () => sl.computeEditorFaceView(layout, docs, customPaperSizes, faceIdx),
-    [layout, docs, customPaperSizes, faceIdx]
-  );
+  const selectedTileRef = useRef<HTMLDivElement>(null);
   const pdfPreviews = usePdfPagePreviews(
     useMemo(() => buildVisiblePdfRequests(view.visible, docs), [view.visible, docs])
   );
@@ -57,40 +53,60 @@ export function SmartPaperPlacementEditor(props: Props) {
   );
   const canvasPx = useElementBoxSize(gestures.canvasRef, `${paperW}:${paperH}:${faceIdx}`);
   if (!activeFace || !activeGroup) return null;
-
-  const activeEntry = visible.find((v) => v.index === selectedIdx) ?? visible[0];
   const transient = gestures.transient;
   const overlapping = sl.findOverlappingIndices(visible, transient);
   const inCanvasStyle =
     (props.onAddToActiveSheet || isUploading) && !props.inCanvasAddDismissed
       ? getInCanvasAddBox(emptyRegion, paperW, paperH, canvasPx)
       : null;
-  const addTarget = {
-    groupId: activeGroup.groupId,
-    sheetNumber: activeFace.sheetNumber,
-    side: activeFace.side,
-  };
   const uploadLabel = props.uploadStatus?.activeFilename
     ? `Uploading ${props.uploadStatus.activeFilename}...`
     : 'Uploading...';
+  const selectedSize = selection && getEffectivePlacementDimensions(selection.p);
   const tileSpec = {
+    compactResize:
+      !selectedSize ||
+      Math.min(
+        (selectedSize.widthMm / paperW) * canvasPx.width,
+        (selectedSize.heightMm / paperH) * canvasPx.height
+      ) < RESIZE_HANDLE_MIN_SIZE_PX,
     paperWidthMm: paperW,
     paperHeightMm: paperH,
-    canRemove: layout.placements.length > 1,
     isGrayscale: activeGroup.colorMode === 'black_and_white',
   };
 
   return (
-    <div>
+    <div
+      onPointerMove={gestures.handleMove}
+      onPointerUp={gestures.handleUp}
+      onPointerCancel={gestures.handleCancel}
+    >
       <SmartPaperSheetTabs faces={faces} faceIdx={faceIdx} onSelectFace={props.onSelectFace} />
+      <SmartPaperPlacementControls
+        selection={selection}
+        canRemove={layout.placements.length > 1}
+        isDuplex={activeGroup.sides === 'double_sided'}
+        onRotatePointerDown={(event) => {
+          if (selection && selectedTileRef.current)
+            gestures.onRotateDown(event, selection.index, selection.p, selectedTileRef.current);
+        }}
+        paper={{ widthMm: paperW, heightMm: paperH }}
+        onUpdate={props.updatePlacement}
+        onRemove={props.onRemovePlacement}
+      >
+        {!inCanvasStyle && props.onOpenAddPrompt && (
+          <SmartPaperAddButton
+            isUploading={isUploading}
+            uploadingLabel={uploadLabel}
+            onClick={props.onOpenAddPrompt}
+          />
+        )}
+      </SmartPaperPlacementControls>
       <div className="sf-paper-stage">
         <div
           ref={gestures.canvasRef}
           className="sf-paper-canvas"
           aria-label={`Page ${activeFace.displayPageNumber ?? activeFace.sheetNumber} preview`}
-          onPointerMove={gestures.handleMove}
-          onPointerUp={gestures.handleUp}
-          onPointerCancel={gestures.handleCancel}
           style={canvasStyle}
         >
           {visible.map(({ p, index }) => {
@@ -101,18 +117,16 @@ export function SmartPaperPlacementEditor(props: Props) {
                 key={`${p.assetId}-${p.pageNumber}-${p.sourceCopyNumber}-${index}`}
                 {...tileSpec}
                 placement={tr ? { ...p, ...tr.patch } : p}
-                index={index}
                 filename={filename}
                 imgSrc={imgSrc}
-                isSelected={activeEntry?.index === index}
+                isSelected={selection?.index === index}
+                selectedTileRef={selectedTileRef}
                 transientRotateDeltaDeg={tr?.visualRotateDeltaDeg}
                 isOverlapping={overlapping.has(index)}
                 onSelect={() => props.onSelectIdx(index)}
                 onUpdate={(patch) => props.updatePlacement(index, patch)}
-                onRemove={() => props.onRemovePlacement(index)}
                 onTilePointerDown={(e) => gestures.onTileDown(e, index, p)}
                 onResizePointerDown={(e, c) => gestures.onResizeDown(e, index, p, c)}
-                onRotatePointerDown={(e, el) => gestures.onRotateDown(e, index, p, el)}
                 onImgAspect={(r) => props.onReportNaturalAspect?.(p.assetId, r)}
               />
             );
@@ -123,25 +137,12 @@ export function SmartPaperPlacementEditor(props: Props) {
               isUploading={isUploading}
               uploadingLabel={uploadLabel}
               isGestureActive={Boolean(transient)}
-              onAdd={() => !isUploading && props.onAddToActiveSheet?.(addTarget)}
+              onAdd={() => !isUploading && props.onAddToActiveSheet?.(activeFace)}
               onDismiss={isUploading ? undefined : props.onDismissInCanvasAdd}
             />
           )}
         </div>
       </div>
-      {activeEntry && (
-        <SmartPaperPlacementControls
-          placement={activeEntry.p}
-          placementIndex={activeEntry.index}
-          isDuplex={activeGroup.sides === 'double_sided'}
-          onStartCrop={props.onStartCrop ? () => props.onStartCrop?.(activeEntry.index) : undefined}
-          onFrameCard={props.onFrameCard}
-          updatePlacement={props.updatePlacement}
-        />
-      )}
-      {!inCanvasStyle && props.onOpenAddPrompt && (
-        <SmartPaperBelowAddButton isUploading={isUploading} onClick={props.onOpenAddPrompt} />
-      )}
     </div>
   );
 }

@@ -187,10 +187,11 @@ export function computeEditorFaceView(
 ) {
   const groups = resolveSmartPaperOutputGroups(layout);
   const faces = listLayoutSheetFaces(groups, docs, customPaperSizes);
+  const safeFaceIdx = Math.min(faceIdx, Math.max(0, faces.length - 1));
   const { activeFace, activeGroup, visible } = resolveVisiblePlacements(
     groups,
     faces,
-    faceIdx,
+    safeFaceIdx,
     layout.placements
   );
   const paperW = activeGroup?.paperWidthMm ?? layout.paperWidthMm;
@@ -204,6 +205,7 @@ export function computeEditorFaceView(
     faces,
     activeFace,
     activeGroup,
+    safeFaceIdx,
     visible,
     paperW,
     paperH,

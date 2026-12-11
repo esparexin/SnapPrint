@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { PlusIcon } from './storefront-icons';
 
 export function SmartPaperInCanvasAddBox(p: {
   style: React.CSSProperties;
@@ -18,13 +19,14 @@ export function SmartPaperInCanvasAddBox(p: {
       <button
         type="button"
         disabled={p.isUploading}
+        aria-label={p.isUploading ? 'Uploading photo' : 'Add Photo'}
         aria-busy={p.isUploading || undefined}
         className="sf-canvas-add-btn"
         onClick={p.onAdd}
       >
-        <span>{p.isUploading ? p.uploadingLabel || 'Uploading...' : 'Add Photo'}</span>
-        {p.isUploading && <span aria-hidden="true" className="sf-canvas-add-progress" />}
+        {!p.isUploading && <PlusIcon size={24} />}
       </button>
+      {p.isUploading && <PhotoUploadStatus label={p.uploadingLabel} />}
       {p.onDismiss && !p.isUploading && (
         <button
           type="button"
@@ -43,18 +45,34 @@ export function SmartPaperInCanvasAddBox(p: {
   );
 }
 
-export function SmartPaperBelowAddButton(p: { isUploading?: boolean; onClick: () => void }) {
+export function SmartPaperAddButton(p: {
+  isUploading?: boolean;
+  uploadingLabel?: string;
+  onClick: () => void;
+}) {
   return (
-    <div className="sf-below-add-wrap">
+    <>
       <button
         type="button"
         disabled={p.isUploading}
+        aria-label={p.isUploading ? 'Uploading photo' : 'Add Photo'}
         aria-busy={p.isUploading || undefined}
+        title="Add Photo"
         onClick={p.onClick}
-        className="sf-adjust-btn sf-adjust-btn--outline sf-below-add-btn"
+        className="sf-adjust-btn sf-edit-icon-btn sf-edit-add-btn"
       >
-        {p.isUploading ? 'Uploading...' : 'Add Photo'}
+        <PlusIcon />
       </button>
-    </div>
+      {p.isUploading && <PhotoUploadStatus label={p.uploadingLabel} />}
+    </>
+  );
+}
+
+function PhotoUploadStatus({ label }: { label?: string }) {
+  return (
+    <span className="sf-add-upload-status" role="status">
+      <span className="sf-add-upload-label">{label ?? 'Uploading…'}</span>
+      <span aria-hidden="true" className="sf-canvas-add-progress" />
+    </span>
   );
 }

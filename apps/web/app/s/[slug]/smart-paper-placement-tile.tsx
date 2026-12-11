@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React from 'react';
 import { SmartPaperLayout } from '@snapprint/contracts';
 import { getEffectivePlacementDimensions, ResizeCorner } from '@snapprint/domain';
 import * as sg from './smart-paper-gesture-helpers';
@@ -11,35 +11,32 @@ export const RESIZE_HANDLE_MIN_SIZE_PX = sg.RESIZE_HANDLE_MIN_SIZE_PX;
 
 interface Props {
   placement: Placement;
-  index: number;
   filename: string;
   imgSrc?: string;
   paperWidthMm: number;
   paperHeightMm: number;
   isSelected: boolean;
   isGrayscale?: boolean;
-  canRemove: boolean;
+  selectedTileRef?: React.Ref<HTMLDivElement>;
+  compactResize: boolean;
   transientRotateDeltaDeg?: number;
   isOverlapping?: boolean;
   onSelect: () => void;
   onUpdate: (patch: Partial<Placement>) => void;
-  onRemove: () => void;
   onTilePointerDown: (e: React.PointerEvent) => void;
   onResizePointerDown: (e: React.PointerEvent, corner: ResizeCorner) => void;
-  onRotatePointerDown: (e: React.PointerEvent, tileEl: HTMLElement | null) => void;
   onImgAspect?: (ratio: number) => void;
 }
 
 export function SmartPaperPlacementTile(props: Props) {
   const { placement, filename, imgSrc, paperWidthMm, paperHeightMm, isSelected } = props;
-  const { canRemove, transientRotateDeltaDeg, isOverlapping, onSelect, onUpdate, onRemove } = props;
-  const { onTilePointerDown, onResizePointerDown, onRotatePointerDown, onImgAspect } = props;
-  const tileRef = useRef<HTMLDivElement>(null);
+  const { transientRotateDeltaDeg, isOverlapping, onSelect, onUpdate } = props;
+  const { onTilePointerDown, onResizePointerDown, onImgAspect } = props;
   const { widthMm, heightMm } = getEffectivePlacementDimensions(placement);
 
   return (
     <div
-      ref={tileRef}
+      ref={isSelected ? props.selectedTileRef : undefined}
       role="button"
       tabIndex={0}
       aria-label={`Select ${filename} page ${placement.pageNumber}. Use arrow keys to move, R to rotate, plus and minus to resize.`}
@@ -97,49 +94,24 @@ export function SmartPaperPlacementTile(props: Props) {
         )}
       </div>
 
-      {isSelected && (
-        <>
-          <button
-            type="button"
-            aria-label="Drag to rotate image"
-            title="Rotate"
-            className="sf-rotate-handle"
-            onPointerDown={(e) => onRotatePointerDown(e, tileRef.current)}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span aria-hidden="true" className="sf-rotate-handle-dot">
-              ↻
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-label={`Remove ${filename} from sheet`}
-            title="Remove"
-            disabled={!canRemove}
-            className="sf-tile-delete-btn"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => (e.stopPropagation(), onRemove())}
-          >
-            <span aria-hidden="true" className="sf-tile-delete-dot">
-              ×
-            </span>
-          </button>
-          {placement.frameMode !== 'standard_card' &&
-            sg.RESIZE_CORNER_DEFS.map((c) => (
-              <div
-                key={c.id}
-                role="slider"
-                aria-label={c.label}
-                aria-valuenow={Math.round(placement.widthMm)}
-                tabIndex={-1}
-                className={c.cls}
-                onPointerDown={(e) => onResizePointerDown(e, c.id)}
-              >
-                <span aria-hidden="true" className="sf-resize-handle-dot" />
-              </div>
-            ))}
-        </>
-      )}
+      {isSelected &&
+        !transientRotateDeltaDeg &&
+        placement.frameMode !== 'standard_card' &&
+        sg.RESIZE_CORNER_DEFS.filter((corner) => !props.compactResize || corner.id === 'se').map(
+          (c) => (
+            <div
+              key={c.id}
+              role="slider"
+              aria-label={c.label}
+              aria-valuenow={Math.round(placement.widthMm)}
+              tabIndex={-1}
+              className={c.cls}
+              onPointerDown={(e) => onResizePointerDown(e, c.id)}
+            >
+              <span aria-hidden="true" className="sf-resize-handle-dot" />
+            </div>
+          )
+        )}
     </div>
   );
 }
