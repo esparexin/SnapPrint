@@ -60,7 +60,8 @@ export function OrderSummaryCard({
     configs,
     pageCounts,
     summary.quote?.totalSheets,
-    capabilities
+    capabilities,
+    smartPaperLayout
   );
   const methods = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings);
   const enableCounter = methods.includes('counter_cash');

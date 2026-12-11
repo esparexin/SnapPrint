@@ -5,6 +5,7 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { resolveSmartPaperOutputGroups } from '@snapprint/domain';
 import { saveDraftConfigs } from '../../../src/storefront-draft-storage';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
@@ -156,11 +157,21 @@ export function buildSyncedLayoutConfigs(
   layout: SmartPaperLayout
 ): { nextConfigs: DocumentPrintConfig[]; detachedIds: string[] } {
   const sourceByAsset = new Map(layout.sources.map((s) => [s.assetId, s]));
+  const groupByAsset = new Map<
+    string,
+    Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>
+  >();
+  for (const g of resolveSmartPaperOutputGroups(layout)) {
+    for (const id of g.sourceAssetIds) {
+      groupByAsset.set(id, { paperSize: g.paperSize, colorMode: g.colorMode, sides: g.sides });
+    }
+  }
   const nextConfigs = activeConfigs
     .filter((c) => sourceByAsset.has(c.assetId))
     .map((c) => {
       const s = sourceByAsset.get(c.assetId)!;
-      return { ...c, copies: s.copies, pageSelection: s.pageSelection };
+      const g = groupByAsset.get(c.assetId);
+      return { ...c, ...(g ?? {}), copies: s.copies, pageSelection: s.pageSelection };
     });
   const detachedIds = activeConfigs
     .filter((c) => !sourceByAsset.has(c.assetId))

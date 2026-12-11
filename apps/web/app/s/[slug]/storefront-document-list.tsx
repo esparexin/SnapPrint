@@ -16,6 +16,7 @@ interface Props {
   capabilities?: StudioPublicCapabilities;
   removingKeys: string[];
   expandedIds: string[];
+  smartPaperActive?: boolean;
   onToggleExpand: (assetId: string) => void;
   onUpdateConfig: (assetId: string, updated: DocumentPrintConfig) => void;
   onPreview: (assetId: string) => void;
@@ -29,6 +30,7 @@ export function StorefrontDocumentList({
   capabilities,
   removingKeys,
   expandedIds,
+  smartPaperActive = false,
   onToggleExpand,
   onUpdateConfig,
   onPreview,
@@ -48,6 +50,7 @@ export function StorefrontDocumentList({
           capabilities={capabilities}
           isRemoving={removingKeys.includes(doc.assetId)}
           isExpanded={expandedIds.includes(doc.assetId)}
+          smartPaperActive={smartPaperActive}
           onToggleExpand={() => onToggleExpand(doc.assetId)}
           onUpdate={(updated) => onUpdateConfig(doc.assetId, updated)}
           onPreview={() => onPreview(doc.assetId)}

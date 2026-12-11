@@ -25,6 +25,7 @@ interface DocumentOptionsGridProps {
   hasReliablePhysicalSize?: boolean;
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
+  smartPaperActive?: boolean;
   onUpdate: (updated: DocumentPrintConfig) => void;
 }
 
@@ -34,6 +35,7 @@ export function DocumentOptionsGrid({
   hasReliablePhysicalSize = true,
   printRates,
   capabilities,
+  smartPaperActive = false,
   onUpdate,
 }: DocumentOptionsGridProps) {
   const isSinglePage = pageCount === 1;
@@ -53,6 +55,7 @@ export function DocumentOptionsGrid({
     : availableSizes[0];
 
   React.useEffect(() => {
+    if (smartPaperActive) return;
     const patched = reconcileConfigWithScaling(
       config,
       effectivePaperSize,
@@ -62,7 +65,15 @@ export function DocumentOptionsGrid({
       printRates
     );
     if (patched) onUpdate(patched);
-  }, [effectivePaperSize, isSinglePage, hasReliablePhysicalSize, capabilities, printRates, config]);
+  }, [
+    smartPaperActive,
+    effectivePaperSize,
+    isSinglePage,
+    hasReliablePhysicalSize,
+    capabilities,
+    printRates,
+    config,
+  ]);
 
   const handleRateSelect = (colorMode: ColorMode, sides: PrintSides) => {
     if (!effectivePaperSize) return;

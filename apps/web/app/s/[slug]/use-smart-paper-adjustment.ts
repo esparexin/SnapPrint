@@ -36,7 +36,7 @@ export function useSmartPaperAdjustment(
   initialAddMode?: 'same_page' | 'different_page' | null,
   initialTargetFace?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
 ) {
-  const seed = useMemo(() => deriveInitialAdjustmentSeed(configs, initialLayout), []);
+  const seed = useMemo(() => deriveInitialAdjustmentSeed(configs, initialLayout, pageCounts), []);
   const [combinedIds] = useState<Set<string>>(seed.combined);
   const [cardIds] = useState<Set<string>>(seed.cards);
   const [cropsByAsset, setCropsByAsset] = useState<Map<string, SmartPaperCrop>>(seed.crops);

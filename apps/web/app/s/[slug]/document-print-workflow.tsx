@@ -118,6 +118,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         capabilities={capabilities}
         removingKeys={removingKeys}
         expandedIds={expandedIds}
+        smartPaperActive={Boolean(sp.smartPaperLayout)}
         onToggleExpand={toggleExpand}
         onUpdateConfig={docState.handleUpdateConfig}
         onPreview={sp.setPreviewAssetId}
