@@ -57,7 +57,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     setFeedback,
     docState.handleRemoveAsset,
     docState.syncConfigsFromLayout,
-    docState.inheritAssetSpec
+    docState.inheritAssetSpec,
+    slug && sessionId ? { slug, sessionId, hasDocs: docs.length > 0 } : undefined
   );
   uploadedCbRef.current = sp.handleAssetUploaded;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
@@ -73,6 +74,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   };
   const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
     customerStore.storeCustomerActiveOrder(slug, order);
+    sp.resetSmartPaper();
     docState.resetDocuments();
     resetExpanded();
     setSubmittedMethod(method ?? 'cash');

@@ -45,6 +45,7 @@ export function SmartPaperCropOverlay({
   const stageStyle = {
     aspectRatio: `${aspect}`,
     width: `min(100%, calc(36dvh * ${aspect.toFixed(4)}))`,
+    touchAction: 'none' as const,
   };
 
   return (
@@ -56,7 +57,14 @@ export function SmartPaperCropOverlay({
         </button>
       </div>
       <div className="sf-crop-stage-wrap">
-        <div ref={boxRef} className="sf-crop-stage" style={stageStyle}>
+        <div
+          ref={boxRef}
+          className="sf-crop-stage"
+          style={stageStyle}
+          onPointerMove={moveHandleDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
           {imageUrl && (
             <img
               src={imageUrl}
@@ -79,9 +87,6 @@ export function SmartPaperCropOverlay({
                 className="sf-crop-handle"
                 style={{ left: h.left, top: h.top, cursor: h.cursor }}
                 onPointerDown={(e) => startHandleDrag(e, h.id)}
-                onPointerMove={moveHandleDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
               >
                 <span aria-hidden="true" className="sf-crop-handle-dot" />
               </button>

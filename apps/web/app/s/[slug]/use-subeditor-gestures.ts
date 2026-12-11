@@ -48,21 +48,23 @@ export function useCropOverlayGestures(initialCrop?: SmartPaperCrop) {
     setCrop,
     boxRef,
     startHandleDrag: (e: React.PointerEvent, handle: sg.CropHandle) => {
-      const next = sg.createCropDragState(handle, crop, boxRef.current, e);
-      if (!next) return;
+      const stage = boxRef.current;
+      const next = sg.createCropDragState(handle, crop, stage, e);
+      if (!stage || !next) return;
       e.preventDefault();
       e.stopPropagation();
-      safeCapturePointer(e.currentTarget, e.pointerId, true);
+      safeCapturePointer(stage, e.pointerId, true);
       dragRef.current = next;
     },
     moveHandleDrag: (e: React.PointerEvent) => {
       const d = dragRef.current;
-      if (d && d.pointerId === e.pointerId)
-        raf.schedule(sg.computeCropDragStep(d, e.clientX, e.clientY));
+      if (!d || d.pointerId !== e.pointerId) return;
+      e.preventDefault();
+      raf.schedule(sg.computeCropDragStep(d, e.clientX, e.clientY));
     },
     endDrag: (e: React.PointerEvent) => {
       if (dragRef.current?.pointerId !== e.pointerId) return;
-      safeCapturePointer(e.currentTarget, e.pointerId, false);
+      if (boxRef.current) safeCapturePointer(boxRef.current, e.pointerId, false);
       const committed = raf.flush();
       if (committed) setCrop(committed);
       dragRef.current = null;

@@ -13,7 +13,11 @@ const MIN_ADD_REGION_W_MM = 32;
 const MIN_ADD_REGION_H_MM = 24;
 
 function roundDown2(n: number): number {
-  return Math.max(0.01, Math.floor(n * 100) / 100);
+  return Math.max(0.01, Math.floor(n * 100 + 1e-9) / 100);
+}
+
+function roundUp2(n: number): number {
+  return Math.max(0, Math.ceil(n * 100 - 1e-9) / 100);
 }
 
 function overlapsAny(
@@ -65,29 +69,31 @@ export function findFreeSlotOnPage(
     const cH = STANDARD_CARD_DIMENSIONS_MM.heightMm;
     for (const y of ys) {
       for (const x of xs) {
+        const cx = roundUp2(x);
+        const cy = roundUp2(y);
         if (
-          x + cW <= paperW + 1e-4 &&
-          y + cH <= paperH + 1e-4 &&
-          !overlapsAny(boxes, x, y, cW, cH)
+          cx + cW <= paperW + 1e-4 &&
+          cy + cH <= paperH + 1e-4 &&
+          !overlapsAny(boxes, cx, cy, cW, cH)
         ) {
           return {
             fits: true,
-            xMm: Number(x.toFixed(2)),
-            yMm: Number(y.toFixed(2)),
+            xMm: cx,
+            yMm: cy,
             widthMm: cW,
             heightMm: cH,
             rotationDegrees: 0,
           };
         }
         if (
-          x + cH <= paperW + 1e-4 &&
-          y + cW <= paperH + 1e-4 &&
-          !overlapsAny(boxes, x, y, cH, cW)
+          cx + cH <= paperW + 1e-4 &&
+          cy + cW <= paperH + 1e-4 &&
+          !overlapsAny(boxes, cx, cy, cH, cW)
         ) {
           return {
             fits: true,
-            xMm: Number(x.toFixed(2)),
-            yMm: Number(y.toFixed(2)),
+            xMm: cx,
+            yMm: cy,
             widthMm: cW,
             heightMm: cH,
             rotationDegrees: 90,
@@ -123,11 +129,15 @@ export function findFreeSlotOnPage(
     }
   }
   if (!best) return { fits: false };
+  const xMm = roundUp2(best.x);
+  const yMm = roundUp2(best.y);
+  const availW = Math.max(0.01, best.x + best.w - xMm);
+  const availH = Math.max(0.01, best.y + best.h - yMm);
   const ratio = aspectRatio > 0 ? aspectRatio : paperW / paperH;
-  let fitW = best.w;
+  let fitW = availW;
   let fitH = fitW / ratio;
-  if (fitH > best.h) {
-    fitH = best.h;
+  if (fitH > availH) {
+    fitH = availH;
     fitW = fitH * ratio;
   }
   const wMm = roundDown2(fitW);
@@ -135,8 +145,8 @@ export function findFreeSlotOnPage(
   if (wMm < MIN_PLACED_DIM_MM || hMm < MIN_PLACED_DIM_MM) return { fits: false };
   return {
     fits: true,
-    xMm: Number(best.x.toFixed(2)),
-    yMm: Number(best.y.toFixed(2)),
+    xMm,
+    yMm,
     widthMm: wMm,
     heightMm: hMm,
     rotationDegrees: 0,

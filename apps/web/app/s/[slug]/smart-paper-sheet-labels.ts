@@ -140,8 +140,20 @@ export function buildWorkflowSelectionKey(
   return `${JSON.stringify(configs)}:${JSON.stringify(pageCounts)}`;
 }
 
-export function runBatchSyncInput<T extends Record<string, unknown>>(obj: T): T {
-  return obj;
+export function resolveSmartPaperPreviewGroup(
+  layout: SmartPaperLayout,
+  assetId: string,
+  docs: UploadedDocInfo[],
+  customPaperSizes?: readonly CustomPaperSizeSummary[]
+) {
+  const groups = resolveSmartPaperOutputGroups(layout);
+  const group = groups.find((g) => g.placements.some((p) => p.assetId === assetId)) ?? groups[0];
+  if (!group) return null;
+  const faces = listLayoutSheetFaces([group], docs, customPaperSizes);
+  const facePlacements = faces.map(
+    (_, i) => resolveVisiblePlacements([group], faces, i, layout.placements).visible
+  );
+  return { group, faces, facePlacements };
 }
 
 export function resolveFacePrintSpec(

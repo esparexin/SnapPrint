@@ -84,6 +84,7 @@ export function useSmartPaperAdjustment(
     crop: SmartPaperCrop | undefined,
     resolvedAspect?: number
   ) => {
+    manualEditRef.current = true;
     const next = new Map(cropsByAsset);
     if (crop) next.set(assetId, crop);
     else next.delete(assetId);

@@ -14,10 +14,9 @@ import {
 type TargetFace = { groupId: string; sheetNumber: number; side: 'front' | 'back' };
 
 export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
-  const { docs, initialLayout, initialAddMode, initialTargetFace, layout, baselineJson } = input;
-  const { manualEditRef, configs, pageCounts, customPaperSizes, combinedIds, cardIds } = input;
-  const { cropsByAsset, aspectRatios, faceIdx, setLayout, setBaselineJson, setError } = input;
-  const { setFaceIdx, setSelectedIdx } = input;
+  const { docs, initialAddMode, initialTargetFace, layout } = input;
+  const { configs, pageCounts, customPaperSizes, aspectRatios, faceIdx } = input;
+  const { setLayout, setError, setFaceIdx, setSelectedIdx } = input;
   const faces = useMemo(
     () =>
       layout
@@ -53,6 +52,7 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   ) => {
     const { input: cur, activeFace: face } = latestRef.current;
     if (!cur.layout || ids.length === 0) return;
+    cur.manualEditRef.current = true;
     const prevCount = cur.layout.placements.length;
     const plan = planAddDocumentsToLayout({
       baseLayout: cur.layout,
@@ -82,19 +82,20 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   useEffect(() => {
     if (aspectSig === prevAspectRef.current) return;
     prevAspectRef.current = aspectSig;
-    if (initialLayout || manualEditRef.current) return;
-    const built = tryBuildSmartPaperLayout(configs, pageCounts, customPaperSizes, {
-      combinedAssetIds: combinedIds,
-      standardCardAssetIds: cardIds,
-      cropsByAsset,
-      aspectRatiosByAsset: aspectRatios,
+    const cur = latestRef.current.input;
+    if (cur.initialLayout || cur.manualEditRef.current) return;
+    const built = tryBuildSmartPaperLayout(cur.configs, cur.pageCounts, cur.customPaperSizes, {
+      combinedAssetIds: cur.combinedIds,
+      standardCardAssetIds: cur.cardIds,
+      cropsByAsset: cur.cropsByAsset,
+      aspectRatiosByAsset: cur.aspectRatios,
     });
-    const wasClean = JSON.stringify(layout) === baselineJson;
+    const wasClean = JSON.stringify(cur.layout) === cur.baselineJson;
     if (built.layout) {
-      setLayout(built.layout);
-      if (wasClean) setBaselineJson(JSON.stringify(built.layout));
+      cur.setLayout(built.layout);
+      if (wasClean) cur.setBaselineJson(JSON.stringify(built.layout));
     }
-    setError(built.error);
+    cur.setError(built.error);
   }, [aspectSig]);
 
   useEffect(() => {

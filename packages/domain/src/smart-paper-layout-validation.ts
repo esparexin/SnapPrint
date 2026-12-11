@@ -153,9 +153,10 @@ export function validateSmartPaperLayout(
     const size = getPlacementSize(placement);
     const paperWidthMm = group?.paperWidthMm ?? layout.paperWidthMm;
     const paperHeightMm = group?.paperHeightMm ?? layout.paperHeightMm;
+    const eps = 1e-4;
     if (
-      placement.xMm + size.widthMm > paperWidthMm ||
-      placement.yMm + size.heightMm > paperHeightMm
+      placement.xMm + size.widthMm > paperWidthMm + eps ||
+      placement.yMm + size.heightMm > paperHeightMm + eps
     ) {
       errors.push({
         code: 'OUT_OF_BOUNDS',
@@ -171,10 +172,10 @@ export function validateSmartPaperLayout(
       if (other.sheetNumber !== placement.sheetNumber || other.side !== placement.side) continue;
       const otherSize = getPlacementSize(other);
       const overlaps =
-        placement.xMm < other.xMm + otherSize.widthMm &&
-        placement.xMm + size.widthMm > other.xMm &&
-        placement.yMm < other.yMm + otherSize.heightMm &&
-        placement.yMm + size.heightMm > other.yMm;
+        placement.xMm < other.xMm + otherSize.widthMm - eps &&
+        placement.xMm + size.widthMm > other.xMm + eps &&
+        placement.yMm < other.yMm + otherSize.heightMm - eps &&
+        placement.yMm + size.heightMm > other.yMm + eps;
       if (overlaps) {
         errors.push({
           code: 'OVERLAP',

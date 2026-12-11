@@ -77,6 +77,8 @@ export function StorefrontPreviewModals({
           config={previewTarget.config}
           localPreviewUrl={previewTarget.doc.previewUrl}
           customPaperSizes={customPaperSizes}
+          smartPaperLayout={sp.smartPaperLayout}
+          docs={docs}
           onClose={() => sp.setPreviewAssetId(null)}
           onAdjust={() => {
             sp.setPreviewAssetId(null);

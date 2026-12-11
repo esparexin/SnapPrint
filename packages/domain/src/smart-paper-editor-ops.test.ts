@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SmartPaperLayout } from '@snapprint/contracts';
 import {
+  applyCropToVisualPlacement,
   findLargestEmptyRegionOnFace,
   removePlacementFromLayout,
   resizeVisualPlacementFromCorner,
@@ -127,5 +128,53 @@ describe('Smart Paper editor domain helpers', () => {
     expect(rotated.heightMm).toBeLessThanOrEqual(210);
     expect(rotated.xMm).toBeGreaterThanOrEqual(0);
     expect(rotated.yMm).toBeGreaterThanOrEqual(0);
+  });
+
+  it('scales crop placements proportionally without zooming across repeated and rotated crops', () => {
+    const start = {
+      ...baseLayout.placements[0]!,
+      xMm: 10,
+      yMm: 15,
+      widthMm: 100,
+      heightMm: 200,
+      rotationDegrees: 0 as const,
+      crop: undefined,
+    };
+    const first = applyCropToVisualPlacement(
+      start,
+      210,
+      297,
+      { xRatio: 0.1, yRatio: 0.25, widthRatio: 0.5, heightRatio: 0.5 },
+      0.5
+    );
+    expect(first.widthMm).toBe(50);
+    expect(first.heightMm).toBe(100);
+    expect(first.crop).toEqual({ xRatio: 0.1, yRatio: 0.25, widthRatio: 0.5, heightRatio: 0.5 });
+
+    const second = applyCropToVisualPlacement(
+      first,
+      210,
+      297,
+      { xRatio: 0.1, yRatio: 0.25, widthRatio: 0.8, heightRatio: 0.2 },
+      0.5
+    );
+    expect(second.widthMm).toBe(80);
+    expect(second.heightMm).toBe(40);
+    expect(second.widthMm / second.heightMm).toBeCloseTo(2, 2);
+
+    const reset = applyCropToVisualPlacement(second, 210, 297, undefined, 0.5);
+    expect(reset.widthMm).toBe(100);
+    expect(reset.heightMm).toBe(200);
+
+    const tiny = applyCropToVisualPlacement(
+      { ...start, rotationDegrees: 90 as const, xMm: 0, yMm: 0 },
+      210,
+      297,
+      { xRatio: 0.2, yRatio: 0.2, widthRatio: 0.1, heightRatio: 0.05 },
+      0.5
+    );
+    expect(tiny.widthMm).toBeGreaterThanOrEqual(15);
+    expect(tiny.heightMm).toBeGreaterThanOrEqual(15);
+    expect(tiny.widthMm / tiny.heightMm).toBeCloseTo((0.5 * 0.1) / 0.05, 2);
   });
 });

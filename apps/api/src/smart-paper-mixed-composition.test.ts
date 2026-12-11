@@ -1,7 +1,8 @@
 import Fastify from 'fastify';
-import { PDFDocument } from 'pdf-lib';
+import { degrees, PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { SmartPaperLayout } from '@snapprint/contracts';
+import { composeSmartPaperPdf } from './smart-paper-composer.js';
 import { submitCustomerOrder } from './order-submission-helper.js';
 import { createMockDb } from './mock-db.js';
 import { MemoryStorageService } from './storage/storage-service.js';
@@ -162,5 +163,58 @@ describe('Smart Paper mixed-group composition', () => {
     expect(new Set(order.items.map((item) => item.itemId)).size).toBe(4);
     expect(fixture.photoAssets).toHaveLength(6);
     await logger.close();
+  });
+
+  it('transforms visual normalized crops accurately for PDFs with intrinsic /Rotate 90', async () => {
+    const src = await PDFDocument.create();
+    const p = src.addPage([200, 400]);
+    p.setRotation(degrees(90));
+    p.drawText('Rotated PDF Sample', { x: 20, y: 200 });
+    const pdfBytes = new Uint8Array(await src.save());
+    const assetId = 'asset_rotated_pdf_01';
+    const layout: SmartPaperLayout = {
+      version: 1,
+      paperSize: 'A4',
+      paperWidthMm: 210,
+      paperHeightMm: 297,
+      colorMode: 'color',
+      sides: 'single_sided',
+      copies: 1,
+      sources: [{ assetId, pageSelection: '1', copies: 1 }],
+      placements: [
+        {
+          assetId,
+          pageNumber: 1,
+          sourceCopyNumber: 1,
+          sheetNumber: 1,
+          side: 'front',
+          xMm: 10,
+          yMm: 10,
+          widthMm: 160,
+          heightMm: 60,
+          rotationDegrees: 0,
+          // Visual display is 400x200; u in [0.5, 0.9] -> unrotated y in [100, 180]? No: u in [0.5,0.9] -> ny0=0.1, ny1=0.5 -> bottom=200, top=360
+          crop: { xRatio: 0.5, yRatio: 0.25, widthRatio: 0.4, heightRatio: 0.3 },
+          dimensionsConfirmed: true,
+        },
+      ],
+    };
+    const composed = await composeSmartPaperPdf(
+      layout,
+      new Map([[assetId, { mimeType: 'application/pdf', data: pdfBytes }]])
+    );
+    const outDoc = await PDFDocument.load(composed);
+    expect(outDoc.getPageCount()).toBe(1);
+    const xObjs = outDoc.context.enumerateIndirectObjects().filter(([, obj]) => {
+      const s = String(obj);
+      return s.includes('/Subtype /Form') && s.includes('/BBox');
+    });
+    expect(xObjs.length).toBeGreaterThanOrEqual(1);
+    const formText = String(xObjs[0]![1]);
+    // Visual v in [0.25, 0.55] maps to left=50, right=110 (width=60); visual u in [0.5, 0.9] maps to bottom=200, top=360 (height=160)
+    expect(formText).toContain('50');
+    expect(formText).toContain('110');
+    expect(formText).toContain('200');
+    expect(formText).toContain('360');
   });
 });

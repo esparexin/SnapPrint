@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
-import { WorkflowFeedback } from './document-print-workflow-helpers';
+import {
+  readWorkflowDraft,
+  reconcileWorkflowDraft,
+  type WorkflowDraftScope,
+  writeWorkflowDraft,
+} from '../../../src/storefront-draft-storage';
+import { createSmartPaperStableActions, WorkflowFeedback } from './document-print-workflow-helpers';
 import { buildWorkflowSelectionKey } from './smart-paper-sheet-labels';
 
 type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
@@ -13,121 +19,116 @@ export function useSmartPaperWorkflow(
   setFeedback: (fb: WorkflowFeedback | null) => void,
   onRemoveAsset?: (assetId: string) => void,
   onSyncLayoutConfigs?: (layout: SmartPaperLayout) => DocumentPrintConfig[],
-  onInheritUploadSpec?: (assetId: string, spec: TargetSpec) => void
+  onInheritUploadSpec?: (assetId: string, spec: TargetSpec) => void,
+  draftScope?: WorkflowDraftScope
 ) {
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [pendingAddAssetId, setPendingAddAssetId] = useState<string | null>(null);
   const [initialAddMode, setInitialAddMode] = useState<'same_page' | 'different_page' | null>(null);
   const [activePageNumber, setActivePageNumber] = useState(1);
-  const editorOpenRef = useRef(editorOpen);
-  editorOpenRef.current = editorOpen;
-  const draftAddedIdsRef = useRef<Set<string>>(new Set());
-  const pendingSpecRef = useRef<TargetSpec | null>(null);
-  const cancelHookRef = useRef<(() => void) | null>(null);
-  const [layoutSel, setLayoutSel] = useState<{ key: string; layout: SmartPaperLayout } | null>(
-    null
-  );
-  const layoutSelRef = useRef(layoutSel);
-  layoutSelRef.current = layoutSel;
-  const uploadTriggerRef = useRef<(() => void) | null>(null);
+  const [layoutSel, setLayoutSel] = useState(() => readWorkflowDraft(draftScope));
+  const refs = useRef({
+    editorOpen,
+    layoutSel,
+    scope: draftScope,
+    prevScope: draftScope ? `${draftScope.slug}:${draftScope.sessionId}` : '',
+    hadDocs: Boolean(draftScope?.hasDocs),
+    added: new Set<string>(),
+    spec: null as TargetSpec | null,
+    onCancel: null as (() => void) | null,
+    upload: null as (() => void) | null,
+  });
+  refs.current.editorOpen = editorOpen;
+  refs.current.layoutSel = layoutSel;
+  refs.current.scope = draftScope;
   const selectionKey = useMemo(
     () => buildWorkflowSelectionKey(activeConfigs, pageCounts),
     [activeConfigs, pageCounts]
   );
-  const selectionKeyRef = useRef(selectionKey);
-  selectionKeyRef.current = selectionKey;
+
+  const clearTransient = useCallback(() => {
+    refs.current.added.clear();
+    refs.current.spec = null;
+    setInitialAddMode(null);
+    setEditorOpen(false);
+  }, []);
 
   useEffect(() => {
-    if (editorOpen || pendingAddAssetId || initialAddMode) return;
-    if (layoutSel && layoutSel.key !== selectionKey) {
-      setLayoutSel(null);
-      setFeedback({
-        kind: 'success',
-        message: 'Print settings or documents changed; custom page layout was cleared.',
-      });
-    }
-  }, [layoutSel, selectionKey, editorOpen, pendingAddAssetId, initialAddMode, setFeedback]);
+    reconcileWorkflowDraft({
+      refs,
+      layoutSel,
+      selectionKey,
+      activeConfigs,
+      pageCounts,
+      paused: Boolean(editorOpen || pendingAddAssetId || initialAddMode),
+      setLayoutSel,
+      onCleared: () =>
+        setFeedback({
+          kind: 'success',
+          message: 'Print settings or documents changed; custom page layout was cleared.',
+        }),
+    });
+  }, [
+    draftScope?.slug,
+    draftScope?.sessionId,
+    draftScope?.hasDocs,
+    layoutSel,
+    selectionKey,
+    editorOpen,
+    pendingAddAssetId,
+    initialAddMode,
+    activeConfigs,
+    pageCounts,
+    setFeedback,
+  ]);
 
   const handleAssetUploaded = useCallback(
     (assetId: string) => {
-      if (editorOpenRef.current) {
-        draftAddedIdsRef.current.add(assetId);
-        if (pendingSpecRef.current) {
-          onInheritUploadSpec?.(assetId, pendingSpecRef.current);
-          pendingSpecRef.current = null;
-        }
+      if (refs.current.editorOpen) {
+        refs.current.added.add(assetId);
+        if (refs.current.spec) onInheritUploadSpec?.(assetId, refs.current.spec);
+        refs.current.spec = null;
         return;
       }
-      if (layoutSelRef.current) {
-        draftAddedIdsRef.current.add(assetId);
+      if (refs.current.layoutSel) {
+        refs.current.added.add(assetId);
         setPendingAddAssetId(assetId);
         return;
       }
-      setPreviewAssetId((current) => current ?? assetId);
+      setPreviewAssetId((c) => c ?? assetId);
     },
     [onInheritUploadSpec]
   );
   const applyLayout = useCallback(
     (layout: SmartPaperLayout) => {
-      draftAddedIdsRef.current.clear();
-      pendingSpecRef.current = null;
-      setInitialAddMode(null);
+      clearTransient();
       const next = onSyncLayoutConfigs ? onSyncLayoutConfigs(layout) : activeConfigs;
       const counts = Object.fromEntries(next.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]));
-      const nextKey = buildWorkflowSelectionKey(next, counts);
-      selectionKeyRef.current = nextKey;
-      setLayoutSel({ key: nextKey, layout });
-      setEditorOpen(false);
+      const nextSel = { key: buildWorkflowSelectionKey(next, counts), layout };
+      setLayoutSel(nextSel);
+      writeWorkflowDraft(refs.current.scope, nextSel);
     },
-    [onSyncLayoutConfigs, activeConfigs, pageCounts]
+    [clearTransient, onSyncLayoutConfigs, activeConfigs, pageCounts]
   );
-
-  const clearDraftState = () => {
-    draftAddedIdsRef.current.clear();
-    pendingSpecRef.current = null;
-    setInitialAddMode(null);
-    setEditorOpen(false);
-  };
-  const stableActions = useMemo(
-    () => ({
-      closeEditor: () => {
-        draftAddedIdsRef.current.forEach((id) => onRemoveAsset?.(id));
-        clearDraftState();
-      },
-      prepareInEditorUpload: (spec: TargetSpec | undefined, onCancel: () => void) => {
-        pendingSpecRef.current = spec ?? null;
-        cancelHookRef.current = onCancel;
-      },
-      notifyPickerCancelled: () => {
-        pendingSpecRef.current = null;
-        cancelHookRef.current?.();
-        cancelHookRef.current = null;
-      },
-      resolvePendingAdd: (mode: 'same_page' | 'different_page') => {
-        setInitialAddMode(mode);
-        setPendingAddAssetId(null);
-        setEditorOpen(true);
-      },
-      cancelPendingAdd: () =>
-        setPendingAddAssetId(
-          (c) => (c && (draftAddedIdsRef.current.delete(c), onRemoveAsset?.(c)), null)
-        ),
-      registerUploadTrigger: (fn: () => void) => {
-        uploadTriggerRef.current = fn;
-      },
-      triggerUpload: () => uploadTriggerRef.current?.(),
-      resetSmartPaper: () => {
-        clearDraftState();
-        setPreviewAssetId(null);
-        setPendingAddAssetId(null);
-        setActivePageNumber(1);
-        setLayoutSel(null);
-      },
-    }),
-    [onRemoveAsset]
+  const actions = useMemo(
+    () =>
+      createSmartPaperStableActions({
+        refs,
+        clearTransient,
+        onRemoveAsset,
+        setInitialAddMode,
+        setPendingAddAssetId,
+        setEditorOpen,
+        setPreviewAssetId,
+        setActivePageNumber,
+        clearLayout: (sc) => {
+          setLayoutSel(null);
+          writeWorkflowDraft(sc, null);
+        },
+      }),
+    [clearTransient, onRemoveAsset]
   );
-
   return {
     previewAssetId,
     setPreviewAssetId,
@@ -142,6 +143,6 @@ export function useSmartPaperWorkflow(
     setActivePageNumber,
     handleAssetUploaded,
     applyLayout,
-    ...stableActions,
+    ...actions,
   };
 }

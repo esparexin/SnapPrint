@@ -5,6 +5,7 @@ import {
 } from '@snapprint/contracts';
 
 const CARD_ASPECT = STANDARD_CARD_DIMENSIONS_MM.widthMm / STANDARD_CARD_DIMENSIONS_MM.heightMm;
+const MIN_PLACEMENT_DIM_MM = 15;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -201,4 +202,48 @@ export function rotatePlacementWithClamp(
     widthMm: nextW,
     heightMm: nextH,
   };
+}
+
+export function applyCropToVisualPlacement(
+  placement: SmartPaperPlacement,
+  paperWidthMm: number,
+  paperHeightMm: number,
+  nextCrop: SmartPaperCrop | undefined,
+  sourceAspect: number | undefined
+): SmartPaperPlacement {
+  if (placement.frameMode === 'standard_card') return { ...placement, crop: nextCrop };
+  const prevWFrac = Math.max(0.05, placement.crop?.widthRatio ?? 1);
+  const prevHFrac = Math.max(0.05, placement.crop?.heightRatio ?? 1);
+  const nextWFrac = Math.max(0.05, nextCrop?.widthRatio ?? 1);
+  const nextHFrac = Math.max(0.05, nextCrop?.heightRatio ?? 1);
+  const hasAspect =
+    typeof sourceAspect === 'number' && Number.isFinite(sourceAspect) && sourceAspect > 0;
+  const fullW = placement.widthMm / prevWFrac;
+  const fullH = placement.heightMm / prevHFrac;
+  const baseW = hasAspect ? Math.sqrt(fullW * (fullH * sourceAspect)) : fullW;
+  let rawW = baseW * nextWFrac;
+  let rawH = hasAspect ? (baseW / sourceAspect) * nextHFrac : fullH * nextHFrac;
+  if (rawW < MIN_PLACEMENT_DIM_MM || rawH < MIN_PLACEMENT_DIM_MM) {
+    const up = Math.max(MIN_PLACEMENT_DIM_MM / rawW, MIN_PLACEMENT_DIM_MM / rawH);
+    rawW *= up;
+    rawH *= up;
+  }
+  const quarterTurn = placement.rotationDegrees === 90 || placement.rotationDegrees === 270;
+  const maxW = quarterTurn ? paperHeightMm : paperWidthMm;
+  const maxH = quarterTurn ? paperWidthMm : paperHeightMm;
+  if (rawW > maxW || rawH > maxH) {
+    const down = Math.min(maxW / rawW, maxH / rawH);
+    rawW *= down;
+    rawH *= down;
+  }
+  const widthMm = Number(Math.max(1, rawW).toFixed(2));
+  const heightMm = Number(Math.max(1, rawH).toFixed(2));
+  const pos = clampPlacementPosition(
+    { ...placement, widthMm, heightMm },
+    paperWidthMm,
+    paperHeightMm,
+    placement.xMm,
+    placement.yMm
+  );
+  return { ...placement, ...pos, widthMm, heightMm, crop: nextCrop };
 }

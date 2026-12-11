@@ -35,6 +35,48 @@ function getRotatedOrigin(
   return { x: centerX - drawWidth / 2, y: centerY - drawHeight / 2 };
 }
 
+function normalizeQuarterRotation(angle: number): SmartPaperPlacement['rotationDegrees'] {
+  const step = ((Math.round(angle / 90) % 4) + 4) % 4;
+  return (step * 90) as SmartPaperPlacement['rotationDegrees'];
+}
+
+function mapVisualCropToPdfBox(
+  cropBox: { x: number; y: number; width: number; height: number },
+  crop: NonNullable<SmartPaperPlacement['crop']>,
+  pageRotation: SmartPaperPlacement['rotationDegrees']
+) {
+  const u0 = crop.xRatio;
+  const u1 = crop.xRatio + crop.widthRatio;
+  const v0 = crop.yRatio;
+  const v1 = crop.yRatio + crop.heightRatio;
+  let nx0 = u0;
+  let nx1 = u1;
+  let ny0 = v0;
+  let ny1 = v1;
+  if (pageRotation === 90) {
+    nx0 = v0;
+    nx1 = v1;
+    ny0 = 1 - u1;
+    ny1 = 1 - u0;
+  } else if (pageRotation === 180) {
+    nx0 = 1 - u1;
+    nx1 = 1 - u0;
+    ny0 = 1 - v1;
+    ny1 = 1 - v0;
+  } else if (pageRotation === 270) {
+    nx0 = 1 - v1;
+    nx1 = 1 - v0;
+    ny0 = u0;
+    ny1 = u1;
+  }
+  return {
+    left: cropBox.x + nx0 * cropBox.width,
+    right: cropBox.x + nx1 * cropBox.width,
+    top: cropBox.y + (1 - ny0) * cropBox.height,
+    bottom: cropBox.y + (1 - ny1) * cropBox.height,
+  };
+}
+
 function toPdfClockwiseDegrees(rotationDegrees: SmartPaperPlacement['rotationDegrees']): number {
   return (360 - rotationDegrees) % 360;
 }
@@ -49,6 +91,7 @@ async function drawPlacement(
 ): Promise<void> {
   const frame = getTargetFrame(placement);
   const frameBottom = layout.paperHeightMm * POINTS_PER_MM - frame.y - frame.height;
+  let effectiveRotation = placement.rotationDegrees;
   let drawable: { width: number; height: number };
   let draw: (x: number, y: number, width: number, height: number) => void;
 
@@ -61,14 +104,11 @@ async function drawPlacement(
     const sourcePage = (await sourceDocument).getPage(placement.pageNumber - 1);
     if (!sourcePage.node.Contents()) return;
     const cropBox = sourcePage.getCropBox();
+    const pageRot = normalizeQuarterRotation(sourcePage.getRotation().angle);
+    effectiveRotation = normalizeQuarterRotation(placement.rotationDegrees + pageRot);
     const crop = placement.crop;
     const embedded = crop
-      ? await output.embedPage(sourcePage, {
-          left: cropBox.x + crop.xRatio * cropBox.width,
-          right: cropBox.x + (crop.xRatio + crop.widthRatio) * cropBox.width,
-          top: cropBox.y + (1 - crop.yRatio) * cropBox.height,
-          bottom: cropBox.y + (1 - (crop.yRatio + crop.heightRatio)) * cropBox.height,
-        })
+      ? await output.embedPage(sourcePage, mapVisualCropToPdfBox(cropBox, crop, pageRot))
       : await output.embedPage(sourcePage);
     if (!embedded) throw new Error('The selected source page could not be embedded.');
     drawable = { width: embedded.width, height: embedded.height };
@@ -78,7 +118,7 @@ async function drawPlacement(
         y,
         width,
         height,
-        rotate: degrees(toPdfClockwiseDegrees(placement.rotationDegrees)),
+        rotate: degrees(toPdfClockwiseDegrees(effectiveRotation)),
       });
   } else if (source.mimeType.startsWith('image/')) {
     const orientedBuffer = await sharp(source.data).rotate().toBuffer();
@@ -115,7 +155,7 @@ async function drawPlacement(
     throw new Error('Smart Paper composition only supports PDF and image source files.');
   }
 
-  const quarterTurn = placement.rotationDegrees === 90 || placement.rotationDegrees === 270;
+  const quarterTurn = effectiveRotation === 90 || effectiveRotation === 270;
   const sourceWidth = quarterTurn ? drawable.height : drawable.width;
   const sourceHeight = quarterTurn ? drawable.width : drawable.height;
   const scale = Math.min(frame.width / sourceWidth, frame.height / sourceHeight);
@@ -123,13 +163,7 @@ async function drawPlacement(
   const drawHeight = drawable.height * scale;
   const centerX = frame.x + frame.width / 2;
   const centerY = frameBottom + frame.height / 2;
-  const origin = getRotatedOrigin(
-    centerX,
-    centerY,
-    drawWidth,
-    drawHeight,
-    placement.rotationDegrees
-  );
+  const origin = getRotatedOrigin(centerX, centerY, drawWidth, drawHeight, effectiveRotation);
   draw(origin.x, origin.y, drawWidth, drawHeight);
 }
 
