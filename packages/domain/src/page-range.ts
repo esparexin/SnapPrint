@@ -107,3 +107,34 @@ export function parsePageRange(rangeStr: string, totalPages: number): PageRangeR
 
   return { valid: true, pages: sortedPages };
 }
+
+export interface ExplicitPageRangeResult {
+  valid: boolean;
+  isEmpty: boolean;
+  pages: number[];
+  error?: string;
+}
+
+/** Validates an explicitly confirmed page selection, rejecting blank inputs without altering parsePageRange. */
+export function validateExplicitPageRange(
+  rangeStr: string,
+  totalPages?: number
+): ExplicitPageRangeResult {
+  const trimmed = rangeStr.trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      isEmpty: true,
+      pages: [],
+      error: 'Select the pages you want to print.',
+    };
+  }
+  const safeTotal = totalPages && totalPages > 0 ? totalPages : 1_000_000;
+  const parsed = parsePageRange(trimmed, safeTotal);
+  return {
+    valid: parsed.valid,
+    isEmpty: false,
+    pages: parsed.pages,
+    error: parsed.error,
+  };
+}

@@ -4,7 +4,12 @@ import {
   PaperSizeSchema,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isDocumentExpired, parsePageRange } from '@snapprint/domain';
+import {
+  isDocumentExpired,
+  isPdfDocument,
+  isSupportedSmartPaperImage,
+  validateExplicitPageRange,
+} from '@snapprint/domain';
 import { UploadItem } from './photo-item-card';
 
 export * from './document-upload-helpers';
@@ -24,7 +29,8 @@ export interface UploadedDocInfo {
 
 export const createDefaultConfig = (
   assetId: string,
-  capabilities?: StudioPublicCapabilities
+  capabilities?: StudioPublicCapabilities,
+  doc?: Pick<UploadedDocInfo, 'filename' | 'mimeType' | 'pageCount'>
 ): DocumentPrintConfig => {
   const first = capabilities?.supportedPaperSizes?.find(
     (s) => PaperSizeSchema.safeParse(s).success
@@ -34,6 +40,9 @@ export const createDefaultConfig = (
   const colorOnly = sizeCaps
     ? !sizeCaps.supportsBw && sizeCaps.supportsColor
     : capabilities?.supportsBlackAndWhite === false && capabilities?.supportsColor === true;
+  const isMultiPagePdf = doc
+    ? isPdfDocument(doc.filename, doc.mimeType) && doc.pageCount > 1
+    : false;
   return {
     assetId,
     paperSize,
@@ -41,7 +50,7 @@ export const createDefaultConfig = (
     sides: 'single_sided',
     orientation: 'portrait',
     scaling: 'fit_to_page',
-    pageSelection: 'all',
+    pageSelection: isMultiPagePdf ? '' : 'all',
     copies: 1,
   };
 };
@@ -76,7 +85,7 @@ export function reconcileDocumentConfigs(
   return docs.map(
     (doc) =>
       prevConfigs.find((cfg) => cfg.assetId === doc.assetId) ||
-      createDefaultConfig(doc.assetId, capabilities)
+      createDefaultConfig(doc.assetId, capabilities, doc)
   );
 }
 
@@ -88,7 +97,8 @@ export function resolvePreviewTarget(
   if (!assetId) return null;
   const doc = docs.find((d) => d.assetId === assetId);
   if (!doc) return null;
-  const config = configs.find((c) => c.assetId === assetId) || createDefaultConfig(assetId);
+  const config =
+    configs.find((c) => c.assetId === assetId) || createDefaultConfig(assetId, undefined, doc);
   return { doc, config };
 }
 
@@ -97,12 +107,8 @@ export function getPageSelectionValidationError(
   pageCounts?: Record<string, number>
 ): string | null {
   for (const c of configs) {
-    if (!c.pageSelection.trim()) return 'Please enter a valid page selection (e.g. all or 1-5).';
-    const pageCount = pageCounts?.[c.assetId];
-    if (typeof pageCount === 'number' && pageCount > 0) {
-      const res = parsePageRange(c.pageSelection, pageCount);
-      if (!res.valid) return res.error || 'Please enter a valid page selection (e.g. all or 1-5).';
-    }
+    const res = validateExplicitPageRange(c.pageSelection, pageCounts?.[c.assetId]);
+    if (!res.valid) return res.error || 'Select the pages you want to print.';
   }
   return null;
 }
@@ -124,13 +130,57 @@ export const DISMISS_FEEDBACK_BTN_STYLE = {
 
 type Spec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
 
+export function getSmartPaperImageAssetIds(docs: readonly UploadedDocInfo[]): Set<string> {
+  return new Set(
+    docs.filter((d) => isSupportedSmartPaperImage(d.filename, d.mimeType)).map((d) => d.assetId)
+  );
+}
+
+export function filterSmartPaperImageConfigs(
+  configs: DocumentPrintConfig[],
+  pageCounts: Record<string, number>,
+  docs?: UploadedDocInfo[]
+) {
+  if (!docs) return { spConfigs: configs, spPageCounts: pageCounts };
+  const ids = getSmartPaperImageAssetIds(docs);
+  const spConfigs = configs.filter((c) => ids.has(c.assetId));
+  const spPageCounts = Object.fromEntries(
+    spConfigs.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1])
+  );
+  return { spConfigs, spPageCounts };
+}
+
+export function resolveUploadedAssetAction(p: {
+  refs: {
+    current: { editorOpen: boolean; layoutSel: unknown; added: Set<string>; spec: Spec | null };
+  };
+  assetId: string;
+  isImage: boolean;
+  onInheritUploadSpec?: (assetId: string, spec: Spec) => void;
+  setPendingAddAssetId: (id: string) => void;
+  setPreviewAssetId: (fn: (c: string | null) => string | null) => void;
+}) {
+  if (p.refs.current.editorOpen) {
+    p.refs.current.added.add(p.assetId);
+    if (p.refs.current.spec) p.onInheritUploadSpec?.(p.assetId, p.refs.current.spec);
+    p.refs.current.spec = null;
+    return;
+  }
+  if (p.refs.current.layoutSel && p.isImage) {
+    p.refs.current.added.add(p.assetId);
+    p.setPendingAddAssetId(p.assetId);
+    return;
+  }
+  p.setPreviewAssetId((c) => c ?? p.assetId);
+}
+
 export function createSmartPaperStableActions(p: {
   refs: {
     current: {
       added: Set<string>;
       spec: Spec | null;
       onCancel: (() => void) | null;
-      upload: (() => void) | null;
+      upload: ((imageOnly?: boolean) => void) | null;
       scope?: { slug: string; sessionId: string; hasDocs: boolean };
     };
   };
@@ -170,10 +220,10 @@ export function createSmartPaperStableActions(p: {
         }
         return null;
       }),
-    registerUploadTrigger: (fn: () => void) => {
+    registerUploadTrigger: (fn: (imageOnly?: boolean) => void) => {
       p.refs.current.upload = fn;
     },
-    triggerUpload: () => p.refs.current.upload?.(),
+    triggerUpload: (imageOnly?: boolean) => p.refs.current.upload?.(imageOnly),
     resetSmartPaper: () => {
       p.clearTransient();
       p.setPreviewAssetId(null);

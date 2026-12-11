@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { OrderDocumentDeletedView } from './order-document-deleted-view';
+import { ReadOnlyPdfCanvasViewer } from './read-only-pdf-canvas-viewer';
 
 interface OrderPreviewBodyProps {
   isCancelled: boolean;
@@ -9,6 +10,7 @@ interface OrderPreviewBodyProps {
   isExpired?: boolean;
   loading: boolean;
   error: string | null;
+  blob?: Blob | null;
   blobUrl: string | null;
   mimeType: string | null;
   filename: string;
@@ -31,6 +33,7 @@ export function OrderPreviewBody({
   isExpired = false,
   loading,
   error,
+  blob = null,
   blobUrl,
   mimeType,
   filename,
@@ -125,20 +128,7 @@ export function OrderPreviewBody({
         />
       </div>
     ) : (
-      <div
-        style={{
-          margin: '10px 0',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
-          overflow: 'hidden',
-        }}
-      >
-        <iframe
-          src={blobUrl}
-          title={filename}
-          style={{ width: '100%', height: '400px', border: 'none', backgroundColor: '#fff' }}
-        />
-      </div>
+      <ReadOnlyPdfCanvasViewer blob={blob} filename={filename} />
     );
   }
 

@@ -197,18 +197,24 @@ export async function persistComposedSmartPaperOrder(params: {
     log
   );
   try {
+    let outputCursor = 0;
+    const mappedItems = quote.items.map((item) => {
+      if (!item.smartPaperLayoutHash) return item;
+      const output = outputs[outputCursor++];
+      if (!output) throw new Error('Smart Paper output count does not match the quote.');
+      return {
+        ...item,
+        assetId: output.asset.assetId,
+        filename: output.asset.originalFilename,
+        outputHashSha256: output.contentHashSha256,
+      };
+    });
+    if (outputCursor !== outputs.length) {
+      throw new Error('Smart Paper output count does not match the quote.');
+    }
     return await persist({
       ...order,
-      items: quote.items.map((item, index) => {
-        const output = outputs[index];
-        if (!output) throw new Error('Smart Paper output count does not match the quote.');
-        return {
-          ...item,
-          assetId: output.asset.assetId,
-          filename: output.asset.originalFilename,
-          outputHashSha256: output.contentHashSha256,
-        };
-      }),
+      items: mappedItems,
       totalSheets: quote.totalSheets,
       totalAmountMinor: quote.totalAmountMinor,
       smartPaperLayout: quote.smartPaperLayout,

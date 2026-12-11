@@ -1,4 +1,6 @@
+import { AllowedMimeType, DocumentPrintConfig } from '@snapprint/contracts';
 import { getStoredCustomerActiveOrder } from '../../../src/customer-client';
+import * as actions from './storefront-document-actions';
 import { clearStoredDraftState, loadDraftConfigs } from '../../../src/storefront-draft-storage';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
@@ -51,6 +53,49 @@ export function startSessionSyncIfEligible(params: {
     },
     signal
   );
+}
+
+export function buildDocumentPageCounts(
+  docs: readonly docHelpers.UploadedDocInfo[]
+): Record<string, number> {
+  return Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount]));
+}
+
+export function createStorefrontDocumentHandlers(p: {
+  slug: string;
+  sessionId: string;
+  epochRef: { current: number };
+  syncAbortRef: { current: AbortController | null };
+  items: UploadItem[];
+  setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void;
+  setConfigs: (configs: DocumentPrintConfig[]) => void;
+  setDetachedIds: (ids: Set<string>) => void;
+  setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
+  uploadFile: (item: UploadItem, mimeType?: AllowedMimeType) => void;
+  rm: (key: string, byAssetId: boolean) => Promise<void>;
+}) {
+  return {
+    resetDocuments: () => {
+      clearStorefrontDocumentDraft({ ...p, setItems: (v) => p.setItems(() => v) });
+      p.setDetachedIds(new Set());
+    },
+    handleFilesSelected: (f: File[], imageOnly = false) =>
+      actions.queueSelectedDocumentFiles(
+        f,
+        p.items.length,
+        p.setFeedback,
+        p.setItems,
+        p.uploadFile,
+        imageOnly
+      ),
+    handleCancelUpload: (id: string) => actions.cancelQueuedDocumentUpload(id, p.items, p.setItems),
+    handleRetryUpload: (id: string) => {
+      const it = p.items.find((i) => i.id === id);
+      if (it) p.uploadFile(it);
+    },
+    handleDeleteItem: (id: string) => p.rm(id, false),
+    handleRemoveAsset: (assetId: string) => p.rm(assetId, true),
+  };
 }
 
 export function clearStorefrontDocumentDraft(params: {

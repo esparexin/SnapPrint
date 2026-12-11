@@ -140,6 +140,34 @@ export function buildWorkflowSelectionKey(
   return `${JSON.stringify(configs)}:${JSON.stringify(pageCounts)}`;
 }
 
+export function createWorkflowRefs<
+  TLayout,
+  TScope extends { slug: string; sessionId: string; hasDocs: boolean },
+>(editorOpen: boolean, layoutSel: TLayout, draftScope?: TScope) {
+  return {
+    editorOpen,
+    layoutSel,
+    scope: draftScope,
+    prevScope: draftScope ? `${draftScope.slug}:${draftScope.sessionId}` : '',
+    hadDocs: Boolean(draftScope?.hasDocs),
+    added: new Set<string>(),
+    spec: null as Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'> | null,
+    onCancel: null as (() => void) | null,
+    upload: null as ((imageOnly?: boolean) => void) | null,
+  };
+}
+
+export function buildAppliedLayoutSelection(
+  layout: SmartPaperLayout,
+  configs: readonly DocumentPrintConfig[],
+  pageCounts: Record<string, number>
+): { key: string; layout: SmartPaperLayout } {
+  const inLayout = new Set(layout.sources.map((s) => s.assetId));
+  const spNext = configs.filter((c) => inLayout.has(c.assetId));
+  const counts = Object.fromEntries(spNext.map((c) => [c.assetId, pageCounts[c.assetId] ?? 1]));
+  return { key: buildWorkflowSelectionKey(spNext, counts), layout };
+}
+
 export function resolveSmartPaperPreviewGroup(
   layout: SmartPaperLayout,
   assetId: string,

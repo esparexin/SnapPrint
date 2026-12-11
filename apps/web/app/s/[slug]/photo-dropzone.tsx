@@ -2,7 +2,42 @@
 
 import React, { useState } from 'react';
 import { UploadLimits } from '@snapprint/contracts';
+import {
+  DISMISS_FEEDBACK_BTN_STYLE,
+  getFeedbackBannerStyle,
+  WorkflowFeedback,
+} from './document-print-workflow-helpers';
 import { UploadCloudIcon } from './storefront-icons';
+
+export function UploadFeedbackBanner({
+  feedback,
+  onDismiss,
+}: {
+  feedback: WorkflowFeedback;
+  onDismiss?: () => void;
+}) {
+  return (
+    <div
+      role={feedback.kind === 'error' ? 'alert' : 'status'}
+      aria-live={feedback.kind === 'error' ? 'assertive' : 'polite'}
+      style={getFeedbackBannerStyle(feedback.kind)}
+    >
+      <span style={{ minWidth: 0, flex: 1, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+        {feedback.message}
+      </span>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss status message"
+          style={DISMISS_FEEDBACK_BTN_STYLE}
+        >
+          ✕
+        </button>
+      )}
+    </div>
+  );
+}
 
 interface PhotoDropzoneProps {
   onBrowse: () => void;

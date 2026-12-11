@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useRef } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { useExpandedDocs } from '../../hooks/use-expanded-docs';
@@ -33,7 +33,9 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     onSessionCreated,
     onRotateSession,
   } = props;
-  const uploadedCbRef = useRef<((assetId: string) => void) | undefined>(undefined);
+  const uploadedCbRef = useRef<((assetId: string, isImage: boolean) => void) | undefined>(
+    undefined
+  );
   const { submittedOrder, setSubmittedOrder, submittedMethod, setSubmittedMethod } =
     useActiveCustomerOrder({ slug, sessionId, token, isNewSession, onRotateSession });
   const docState = useStorefrontDocuments(
@@ -44,13 +46,9 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     Boolean(submittedOrder),
     onSessionCreated,
     capabilities,
-    (id) => uploadedCbRef.current?.(id)
+    (id, isImg) => uploadedCbRef.current?.(id, isImg)
   );
-  const { items, docs, activeConfigs, removingKeys, feedback, setFeedback } = docState;
-  const pageCounts = useMemo(
-    () => Object.fromEntries(docs.map((d) => [d.assetId, d.pageCount])),
-    [docs]
-  );
+  const { items, docs, pageCounts, activeConfigs, removingKeys, feedback, setFeedback } = docState;
   const sp = useSmartPaperWorkflow(
     activeConfigs,
     pageCounts,
@@ -58,7 +56,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     docState.handleRemoveAsset,
     docState.syncConfigsFromLayout,
     docState.inheritAssetSpec,
-    slug && sessionId ? { slug, sessionId, hasDocs: docs.length > 0 } : undefined
+    slug && sessionId ? { slug, sessionId, hasDocs: docs.length > 0 } : undefined,
+    docs
   );
   uploadedCbRef.current = sp.handleAssetUploaded;
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
@@ -103,7 +102,9 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
           items={items}
           feedback={feedback}
           onDismissFeedback={() => setFeedback(null)}
-          onFilesSelected={docState.handleFilesSelected}
+          onFilesSelected={(f, imgOnly) => {
+            if (!docState.handleFilesSelected(f, imgOnly) && imgOnly) sp.notifyPickerCancelled();
+          }}
           onPickerCancelled={sp.notifyPickerCancelled}
           onRetry={docState.handleRetryUpload}
           onCancel={docState.handleCancelUpload}
@@ -118,7 +119,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         capabilities={capabilities}
         removingKeys={removingKeys}
         expandedIds={expandedIds}
-        smartPaperActive={Boolean(sp.smartPaperLayout)}
+        smartPaperLayout={sp.smartPaperLayout}
         onToggleExpand={toggleExpand}
         onUpdateConfig={docState.handleUpdateConfig}
         onPreview={sp.setPreviewAssetId}
@@ -137,9 +138,10 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         </section>
       )}
       <StorefrontPreviewModals
-        {...{ slug, sessionId, token, docs, pageCounts, previewTarget, sp }}
+        {...{ slug, sessionId, token, docs, pageCounts, previewTarget, sp, capabilities }}
         configs={activeConfigs}
         customPaperSizes={capabilities?.customPaperSizes}
+        onUpdateConfig={docState.handleUpdateConfig}
         uploadStatus={summarizeUploadStatus(items, feedback)}
       />
     </div>

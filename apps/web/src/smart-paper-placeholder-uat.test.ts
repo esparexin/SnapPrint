@@ -69,7 +69,7 @@ const twoPhotoLayout: SmartPaperLayout = {
 };
 
 describe('Smart Paper UAT placeholder dismissal & summary consistency', () => {
-  it('moves Add Photo / Document below paper when dismissed without altering placements', () => {
+  it('moves Add Photo below paper when dismissed without altering placements', () => {
     const docs = [
       { assetId: 'asset_a_1234567890', filename: 'a.jpg', pageCount: 1, previewUrl: '/a.jpg' },
       { assetId: 'asset_b_1234567890', filename: 'b.jpg', pageCount: 1, previewUrl: '/b.jpg' },
@@ -96,7 +96,7 @@ describe('Smart Paper UAT placeholder dismissal & summary consistency', () => {
     );
     expect(withBox).toContain('sf-canvas-add-wrap');
     expect(withBox).toContain('sf-canvas-add-dismiss');
-    expect(withBox).toContain('Add Photo / Document');
+    expect(withBox).toContain('Add Photo');
 
     const dismissed = render(
       React.createElement(SmartPaperPlacementEditor, { ...baseProps, inCanvasAddDismissed: true })
@@ -107,7 +107,7 @@ describe('Smart Paper UAT placeholder dismissal & summary consistency', () => {
     expect(dismissed).toContain('a.jpg');
     expect(dismissed).toContain('b.jpg');
     expect(render(React.createElement(SmartPaperBelowAddButton, { onClick: vi.fn() }))).toContain(
-      'Add Photo / Document'
+      'Add Photo'
     );
   });
 

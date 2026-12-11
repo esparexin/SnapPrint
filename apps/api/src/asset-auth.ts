@@ -86,6 +86,27 @@ export async function verifyStudioSessionOwnership(
   return studio;
 }
 
+export async function requireCustomerStudioSession(
+  request: FastifyRequest<{
+    Params: { slug: string; sessionId: string };
+    Querystring?: { token?: string; [key: string]: unknown };
+  }>,
+  reply: FastifyReply,
+  db: Db,
+  sessionSecret: string
+): Promise<{ session: SessionTokenPayload; studio: Studio } | null> {
+  const session = authenticateCustomerSession(request, reply, sessionSecret);
+  if (!session) return null;
+  const studio = await verifyStudioSessionOwnership(
+    db,
+    request.params.slug,
+    session.studioId,
+    reply
+  );
+  if (!studio) return null;
+  return { session, studio };
+}
+
 export async function validateUploadIntent(
   db: Db,
   studioId: string,

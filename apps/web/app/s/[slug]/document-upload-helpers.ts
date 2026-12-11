@@ -5,7 +5,11 @@ import {
   PhotoAsset,
   UploadLimits,
 } from '@snapprint/contracts';
-import { isDocumentAccessible, resolveUploadMimeType } from '@snapprint/domain';
+import {
+  isDocumentAccessible,
+  isSupportedSmartPaperImage,
+  resolveUploadMimeType,
+} from '@snapprint/domain';
 import { CustomerApiError, ensureCustomerSession } from '../../../src/customer-client';
 import {
   deleteSessionPhoto,
@@ -53,7 +57,8 @@ export function mapAssetsToUploadItems(
 export function validateAndQueueFiles(
   files: File[],
   existingCount: number,
-  createPreviewUrl: (file: File) => string = (f) => URL.createObjectURL(f)
+  createPreviewUrl: (file: File) => string = (f) => URL.createObjectURL(f),
+  imageOnly = false
 ): {
   queued: Array<{ item: UploadItem; mimeType: AllowedMimeType }>;
   error: string | null;
@@ -73,6 +78,10 @@ export function validateAndQueueFiles(
     const mimeType = inferUploadMimeType(file);
     if (!mimeType) {
       error = `"${file.name}" is not a supported document format (PDF, JPG, PNG, WebP).`;
+      continue;
+    }
+    if (imageOnly && !isSupportedSmartPaperImage(file.name, mimeType)) {
+      error = 'Only supported image formats (JPG, PNG, WebP, HEIC) can be added in Adjust.';
       continue;
     }
     queued.push({

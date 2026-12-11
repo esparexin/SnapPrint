@@ -1,0 +1,128 @@
+import React from 'react';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRender } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DocumentCopiesStepper } from '../app/s/[slug]/document-copies-stepper';
+import { DocumentPreviewFooter } from '../app/s/[slug]/document-preview-footer';
+import { StorefrontPreviewModals } from '../app/s/[slug]/storefront-preview-modals';
+import {
+  getPageSelectionValidationError,
+  reconcileDocumentConfigs,
+  type UploadedDocInfo,
+} from '../app/s/[slug]/document-print-workflow-helpers';
+import { loadDraftConfigs, saveDraftConfigs } from './storefront-draft-storage';
+import { resolveSelectedPageNumbers } from './print-preview-helpers';
+
+const render = untypedRender as (el: React.ReactElement) => string;
+
+describe('PDF page confirmation & preview controls', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        sessionStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => void store.set(k, v),
+          removeItem: (k: string) => void store.delete(k),
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('defaults 1-page PDFs to all without Adjust/Pages, and leaves multi-page PDFs empty until confirmed', () => {
+    const singlePdf: UploadedDocInfo = {
+      assetId: 'asset_single_pdf_1234',
+      filename: 'one.pdf',
+      mimeType: 'application/pdf',
+      pageCount: 1,
+    };
+    const fivePdf: UploadedDocInfo = {
+      assetId: 'asset_five_pdf_123456',
+      filename: 'five.pdf',
+      mimeType: 'application/pdf',
+      pageCount: 5,
+    };
+    const [cfg1, cfg5] = reconcileDocumentConfigs([singlePdf, fivePdf], []);
+    expect(cfg1!.pageSelection).toBe('all');
+    expect(cfg5!.pageSelection).toBe('');
+    expect(getPageSelectionValidationError([cfg1!], { [cfg1!.assetId]: 1 })).toBeNull();
+    expect(getPageSelectionValidationError([cfg5!], { [cfg5!.assetId]: 5 })).toBe(
+      'Select the pages you want to print.'
+    );
+    expect(resolveSelectedPageNumbers(cfg5!.pageSelection, 5).pages).toEqual([1, 2, 3, 4, 5]);
+
+    const singleFooter = render(
+      React.createElement(DocumentPreviewFooter, {
+        config: cfg1!,
+        pageCount: 1,
+        isPdf: true,
+        onAdjust: vi.fn(),
+        onUpdateConfig: vi.fn(),
+      })
+    );
+    expect(singleFooter).not.toContain('Adjust');
+    expect(singleFooter).not.toContain('Pages');
+
+    const fiveFooter = render(
+      React.createElement(DocumentPreviewFooter, {
+        config: cfg5!,
+        pageCount: 5,
+        isPdf: true,
+        onAdjust: vi.fn(),
+        onUpdateConfig: vi.fn(),
+      })
+    );
+    expect(fiveFooter).not.toContain('Adjust');
+    expect(fiveFooter).toContain('Pages');
+
+    const stepper = render(
+      React.createElement(DocumentCopiesStepper, {
+        config: cfg5!,
+        isSinglePage: false,
+        pageCount: 5,
+        onUpdate: vi.fn(),
+      })
+    );
+    expect(stepper).toContain('placeholder="all, 1, 1-5, 1,3,5"');
+    expect(stepper).toContain('Select the pages you want to print.');
+    expect(stepper).not.toContain('role="alert"');
+
+    const confirmed = { ...cfg5!, pageSelection: '1,3,5' };
+    expect(getPageSelectionValidationError([confirmed], { [cfg5!.assetId]: 5 })).toBeNull();
+    saveDraftConfigs('demo', 'sess_1', [cfg1!, confirmed]);
+    expect(
+      loadDraftConfigs('demo', 'sess_1').find((c) => c.assetId === cfg5!.assetId)?.pageSelection
+    ).toBe('1,3,5');
+
+    const modalHtml = render(
+      React.createElement(StorefrontPreviewModals, {
+        slug: 'demo',
+        sessionId: 'sess_1',
+        token: 'tok',
+        docs: [singlePdf, fivePdf],
+        configs: [cfg1!, confirmed],
+        pageCounts: { [cfg1!.assetId]: 1, [cfg5!.assetId]: 5 },
+        previewTarget: { doc: fivePdf, config: confirmed },
+        onUpdateConfig: vi.fn(),
+        sp: {
+          editorOpen: false,
+          activePageNumber: 1,
+          setActivePageNumber: vi.fn(),
+          prepareInEditorUpload: vi.fn(),
+          resolvePendingAdd: vi.fn(),
+          cancelPendingAdd: vi.fn(),
+          setPreviewAssetId: vi.fn(),
+          setEditorOpen: vi.fn(),
+          closeEditor: vi.fn(),
+          applyLayout: vi.fn(),
+          triggerUpload: vi.fn(),
+        },
+      })
+    );
+    expect(modalHtml).toContain('Pages');
+    expect(modalHtml).not.toContain('>Adjust<');
+  });
+});

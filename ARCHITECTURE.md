@@ -106,7 +106,7 @@ No implementation may add a parallel frontend, backend, pricing, layout or print
   - `studio-settings-routes.ts`: `PATCH /studios/:studioId`, `POST /studios/:studioId/verify-razorpay`.
   - `studio-workspace-routes.ts`: `GET /studios/:studioId/metrics`, `GET/POST /studios/:studioId/staff`, `POST .../staff/invite`, `DELETE .../staff/:staffId`, `PATCH .../profile`.
   - `order-routes-operator.ts`: `GET /studios/:studioId/orders` (paginated), `PATCH /studios/:studioId/orders/:orderId/status` (calls `order-refund-helper.ts` on cancel; `order-dispatch-helper.ts` when transitioning to `processing` only if `PAID`).
-  - `order-document-routes.ts`: `GET /studios/:studioId/orders/:orderId/documents/:assetId/download`, `DELETE .../documents/:assetId` (post-handover purge).
+  - `order-document-routes.ts`: `GET /studios/:studioId/orders/:orderId/documents/:assetId/preview`, `DELETE .../documents/:assetId` (post-handover purge).
   - `order-retry-routes.ts`: `POST /studios/:studioId/orders/:orderId/retry-print`.
   - `payment-routes-operator.ts`: `POST /studios/:studioId/orders/:orderId/payments/counter`, `GET .../payments` (auto-dispatches print jobs once `PAID`).
   - `subscription-routes.ts`: `GET /studios/:studioId/subscription`, `GET .../plans`, `POST .../trial`, `POST .../order`, `POST .../verify` (checkout orchestration in `subscription-checkout.ts`).

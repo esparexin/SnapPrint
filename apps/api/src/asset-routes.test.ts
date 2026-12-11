@@ -157,6 +157,7 @@ describe('Secure Document & Photo Upload Lifecycle', () => {
 
     expect(previewRes.statusCode).toBe(200);
     expect(previewRes.headers['content-type']).toBe('application/pdf');
+    expect(previewRes.headers['x-content-type-options']).toBe('nosniff');
     expect(previewRes.rawPayload).toEqual(pdfContent);
   });
 

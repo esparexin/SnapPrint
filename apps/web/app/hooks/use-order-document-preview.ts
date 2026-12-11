@@ -26,6 +26,7 @@ export function useOrderDocumentPreview(
   disabled: boolean,
   onUnavailable?: (assetId: string) => void
 ) {
+  const [blob, setBlob] = useState<Blob | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string | null>(null);
   const [loading, setLoading] = useState(!disabled);
@@ -41,6 +42,7 @@ export function useOrderDocumentPreview(
     try {
       const res = await fetchOperatorDocumentBlob(studioId, orderId, assetId);
       const url = URL.createObjectURL(res.blob);
+      setBlob(res.blob);
       setBlobUrl((prev) => (prev && URL.revokeObjectURL(prev), url));
       setMimeType(res.mimeType);
     } catch (err) {
@@ -56,9 +58,10 @@ export function useOrderDocumentPreview(
   useEffect(() => {
     loadPreview();
     return () => {
+      setBlob(null);
       setBlobUrl((prev) => (prev && URL.revokeObjectURL(prev), null));
     };
   }, [loadPreview]);
 
-  return { blobUrl, mimeType, loading, error, loadPreview };
+  return { blob, blobUrl, mimeType, loading, error, loadPreview };
 }

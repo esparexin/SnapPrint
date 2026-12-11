@@ -3,6 +3,7 @@
 import React from 'react';
 import type {
   DocumentPrintConfig,
+  SmartPaperLayout,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
@@ -16,7 +17,7 @@ interface Props {
   capabilities?: StudioPublicCapabilities;
   removingKeys: string[];
   expandedIds: string[];
-  smartPaperActive?: boolean;
+  smartPaperLayout?: SmartPaperLayout;
   onToggleExpand: (assetId: string) => void;
   onUpdateConfig: (assetId: string, updated: DocumentPrintConfig) => void;
   onPreview: (assetId: string) => void;
@@ -30,19 +31,20 @@ export function StorefrontDocumentList({
   capabilities,
   removingKeys,
   expandedIds,
-  smartPaperActive = false,
+  smartPaperLayout,
   onToggleExpand,
   onUpdateConfig,
   onPreview,
   onRemoveAsset,
 }: Props) {
   if (docs.length === 0) return null;
+  const spSourceIds = new Set(smartPaperLayout?.sources.map((s) => s.assetId));
   return (
     <section className="sf-section">
       {docs.map((doc, idx) => (
         <DocumentConfigForm
           key={doc.assetId}
-          config={activeConfigs[idx] || createDefaultConfig(doc.assetId, capabilities)}
+          config={activeConfigs[idx] || createDefaultConfig(doc.assetId, capabilities, doc)}
           filename={doc.filename}
           pageCount={doc.pageCount}
           hasReliablePhysicalSize={doc.hasReliablePhysicalSize}
@@ -50,7 +52,7 @@ export function StorefrontDocumentList({
           capabilities={capabilities}
           isRemoving={removingKeys.includes(doc.assetId)}
           isExpanded={expandedIds.includes(doc.assetId)}
-          smartPaperActive={smartPaperActive}
+          smartPaperActive={spSourceIds.has(doc.assetId)}
           onToggleExpand={() => onToggleExpand(doc.assetId)}
           onUpdate={(updated) => onUpdateConfig(doc.assetId, updated)}
           onPreview={() => onPreview(doc.assetId)}

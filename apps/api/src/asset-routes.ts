@@ -11,10 +11,10 @@ import { buildPrivateStorageKey } from '@snapprint/domain';
 import {
   authenticateCustomerSession,
   listAccessibleSessionAssets,
+  requireCustomerStudioSession,
   resolveAccessibleSessionPhotoAsset,
   resolveSessionPhotoAsset,
   validateUploadIntent,
-  verifyStudioSessionOwnership,
 } from './asset-auth.js';
 import { inspectUploadedFileWithPhysicalMeta } from './asset-inspector.js';
 import { AppConfig, loadConfig } from './config.js';
@@ -38,16 +38,10 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
   app.post<{ Params: { slug: string; sessionId: string } }>(
     '/public/studios/:slug/sessions/:sessionId/assets/intent',
     async (request, reply) => {
-      const session = authenticateCustomerSession(request, reply, config.sessionSecret);
-      if (!session) return;
       const db = getEffectiveDb();
-      const studio = await verifyStudioSessionOwnership(
-        db,
-        request.params.slug,
-        session.studioId,
-        reply
-      );
-      if (!studio) return;
+      const auth = await requireCustomerStudioSession(request, reply, db, config.sessionSecret);
+      if (!auth) return;
+      const { session, studio } = auth;
       const intent = await validateUploadIntent(
         db,
         studio.id,
@@ -79,17 +73,10 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     Params: { slug: string; sessionId: string };
     Querystring: { assetId?: string };
   }>('/public/studios/:slug/sessions/:sessionId/assets/upload', async (request, reply) => {
-    const session = authenticateCustomerSession(request, reply, config.sessionSecret);
-    if (!session) return;
-
     const db = getEffectiveDb();
-    const studio = await verifyStudioSessionOwnership(
-      db,
-      request.params.slug,
-      session.studioId,
-      reply
-    );
-    if (!studio) return;
+    const auth = await requireCustomerStudioSession(request, reply, db, config.sessionSecret);
+    if (!auth) return;
+    const { session, studio } = auth;
 
     const file = await request.file({ limits: { fileSize: UploadLimits.maxFileSize } });
     if (!file) {
@@ -167,11 +154,12 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
   }>(
     '/public/studios/:slug/sessions/:sessionId/assets/:assetId/preview',
     async (request, reply) => {
-      const session = authenticateCustomerSession(request, reply, config.sessionSecret);
-      if (!session) return;
+      const db = getEffectiveDb();
+      const auth = await requireCustomerStudioSession(request, reply, db, config.sessionSecret);
+      if (!auth) return;
       const asset = await resolveAccessibleSessionPhotoAsset(
-        getEffectiveDb(),
-        session,
+        db,
+        auth.session,
         request.params.assetId,
         reply
       );
@@ -189,6 +177,7 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
       return reply
         .header('Content-Type', item.mimeType)
         .header('Cache-Control', 'private, no-store')
+        .header('X-Content-Type-Options', 'nosniff')
         .send(Buffer.from(item.data));
     }
   );

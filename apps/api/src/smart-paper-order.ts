@@ -1,4 +1,5 @@
 import {
+  AllowedMimeType,
   DocumentPrintConfig,
   QuoteItemBreakdown,
   QuoteResponse,
@@ -6,8 +7,10 @@ import {
   SmartPaperLayoutSnapshot,
 } from '@snapprint/contracts';
 import {
+  calculateOrderQuote,
   calculateSmartPaperLayoutPricing,
   hashSmartPaperLayout,
+  isPdfDocument,
   PricingMatrix,
   resolveSmartPaperOutputGroups,
   validateSmartPaperLayout,
@@ -23,6 +26,7 @@ export { SmartPaperOrderError } from './smart-paper-order-validation.js';
 type AdmittedItem = {
   config: DocumentPrintConfig;
   filename: string;
+  mimeType?: AllowedMimeType;
   documentPageCount: number;
   rates?: PricingMatrix;
   printerId?: string;
@@ -50,14 +54,19 @@ export async function buildSmartPaperQuote(
     });
   }
   const layoutSources = new Map(layout.sources.map((source) => [source.assetId, source]));
-  if (layoutSources.size !== items.length) {
+  const layoutItems = items.filter((item) => layoutSources.has(item.config.assetId));
+  const normalItems = items.filter((item) => !layoutSources.has(item.config.assetId));
+  if (
+    layoutSources.size !== layoutItems.length ||
+    normalItems.some((item) => !isPdfDocument(item.filename, item.mimeType))
+  ) {
     throw new SmartPaperOrderError(
       422,
       'LAYOUT_SOURCE_MISMATCH',
-      'The confirmed layout must include every selected source document exactly once.'
+      'The confirmed layout must include every selected source image exactly once.'
     );
   }
-  for (const item of items) {
+  for (const item of layoutItems) {
     const source = layoutSources.get(item.config.assetId);
     if (
       !source ||
@@ -73,14 +82,14 @@ export async function buildSmartPaperQuote(
   }
 
   const sourcePageCounts = new Map(
-    items.map((item) => [item.config.assetId, item.documentPageCount])
+    layoutItems.map((item) => [item.config.assetId, item.documentPageCount])
   );
   const validation = validateSmartPaperLayout(layout, sourcePageCounts);
   if (!validation.valid) {
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', validation.errors[0]!.message);
   }
   const referencedAssets = new Set(layout.placements.map((placement) => placement.assetId));
-  if (items.some((item) => !referencedAssets.has(item.config.assetId))) {
+  if (layoutItems.some((item) => !referencedAssets.has(item.config.assetId))) {
     throw new SmartPaperOrderError(
       400,
       'UNUSED_SOURCE_DOCUMENT',
@@ -107,7 +116,9 @@ export async function buildSmartPaperQuote(
         sides: group.sides,
         placements: group.placements,
       };
-      const groupItems = items.filter((item) => group.sourceAssetIds.includes(item.config.assetId));
+      const groupItems = layoutItems.filter((item) =>
+        group.sourceAssetIds.includes(item.config.assetId)
+      );
       const representative = groupItems[0];
       if (!representative || groupItems.length !== group.sourceAssetIds.length) {
         throw new SmartPaperOrderError(
@@ -157,6 +168,13 @@ export async function buildSmartPaperQuote(
         smartPaperLayoutHash: layoutHash,
       });
     }
+  }
+  const normalQuote =
+    normalItems.length > 0 ? calculateOrderQuote({ items: [...normalItems], rates }) : null;
+  if (normalQuote) {
+    itemsByCopy.push(...normalQuote.items);
+    totalSheets += normalQuote.totalSheets;
+    totalAmountMinor += normalQuote.totalAmountMinor;
   }
   const smartPaperLayout: SmartPaperLayoutSnapshot = { layout: validation.layout, layoutHash };
 

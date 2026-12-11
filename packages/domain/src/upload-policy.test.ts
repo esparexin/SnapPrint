@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isPdfDocument,
+  isSupportedSmartPaperImage,
   normalizeDeclaredMimeType,
   resolveUploadMimeType,
   UPLOAD_FILE_ACCEPT,
+  UPLOAD_IMAGE_ACCEPT,
   validateUploadRequest,
 } from './upload-policy.js';
 
@@ -74,5 +77,10 @@ describe('Upload Policy Logic', () => {
     expect(resolveUploadMimeType('photo.png', 'application/x-msdownload')).toBeNull();
     expect(UPLOAD_FILE_ACCEPT).toContain('.png');
     expect(UPLOAD_FILE_ACCEPT).toContain('image/png');
+    expect(UPLOAD_IMAGE_ACCEPT).not.toContain('.pdf');
+    expect(isPdfDocument('book.pdf')).toBe(true);
+    expect(isPdfDocument('scan', 'application/pdf')).toBe(true);
+    expect(isSupportedSmartPaperImage('photo.jpg')).toBe(true);
+    expect(isSupportedSmartPaperImage('book.pdf')).toBe(false);
   });
 });

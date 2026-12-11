@@ -16,10 +16,28 @@ const MIME_ALIAS_MAP: Record<string, AllowedMimeType> = {
 };
 
 export const UPLOAD_FILE_ACCEPT = `${AllowedMimeTypes.join(',')},.pdf,.jpg,.jpeg,.png,.webp,.heic`;
+export const UPLOAD_IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic';
+
+/** Returns true when a file metadata pair represents a PDF document. */
+export function isPdfDocument(filename: string, mimeType?: string | null): boolean {
+  if (mimeType) {
+    const normalized = normalizeDeclaredMimeType(mimeType);
+    return normalized === 'application/pdf' || mimeType.toLowerCase().includes('pdf');
+  }
+  return filename.toLowerCase().endsWith('.pdf');
+}
+
+/** Returns true when a file metadata pair represents a supported image (not a PDF). */
+export function isSupportedSmartPaperImage(filename: string, mimeType?: string | null): boolean {
+  if (isPdfDocument(filename, mimeType)) return false;
+  const resolved = resolveUploadMimeType(filename, mimeType ?? undefined);
+  return resolved !== null && resolved !== 'application/pdf';
+}
 
 /** Normalizes browser/OS MIME headers and aliases while treating generic binary headers as undeclared. */
 export function normalizeDeclaredMimeType(rawMimeType?: string): string | null {
-  if (!rawMimeType) return null;
+  if (typeof rawMimeType !== 'string' || !rawMimeType) return null;
   const base = rawMimeType.split(';')[0]?.trim().toLowerCase() ?? '';
   if (!base || base === 'application/octet-stream' || base === 'binary/octet-stream') return null;
   return MIME_ALIAS_MAP[base] ?? base;

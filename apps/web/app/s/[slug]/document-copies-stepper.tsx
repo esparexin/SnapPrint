@@ -2,29 +2,13 @@
 
 import React, { useId } from 'react';
 import { DocumentPrintConfig } from '@snapprint/contracts';
+import { validateExplicitPageRange } from '@snapprint/domain';
 
 interface DocumentCopiesStepperProps {
   config: DocumentPrintConfig;
   isSinglePage: boolean;
   pageCount?: number;
   onUpdate: (updated: DocumentPrintConfig) => void;
-}
-
-function getPageSelectionError(value: string, pageCount?: number): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return 'Enter "all" or page numbers (e.g. 1-5).';
-  if (trimmed.toLowerCase() === 'all') return null;
-  const parts = trimmed.split(',').map((p) => p.trim());
-  for (const part of parts) {
-    if (!part) return 'Remove trailing commas in page range.';
-    const m = /^(\d+)(?:-(\d+))?$/.exec(part);
-    if (!m) return 'Use numbers or ranges like 1-5, 8.';
-    const start = Number(m[1]);
-    const end = m[2] ? Number(m[2]) : start;
-    if (start < 1 || end < start) return `Invalid range "${part}".`;
-    if (pageCount && end > pageCount) return `Page ${end} exceeds ${pageCount} total pages.`;
-  }
-  return null;
 }
 
 export function DocumentCopiesStepper({
@@ -34,7 +18,12 @@ export function DocumentCopiesStepper({
   onUpdate,
 }: DocumentCopiesStepperProps) {
   const pagesInputId = useId();
-  const pageError = isSinglePage ? null : getPageSelectionError(config.pageSelection, pageCount);
+  const validation = isSinglePage
+    ? null
+    : validateExplicitPageRange(config.pageSelection, pageCount);
+  const isEmptyUnconfirmed = Boolean(validation && validation.isEmpty);
+  const pageError =
+    validation && !validation.valid && !validation.isEmpty ? (validation.error ?? null) : null;
 
   return (
     <div className="sf-pages-copies-row">
@@ -56,7 +45,7 @@ export function DocumentCopiesStepper({
               type="text"
               value={config.pageSelection}
               onChange={(e) => onUpdate({ ...config, pageSelection: e.target.value })}
-              placeholder="all or 1-5"
+              placeholder="all, 1, 1-5, 1,3,5"
               enterKeyHint="done"
               autoCorrect="off"
               autoCapitalize="none"
@@ -64,8 +53,19 @@ export function DocumentCopiesStepper({
               className="sf-pages-input"
               style={pageError ? { borderColor: '#ef4444' } : undefined}
               aria-invalid={Boolean(pageError)}
-              aria-describedby={pageError ? `${pagesInputId}-error` : undefined}
+              aria-describedby={
+                pageError
+                  ? `${pagesInputId}-error`
+                  : isEmptyUnconfirmed
+                    ? `${pagesInputId}-hint`
+                    : undefined
+              }
             />
+            {isEmptyUnconfirmed && (
+              <div id={`${pagesInputId}-hint`} className="sf-pages-hint">
+                Select the pages you want to print.
+              </div>
+            )}
             {pageError && (
               <div id={`${pagesInputId}-error`} role="alert" className="sf-inline-error">
                 {pageError}

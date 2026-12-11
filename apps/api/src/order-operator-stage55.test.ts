@@ -119,13 +119,14 @@ describe('Stage 5.5 Operator Queue, Document Access & State Machine', () => {
     const cookie = await loginOperator();
     const res = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_doc_test_12345678/documents/${assetId}/download`,
+      url: `/studios/${studioId}/orders/ord_doc_test_12345678/documents/${assetId}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
     expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['content-disposition']).toContain('syllabus.pdf');
     expect(res.body).toContain('%PDF-1.4');
   });
@@ -137,7 +138,7 @@ describe('Stage 5.5 Operator Queue, Document Access & State Machine', () => {
     const cookie = await loginOperator();
     const res = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_doc_unpaid_123456/documents/${assetId}/download`,
+      url: `/studios/${studioId}/orders/ord_doc_unpaid_123456/documents/${assetId}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
 
@@ -155,7 +156,7 @@ describe('Stage 5.5 Operator Queue, Document Access & State Machine', () => {
     const cookie = await loginOperator();
     const res = await ctx.app.inject({
       method: 'GET',
-      url: `/studios/${studioId}/orders/ord_rotated_session_1/documents/${assetId}/download`,
+      url: `/studios/${studioId}/orders/ord_rotated_session_1/documents/${assetId}/preview`,
       cookies: { [cookie.name]: cookie.value },
     });
 

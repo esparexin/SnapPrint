@@ -51,9 +51,9 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
   const getEffectiveStorage = (): StorageService => opts?.storage ?? getStorageService();
 
-  // Operator Document Access: Secure Authorized Stream for Physical Printing
+  // Operator Document Access: Dedicated Authorized Read-Only Preview Stream
   app.get<{ Params: { studioId: string; orderId: string; assetId: string } }>(
-    '/studios/:studioId/orders/:orderId/documents/:assetId/download',
+    '/studios/:studioId/orders/:orderId/documents/:assetId/preview',
     { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
@@ -109,6 +109,7 @@ export const operatorDocumentRoutes: FastifyPluginAsync<OperatorDocumentRouteOpt
       return reply
         .header('Content-Type', item.mimeType)
         .header('Cache-Control', 'private, no-store')
+        .header('X-Content-Type-Options', 'nosniff')
         .header('Content-Disposition', disposition)
         .send(Buffer.from(item.data));
     }

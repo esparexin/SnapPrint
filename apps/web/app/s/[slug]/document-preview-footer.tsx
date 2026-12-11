@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useId, useState } from 'react';
 import { DocumentPrintConfig } from '@snapprint/contracts';
+import { validateExplicitPageRange } from '@snapprint/domain';
 import { resolveSelectedPageNumbers } from '../../../src/print-preview-helpers';
 
 interface DocumentPreviewFooterProps {
@@ -12,6 +13,7 @@ interface DocumentPreviewFooterProps {
   isPdf?: boolean;
   onJumpToPage?: (nextIdx: number) => void;
   onAdjust?: () => void;
+  onUpdateConfig?: (updated: DocumentPrintConfig) => void;
 }
 
 export function DocumentPreviewFooter({
@@ -22,7 +24,12 @@ export function DocumentPreviewFooter({
   isPdf,
   onJumpToPage,
   onAdjust,
+  onUpdateConfig,
 }: DocumentPreviewFooterProps) {
+  const pagesInputId = useId();
+  const [editingPages, setEditingPages] = useState(false);
+  const [draftPages, setDraftPages] = useState(config.pageSelection);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const pages =
     selectedPages ??
     resolveSelectedPageNumbers(config.pageSelection, Math.max(1, pageCount ?? 1)).pages;
@@ -34,6 +41,36 @@ export function DocumentPreviewFooter({
     sourcePage !== undefined &&
     sourcePage !== safeIdx + 1;
   const showNav = total > 1 && onJumpToPage;
+  const canEditPdfPages = Boolean(isPdf && (pageCount ?? 1) > 1 && onUpdateConfig);
+  const primaryAction = canEditPdfPages ? (
+    <button
+      type="button"
+      onClick={() => {
+        setDraftPages(config.pageSelection);
+        setDraftError(null);
+        setEditingPages((v) => !v);
+      }}
+      className="sf-adjust-btn"
+    >
+      Pages
+    </button>
+  ) : !isPdf && onAdjust ? (
+    <button type="button" onClick={onAdjust} className="sf-adjust-btn">
+      Adjust
+    </button>
+  ) : null;
+
+  const handleConfirmPages = (e: React.FormEvent) => {
+    e.preventDefault();
+    const check = validateExplicitPageRange(draftPages, pageCount);
+    if (!check.valid) {
+      setDraftError(check.error ?? 'Select the pages you want to print.');
+      return;
+    }
+    onUpdateConfig?.({ ...config, pageSelection: draftPages.trim() });
+    setDraftError(null);
+    setEditingPages(false);
+  };
 
   return (
     <div className="sf-preview-footer">
@@ -41,7 +78,7 @@ export function DocumentPreviewFooter({
         Page {safeIdx + 1} of {total}
         {showSource ? ` (Source p.${sourcePage})` : ''} · Copies: {config.copies}
       </span>
-      {(showNav || onAdjust) &&
+      {(showNav || primaryAction) &&
         (showNav ? (
           <div className="sf-preview-nav-group">
             <button
@@ -62,19 +99,49 @@ export function DocumentPreviewFooter({
             >
               Next
             </button>
-            {onAdjust && (
-              <button type="button" onClick={onAdjust} className="sf-adjust-btn">
-                Adjust
-              </button>
-            )}
+            {primaryAction}
           </div>
         ) : (
-          onAdjust && (
-            <button type="button" onClick={onAdjust} className="sf-adjust-btn">
-              Adjust
-            </button>
-          )
+          primaryAction
         ))}
+      {canEditPdfPages && editingPages && (
+        <form onSubmit={handleConfirmPages} className="sf-preview-pages-form" noValidate>
+          <div className="sf-preview-pages-row">
+            <label htmlFor={pagesInputId} className="sr-only">
+              Pages to print
+            </label>
+            <input
+              id={pagesInputId}
+              type="text"
+              value={draftPages}
+              onChange={(e) => {
+                setDraftPages(e.target.value);
+                if (draftError) setDraftError(null);
+              }}
+              placeholder="all, 1, 1-5, 1,3,5"
+              enterKeyHint="done"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="sf-pages-input sf-preview-pages-input"
+              aria-invalid={Boolean(draftError)}
+              aria-describedby={draftError ? `${pagesInputId}-error` : `${pagesInputId}-hint`}
+            />
+            <button type="submit" className="sf-adjust-btn--primary">
+              Confirm
+            </button>
+          </div>
+          {draftError ? (
+            <div id={`${pagesInputId}-error`} role="alert" className="sf-inline-error">
+              {draftError}
+            </div>
+          ) : (
+            <div id={`${pagesInputId}-hint`} className="sf-pages-hint">
+              Select the pages you want to print.
+            </div>
+          )}
+        </form>
+      )}
     </div>
   );
 }
