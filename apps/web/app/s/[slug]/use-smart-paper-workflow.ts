@@ -8,7 +8,7 @@ import {
   writeWorkflowDraft,
 } from '../../../src/storefront-draft-storage';
 import * as h from './document-print-workflow-helpers';
-import { buildAppliedLayoutSelection, buildWorkflowSelectionKey } from './smart-paper-sheet-labels';
+import type { LayoutOrientationUpdate } from './storefront-document-actions';
 
 type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
 
@@ -17,7 +17,11 @@ export function useSmartPaperWorkflow(
   pageCounts: Record<string, number>,
   setFeedback: (fb: h.WorkflowFeedback | null) => void,
   onRemoveAsset?: (assetId: string) => void,
-  onSyncLayoutConfigs?: (l: SmartPaperLayout, ex?: ReadonlySet<string>) => DocumentPrintConfig[],
+  onSyncLayoutConfigs?: (
+    layout: SmartPaperLayout,
+    excludeIds?: ReadonlySet<string>,
+    orientationUpdate?: LayoutOrientationUpdate
+  ) => void,
   onInheritUploadSpec?: (assetId: string, spec: TargetSpec) => void,
   draftScope?: WorkflowDraftScope,
   docs?: h.UploadedDocInfo[]
@@ -42,10 +46,6 @@ export function useSmartPaperWorkflow(
     [activeConfigs, pageCounts, docs, exKey]
   );
   const workflowKinds = useMemo(() => h.buildWorkflowKindMap(docs), [docs]);
-  const selectionKey = useMemo(
-    () => buildWorkflowSelectionKey(spConfigs, spPageCounts),
-    [spConfigs, spPageCounts]
-  );
   const clearTransient = useCallback(() => {
     refs.current.added.clear();
     refs.current.spec = null;
@@ -61,7 +61,6 @@ export function useSmartPaperWorkflow(
     h.runSmartPaperReconcile({
       refs,
       layoutSel,
-      selectionKey,
       activeConfigs: spConfigs,
       pageCounts: spPageCounts,
       workflowKinds,
@@ -69,16 +68,7 @@ export function useSmartPaperWorkflow(
       setLayoutSel,
       setFeedback,
     });
-  }, [
-    scopeKey,
-    layoutSel,
-    selectionKey,
-    paused,
-    spConfigs,
-    spPageCounts,
-    workflowKinds,
-    setFeedback,
-  ]);
+  }, [scopeKey, layoutSel, paused, spConfigs, spPageCounts, workflowKinds, setFeedback]);
 
   const handleAssetUploaded = useCallback(
     (assetId: string, isImage = true) =>
@@ -92,22 +82,19 @@ export function useSmartPaperWorkflow(
       }),
     [onInheritUploadSpec]
   );
-  const applyLayout = useCallback(
-    (layout: SmartPaperLayout) => {
-      clearTransient();
-      const nextSel = h.buildAppliedLayoutUpdate(
-        layout,
-        refs.current.pendingQueue,
-        activeConfigs,
-        pageCounts,
-        onSyncLayoutConfigs,
-        buildAppliedLayoutSelection
-      );
+  const saveLayout = useCallback(
+    (layout: SmartPaperLayout, orientationUpdate?: LayoutOrientationUpdate) => {
+      onSyncLayoutConfigs?.(layout, new Set(refs.current.pendingQueue), orientationUpdate);
+      const nextSel = { layout };
       setLayoutSel(nextSel);
       writeWorkflowDraft(refs.current.scope, nextSel);
     },
-    [clearTransient, onSyncLayoutConfigs, activeConfigs, pageCounts]
+    [onSyncLayoutConfigs]
   );
+  const applyLayout = (layout: SmartPaperLayout) => {
+    clearTransient();
+    saveLayout(layout);
+  };
   const actions = useMemo(
     () =>
       h.createSmartPaperStableActions({
@@ -128,7 +115,11 @@ export function useSmartPaperWorkflow(
     setPreviewAssetId,
     editorOpen,
     setEditorOpen,
-    smartPaperLayout: layoutSel?.key === selectionKey ? layoutSel.layout : undefined,
+    smartPaperLayout:
+      layoutSel &&
+      layoutSel.layout.sources.every((source) => spPageCounts[source.assetId] !== undefined)
+        ? layoutSel.layout
+        : undefined,
     editorInitialLayout: paused ? layoutSel?.layout : undefined,
     pendingAddAssetId: pendingAddQueue[0] ?? null,
     pendingExcludeIds: pendingAddQueue,
@@ -137,6 +128,7 @@ export function useSmartPaperWorkflow(
     setActivePageNumber,
     handleAssetUploaded,
     applyLayout,
+    saveLayout,
     ...actions,
   };
 }

@@ -72,8 +72,6 @@ export function useStorefrontDocuments(
     () => docHelpers.reconcileDocumentConfigs(docs, configs, capabilities),
     [docs, configs, capabilities]
   );
-  const activeConfigsRef = useRef(activeConfigs);
-  activeConfigsRef.current = activeConfigs;
 
   const uploadFile = useCallback(
     (item: UploadItem, mimeType?: AllowedMimeType) =>
@@ -109,22 +107,23 @@ export function useStorefrontDocuments(
       ),
     [slug, sessionId, capabilities]
   );
-  const syncConfigsFromLayout = useCallback(
-    (layout: SmartPaperLayout, excludeIds?: ReadonlySet<string>) => {
-      const eligibleIds = docHelpers.getSmartPaperImageAssetIds(docs, excludeIds);
-      const { nextConfigs, detachedIds: d } = actions.buildSyncedLayoutConfigs(
-        slug,
-        sessionId,
-        activeConfigsRef.current,
-        layout,
-        eligibleIds
-      );
-      if (d.length > 0) setDetachedIds((prev) => new Set([...prev, ...d]));
-      setConfigs(nextConfigs);
-      return nextConfigs;
-    },
-    [slug, sessionId, docs]
-  );
+  const syncConfigsFromLayout = (
+    layout: SmartPaperLayout,
+    excludeIds?: ReadonlySet<string>,
+    orientationUpdate?: actions.LayoutOrientationUpdate
+  ) => {
+    const eligibleIds = docHelpers.getSmartPaperImageAssetIds(docs, excludeIds);
+    const { nextConfigs, detachedIds } = actions.buildSyncedLayoutConfigs(
+      slug,
+      sessionId,
+      activeConfigs,
+      layout,
+      eligibleIds,
+      orientationUpdate
+    );
+    if (detachedIds.length > 0) setDetachedIds((prev) => new Set([...prev, ...detachedIds]));
+    setConfigs(nextConfigs);
+  };
   return {
     items,
     docs,

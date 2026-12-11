@@ -49,6 +49,9 @@ import {
   reconcileDocumentConfigs,
   type UploadedDocInfo,
 } from '../app/s/[slug]/document-print-workflow-helpers';
+import { buildSyncedLayoutConfigs } from '../app/s/[slug]/storefront-document-actions';
+import { useSmartPaperSettings } from '../app/s/[slug]/use-smart-paper-settings';
+import { loadDraftSmartPaperLayout } from './storefront-draft-storage';
 import { useSmartPaperWorkflow } from '../app/s/[slug]/use-smart-paper-workflow';
 
 function makeTwoImageLayout(img1: string, img2: string): SmartPaperLayout {
@@ -110,6 +113,61 @@ describe('Storefront mixed batch & placement isolation', () => {
     });
   });
   afterEach(() => (resetHooks(), vi.restoreAllMocks()));
+
+  it('keeps saved edits through settings changes and only clears them after confirmation', () => {
+    const assets = ['asset_img_1_12345678', 'asset_img_2_12345678'];
+    const docs = assets.map((assetId) => ({ assetId, filename: 'photo.jpg', pageCount: 1 }));
+    const counts = Object.fromEntries(assets.map((assetId) => [assetId, 1]));
+    let configs = reconcileDocumentConfigs(docs, []);
+    const render = () => {
+      hk.cur = 0;
+      const sp = useSmartPaperWorkflow(
+        configs,
+        counts,
+        vi.fn(),
+        undefined,
+        (layout, _, orientation) => {
+          configs = buildSyncedLayoutConfigs(
+            'demo',
+            'sess_1',
+            configs,
+            layout,
+            undefined,
+            orientation
+          ).nextConfigs;
+        },
+        undefined,
+        { slug: 'demo', sessionId: 'sess_1', hasDocs: true },
+        docs
+      );
+      const settings = useSmartPaperSettings(sp, configs, counts, (id, updated) => {
+        configs = configs.map((c) => (c.assetId === id ? updated : c));
+      });
+      flush();
+      return { sp, settings };
+    };
+    const layout = makeTwoImageLayout(assets[0]!, assets[1]!);
+    render().sp.applyLayout(layout);
+    render().settings.onUpdateConfig(assets[0]!, { ...configs[0]!, colorMode: 'color' });
+    const updated = render().sp.smartPaperLayout;
+    expect(updated?.groups?.[0]?.colorMode).toBe('color');
+    expect(updated?.placements).toEqual(layout.placements);
+    expect(configs.map((c) => c.colorMode)).toEqual(['color', 'color']);
+    expect(loadDraftSmartPaperLayout('demo', 'sess_1')?.layout).toEqual(updated);
+    resetHooks();
+    const changeScaling = () =>
+      render().settings.onUpdateConfig(assets[0]!, { ...configs[0]!, scaling: 'actual_size' });
+    changeScaling();
+    render().settings.resetConfirmation?.onClose();
+    expect(render().sp.smartPaperLayout).toEqual(updated);
+    changeScaling();
+    const pending = render();
+    expect(pending.settings.resetConfirmation?.reason).toContain('custom image sizes');
+    pending.settings.resetConfirmation?.onConfirm();
+    expect(render().sp.smartPaperLayout).toBeUndefined();
+    expect(loadDraftSmartPaperLayout('demo', 'sess_1')).toBeNull();
+    expect(configs[0]?.scaling).toBe('actual_size');
+  });
 
   it('queues batch images deterministically while isolating PDFs and preserving existing layout on cancel', () => {
     const [img1, img2, img3, img4, pdfId] = [

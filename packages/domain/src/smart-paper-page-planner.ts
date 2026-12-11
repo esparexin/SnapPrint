@@ -6,34 +6,13 @@ import type {
 } from '@snapprint/contracts';
 import { STANDARD_CARD_DIMENSIONS_MM } from '@snapprint/contracts';
 import { parsePageRange } from './page-range.js';
-import {
-  calculateFitGeometry,
-  convertLengthToMillimetres,
-  PhysicalDimensions,
-} from './print-geometry.js';
+import { resolveSmartPaperPaperDimensions } from './print-geometry.js';
 import { validateSmartPaperLayout } from './smart-paper-layout-validation.js';
 import { resolveSmartPaperOutputGroups } from './smart-paper-output-groups.js';
 import { findFreeSlotOnPage } from './smart-paper-slot-finder.js';
 
 export { findFreeSlotOnPage } from './smart-paper-slot-finder.js';
 type Placement = SmartPaperLayout['placements'][number];
-
-function resolveGroupPaperDimensionsMm(
-  cfg: DocumentPrintConfig,
-  customPaperSizes?: readonly CustomPaperSizeSummary[]
-): { widthMm: number; heightMm: number } {
-  const custom = customPaperSizes?.find((s) => s.id === cfg.paperSize);
-  const customDims: PhysicalDimensions | undefined = custom
-    ? {
-        widthMm: convertLengthToMillimetres(custom.width, custom.unit),
-        heightMm: convertLengthToMillimetres(custom.height, custom.unit),
-        widthInches: 0,
-        heightInches: 0,
-      }
-    : undefined;
-  const fit = calculateFitGeometry(1, 1, cfg.paperSize, cfg.orientation, customDims);
-  return { widthMm: fit.paperWidthMm, heightMm: fit.paperHeightMm };
-}
 
 export interface AddPagePlanResult {
   layout: SmartPaperLayout;
@@ -170,7 +149,8 @@ export function planAddDocumentsToLayout(input: {
       if (!sameSpecs || (targetGroup.sides === 'double_sided' && maxSheet > 0 && !maxHasBack)) {
         const dims = sameSpecs
           ? { widthMm: targetGroup.paperWidthMm, heightMm: targetGroup.paperHeightMm }
-          : resolveGroupPaperDimensionsMm(cfg, customPaperSizes);
+          : (resolveSmartPaperPaperDimensions(cfg, customPaperSizes) ??
+            resolveSmartPaperPaperDimensions({ ...cfg, paperSize: 'A4' })!);
         destGroup = {
           groupId: `pg_${assetId.slice(0, 12)}_${groups.length + 1}`,
           paperSize: cfg.paperSize,

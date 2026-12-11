@@ -6,15 +6,12 @@ import { SmartPaperLayout } from '@snapprint/contracts';
 import { SmartPaperPreviewSurface } from '../app/components/smart-paper-preview-surface';
 import { patchAssetCropInLayout } from '../app/s/[slug]/smart-paper-layout-mutations';
 import { SmartPaperCropOverlay } from '../app/s/[slug]/smart-paper-crop-overlay';
-import {
-  buildWorkflowSelectionKey,
-  resolveSmartPaperPreviewGroup,
-} from '../app/s/[slug]/smart-paper-sheet-labels';
+import { resolveSmartPaperPreviewGroup } from '../app/s/[slug]/smart-paper-sheet-labels';
 import {
   clearStoredDraftState,
   loadDraftSmartPaperLayout,
   reconcileWorkflowDraft,
-  saveDraftSmartPaperLayout,
+  storeDraftState,
 } from './storefront-draft-storage';
 
 const render = untypedRender as (el: React.ReactElement) => string;
@@ -114,8 +111,9 @@ describe('Smart Paper crop, preview & session persistence acceptance', () => {
       { assetId: 'asset_land_22222222', copies: 1 },
     ];
     const pageCounts = { asset_port_11111111: 1, asset_land_22222222: 1 };
-    const key = buildWorkflowSelectionKey(configs, pageCounts);
-    saveDraftSmartPaperLayout('naimisha', 'sess_1', { key, layout: twoAssetCombinedLayout });
+    storeDraftState('naimisha', 'sess_1', {
+      smartPaperLayoutDraft: { layout: twoAssetCombinedLayout, ...{ key: 'legacy-key' } },
+    });
 
     const loaded = loadDraftSmartPaperLayout('naimisha', 'sess_1');
     expect(loaded?.layout.placements[0]?.crop).toEqual(twoAssetCombinedLayout.placements[0]?.crop);
@@ -132,7 +130,6 @@ describe('Smart Paper crop, preview & session persistence acceptance', () => {
     reconcileWorkflowDraft({
       refs,
       layoutSel: loaded,
-      selectionKey: '',
       activeConfigs: [],
       pageCounts: {},
       paused: false,
@@ -145,7 +142,6 @@ describe('Smart Paper crop, preview & session persistence acceptance', () => {
     reconcileWorkflowDraft({
       refs,
       layoutSel: loaded,
-      selectionKey: key,
       activeConfigs: configs,
       pageCounts,
       paused: false,

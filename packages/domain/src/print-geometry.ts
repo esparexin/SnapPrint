@@ -1,5 +1,7 @@
 import {
+  CustomPaperSizeSummary,
   CustomPaperUnit,
+  DocumentPrintConfig,
   PaperSize,
   PrintableMarginsMm,
   PrintOrientation,
@@ -209,4 +211,23 @@ export function calculateFitGeometry(
     effectiveHeightMm,
     orientation,
   };
+}
+
+export function resolveSmartPaperPaperDimensions(
+  config: Pick<DocumentPrintConfig, 'paperSize' | 'orientation'>,
+  customPaperSizes?: readonly CustomPaperSizeSummary[]
+): { widthMm: number; heightMm: number } | undefined {
+  const standard = STANDARD_PAPER_CATALOGUE.find((size) => size.id === config.paperSize);
+  const custom = customPaperSizes?.find((size) => size.id === config.paperSize);
+  const dimensions =
+    standard ??
+    (custom && {
+      widthMm: convertLengthToMillimetres(custom.width, custom.unit),
+      heightMm: convertLengthToMillimetres(custom.height, custom.unit),
+    });
+  if (!dimensions) return undefined;
+  const { widthMm, heightMm } = dimensions;
+  return config.orientation === 'landscape'
+    ? { widthMm: heightMm, heightMm: widthMm }
+    : { widthMm, heightMm };
 }

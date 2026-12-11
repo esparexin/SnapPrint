@@ -63,7 +63,7 @@ describe('PDF page confirmation & preview controls', () => {
         onUpdateConfig: vi.fn(),
       })
     );
-    expect(singleFooter).not.toContain('Adjust');
+    expect(singleFooter).not.toContain('Edit Image');
     expect(singleFooter).not.toContain('Pages');
 
     const fiveFooter = render(
@@ -75,7 +75,7 @@ describe('PDF page confirmation & preview controls', () => {
         onUpdateConfig: vi.fn(),
       })
     );
-    expect(fiveFooter).not.toContain('Adjust');
+    expect(fiveFooter).not.toContain('Edit Image');
     expect(fiveFooter).toContain('Pages');
 
     const stepper = render(
@@ -123,6 +123,6 @@ describe('PDF page confirmation & preview controls', () => {
       })
     );
     expect(modalHtml).toContain('Pages');
-    expect(modalHtml).not.toContain('>Adjust<');
+    expect(modalHtml).not.toContain('>Edit Image<');
   });
 });

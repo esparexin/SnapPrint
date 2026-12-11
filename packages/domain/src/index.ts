@@ -16,6 +16,7 @@ export * from './smart-paper-layout.js';
 export * from './smart-paper-layout-validation.js';
 export * from './smart-paper-output-groups.js';
 export * from './smart-paper-pricing.js';
+export * from './smart-paper-settings.js';
 export * from './smart-paper-quote-parity.js';
 export * from './smart-paper-card-framing.js';
 export * from './smart-paper-slot-finder.js';

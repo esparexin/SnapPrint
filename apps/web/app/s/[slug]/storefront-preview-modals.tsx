@@ -7,9 +7,10 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isSupportedSmartPaperImage } from '@snapprint/domain';
+import { ConfirmModal } from '../../components/confirm-modal';
 import { DocumentPreviewModal } from './document-preview-modal';
-import { UploadedDocInfo } from './document-print-workflow-helpers';
+import type { UploadedDocInfo } from './document-print-workflow-helpers';
+import { filterSmartPaperImageConfigs } from './smart-paper-workflow-actions';
 import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
 import { SmartPaperAdjustmentEditor } from './smart-paper-adjustment-editor';
 
@@ -46,6 +47,7 @@ interface Props {
   previewTarget: { doc: UploadedDocInfo; config: DocumentPrintConfig } | null;
   uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
   onUpdateConfig?: (assetId: string, updated: DocumentPrintConfig) => void;
+  resetConfirmation?: { reason: string; onConfirm: () => void; onClose: () => void } | null;
   sp: SmartPaperModalBindings;
 }
 
@@ -61,21 +63,28 @@ export function StorefrontPreviewModals({
   previewTarget,
   uploadStatus,
   onUpdateConfig,
+  resetConfirmation,
   sp,
 }: Props) {
-  const canAdjustPreview = Boolean(
-    previewTarget &&
-      isSupportedSmartPaperImage(previewTarget.doc.filename, previewTarget.doc.mimeType)
+  const { spConfigs: imageConfigs, spPageCounts: imagePageCounts } = filterSmartPaperImageConfigs(
+    configs,
+    pageCounts,
+    docs,
+    new Set(sp.pendingExcludeIds)
   );
-  const excludeSet = new Set(sp.pendingExcludeIds ?? []);
-  const imageDocs = docs.filter(
-    (d) => isSupportedSmartPaperImage(d.filename, d.mimeType) && !excludeSet.has(d.assetId)
-  );
-  const imageIds = new Set(imageDocs.map((d) => d.assetId));
-  const imageConfigs = configs.filter((c) => imageIds.has(c.assetId));
-  const imagePageCounts = Object.fromEntries(
-    imageDocs.map((d) => [d.assetId, pageCounts[d.assetId] ?? d.pageCount])
-  );
+  const imageDocs = docs.filter((doc) => doc.assetId in imagePageCounts);
+  if (resetConfirmation) {
+    return (
+      <ConfirmModal
+        title="Reset saved image adjustments?"
+        message={`${resetConfirmation.reason} Applying this setting will clear the saved Smart Paper layout and its image adjustments.`}
+        confirmLabel="Reset and apply"
+        variant="danger"
+        onClose={resetConfirmation.onClose}
+        onConfirm={resetConfirmation.onConfirm}
+      />
+    );
+  }
 
   return (
     <>
@@ -108,14 +117,10 @@ export function StorefrontPreviewModals({
           smartPaperLayout={sp.smartPaperLayout}
           docs={docs}
           onClose={() => sp.setPreviewAssetId(null)}
-          onAdjust={
-            canAdjustPreview
-              ? () => {
-                  sp.setPreviewAssetId(null);
-                  sp.setEditorOpen(true);
-                }
-              : undefined
-          }
+          onAdjust={() => {
+            sp.setPreviewAssetId(null);
+            sp.setEditorOpen(true);
+          }}
           onUpdateConfig={
             onUpdateConfig
               ? (updated) => onUpdateConfig(previewTarget.config.assetId, updated)

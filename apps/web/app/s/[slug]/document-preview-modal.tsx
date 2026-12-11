@@ -65,10 +65,11 @@ export function DocumentPreviewModal({
     localPreviewUrl
   );
   const resolvedMimeType = mimeType ?? propMimeType;
+  const canEditImage = isSupportedSmartPaperImage(filename, resolvedMimeType);
   const hasLayoutPreview = Boolean(
     smartPaperLayout &&
       docs &&
-      isSupportedSmartPaperImage(filename, resolvedMimeType) &&
+      canEditImage &&
       smartPaperLayout.placements.some((p) => p.assetId === config.assetId)
   );
   const { handleBackdropClick, swipeHandlers } = useDialog({
@@ -129,7 +130,7 @@ export function DocumentPreviewModal({
           selectedPages={pageMeta?.selectedPages}
           isPdf={pageMeta?.isPdf ?? isPdfDocument(filename, mimeType ?? propMimeType)}
           onJumpToPage={(nextIdx) => jumpToPageRef.current?.(nextIdx)}
-          onAdjust={onAdjust}
+          onAdjust={canEditImage ? onAdjust : undefined}
           onUpdateConfig={onUpdateConfig}
         />
       </div>

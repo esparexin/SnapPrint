@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CustomPaperSizeSummary, DocumentPrintConfig } from '@snapprint/contracts';
 import { PrintPreviewSurface } from '../app/components/print-preview-surface.js';
 import { DocumentPreviewFooter } from '../app/s/[slug]/document-preview-footer.js';
+import { DocumentPreviewModal } from '../app/s/[slug]/document-preview-modal.js';
 import { DocumentPreviewHeader } from '../app/s/[slug]/document-preview-header.js';
 import {
   findClosestVisiblePageIndex,
@@ -165,6 +166,25 @@ describe('Print Preview Helpers & Controlled Surface', () => {
     expect(colorHtml).toContain('Colour output');
   });
 
+  it('offers Edit Image only for supported image previews', () => {
+    const preview = (filename: string, mimeType: string) =>
+      renderToStaticMarkup(
+        React.createElement(DocumentPreviewModal, {
+          slug: 'demo',
+          sessionId: 'sess_1',
+          token: 'tok',
+          filename,
+          mimeType,
+          config: baseConfig,
+          pageCount: 1,
+          onClose: vi.fn(),
+          onAdjust: vi.fn(),
+        })
+      );
+    expect(preview('photo.jpg', 'image/jpeg')).toContain('>Edit Image<');
+    expect(preview('photo.svg', 'image/svg+xml')).not.toContain('>Edit Image<');
+  });
+
   it('renders single Close action without duplicate page count in header and compact page/nav summary in footer', () => {
     const headerHtml = renderToStaticMarkup(
       React.createElement(DocumentPreviewHeader, {
@@ -188,7 +208,7 @@ describe('Print Preview Helpers & Controlled Surface', () => {
     );
     expect(singleFooterHtml).toContain('Page 1 of 1');
     expect(singleFooterHtml).toContain('Copies: 1');
-    expect(singleFooterHtml).toContain('Adjust');
+    expect(singleFooterHtml).toContain('Edit Image');
     expect(singleFooterHtml).not.toContain('Previous page');
 
     const footerHtml = renderToStaticMarkup(
