@@ -2,7 +2,10 @@ import React from 'react';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRender } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { SmartPaperLayout } from '@snapprint/contracts';
+import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
+import { updateSmartPaperSettings } from '@snapprint/domain';
+import { findDocumentCrop } from '../app/s/[slug]/smart-crop-detection';
+import { createDocumentRaster } from './smart-crop-fixture';
 import { SmartPaperPreviewSurface } from '../app/components/smart-paper-preview-surface';
 import { patchAssetCropInLayout } from '../app/s/[slug]/smart-paper-layout-mutations';
 import { SmartPaperCropOverlay } from '../app/s/[slug]/smart-paper-crop-overlay';
@@ -154,6 +157,45 @@ describe('Smart Paper crop, preview & session persistence acceptance', () => {
     expect(loadDraftSmartPaperLayout('naimisha', 'sess_1')).toBeNull();
   });
 
+  it('restores an applied suggestion and keeps its preview crop after a colour change', () => {
+    installMemorySessionStorage();
+    const crop = findDocumentCrop(
+      createDocumentRaster(128, 192, [{ x: 25, y: 40, width: 65, height: 100 }])
+    );
+    expect(crop).not.toBeNull();
+    const { assetId } = twoAssetCombinedLayout.sources[0]!;
+    const layout = patchAssetCropInLayout(twoAssetCombinedLayout, assetId, crop!, 128 / 192);
+    storeDraftState('naimisha', 'sess_1', { smartPaperLayoutDraft: { layout } });
+    const restored = loadDraftSmartPaperLayout('naimisha', 'sess_1')!.layout;
+    const config: DocumentPrintConfig = {
+      assetId,
+      paperSize: 'A4',
+      colorMode: 'black_and_white',
+      sides: 'single_sided',
+      orientation: 'portrait',
+      scaling: 'fit_to_page',
+      pageSelection: '1',
+      copies: 1,
+    };
+    const counts = Object.fromEntries(layout.sources.map((s) => [s.assetId, 1]));
+    const updated = updateSmartPaperSettings(
+      restored,
+      config,
+      { ...config, colorMode: 'color' },
+      counts
+    );
+    if ('reason' in updated) throw new Error(updated.reason);
+    expect(updated.layout.placements[0]?.crop).toEqual(crop);
+    const html = render(
+      React.createElement(SmartPaperPreviewSurface, {
+        layout: updated.layout,
+        assetId,
+        docs: [{ assetId, pageCount: 1, filename: 'photo.jpg', previewUrl: '/photo.jpg' }],
+      })
+    );
+    expect(html).toContain(`width:${100 / crop!.widthRatio}%`);
+    expect(html).toContain(`left:${-(crop!.xRatio / crop!.widthRatio) * 100}%`);
+  });
   it('renders combined Print Preview sheet with crop, rotation, and grayscale', () => {
     const docs = [
       {
@@ -194,8 +236,6 @@ describe('Smart Paper crop, preview & session persistence acceptance', () => {
       React.createElement(SmartPaperCropOverlay, {
         filename: 'portrait.jpg',
         previewUrl: '/img/p.jpg',
-        isPdf: false,
-        pageNumber: 1,
         fallbackAspectRatio: 0.5,
         initialCrop: { xRatio: 0.1, yRatio: 0.1, widthRatio: 0.5, heightRatio: 0.5 },
         onApply: () => {},
@@ -203,6 +243,7 @@ describe('Smart Paper crop, preview & session persistence acceptance', () => {
       })
     );
     expect(cropHtml).toContain('sf-crop-stage');
+    expect(cropHtml).toContain('>Smart Crop<');
     expect(cropHtml).toContain('touch-action:none');
   });
 });

@@ -1571,6 +1571,21 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   margin-top: 10px;
 }
 
+.sf-crop-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.sf-smart-crop-status {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.sf-smart-crop-status:not(:empty) {
+  margin-top: 6px;
+}
+
 .sf-preview-error-box {
   text-align: center;
   color: #475569;
