@@ -1,8 +1,18 @@
 import { randomBytes } from 'crypto';
 import { Db } from 'mongodb';
-import { StaffMember, StaffMemberSchema, UserStatus } from '@snapprint/contracts';
-import { USER_MEMBERSHIPS_COLLECTION, UserMembershipDocument } from './membership.repository.js';
-import { USERS_COLLECTION, UserDocument } from './user.repository.js';
+import {
+  StaffMember,
+  StaffMemberSchema,
+  User,
+  UserMembership,
+  UserStatus,
+} from '@snapprint/contracts';
+import {
+  findUserMemberships,
+  USER_MEMBERSHIPS_COLLECTION,
+  UserMembershipDocument,
+} from './membership.repository.js';
+import { toPublicUser, USERS_COLLECTION, UserDocument } from './user.repository.js';
 
 export async function listStudioStaff(db: Db, studioId: string): Promise<StaffMember[]> {
   const memberships = await db
@@ -142,4 +152,55 @@ export async function revokeStudioStaff(
     .updateOne({ studioId, userId }, { $set: { status: 'suspended' as UserStatus } });
 
   return result.matchedCount > 0;
+}
+
+/**
+ * Checks whether a user status is eligible for OTP login.
+ * Invited users are only eligible if they still hold at least one active or invited membership.
+ */
+export async function isUserEligibleForOtpLogin(
+  db: Db,
+  user: Pick<UserDocument, 'id' | 'status'>
+): Promise<boolean> {
+  if (user.status === 'active') return true;
+  if (user.status !== 'invited') return false;
+  const eligibleMembership = await db
+    .collection<UserMembershipDocument>(USER_MEMBERSHIPS_COLLECTION)
+    .findOne(
+      { userId: user.id, status: { $in: ['active', 'invited'] } },
+      { projection: { _id: 0, userId: 1 } }
+    );
+  return Boolean(eligibleMembership);
+}
+
+/**
+ * Promotes an invited user and any pending invited memberships to active upon verified OTP login.
+ */
+async function activateInvitedAccountOnOtpLogin(db: Db, user: UserDocument): Promise<UserDocument> {
+  const now = new Date();
+  await db
+    .collection<UserMembershipDocument>(USER_MEMBERSHIPS_COLLECTION)
+    .updateMany({ userId: user.id, status: 'invited' }, { $set: { status: 'active' } });
+
+  if (user.status !== 'invited') {
+    return user;
+  }
+
+  await db
+    .collection<UserDocument>(USERS_COLLECTION)
+    .updateOne({ id: user.id, status: 'invited' }, { $set: { status: 'active', updatedAt: now } });
+
+  return { ...user, status: 'active', updatedAt: now };
+}
+
+/**
+ * Activates any invited user/membership state and loads active memberships for OTP session issuance.
+ */
+export async function completeOtpLoginForUser(
+  db: Db,
+  user: UserDocument
+): Promise<{ user: User; memberships: UserMembership[] }> {
+  const activated = await activateInvitedAccountOnOtpLogin(db, user);
+  const memberships = await findUserMemberships(db, activated.id);
+  return { user: toPublicUser(activated), memberships };
 }

@@ -23,7 +23,6 @@ import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createEmailService, EmailService } from './email/email-service.js';
 import { renderLoginOtpEmail } from './email/email-templates.js';
-import { findUserMemberships } from './repositories/membership.repository.js';
 import {
   checkResendCooldown,
   consumeOtpAtomically,
@@ -32,7 +31,11 @@ import {
   invalidatePendingOtps,
   recordFailedAttempt,
 } from './repositories/otp.repository.js';
-import { findUserDocumentByEmail, toPublicUser } from './repositories/user.repository.js';
+import {
+  completeOtpLoginForUser,
+  isUserEligibleForOtpLogin,
+} from './repositories/studio-staff.repository.js';
+import { findUserDocumentByEmail } from './repositories/user.repository.js';
 
 export interface AuthLoginOtpRouteOptions {
   db?: Db;
@@ -52,14 +55,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
   // POST /auth/login/otp/request - Requests login OTP with generic responses
   app.post(
     '/auth/login/otp/request',
-    {
-      config: {
-        rateLimit: {
-          max: 10,
-          timeWindow: '1 minute',
-        },
-      },
-    },
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
     async (request, reply) => {
       const config = getEffectiveConfig();
       if (!checkCsrfOrigin(request.headers.origin, config.corsAllowedOrigins, reply)) return;
@@ -87,7 +83,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
         });
       }
 
-      if (user.status !== 'active') {
+      if (!(await isUserEligibleForOtpLogin(db, user))) {
         return reply.status(403).send({
           statusCode: 403,
           code: 'USER_INACTIVE',
@@ -108,16 +104,13 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
       }
 
       const code = generateSecureOtp();
-      const verifier = hashOtpVerifier(code);
-      const otpId = `otp_${randomBytes(12).toString('hex')}`;
-      const expiresAt = calculateOtpExpiry(new Date(), config.otpTtlMinutes);
 
       await createOtpRecord(db, {
-        id: otpId,
+        id: `otp_${randomBytes(12).toString('hex')}`,
         email: normalizedEmail,
         intent: 'owner_login',
-        verifier,
-        expiresAt,
+        verifier: hashOtpVerifier(code),
+        expiresAt: calculateOtpExpiry(new Date(), config.otpTtlMinutes),
       });
 
       const emailService = getEffectiveEmail();
@@ -129,10 +122,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
           html: emailContent.html,
           text: emailContent.text,
           otp: code,
-          variables: {
-            otp: code,
-            name: user.name || 'Shop Owner',
-          },
+          variables: { otp: code, name: user.name || 'Shop Owner' },
         });
       } catch (err) {
         if (config.nodeEnv === 'development') {
@@ -176,7 +166,11 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
         message: 'Invalid email or verification code',
       });
 
-    if (!user || user.status !== 'active' || isAccountLockedOut(user, MAX_FAILED_LOGIN_ATTEMPTS)) {
+    if (
+      !user ||
+      isAccountLockedOut(user, MAX_FAILED_LOGIN_ATTEMPTS) ||
+      !(await isUserEligibleForOtpLogin(db, user))
+    ) {
       return sendInvalidCredentials();
     }
 
@@ -196,10 +190,14 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
       return sendInvalidCredentials();
     }
 
-    const memberships = await findUserMemberships(db, user.id);
-    await issueOperatorSessionCookie(db, reply, user.id, Boolean(config.cookieSecure), memberships);
-    return reply
-      .status(200)
-      .send(AuthResponseSchema.parse({ user: toPublicUser(user), memberships }));
+    const authPayload = await completeOtpLoginForUser(db, user);
+    await issueOperatorSessionCookie(
+      db,
+      reply,
+      authPayload.user.id,
+      Boolean(config.cookieSecure),
+      authPayload.memberships
+    );
+    return reply.status(200).send(AuthResponseSchema.parse(authPayload));
   });
 };
