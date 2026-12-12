@@ -57,6 +57,10 @@ export function AdminPortalView({
             />
             <AdminShopTable
               studios={d.studios}
+              currentPage={d.page}
+              totalPages={d.totalPages}
+              totalStudios={d.totalStudios}
+              onPageChange={d.setPage}
               loading={d.loading}
               statusFilter={d.statusFilter}
               searchTerm={d.searchTerm}
@@ -118,7 +122,6 @@ export function AdminPortalView({
             d.setInspectStudio(null);
             d.openPrinterConfig(studioId);
           }}
-          onReload={() => void d.loadData()}
         />
       </main>
     </div>

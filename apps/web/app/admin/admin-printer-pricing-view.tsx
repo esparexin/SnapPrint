@@ -10,6 +10,9 @@ import { AdminStudioReportsPanel } from './admin-studio-reports-panel';
 import { AdminStudioSelectorBar } from './admin-studio-selector-bar';
 import { useAdminPrinterConfig } from './use-admin-printer-config';
 
+import { adminRequestKey } from '../../src/admin-requests';
+import { browserRequests } from '../../src/request-store';
+
 interface AdminPrinterPricingViewProps {
   studios: PlatformStudioItem[];
   selectedStudioId: string | null;
@@ -54,7 +57,14 @@ export function AdminPrinterPricingView({
           })
         }
         onSelectSubTab={(t) => guardAction(() => setSubTab(t))}
-        onRefresh={() => guardAction(mgr.reload)}
+        onRefresh={() =>
+          guardAction(() => {
+            mgr.reload();
+            if (effectiveStudioId && subTab === 'reports') {
+              browserRequests.invalidate(adminRequestKey('reports', effectiveStudioId));
+            }
+          })
+        }
       />
 
       {mgr.data && (
@@ -103,13 +113,7 @@ export function AdminPrinterPricingView({
           )}
         </>
       ) : (
-        <AdminStudioReportsPanel
-          report={mgr.report}
-          orders={mgr.orders}
-          jobs={mgr.jobs}
-          onLoadOrdersPage={(skip) => mgr.loadOrdersPage(skip)}
-          onLoadJobsPage={(skip) => mgr.loadJobsPage(skip)}
-        />
+        <AdminStudioReportsPanel key={effectiveStudioId} studioId={effectiveStudioId} />
       )}
     </div>
   );

@@ -74,7 +74,6 @@ describe('Issue #227 Regression: Admin Display Labels', () => {
         studio,
         isOpen: true,
         onClose: vi.fn(),
-        onUpdated: vi.fn(),
       })
     );
     expect(statusModalHtml).toContain('/vikram-xerox');

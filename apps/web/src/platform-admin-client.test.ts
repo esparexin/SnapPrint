@@ -143,6 +143,8 @@ describe('platform-admin-client', () => {
         id: 'studio_01',
         slug: 'koramangala-xerox',
         name: 'Koramangala Xerox',
+        currency: 'INR',
+        autoApproveOrders: false,
         status: 'active',
         createdAt: '2026-11-20T00:00:00.000Z',
         updatedAt: '2026-11-23T00:00:00.000Z',

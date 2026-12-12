@@ -27,9 +27,44 @@ describe('Platform Admin Printer & Reports Client', () => {
   });
 
   it('calls correct Admin endpoints for printer management, custom sizes, and reports', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true }),
+    const mockFetch = vi.fn(async (input: string) => {
+      const path = new URL(input).pathname;
+      if (path.endsWith('/printers'))
+        return Response.json({
+          studio: { id: 'std_1', slug: 'shop', name: 'Print Shop', status: 'active' },
+          allowance: { registeredCount: 0, activeCount: 0, isLimitReached: false },
+          printers: [],
+          devices: [],
+        });
+      if (path.endsWith('/summary'))
+        return Response.json({
+          studioId: 'std_1',
+          jobs: { total: 0, completed: 0, failed: 0, pending: 0, processing: 0, stalled: 0 },
+          pages: {
+            totalPagesPrinted: 0,
+            totalSheets: 0,
+            bwPages: 0,
+            colorPages: 0,
+            singleSidedPages: 0,
+            duplexSheets: 0,
+            bwJobs: 0,
+            colorJobs: 0,
+            singleSidedJobs: 0,
+            duplexJobs: 0,
+          },
+          financials: {
+            totalOrdersCount: 0,
+            cancelledOrdersCount: 0,
+            totalChargesMinor: 0,
+            totalPaidMinor: 0,
+            pendingPaymentsMinor: 0,
+            refundedMinor: 0,
+          },
+          byPrinter: [],
+          byPaperSize: [],
+        });
+      if (path.endsWith('/orders')) return Response.json({ orders: [], total: 0 });
+      return Response.json({ success: true });
     });
 
     await getAdminStudioPrinters('std_1', mockFetch as unknown as typeof fetch);

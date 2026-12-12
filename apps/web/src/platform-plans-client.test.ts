@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  clearPlatformPlansCache,
   createPlatformSubscriptionPlan,
   deletePlatformSubscriptionPlan,
   listPlatformSubscriptionPlans,
@@ -12,7 +11,6 @@ describe('platform-plans-client', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    clearPlatformPlansCache();
     vi.restoreAllMocks();
   });
 
@@ -21,7 +19,17 @@ describe('platform-plans-client', () => {
   });
 
   it('lists subscription plans using standardized getApiBaseUrl', async () => {
-    const mockPlans = [{ id: 'plan_1', name: 'Standard', durationDays: 30, priceRupees: 499 }];
+    const mockPlans = [
+      {
+        id: 'standard',
+        name: 'Standard',
+        category: 'paid',
+        durationDays: 30,
+        intervalMonths: 1,
+        isActive: true,
+        priceRupees: 499,
+      },
+    ];
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ plans: mockPlans }),

@@ -23,7 +23,6 @@ export interface AdminPortalModalsProps {
   onUserUpdated?: (user: User) => void;
   onEmailChanged?: () => void;
   onConfigurePrinters?: (studioId: string) => void;
-  onReload: () => void;
 }
 
 export function AdminPortalModals({
@@ -41,17 +40,11 @@ export function AdminPortalModals({
   onUserUpdated,
   onEmailChanged,
   onConfigurePrinters,
-  onReload,
 }: AdminPortalModalsProps) {
   return (
     <>
       {selectedStudio && (
-        <AdminStatusModal
-          studio={selectedStudio}
-          isOpen
-          onClose={onCloseSelected}
-          onUpdated={onReload}
-        />
+        <AdminStatusModal studio={selectedStudio} isOpen onClose={onCloseSelected} />
       )}
       {inspectStudio && (
         <AdminTenantDetailsModal
@@ -67,16 +60,9 @@ export function AdminPortalModals({
           studioName={overrideSubStudio.name}
           isOpen
           onClose={onCloseOverrideSub ?? (() => {})}
-          onUpdated={onReload}
         />
       )}
-      {showCreateAdmin && (
-        <AdminCreateUserModal
-          isOpen={showCreateAdmin}
-          onClose={onCloseCreate}
-          onCreated={onReload}
-        />
-      )}
+      {showCreateAdmin && <AdminCreateUserModal isOpen={showCreateAdmin} onClose={onCloseCreate} />}
       {showAccountSettings && currentUser && (
         <UserProfileModal
           isOpen

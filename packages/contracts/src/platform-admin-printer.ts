@@ -12,6 +12,9 @@ import {
 import { StudioIdSchema, StudioPrintRatesSchema, StudioStatusSchema } from './tenant.js';
 export { PrinterAssignmentTypeSchema, type PrinterAssignmentType } from './printer.js';
 
+import { OrderRecordSchema } from './document-print.js';
+import { PrintJobRecordSchema } from './printer-agent.js';
+
 export const UpdateCustomPaperSizeRequestSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
   width: z.coerce.number().positive().max(2000).optional(),
@@ -178,3 +181,15 @@ export const AdminStudioJobsReportQuerySchema = z.object({
   skip: z.coerce.number().int().nonnegative().default(0).optional(),
 });
 export type AdminStudioJobsReportQuery = z.infer<typeof AdminStudioJobsReportQuerySchema>;
+
+export const AdminStudioOrdersReportResponseSchema = z.object({
+  orders: z.array(OrderRecordSchema),
+  total: z.number().int().nonnegative(),
+});
+export type AdminStudioOrdersReportResponse = z.infer<typeof AdminStudioOrdersReportResponseSchema>;
+
+export const AdminStudioJobsReportResponseSchema = z.object({
+  jobs: z.array(PrintJobRecordSchema),
+  total: z.number().int().nonnegative(),
+});
+export type AdminStudioJobsReportResponse = z.infer<typeof AdminStudioJobsReportResponseSchema>;

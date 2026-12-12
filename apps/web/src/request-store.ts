@@ -1,4 +1,11 @@
-import { documentIfAvailable, matches, visible } from './request-environment';
+import {
+  advanceAuthenticatedRequestScope,
+  documentIfAvailable,
+  matches,
+  requestIsCurrent,
+  visible,
+} from './request-environment';
+export { authenticatedRequestKey, isAuthenticatedRequestEnabled } from './request-environment';
 import type {
   Entry,
   Listener,
@@ -12,13 +19,6 @@ export type { RequestKey, RequestPolicy, RequestSnapshot } from './request-types
 const EMPTY = { fetching: false };
 const BURST_MS = 100;
 const DEFAULT_RETENTION_MS = 30_000;
-let authGeneration = 0;
-let authenticatedRequestsEnabled = true;
-
-function requestIsCurrent(key: RequestKey) {
-  return key[0] !== 'authenticated' || (authenticatedRequestsEnabled && key[1] === authGeneration);
-}
-
 export class RequestStore {
   private entries = new Map<string, Entry<unknown>>();
   snapshot<T>(key: RequestKey): RequestSnapshot<T> {
@@ -66,6 +66,14 @@ export class RequestStore {
     const entry = this.entry(key, loader);
     if (!force && !entry.active && !this.stale(entry, policy.staleMs)) {
       return Promise.resolve(entry.snapshot.data as T);
+    }
+    if (force && entry.active && entry.dirty) {
+      return entry.active.promise
+        .catch(() => {})
+        .then(() => {
+          if (this.find(key) !== entry) throw new DOMException('Request scope ended', 'AbortError');
+          return this.read(key, loader, policy, true);
+        });
     }
     const pending = this.start(entry);
     if (!entry.subscribers.size) {
@@ -235,14 +243,7 @@ export class RequestStore {
 }
 
 export const browserRequests = new RequestStore();
-export function authenticatedRequestKey(surface: 'operator' | 'admin', ...parts: RequestKey) {
-  return ['authenticated', authGeneration, surface, ...parts] as const;
-}
 export function resetAuthenticatedRequests(enabled = true) {
-  authenticatedRequestsEnabled = enabled;
-  authGeneration += 1;
+  advanceAuthenticatedRequestScope(enabled);
   browserRequests.clear(['authenticated']);
-}
-export function isAuthenticatedRequestEnabled() {
-  return authenticatedRequestsEnabled;
 }

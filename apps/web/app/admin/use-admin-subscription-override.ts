@@ -1,31 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { SubscriptionPlanDefinition, SubscriptionPlanId } from '@snapprint/contracts';
+import { useState } from 'react';
+import { SubscriptionPlanId } from '@snapprint/contracts';
 import { overridePlatformStudioSubscription } from '../../src/platform-admin-client';
-import { listPlatformSubscriptionPlans } from '../../src/platform-plans-client';
+import { useAdminPlanCatalog } from './use-admin-plan-catalog';
 
 export function useAdminSubscriptionOverride(studioId: string, onSuccess: () => void) {
-  const [plans, setPlans] = useState<SubscriptionPlanDefinition[]>([]);
-  const [plan, setPlan] = useState<SubscriptionPlanId>('quarterly');
+  const plans = useAdminPlanCatalog().data?.plans ?? [];
+  const [preferredPlan, setPlan] = useState<SubscriptionPlanId>('quarterly');
   const [durationDays, setDurationDays] = useState('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    listPlatformSubscriptionPlans()
-      .then((res) => {
-        if (!active || res.plans.length === 0) return;
-        setPlans(res.plans);
-        setPlan((prev) => (res.plans.some((p) => p.id === prev) ? prev : res.plans[0]!.id));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const plan = plans.some((candidate) => candidate.id === preferredPlan)
+    ? preferredPlan
+    : (plans[0]?.id ?? preferredPlan);
 
   const selectedPlan = plans.find((p) => p.id === plan);
 

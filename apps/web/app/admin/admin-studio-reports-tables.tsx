@@ -2,36 +2,28 @@
 
 import React, { useState } from 'react';
 import { OrderRecord, PrintJobRecord } from '@snapprint/contracts';
+import { ADMIN_REPORT_PAGE_SIZE } from '../../src/admin-requests';
 import { adminCardStyle, adminTabBtn } from './admin-printer-styles';
 import { AdminJobsReportTable, AdminOrdersReportTable } from './admin-reports-table-views';
 
 interface AdminStudioReportsTablesProps {
   orders: { items: OrderRecord[]; total: number };
   jobs: { items: PrintJobRecord[]; total: number };
-  onLoadOrdersPage: (skip: number) => Promise<void>;
-  onLoadJobsPage: (skip: number) => Promise<void>;
+  orderSkip: number;
+  jobSkip: number;
+  onLoadOrdersPage: (skip: number) => void;
+  onLoadJobsPage: (skip: number) => void;
 }
 
 export function AdminStudioReportsTables({
   orders,
   jobs,
+  orderSkip,
+  jobSkip,
   onLoadOrdersPage,
   onLoadJobsPage,
 }: AdminStudioReportsTablesProps) {
   const [view, setView] = useState<'orders' | 'jobs'>('orders');
-  const [orderSkip, setOrderSkip] = useState(0);
-  const [jobSkip, setJobSkip] = useState(0);
-
-  const changeOrderPage = async (next: number) => {
-    setOrderSkip(next);
-    await onLoadOrdersPage(next);
-  };
-
-  const changeJobPage = async (next: number) => {
-    setJobSkip(next);
-    await onLoadJobsPage(next);
-  };
-
   const isOrders = view === 'orders';
   const curSkip = isOrders ? orderSkip : jobSkip;
   const curTotal = isOrders ? orders.total : jobs.total;
@@ -75,8 +67,8 @@ export function AdminStudioReportsTables({
             disabled={curSkip === 0}
             onClick={() =>
               isOrders
-                ? changeOrderPage(Math.max(0, orderSkip - 10))
-                : changeJobPage(Math.max(0, jobSkip - 10))
+                ? onLoadOrdersPage(Math.max(0, orderSkip - ADMIN_REPORT_PAGE_SIZE))
+                : onLoadJobsPage(Math.max(0, jobSkip - ADMIN_REPORT_PAGE_SIZE))
             }
             style={adminTabBtn(false)}
           >
@@ -84,9 +76,11 @@ export function AdminStudioReportsTables({
           </button>
           <button
             type="button"
-            disabled={curSkip + 10 >= curTotal}
+            disabled={curSkip + ADMIN_REPORT_PAGE_SIZE >= curTotal}
             onClick={() =>
-              isOrders ? changeOrderPage(orderSkip + 10) : changeJobPage(jobSkip + 10)
+              isOrders
+                ? onLoadOrdersPage(orderSkip + ADMIN_REPORT_PAGE_SIZE)
+                : onLoadJobsPage(jobSkip + ADMIN_REPORT_PAGE_SIZE)
             }
             style={adminTabBtn(false)}
           >
