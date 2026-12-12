@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef } from 'react';
+import { primeSubmittedOrder } from '../../../src/customer-requests';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { useExpandedDocs } from '../../hooks/use-expanded-docs';
@@ -56,8 +57,6 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   const { expandedIds, toggleExpand, resetExpanded } = useExpandedDocs(docs.map((d) => d.assetId));
   const previewTarget = resolvePreviewTarget(docs, activeConfigs, sp.previewAssetId);
   const handleResetOrder = () => {
-    customerStore.clearStoredCustomerActiveOrder(slug);
-    customerStore.clearStoredCustomerSession(slug);
     resetExpanded();
     setSubmittedOrder(null);
     sp.resetSmartPaper();
@@ -65,6 +64,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     void props.onRotateSession?.();
   };
   const handleOrderSubmitted = (order: OrderRecord, method?: 'cash' | 'online') => {
+    primeSubmittedOrder(slug, token, order);
     customerStore.storeCustomerActiveOrder(slug, order);
     sp.resetSmartPaper();
     docState.resetDocuments();

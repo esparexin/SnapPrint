@@ -3,10 +3,10 @@ export type Listener = () => void;
 export type Loader<T> = (signal: AbortSignal) => Promise<T>;
 type Timer = ReturnType<typeof setTimeout>;
 
-export interface RequestPolicy {
+export interface RequestPolicy<T = unknown> {
   staleMs?: number;
   retainMs?: number;
-  pollMs?: number;
+  pollMs?: number | ((data: T | undefined) => number | undefined);
 }
 
 export interface RequestSnapshot<T> {
@@ -18,7 +18,7 @@ export interface RequestSnapshot<T> {
 export interface Entry<T> {
   key: RequestKey;
   snapshot: RequestSnapshot<T>;
-  subscribers: Map<Listener, RequestPolicy>;
+  subscribers: Map<Listener, RequestPolicy<T>>;
   loader: Loader<T>;
   updatedAt: number;
   settledAt: number;

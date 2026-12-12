@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
+import { isTerminalOrderStatus } from '@snapprint/domain';
 import { CustomPaperSizeSummary, OrderRecord, PublicPaymentSettings } from '@snapprint/contracts';
-import { fetchOrderDetails } from '../../../src/order-client';
+import { customerOrderRequest } from '../../../src/customer-requests';
+import { storeCustomerActiveOrder } from '../../../src/customer-client';
+import { browserRequests } from '../../../src/request-store';
+import { useServerRequest } from '../../hooks/use-server-request';
 import { CustomerPaymentCard } from './customer-payment-card';
 import { DirectPrintProgress } from './direct-print-progress';
 import { getOrderStatusLabel } from './order-confirmation-styles';
@@ -30,43 +34,33 @@ export function OrderConfirmationView({
   initialPaymentMethod,
   onNewOrder,
 }: OrderConfirmationViewProps) {
-  const [order, setOrder] = useState<OrderRecord>(initialOrder);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const refreshOrder = useCallback(async () => {
-    if (!slug || !sessionToken || !order.sessionId) return;
-    setRefreshing(true);
-    try {
-      setOrder(await fetchOrderDetails(slug, order.sessionId, sessionToken, order.orderId));
-    } catch {
-      /* ignore transient poll failures */
-    } finally {
-      setRefreshing(false);
-    }
-  }, [slug, sessionToken, order.sessionId, order.orderId]);
+  const request = customerOrderRequest(
+    slug ?? '',
+    initialOrder.sessionId,
+    sessionToken ?? '',
+    initialOrder.orderId
+  );
+  const enabled = Boolean(slug && sessionToken && initialOrder.sessionId);
+  const pollMs = useCallback(
+    (latest?: OrderRecord) => {
+      const order = latest ?? initialOrder;
+      if (isTerminalOrderStatus(order.status)) return undefined;
+      return order.paymentStatus === 'PAID' && order.status !== 'ready' ? 4_000 : 10_000;
+    },
+    [initialOrder]
+  );
+  const query = useServerRequest(enabled ? request.key : null, request.load, {
+    staleMs: 10_000,
+    pollMs,
+  });
+  const order = query.data ?? initialOrder;
+  const canRefresh = enabled && !isTerminalOrderStatus(order.status);
+  const refreshing = query.fetching;
+  const refreshOrder = () => void query.refresh().catch(() => {});
 
   useEffect(() => {
-    const isTerminal = order.status === 'completed' || order.status === 'cancelled';
-    if (!slug || !sessionToken || isTerminal) return;
-    const timer = setInterval(
-      () => void refreshOrder(),
-      order.paymentStatus === 'PAID' && order.status !== 'ready' ? 4000 : 10000
-    );
-    return () => clearInterval(timer);
-  }, [slug, sessionToken, order.status, order.paymentStatus, refreshOrder]);
-
-  const handlePaymentSuccess = useCallback(() => {
-    setOrder((prev) => ({
-      ...prev,
-      paymentStatus: 'PAID',
-      paidAmountMinor: prev.totalAmountMinor,
-    }));
-    void refreshOrder();
-  }, [refreshOrder]);
-
-  const canRefresh = Boolean(
-    slug && sessionToken && order.status !== 'completed' && order.status !== 'cancelled'
-  );
+    if (slug && query.data) storeCustomerActiveOrder(slug, query.data);
+  }, [slug, query.data]);
 
   return (
     <>
@@ -112,7 +106,7 @@ export function OrderConfirmationView({
               payment={payment}
               studioName={studioName}
               initialPaymentMethod={initialPaymentMethod}
-              onPaymentSuccess={handlePaymentSuccess}
+              onPaymentSuccess={() => browserRequests.invalidate(request.key)}
             />
           </div>
         )}

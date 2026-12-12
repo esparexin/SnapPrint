@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { isTerminalOrderStatus } from '@snapprint/domain';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 
@@ -12,7 +13,8 @@ export function useActiveCustomerOrder(params: {
   onRotateSession?: () => Promise<unknown> | void;
 }) {
   const { slug, sessionId, token, isNewSession, onRotateSession } = params;
-  const [submittedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
+  const [storedOrder, setSubmittedOrder] = useState<OrderRecord | null>(null);
+  const submittedOrder = storedOrder?.sessionId === sessionId ? storedOrder : null;
   const [submittedMethod, setSubmittedMethod] = useState<'cash' | 'online'>('cash');
   const rotateRef = useRef(onRotateSession);
   rotateRef.current = onRotateSession;
@@ -28,16 +30,9 @@ export function useActiveCustomerOrder(params: {
     }
 
     const cached = customerStore.getStoredCustomerActiveOrder(slug);
-    if (cached && (cached.status === 'completed' || cached.status === 'cancelled')) {
-      customerStore.clearStoredCustomerActiveOrder(slug);
-      setSubmittedOrder(null);
-      rotateRef.current?.();
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    if (cached) setSubmittedOrder(cached);
+    setSubmittedOrder(
+      cached?.sessionId === sessionId && !isTerminalOrderStatus(cached.status) ? cached : null
+    );
     customerStore
       .resolveStoredCustomerActiveOrder(slug, sessionId, token)
       .then((result) => {

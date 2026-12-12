@@ -36,8 +36,8 @@ function makeOrder(status: OrderRecord['status'], orderId = 'ord_1'): OrderRecor
     orderId,
     orderNumber: 'ORD-0001',
     studioId: 'std_1',
-    sessionId: 'sess_1',
-    idempotencyKey: 'idem_1',
+    sessionId: 'sess_restored_fixture',
+    idempotencyKey: 'idem_fixture_1',
     items: [
       {
         assetId: 'ast_1',
@@ -132,7 +132,7 @@ describe('Storefront Refresh & Order Isolation', () => {
     storeCustomerSession('demo-shop', {
       token: 'tok_1',
       session: {
-        sessionId: 'sess_1',
+        sessionId: 'sess_restored_fixture',
         studioId: 'std_1',
         status: 'active',
         createdAt: new Date().toISOString(),
@@ -141,22 +141,22 @@ describe('Storefront Refresh & Order Isolation', () => {
     });
 
     // Cached submitted order stays active across refresh when server also reports submitted
-    const submittedOrder = makeOrder('submitted', 'ord_open_1');
+    const submittedOrder = makeOrder('submitted', 'ord_open_fixture_1');
     storeCustomerActiveOrder('demo-shop', submittedOrder);
     const activeRes = await resolveStoredCustomerActiveOrder(
       'demo-shop',
-      'sess_1',
+      'sess_restored_fixture',
       'tok_1',
       vi.fn(async () => ({ ok: true, status: 200, json: async () => submittedOrder }) as Response)
     );
-    expect(activeRes.order?.orderId).toBe('ord_open_1');
+    expect(activeRes.order?.orderId).toBe('ord_open_fixture_1');
     expect(activeRes.shouldRotateSession).toBe(false);
 
     // Server reports completed on refresh -> clears active order and triggers session rotation
-    const completedOrder = makeOrder('completed', 'ord_open_1');
+    const completedOrder = makeOrder('completed', 'ord_open_fixture_1');
     const doneRes = await resolveStoredCustomerActiveOrder(
       'demo-shop',
-      'sess_1',
+      'sess_restored_fixture',
       'tok_1',
       vi.fn(async () => ({ ok: true, status: 200, json: async () => completedOrder }) as Response)
     );
@@ -166,9 +166,37 @@ describe('Storefront Refresh & Order Isolation', () => {
 
     // Cached cancelled order rotates immediately without needing server round-trip
     clearStoredCustomerActiveOrder('demo-shop');
-    storeCustomerActiveOrder('demo-shop', makeOrder('cancelled', 'ord_canc_1'));
-    const cancelRes = await resolveStoredCustomerActiveOrder('demo-shop', 'sess_1', 'tok_1');
+    storeCustomerActiveOrder('demo-shop', makeOrder('cancelled', 'ord_canc_fixture_1'));
+    const cancelRes = await resolveStoredCustomerActiveOrder(
+      'demo-shop',
+      'sess_restored_fixture',
+      'tok_1'
+    );
     expect(cancelRes.order).toBeNull();
     expect(cancelRes.shouldRotateSession).toBe(true);
+  });
+  it('validates restored orders and prevents one QR session from restoring another’s order', async () => {
+    const order = makeOrder('submitted', 'ord_open_fixture_2');
+    storeCustomerActiveOrder('demo-shop', order);
+    const fetchImpl = vi.fn<typeof fetch>();
+    const result = await resolveStoredCustomerActiveOrder(
+      'demo-shop',
+      'sess_different_fixture',
+      'tok',
+      fetchImpl
+    );
+    expect(result.order).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    storeCustomerActiveOrder('demo-shop', order);
+    fetchImpl.mockResolvedValue(Response.json({ orderId: order.orderId, status: 'completed' }));
+    const invalidResponse = await resolveStoredCustomerActiveOrder(
+      'demo-shop',
+      order.sessionId,
+      'tok',
+      fetchImpl
+    );
+    expect(invalidResponse.order?.status).toBe('submitted');
+    expect(invalidResponse.shouldRotateSession).toBe(false);
   });
 });
