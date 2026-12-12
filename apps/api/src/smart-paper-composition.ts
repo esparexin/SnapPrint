@@ -1,7 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { OrderRecordInput, PhotoAsset, SmartPaperLayout } from '@snapprint/contracts';
 import {
-  buildPrivateStorageKey,
   classifyUploadWorkflow,
   getSmartPaperPrintablePageCount,
   resolveSmartPaperOutputGroups,
@@ -13,7 +12,11 @@ import {
   createPhotoAssetRecord,
   findPhotoAssetsByIds,
 } from './repositories/photo-asset.repository.js';
-import { discardRetainedAsset, writeRetainedAsset } from './retained-asset-storage.js';
+import {
+  buildAssetStorageKey,
+  discardRetainedAsset,
+  writeRetainedAsset,
+} from './retained-asset-storage.js';
 import { measureStorefront } from './storefront-performance.js';
 import { findOrderById } from './repositories/order.repository.js';
 import type { StorageService } from './storage/storage-service.js';
@@ -125,7 +128,8 @@ export async function composeAndStoreSmartPaperAssets(
               mimeType: 'application/pdf',
               fileSizeBytes: pdf.byteLength,
               pageCount,
-              storageKey: buildPrivateStorageKey(
+              storageKey: buildAssetStorageKey(
+                storage,
                 studioId,
                 sessionId,
                 assetId,

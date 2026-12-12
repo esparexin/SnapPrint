@@ -1,9 +1,21 @@
 import type { PhotoAsset } from '@snapprint/contracts';
+import { buildPrivateStorageKey } from '@snapprint/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from 'mongodb';
 import { deletePhotoAssetRecord } from './repositories/photo-asset.repository.js';
 import { deleteStorageObject, type StorageService } from './storage/storage-service.js';
 import { measureStorefront } from './storefront-performance.js';
+
+export function buildAssetStorageKey(
+  storage: StorageService,
+  studioId: string,
+  sessionId: string,
+  assetId: string,
+  filename: string
+): string {
+  const key = buildPrivateStorageKey(studioId, sessionId, assetId, filename);
+  return storage.prepareKey?.(key) ?? key;
+}
 
 export function writeRetainedAsset(storage: StorageService, asset: PhotoAsset, bytes: Uint8Array) {
   return measureStorefront('storage.write', () =>

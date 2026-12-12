@@ -61,6 +61,8 @@ const ConfigSchema = z
     mongoUri: z.string().min(1).optional(),
     mongoDbName: z.string().min(1).default('snapprint'),
     storageBaseDir: z.string().optional(),
+    s3BucketName: z.string().trim().min(1).optional(),
+    awsRegion: z.string().trim().min(1).optional(),
     documentCleanupEnabled: z.preprocess((val) => {
       if (typeof val === 'string') {
         if (val.toLowerCase() === 'true') return true;
@@ -156,6 +158,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mongoUri: env.MONGODB_URI,
     mongoDbName: env.MONGODB_DB_NAME,
     storageBaseDir: env.STORAGE_BASE_DIR,
+    s3BucketName: env.S3_BUCKET_NAME || undefined,
+    awsRegion: env.AWS_REGION || undefined,
     documentCleanupEnabled: env.DOCUMENT_CLEANUP_ENABLED,
     logLevel: env.LOG_LEVEL,
     sessionSecret: env.SESSION_SECRET,
