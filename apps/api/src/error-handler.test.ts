@@ -1,5 +1,7 @@
+import fastify from 'fastify';
+import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { sanitizeLogText, sanitizePath } from './error-handler.js';
+import { sanitizeLogText, sanitizePath, serializeApiRequest } from './error-handler.js';
 
 describe('Error Handler Logging Sanitization', () => {
   it('redacts MongoDB connection strings containing passwords', () => {
@@ -35,5 +37,35 @@ describe('Error Handler Logging Sanitization', () => {
     expect(sanitizePath('/api/studio/photo-express/public')).toBe(
       '/api/studio/photo-express/public'
     );
+  });
+  it('logs only the route template before and after a private preview request', async () => {
+    const lines: string[] = [];
+    const app = fastify({
+      logger: {
+        serializers: { req: serializeApiRequest },
+        stream: new Writable({
+          write(chunk, _, next) {
+            lines.push(chunk.toString());
+            next();
+          },
+        }),
+      },
+    });
+    app.get('/sessions/:sessionId/preview', async () => ({ ok: true }));
+    try {
+      const res = await app.inject({
+        url: '/sessions/customer-identifier/preview?to%6ben=secret-preview-token',
+        headers: { authorization: 'Bearer private-header-token' },
+      });
+      expect(res.statusCode).toBe(200);
+      const output = lines.join('');
+      expect(output).toContain('/sessions/:sessionId/preview');
+      expect(output).not.toMatch(/customer-identifier|secret-preview-token|private-header-token/);
+      expect(sanitizePath('/preview?to%6ben=secret-preview-token')).not.toContain(
+        'secret-preview-token'
+      );
+    } finally {
+      await app.close();
+    }
   });
 });

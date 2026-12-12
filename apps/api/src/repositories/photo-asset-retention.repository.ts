@@ -44,6 +44,22 @@ export async function acquireWorkerLease(
   }
 }
 
+export async function renewWorkerLease(
+  db: Db,
+  leaseId: string,
+  holderId: string,
+  ttlMs: number,
+  now: Date = new Date()
+): Promise<boolean> {
+  const result = await db
+    .collection<WorkerLeaseDocument>(WORKER_LEASES_COLLECTION)
+    .updateOne(
+      { leaseId, holderId, expiresAt: { $gt: now } },
+      { $set: { expiresAt: new Date(now.getTime() + ttlMs) } }
+    );
+  return result.matchedCount === 1;
+}
+
 export async function releaseWorkerLease(db: Db, leaseId: string, holderId: string): Promise<void> {
   await db
     .collection<WorkerLeaseDocument>(WORKER_LEASES_COLLECTION)

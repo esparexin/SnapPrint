@@ -13,6 +13,8 @@ import { findOrderBySessionAndId } from './repositories/order.repository.js';
 import { enrichOrderWithAssetRetention } from './repositories/order-retention.repository.js';
 import { checkStudioCheckoutAvailability } from './repositories/subscription.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
+import { getStudioActivePrintersAndCapabilities } from './repositories/printer-allowance.repository.js';
+import { measureStorefront, traceStorefront } from './storefront-performance.js';
 import { registerCustomerOrderQuoteRoute } from './order-quote-route.js';
 
 export interface OrderRouteOptions {
@@ -35,44 +37,53 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
 
   app.post<{ Params: { slug: string; sessionId: string } }>(
     '/public/studios/:slug/sessions/:sessionId/orders',
-    async (request, reply) => {
-      const session = authenticateCustomerSession(request, reply, config.sessionSecret);
-      if (!session) return;
+    (request, reply) =>
+      traceStorefront(request, 'order.submit', async () => {
+        const session = authenticateCustomerSession(request, reply, config.sessionSecret);
+        if (!session) return;
 
-      const db = getEffectiveDb();
-      const studio = await verifyStudioSessionOwnership(
-        db,
-        request.params.slug,
-        session.studioId,
-        reply
-      );
-      if (!studio) return;
+        const db = getEffectiveDb();
+        const studio = await measureStorefront('mongo.session_auth', () =>
+          verifyStudioSessionOwnership(db, request.params.slug, session.studioId, reply)
+        );
+        if (!studio) return;
 
-      const avail = await checkStudioCheckoutAvailability(db, studio);
-      if (!avail.allowed) {
-        return sendError(reply, 403, avail.reason, avail.reason);
-      }
+        const pendingFleet = measureStorefront('mongo.checkout_fleet', () =>
+          getStudioActivePrintersAndCapabilities(db, studio.id)
+        );
+        const avail = await measureStorefront('mongo.checkout_availability', () =>
+          checkStudioCheckoutAvailability(
+            db,
+            studio,
+            undefined,
+            pendingFleet.then((fleet) => fleet.activePrinters.length > 0)
+          )
+        );
+        if (!avail.allowed) {
+          return sendError(reply, 403, avail.reason, avail.reason);
+        }
 
-      const omittedPageSelectionAssetIds = collectOmittedPageSelectionAssetIds(request.body);
-      const bodyResult = OrderSubmissionRequestSchema.safeParse(request.body);
-      if (!bodyResult.success) {
-        return sendError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
-      }
+        const omittedPageSelectionAssetIds = collectOmittedPageSelectionAssetIds(request.body);
+        const bodyResult = OrderSubmissionRequestSchema.safeParse(request.body);
+        if (!bodyResult.success) {
+          return sendError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
+        }
 
-      const result = await executeCustomerOrderSubmission({
-        db,
-        storage: bodyResult.data.smartPaperLayout ? getEffectiveStorage() : undefined,
-        log: app.log,
-        studio,
-        sessionId: session.sessionId,
-        payload: bodyResult.data,
-        omittedPageSelectionAssetIds,
-      });
-      if (!result.ok) {
-        return sendError(reply, result.status, result.code, result.message);
-      }
-      return reply.status(result.status).send(OrderRecordSchema.parse(result.order));
-    }
+        const result = await executeCustomerOrderSubmission({
+          db,
+          fleet: await pendingFleet,
+          storage: bodyResult.data.smartPaperLayout ? getEffectiveStorage() : undefined,
+          log: request.log,
+          studio,
+          sessionId: session.sessionId,
+          payload: bodyResult.data,
+          omittedPageSelectionAssetIds,
+        });
+        if (!result.ok) {
+          return sendError(reply, result.status, result.code, result.message);
+        }
+        return reply.status(result.status).send(OrderRecordSchema.parse(result.order));
+      })
   );
 
   app.get<{ Params: { slug: string; sessionId: string; orderId: string } }>(

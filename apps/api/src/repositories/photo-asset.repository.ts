@@ -1,46 +1,14 @@
 import { Db } from 'mongodb';
-import {
-  AllowedMimeType,
-  DocumentDeletionReason,
-  DocumentDeletionStatus,
-  PhotoAsset,
-  PhotoAssetSchema,
-} from '@snapprint/contracts';
+import { PhotoAsset, PhotoAssetSchema } from '@snapprint/contracts';
 import { calculateDocumentExpiry } from '@snapprint/domain';
+import type { PhotoAssetDocument } from './photo-asset-document.js';
+export type { PhotoAssetDocument } from './photo-asset-document.js';
 
 export const PHOTO_ASSETS_COLLECTION = 'photo_assets';
-
-export interface PhotoAssetDocument {
-  assetId: string;
-  studioId: string;
-  sessionId: string;
-  originalFilename: string;
-  mimeType: AllowedMimeType;
-  fileSizeBytes: number;
-  widthPx?: number | null;
-  heightPx?: number | null;
-  dpiX?: number | null;
-  dpiY?: number | null;
-  hasReliablePhysicalSize?: boolean | null;
-  physicalWidthMm?: number | null;
-  physicalHeightMm?: number | null;
-  pageCount?: number | null;
-  storageKey: string;
-  createdAt: Date;
-  expiresAt?: Date | null;
-  deletionStatus?: DocumentDeletionStatus | null;
-  deletedAt?: Date | null;
-  deletionReason?: DocumentDeletionReason | null;
-  deletionAttempts?: number | null;
-  lastDeletionError?: string | null;
-  nextDeletionAttemptAt?: Date | null;
-  deletionLockUntil?: Date | null;
-  deletionLockedBy?: string | null;
-  permanentFailureAt?: Date | null;
-  pendingOrderRefs?: number | null;
-  pendingOrderPinExpiresAt?: Date | null;
-  updatedAt?: Date | null;
-}
+export const customerAssetFilter = {
+  smartPaperOutput: { $ne: true },
+  pendingUpload: { $ne: true },
+} as const;
 
 function toIsoOpt(val?: Date | string | null): string | undefined {
   if (!val) return undefined;
@@ -76,7 +44,16 @@ export function toPhotoAssetContract(doc: PhotoAssetDocument): PhotoAsset {
   });
 }
 
-export async function createPhotoAssetRecord(db: Db, asset: PhotoAsset): Promise<PhotoAsset> {
+export async function createPhotoAssetRecord(
+  db: Db,
+  asset: PhotoAsset,
+  flags?: Partial<
+    Pick<
+      PhotoAssetDocument,
+      'smartPaperOutput' | 'pendingUpload' | 'uploadHash' | 'pendingUploadUntil' | 'uploadOwner'
+    >
+  >
+): Promise<PhotoAsset> {
   const parsed = PhotoAssetSchema.parse(asset);
   const now = new Date(parsed.createdAt);
   const createdAt = Number.isNaN(now.getTime()) ? new Date() : now;
@@ -96,6 +73,7 @@ export async function createPhotoAssetRecord(db: Db, asset: PhotoAsset): Promise
     expiresAt: Number.isNaN(expiresAt.getTime()) ? calculateDocumentExpiry(createdAt) : expiresAt,
     deletionStatus: parsed.deletionStatus ?? 'active',
     deletionAttempts: parsed.deletionAttempts ?? 0,
+    ...flags,
     ...(parsed.widthPx !== undefined ? { widthPx: parsed.widthPx } : {}),
     ...(parsed.heightPx !== undefined ? { heightPx: parsed.heightPx } : {}),
     ...(parsed.dpiX !== undefined ? { dpiX: parsed.dpiX } : {}),
@@ -116,11 +94,15 @@ export async function findPhotoAssetById(
   db: Db,
   studioId: string,
   sessionId: string,
-  assetId: string
+  assetId: string,
+  customerOnly = false
 ): Promise<PhotoAsset | null> {
   const doc = await db
     .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
-    .findOne({ studioId, sessionId, assetId }, { projection: { _id: 0 } });
+    .findOne(
+      { studioId, sessionId, assetId, ...(customerOnly ? customerAssetFilter : {}) },
+      { projection: { _id: 0 } }
+    );
 
   return doc ? toPhotoAssetContract(doc) : null;
 }
@@ -135,7 +117,10 @@ export async function findPhotoAssetsByIds(
 
   const docs = await db
     .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
-    .find({ studioId, sessionId, assetId: { $in: assetIds } }, { projection: { _id: 0 } })
+    .find(
+      { studioId, sessionId, assetId: { $in: assetIds }, ...customerAssetFilter },
+      { projection: { _id: 0 } }
+    )
     .toArray();
 
   const map = new Map<string, PhotoAsset>();
@@ -165,17 +150,30 @@ export async function listDraftPhotoAssetsBySession(
   sessionId: string
 ): Promise<PhotoAsset[]> {
   const orderDocs = await db
-    .collection<{ items?: Array<{ assetId?: string }> }>('orders')
-    .find({ studioId, sessionId }, { projection: { _id: 0, 'items.assetId': 1 } })
+    .collection<{
+      items?: Array<{ assetId?: string }>;
+      smartPaperLayout?: { layout?: { sources?: Array<{ assetId: string }> } };
+    }>('orders')
+    .find(
+      { studioId, sessionId },
+      {
+        projection: { _id: 0, 'items.assetId': 1, 'smartPaperLayout.layout.sources.assetId': 1 },
+      }
+    )
     .toArray();
   const orderedIds = Array.from(
     new Set(
-      orderDocs.flatMap((o) => (o.items ?? []).map((i) => i.assetId).filter(Boolean)) as string[]
+      orderDocs
+        .flatMap((o) => [...(o.items ?? []), ...(o.smartPaperLayout?.layout?.sources ?? [])])
+        .flatMap(({ assetId }) => (assetId ? [assetId] : []))
     )
   );
-  const filter = orderedIds.length
-    ? { studioId, sessionId, assetId: { $nin: orderedIds } }
-    : { studioId, sessionId };
+  const filter = {
+    studioId,
+    sessionId,
+    ...customerAssetFilter,
+    ...(orderedIds.length ? { assetId: { $nin: orderedIds } } : {}),
+  };
   const docs = await db
     .collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION)
     .find(filter, { projection: { _id: 0 } })

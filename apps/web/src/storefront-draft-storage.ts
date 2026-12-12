@@ -1,5 +1,6 @@
 import {
   type DocumentPrintConfig,
+  QuoteRequestSchema,
   type SmartPaperLayout,
   SmartPaperLayoutSchema,
   type UploadWorkflowKind,
@@ -91,23 +92,6 @@ export function buildSubmissionDraftHash(
   });
 }
 
-export function getOrCreateDraftIdempotencyKey(
-  slug: string,
-  sessionId: string,
-  submissionHash: string
-): string {
-  const existing = getStoredDraftState(slug, sessionId);
-  if (existing?.pendingIdempotencyKey && existing.pendingSubmissionHash === submissionHash) {
-    return existing.pendingIdempotencyKey;
-  }
-  const key = createIdempotencyToken();
-  storeDraftState(slug, sessionId, {
-    pendingIdempotencyKey: key,
-    pendingSubmissionHash: submissionHash,
-  });
-  return key;
-}
-
 export function loadDraftConfigs(slug: string, sessionId: string): DocumentPrintConfig[] {
   const map = getStoredDraftState(slug, sessionId)?.configsByAsset;
   return map ? Object.values(map) : [];
@@ -159,6 +143,25 @@ export function updateDraftCustomerField(
   storeDraftState(slug, sessionId, { [field]: val });
 }
 
+function restorePendingItemOrder(
+  pendingHash: string | undefined,
+  configs: DocumentPrintConfig[]
+): DocumentPrintConfig[] {
+  if (!pendingHash) return configs;
+  try {
+    const pending = QuoteRequestSchema.safeParse(JSON.parse(pendingHash));
+    if (!pending.success || pending.data.items.length !== configs.length) return configs;
+    const byId = new Map(configs.map((config) => [config.assetId, config]));
+    const matching = pending.data.items.map(({ assetId }) => byId.get(assetId));
+    if (matching.every((item) => item !== undefined) && new Set(matching).size === configs.length) {
+      return matching;
+    }
+  } catch {
+    // Ignore a corrupt or older stored draft.
+  }
+  return configs;
+}
+
 export function buildDraftOrderSubmission(
   slug: string,
   sessionId: string,
@@ -166,12 +169,26 @@ export function buildDraftOrderSubmission(
   customer: { name: string; phone: string },
   smartPaperLayout?: SmartPaperLayout
 ) {
-  const hash = buildSubmissionDraftHash(configs, customer.name, customer.phone, smartPaperLayout);
+  const pending = getStoredDraftState(slug, sessionId);
+  const hashOf = (items: DocumentPrintConfig[]) =>
+    buildSubmissionDraftHash(items, customer.name, customer.phone, smartPaperLayout);
+  const reordered = restorePendingItemOrder(pending?.pendingSubmissionHash, configs);
+  const retryKey =
+    hashOf(reordered) === pending?.pendingSubmissionHash
+      ? pending.pendingIdempotencyKey
+      : undefined;
+  const idempotencyKey = retryKey ?? createIdempotencyToken();
+  if (!retryKey) {
+    storeDraftState(slug, sessionId, {
+      pendingIdempotencyKey: idempotencyKey,
+      pendingSubmissionHash: hashOf(configs),
+    });
+  }
   return {
-    idempotencyKey: getOrCreateDraftIdempotencyKey(slug, sessionId, hash),
+    idempotencyKey,
     customerName: customer.name.trim() || undefined,
     customerPhone: customer.phone.trim() || undefined,
-    items: configs,
+    items: retryKey ? reordered : configs,
     ...(smartPaperLayout ? { smartPaperLayout } : {}),
   };
 }

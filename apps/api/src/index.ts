@@ -11,7 +11,7 @@ import { buildCorsOptions } from './cors.js';
 import { loadConfig } from './config.js';
 import { closeDb, connectDb, getDb } from './db.js';
 import { createEmailService } from './email/email-service.js';
-import { handleApiError } from './error-handler.js';
+import { handleApiError, serializeApiRequest } from './error-handler.js';
 import { healthRoutes } from './health.js';
 import { buildRateLimitKey } from './rate-limit-key.js';
 import { orderRoutes } from './order-routes.js';
@@ -49,6 +49,7 @@ const app = fastify({
   trustProxy: config.trustProxy,
   logger: {
     level: config.logLevel,
+    serializers: { req: serializeApiRequest },
     redact: [
       'req.headers.authorization',
       'req.headers["x-session-token"]',

@@ -64,7 +64,7 @@ describe('SlideToPay Component', () => {
       })
     );
 
-    expect(updatedHtml).toContain('Slide to Pay ₹240.00');
+    expect(updatedHtml).toContain('Preparing your order… ₹240.00');
     expect(updatedHtml).toContain('aria-busy="true"');
     expect(updatedHtml).toContain('⟳');
   });

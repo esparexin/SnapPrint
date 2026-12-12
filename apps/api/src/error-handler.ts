@@ -37,7 +37,7 @@ export function sanitizePath(rawUrl: string): string {
       .split('&')
       .map((pair) => {
         const [k, v] = pair.split('=');
-        if (/token|secret|key|password|auth/i.test(k)) {
+        if (/token|secret|key|password|auth/i.test(decodeURIComponent(k))) {
           return `${k}=[REDACTED]`;
         }
         return `${k}=${v ?? ''}`;
@@ -47,6 +47,10 @@ export function sanitizePath(rawUrl: string): string {
   } catch {
     return rawUrl.split('?')[0];
   }
+}
+
+export function serializeApiRequest(request: FastifyRequest) {
+  return { method: request.method, url: request.routeOptions?.url };
 }
 
 export function handleApiError(

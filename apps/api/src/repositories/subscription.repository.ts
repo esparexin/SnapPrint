@@ -171,7 +171,7 @@ export async function checkStudioCheckoutAvailability(
     settings?: { isAcceptingOrders?: boolean };
   },
   now: Date | string = new Date(),
-  cachedActivePrinter?: boolean
+  cachedActivePrinter?: boolean | Promise<boolean>
 ): Promise<StorefrontCheckoutAvailabilityDecision> {
   const [sub, hasOnlineAgent, hasActivePrinter] = await Promise.all([
     getStudioSubscription(db, studio.id, now),

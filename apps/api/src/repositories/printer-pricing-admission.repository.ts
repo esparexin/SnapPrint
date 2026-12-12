@@ -3,6 +3,7 @@ import {
   AllowedMimeType,
   CustomPaperSize,
   PaperSize,
+  PhotoAsset,
   PrintOrientation,
   PrintScaling,
   StudioPrintRatesContract,
@@ -59,7 +60,8 @@ export async function prepareOrderAdmission<
     supportsBlackAndWhite?: boolean;
     supportedPaperSizes?: string[];
     supportsAdvancedScaling?: boolean;
-  }
+  },
+  fleet?: Awaited<ReturnType<typeof getStudioActivePrintersAndCapabilities>>
 ): Promise<{
   error?: { status: number; code: string; message: string };
   items?: Array<{
@@ -67,6 +69,7 @@ export async function prepareOrderAdmission<
     filename: string;
     mimeType: AllowedMimeType;
     documentPageCount: number;
+    asset: PhotoAsset;
     hasReliablePhysicalSize?: boolean;
     physicalWidthMm?: number;
     physicalHeightMm?: number;
@@ -79,7 +82,7 @@ export async function prepareOrderAdmission<
 }> {
   const [admissionItems, printerData] = await Promise.all([
     resolveAccessibleOrderItems(db, studioId, sessionId, items),
-    getStudioActivePrintersAndCapabilities(db, studioId),
+    fleet ?? getStudioActivePrintersAndCapabilities(db, studioId),
   ]);
   if (!admissionItems.ok) {
     return { error: admissionItems.error };

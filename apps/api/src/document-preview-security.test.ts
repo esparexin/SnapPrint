@@ -139,6 +139,42 @@ describe('Document Preview Access & Tenant Isolation Security', () => {
     expect(ownTenant.headers['cache-control']).toBe('private, no-store');
   });
 
+  it('rejects a matching preview validator for another session, an expired token, or a deleted asset', async () => {
+    const { ctx, studioA, sessionId, assetId, token } = await seedPreviewSecurityEnv();
+    const url = (id: string) =>
+      `/public/studios/alpha-shop/sessions/${id}/assets/${assetId}/preview`;
+    const request = (id: string, bearer: string, etag?: string) =>
+      ctx.app.inject({
+        url: url(id),
+        headers: { authorization: `Bearer ${bearer}`, ...(etag ? { 'if-none-match': etag } : {}) },
+      });
+    const issueToken = (id: string, expiresAt: number) =>
+      signSessionToken(
+        { sessionId: id, studioId: studioA, expiresAt: new Date(expiresAt).toISOString() },
+        'test-session-secret-at-least-32-chars-long!'
+      );
+    try {
+      const etag = String((await request(sessionId, token)).headers.etag);
+      expect((await request(sessionId, token, etag)).statusCode).toBe(304);
+      const other = 'sess_preview_other12345678';
+      expect((await request(other, issueToken(other, Date.now() + 60_000), etag)).statusCode).toBe(
+        404
+      );
+      expect(
+        (await request(sessionId, issueToken(sessionId, Date.now() - 60_000), etag)).statusCode
+      ).toBe(401);
+      await ctx.db
+        .collection('photo_assets')
+        .updateOne(
+          { studioId: studioA, sessionId, assetId },
+          { $set: { deletionStatus: 'deleted' } }
+        );
+      expect((await request(sessionId, token, etag)).statusCode).toBe(410);
+    } finally {
+      await ctx.app.close();
+    }
+  });
+
   it('exposes authorized operator /preview without /download and separates payment gating', async () => {
     const { ctx, studioA, studioB, assetId, cookie } = await seedPreviewSecurityEnv();
     const previewUrl = `/studios/${studioA}/orders/ord_preview_sec_123456/documents/${assetId}/preview`;

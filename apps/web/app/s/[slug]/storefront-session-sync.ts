@@ -1,4 +1,8 @@
-import { AllowedMimeType, DocumentPrintConfig } from '@snapprint/contracts';
+import { DocumentPrintConfig } from '@snapprint/contracts';
+import {
+  closeSessionPreviewCache,
+  openSessionPreviewCache,
+} from '../../../src/session-preview-cache';
 import { getStoredCustomerActiveOrder } from '../../../src/customer-client';
 import * as actions from './storefront-document-actions';
 import { clearStoredDraftState, loadDraftConfigs } from '../../../src/storefront-draft-storage';
@@ -71,7 +75,7 @@ export function createStorefrontDocumentHandlers(p: {
   setConfigs: (configs: DocumentPrintConfig[]) => void;
   setDetachedIds: (ids: Set<string>) => void;
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
-  uploadFile: (item: UploadItem, mimeType?: AllowedMimeType) => void;
+  uploadFile: (item: UploadItem) => void;
   rm: (key: string, byAssetId: boolean) => Promise<void>;
 }) {
   return {
@@ -134,6 +138,7 @@ export function runStorefrontSessionSyncEffect(params: {
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
 }): () => void {
   let mounted = true;
+  openSessionPreviewCache(params.slug, params.sessionId, params.token);
   if (params.prevSessionRef.current && params.prevSessionRef.current !== params.sessionId) {
     params.epochRef.current += 1;
     params.syncAbortRef.current?.abort();
@@ -162,6 +167,7 @@ export function runStorefrontSessionSyncEffect(params: {
   });
   return () => {
     mounted = false;
+    closeSessionPreviewCache(params.slug, params.sessionId, params.token);
     controller.abort();
   };
 }

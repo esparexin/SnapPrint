@@ -5,7 +5,6 @@ import {
   SmartPaperLayout,
 } from '@snapprint/contracts';
 import { convertLengthToMillimetres } from '@snapprint/domain';
-import { Db } from 'mongodb';
 import { listCustomPaperSizes } from './repositories/custom-paper-size.repository.js';
 
 export class SmartPaperOrderError extends Error {
@@ -32,9 +31,8 @@ function dimensionsMatch(
 }
 
 export async function verifySmartPaperDimensions(
-  db: Db,
-  studioId: string,
-  layout: SmartPaperLayout
+  layout: SmartPaperLayout,
+  getCustomSizes: () => ReturnType<typeof listCustomPaperSizes>
 ): Promise<void> {
   const actual = { widthMm: layout.paperWidthMm, heightMm: layout.paperHeightMm };
   const standard = STANDARD_PAPER_CATALOGUE.find((size) => size.id === layout.paperSize);
@@ -49,7 +47,7 @@ export async function verifySmartPaperDimensions(
     return;
   }
 
-  const sizes = await listCustomPaperSizes(db, studioId);
+  const sizes = await getCustomSizes();
   const custom = sizes.find((size) => size.id === layout.paperSize && size.isEnabled);
   if (!custom) {
     throw new SmartPaperOrderError(

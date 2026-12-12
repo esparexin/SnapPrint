@@ -1,5 +1,4 @@
 import {
-  AllowedMimeType,
   CustomerSessionResponse,
   DocumentPrintConfig,
   SmartPaperLayout,
@@ -13,12 +12,13 @@ import {
 import { saveDraftConfigs } from '../../../src/storefront-draft-storage';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
+
+const activeUploads = new Set<string>();
 export async function performUploadAction(params: {
   slug: string;
   sessionId: string;
   token: string;
   item: UploadItem;
-  mimeType?: AllowedMimeType;
   startEpoch: number;
   getEpoch: () => number;
   onSessionCreated?: (session: CustomerSessionResponse) => void;
@@ -38,36 +38,37 @@ export async function performUploadAction(params: {
     setFeedback,
     onAssetUploaded,
   } = params;
-  const mime = params.mimeType ?? docHelpers.inferUploadMimeType(item.file) ?? 'application/pdf';
+  if (activeUploads.has(item.id)) return;
+  activeUploads.add(item.id);
   const abort = new AbortController();
   const safePatch = (p: Partial<UploadItem>) => {
     if (startEpoch === getEpoch()) patchItem(item.id, p);
   };
-  safePatch({ status: 'uploading', abortController: abort, error: undefined });
   try {
+    safePatch({ status: 'uploading', abortController: abort, error: undefined, uploadProgress: 0 });
     const asset = await docHelpers.uploadDocumentWithSession(
       slug,
       sessionId,
       token,
       item.file,
-      mime,
+      item.id,
       abort.signal,
-      onSessionCreated
+      onSessionCreated,
+      (uploadProgress) => safePatch({ uploadProgress })
     );
     if (startEpoch !== getEpoch() || abort.signal.aborted) return;
     safePatch(docHelpers.makeCompletedUploadPatch(asset));
     setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
-    onAssetUploaded?.(
-      asset.assetId,
-      isSupportedSmartPaperImage(asset.originalFilename, asset.mimeType)
-    );
+    const isImage = isSupportedSmartPaperImage(asset.originalFilename, asset.mimeType);
+    onAssetUploaded?.(asset.assetId, isImage);
   } catch (err) {
     if (startEpoch !== getEpoch()) return;
-    const msg = err instanceof Error ? err.message : 'Upload failed';
-    safePatch({ status: 'failed', error: msg });
-    if ((err as { code?: string } | null)?.code !== 'UPLOAD_ABORTED') {
-      setFeedback({ kind: 'error', message: `Failed to upload "${item.file.name}": ${msg}` });
-    }
+    const message = err instanceof Error ? err.message : 'Upload failed';
+    safePatch({ status: 'failed', error: message });
+    if ((err as { code?: string } | null)?.code === 'UPLOAD_ABORTED') return;
+    setFeedback({ kind: 'error', message: `Failed to upload "${item.file.name}": ${message}` });
+  } finally {
+    activeUploads.delete(item.id);
   }
 }
 
@@ -134,7 +135,7 @@ export function queueSelectedDocumentFiles(
   itemsCount: number,
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void,
   setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void,
-  uploadFile: (item: UploadItem, mimeType?: AllowedMimeType) => void,
+  uploadFile: (item: UploadItem) => void,
   imageOnly = false
 ): number {
   setFeedback(null);
@@ -147,7 +148,7 @@ export function queueSelectedDocumentFiles(
   if (error) setFeedback({ kind: 'error', message: error });
   if (queued.length > 0) {
     setItems((prev) => [...prev, ...queued.map((q) => q.item)]);
-    queued.forEach(({ item, mimeType }) => uploadFile(item, mimeType));
+    queued.forEach(({ item }) => uploadFile(item));
   }
   return queued.length;
 }

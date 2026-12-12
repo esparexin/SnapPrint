@@ -65,6 +65,15 @@ export const DocumentDeletionReasons = [
 export const DocumentDeletionReasonSchema = z.enum(DocumentDeletionReasons);
 export type DocumentDeletionReason = z.infer<typeof DocumentDeletionReasonSchema>;
 
+export const UploadAssetQuerySchema = z.object({
+  assetId: z
+    .string()
+    .min(16)
+    .max(128)
+    .regex(/^[a-zA-Z0-9_-]+$/)
+    .optional(),
+});
+
 export const PhotoAssetSchema = z.object({
   assetId: z.string().min(16).max(128),
   studioId: StudioIdSchema,
