@@ -20,6 +20,7 @@ export const CORS_ALLOWED_HEADERS = [
   'X-Studio-ID',
   'Accept',
   'Origin',
+  'If-None-Match',
 ];
 
 /**
@@ -105,6 +106,7 @@ export function buildCorsOptions(allowedOriginsStr?: string): FastifyCorsOptions
     credentials: true,
     methods: CORS_ALLOWED_METHODS,
     allowedHeaders: CORS_ALLOWED_HEADERS,
+    exposedHeaders: ['ETag'],
     maxAge: 86400,
     strictPreflight: false,
   };

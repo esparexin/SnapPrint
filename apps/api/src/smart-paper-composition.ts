@@ -11,9 +11,11 @@ import { Db } from 'mongodb';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   createPhotoAssetRecord,
-  deletePhotoAssetRecord,
   findPhotoAssetsByIds,
 } from './repositories/photo-asset.repository.js';
+import { discardRetainedAsset, writeRetainedAsset } from './retained-asset-storage.js';
+import { measureStorefront } from './storefront-performance.js';
+import { findOrderById } from './repositories/order.repository.js';
 import type { StorageService } from './storage/storage-service.js';
 import { composeSmartPaperPdf } from './smart-paper-composer.js';
 import { SmartPaperOrderError } from './smart-paper-order-validation.js';
@@ -24,10 +26,17 @@ export async function composeAndStoreSmartPaperAssets(
   studioId: string,
   sessionId: string,
   layout: SmartPaperLayout,
-  log: FastifyBaseLogger
+  log: FastifyBaseLogger,
+  assertLease?: () => Promise<void>,
+  admittedAssets?: readonly PhotoAsset[]
 ): Promise<Array<{ asset: PhotoAsset; contentHashSha256: string }>> {
   const assetIds = Array.from(new Set(layout.placements.map((placement) => placement.assetId)));
-  const assets = await findPhotoAssetsByIds(db, studioId, sessionId, assetIds);
+  const admittedById = new Map(admittedAssets?.map((asset) => [asset.assetId, asset]));
+  const assets = assetIds.every((assetId) => admittedById.has(assetId))
+    ? new Map(assetIds.map((id) => [id, admittedById.get(id)!]))
+    : await measureStorefront('mongo.composition_sources', () =>
+        findPhotoAssetsByIds(db, studioId, sessionId, assetIds)
+      );
   if (assetIds.some((assetId) => !assets.has(assetId))) {
     throw new SmartPaperOrderError(
       404,
@@ -51,131 +60,98 @@ export async function composeAndStoreSmartPaperAssets(
   }
 
   const sources = new Map<string, { mimeType: string; data: Uint8Array }>();
-  for (const assetId of assetIds) {
-    const asset = assets.get(assetId)!;
-    const binary = await storage.get(asset.storageKey);
-    if (!binary) {
-      throw new SmartPaperOrderError(
-        404,
-        'FILE_NOT_FOUND',
-        'A source file is missing from storage.'
-      );
-    }
-    sources.set(assetId, { mimeType: asset.mimeType, data: binary.data });
+  const storageConcurrency = 3;
+  for (let offset = 0; offset < assetIds.length; offset += storageConcurrency) {
+    await Promise.all(
+      assetIds.slice(offset, offset + storageConcurrency).map(async (assetId) => {
+        const asset = assets.get(assetId)!;
+        const binary = await measureStorefront('storage.read', () => storage.get(asset.storageKey));
+        if (!binary) {
+          throw new SmartPaperOrderError(
+            404,
+            'FILE_NOT_FOUND',
+            'A source file is missing from storage.'
+          );
+        }
+        sources.set(assetId, { mimeType: asset.mimeType, data: binary.data });
+      })
+    );
   }
 
   const oneCopyLayout = { ...validation.layout, copies: 1 };
   const groups = resolveSmartPaperOutputGroups(oneCopyLayout);
   const created: Array<{ asset: PhotoAsset; contentHashSha256: string }> = [];
   try {
-    for (let copyIndex = 0; copyIndex < validation.layout.copies; copyIndex++) {
-      for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
-        const group = groups[groupIndex]!;
-        const groupLayout: SmartPaperLayout = {
-          ...oneCopyLayout,
-          groups: undefined,
-          paperSize: group.paperSize,
-          paperWidthMm: group.paperWidthMm,
-          paperHeightMm: group.paperHeightMm,
-          colorMode: group.colorMode,
-          sides: group.sides,
-          placements: group.placements,
-          sources: oneCopyLayout.sources.filter((source) =>
-            group.sourceAssetIds.includes(source.assetId)
-          ),
-        };
-        let pdf: Uint8Array;
-        try {
-          pdf = await composeSmartPaperPdf(groupLayout, sources);
-        } catch (error) {
-          throw new SmartPaperOrderError(
-            422,
-            'COMPOSITION_FAILED',
-            error instanceof Error ? error.message : 'Unable to compose Smart Paper PDF.'
-          );
-        }
-        const assetId = randomUUID();
-        const storageKey = buildPrivateStorageKey(
-          studioId,
-          sessionId,
-          assetId,
-          'smart-paper-layout.pdf'
+    for (const [groupIndex, group] of groups.entries()) {
+      const groupLayout: SmartPaperLayout = {
+        ...oneCopyLayout,
+        groups: undefined,
+        paperSize: group.paperSize,
+        paperWidthMm: group.paperWidthMm,
+        paperHeightMm: group.paperHeightMm,
+        colorMode: group.colorMode,
+        sides: group.sides,
+        placements: group.placements,
+        sources: oneCopyLayout.sources.filter((source) =>
+          group.sourceAssetIds.includes(source.assetId)
+        ),
+      };
+      await assertLease?.();
+      const pdf = await measureStorefront('document.compose', () =>
+        composeSmartPaperPdf(groupLayout, sources)
+      ).catch((error: unknown) => {
+        throw new SmartPaperOrderError(
+          422,
+          'COMPOSITION_FAILED',
+          error instanceof Error ? error.message : 'Unable to compose Smart Paper PDF.'
         );
-        const asset: PhotoAsset = {
-          assetId,
-          studioId,
-          sessionId,
-          originalFilename: `Smart Paper Layout — Copy ${copyIndex + 1} — Group ${groupIndex + 1}.pdf`,
-          mimeType: 'application/pdf',
-          fileSizeBytes: pdf.byteLength,
-          pageCount: getSmartPaperPrintablePageCount(groupLayout),
-          storageKey,
-          createdAt: new Date().toISOString(),
-        };
-        try {
-          await storage.put(storageKey, pdf, 'application/pdf');
-          await createPhotoAssetRecord(db, asset);
-        } catch (error) {
-          await removeComposedSmartPaperAsset(db, storage, asset, log);
-          throw error;
-        }
-        created.push({
-          asset,
-          contentHashSha256: createHash('sha256').update(pdf).digest('hex'),
-        });
+      });
+      const contentHashSha256 = createHash('sha256').update(pdf).digest('hex');
+      const pageCount = getSmartPaperPrintablePageCount(groupLayout);
+      for (let offset = 0; offset < validation.layout.copies; offset += storageConcurrency) {
+        await assertLease?.();
+        const batch = Array.from(
+          { length: Math.min(storageConcurrency, validation.layout.copies - offset) },
+          (_, index) => offset + index
+        );
+        const results = await Promise.allSettled(
+          batch.map(async (copyIndex) => {
+            const assetId = randomUUID();
+            const asset: PhotoAsset = {
+              assetId,
+              studioId,
+              sessionId,
+              originalFilename: `Smart Paper Layout — Copy ${copyIndex + 1} — Group ${groupIndex + 1}.pdf`,
+              mimeType: 'application/pdf',
+              fileSizeBytes: pdf.byteLength,
+              pageCount,
+              storageKey: buildPrivateStorageKey(
+                studioId,
+                sessionId,
+                assetId,
+                'smart-paper-layout.pdf'
+              ),
+              createdAt: new Date().toISOString(),
+            };
+            // Record the retention key before writing the object so crashes leave it discoverable.
+            await measureStorefront('mongo.output_assets', () =>
+              createPhotoAssetRecord(db, asset, { smartPaperOutput: true })
+            );
+            created[copyIndex * groups.length + groupIndex] = { asset, contentHashSha256 };
+            await writeRetainedAsset(storage, asset, pdf);
+          })
+        );
+        const failed = results.find((result) => result.status === 'rejected');
+        if (failed) throw failed.reason;
       }
     }
     return created;
   } catch (error) {
     for (const output of created) {
-      await removeComposedSmartPaperAsset(db, storage, output.asset, log);
+      if (output) await discardRetainedAsset(db, storage, output.asset, log);
     }
     throw error;
   }
-}
-
-async function removePartialFile(
-  storage: StorageService,
-  storageKey: string,
-  studioId: string,
-  sessionId: string,
-  assetId: string,
-  log: FastifyBaseLogger
-): Promise<void> {
-  try {
-    const deleted = await storage.delete(storageKey);
-    if (!deleted)
-      log.error({ studioId, sessionId, assetId }, 'Failed to remove partial Smart Paper file');
-  } catch (error) {
-    log.error(
-      { err: error, studioId, sessionId, assetId },
-      'Failed to clean up partial Smart Paper file'
-    );
-  }
-}
-
-export async function removeComposedSmartPaperAsset(
-  db: Db,
-  storage: StorageService,
-  asset: PhotoAsset,
-  log: FastifyBaseLogger
-): Promise<void> {
-  try {
-    await deletePhotoAssetRecord(db, asset.studioId, asset.sessionId, asset.assetId);
-  } catch (error) {
-    log.error(
-      { err: error, assetId: asset.assetId },
-      'Failed to remove composed Smart Paper record'
-    );
-  }
-  await removePartialFile(
-    storage,
-    asset.storageKey,
-    asset.studioId,
-    asset.sessionId,
-    asset.assetId,
-    log
-  );
 }
 
 export async function persistComposedSmartPaperOrder(params: {
@@ -190,19 +166,27 @@ export async function persistComposedSmartPaperOrder(params: {
     smartPaperLayout?: OrderRecordInput['smartPaperLayout'];
   };
   layout: SmartPaperLayout;
+  assertLease?: () => Promise<void>;
+  admittedAssets?: readonly PhotoAsset[];
   persist: (
     record: OrderRecordInput
   ) => Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }>;
 }): Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }> {
-  const { db, storage, log, order, quote, layout, persist } = params;
+  const { db, storage, log, order, quote, layout, assertLease, admittedAssets, persist } = params;
   const outputs = await composeAndStoreSmartPaperAssets(
     db,
     storage,
     order.studioId,
     order.sessionId,
     layout,
-    log
+    log,
+    assertLease,
+    admittedAssets
   );
+  const discardOutputs = async () => {
+    for (const output of outputs) await discardRetainedAsset(db, storage, output.asset, log);
+  };
+  let persisting = false;
   try {
     let outputCursor = 0;
     const mappedItems = quote.items.map((item) => {
@@ -219,7 +203,9 @@ export async function persistComposedSmartPaperOrder(params: {
     if (outputCursor !== outputs.length) {
       throw new Error('Smart Paper output count does not match the quote.');
     }
-    return await persist({
+    await assertLease?.();
+    persisting = true;
+    const result = await persist({
       ...order,
       items: mappedItems,
       totalSheets: quote.totalSheets,
@@ -237,9 +223,21 @@ export async function persistComposedSmartPaperOrder(params: {
         },
       ],
     });
+    if (!result.created) await discardOutputs();
+    return result;
   } catch (error) {
-    for (const output of outputs) {
-      await removeComposedSmartPaperAsset(db, storage, output.asset, log);
+    if (!persisting) {
+      await discardOutputs();
+    } else {
+      // Resolve an ambiguous MongoDB acknowledgement before removing referenced files.
+      try {
+        if (!(await findOrderById(db, order.studioId, order.orderId))) await discardOutputs();
+      } catch (err) {
+        log.warn(
+          { errName: err instanceof Error ? err.name : undefined, orderId: order.orderId },
+          'Order write could not be reconciled'
+        );
+      }
     }
     throw error;
   }

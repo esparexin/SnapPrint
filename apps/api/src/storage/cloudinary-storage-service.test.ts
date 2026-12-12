@@ -64,7 +64,7 @@ describe('CloudinaryStorageService', () => {
     const data = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
     await expect(
       storage.put('studios/s1/sessions/sess1/asset1/sample.png', data, 'image/png')
-    ).rejects.toThrow('Cloudinary upload failed with status 400: Invalid signature');
+    ).rejects.toThrow(/^Cloudinary upload failed with status 400$/);
   });
 
   it('retrieves uploaded asset via cached URL', async () => {
@@ -147,7 +147,8 @@ describe('CloudinaryStorageService', () => {
     expect(result?.mimeType).toBe('application/pdf');
     expect(result?.data).toEqual(pdfBytes);
     expect(mockFetch).toHaveBeenCalledWith(
-      'https://res.cloudinary.com/test_cloud/raw/upload/Snapprint/studios/s1/sessions/sess1/asset1/document.pdf'
+      'https://res.cloudinary.com/test_cloud/raw/upload/Snapprint/studios/s1/sessions/sess1/asset1/document.pdf',
+      { signal: expect.any(AbortSignal) }
     );
   });
 

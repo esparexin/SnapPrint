@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import {
-  PhotoAssetListResponseSchema,
-  PhotoAssetSchema,
-  UploadIntentResponseSchema,
-  UploadLimits,
-} from '@snapprint/contracts';
+import { PhotoAssetListResponseSchema, UploadIntentResponseSchema } from '@snapprint/contracts';
 import { buildPrivateStorageKey } from '@snapprint/domain';
 import {
   authenticateCustomerSession,
@@ -16,11 +11,11 @@ import {
   resolveSessionPhotoAsset,
   validateUploadIntent,
 } from './asset-auth.js';
-import { inspectUploadedFileWithPhysicalMeta } from './asset-inspector.js';
+import { handleCustomerUpload } from './customer-upload.js';
+import { measureStorefront, traceStorefront } from './storefront-performance.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { deleteCustomerSessionAsset } from './document-lifecycle.js';
-import { createPhotoAssetRecord } from './repositories/photo-asset.repository.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface AssetRouteOptions {
@@ -68,61 +63,20 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
     }
   );
 
-  // 2. Upload Binary File (Multipart) with Authoritative Signature Verification
-  app.post<{
-    Params: { slug: string; sessionId: string };
-    Querystring: { assetId?: string };
-  }>('/public/studios/:slug/sessions/:sessionId/assets/upload', async (request, reply) => {
-    const db = getEffectiveDb();
-    const auth = await requireCustomerStudioSession(request, reply, db, config.sessionSecret);
-    if (!auth) return;
-    const { session, studio } = auth;
-
-    const file = await request.file({ limits: { fileSize: UploadLimits.maxFileSize } });
-    if (!file) {
-      return reply.status(400).send({
-        statusCode: 400,
-        code: 'MISSING_FILE',
-        message: 'No file was provided in the multipart upload.',
-      });
-    }
-
-    const buffer = await file.toBuffer();
-    if (file.file.truncated) {
-      return reply.status(400).send({
-        statusCode: 400,
-        code: 'FILE_TOO_LARGE',
-        message: `File exceeds maximum limit of ${UploadLimits.maxFileSize / (1024 * 1024)}MB.`,
-      });
-    }
-
-    const inspection = await inspectUploadedFileWithPhysicalMeta(buffer, file.mimetype);
-    if (!inspection.ok) {
-      return reply.status(inspection.statusCode).send({
-        statusCode: inspection.statusCode,
-        code: inspection.code,
-        message: inspection.message,
-      });
-    }
-
-    const assetId = request.query.assetId || randomUUID();
-    const storageKey = buildPrivateStorageKey(studio.id, session.sessionId, assetId, file.filename);
-
-    await getEffectiveStorage().put(storageKey, buffer, inspection.mimeType);
-
-    const record = await createPhotoAssetRecord(db, {
-      ...inspection,
-      assetId,
-      studioId: studio.id,
-      sessionId: session.sessionId,
-      originalFilename: file.filename,
-      fileSizeBytes: buffer.length,
-      storageKey,
-      createdAt: new Date().toISOString(),
-    });
-
-    return reply.status(201).send(PhotoAssetSchema.parse(record));
-  });
+  // The legacy intent route remains available to existing clients.
+  app.post<{ Params: { slug: string; sessionId: string } }>(
+    '/public/studios/:slug/sessions/:sessionId/assets/upload',
+    (request, reply) =>
+      traceStorefront(request, 'asset.upload', () =>
+        handleCustomerUpload(
+          request,
+          reply,
+          getEffectiveDb(),
+          config.sessionSecret,
+          getEffectiveStorage
+        )
+      )
+  );
 
   // 3. List Assets in Session
   app.get<{ Params: { slug: string; sessionId: string } }>(
@@ -151,21 +105,25 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
   app.get<{
     Params: { slug: string; sessionId: string; assetId: string };
     Querystring: { token?: string };
-  }>(
-    '/public/studios/:slug/sessions/:sessionId/assets/:assetId/preview',
-    async (request, reply) => {
+  }>('/public/studios/:slug/sessions/:sessionId/assets/:assetId/preview', (request, reply) =>
+    traceStorefront(request, 'asset.preview', async () => {
       const db = getEffectiveDb();
-      const auth = await requireCustomerStudioSession(request, reply, db, config.sessionSecret);
+      const auth = await measureStorefront('mongo.session_auth', () =>
+        requireCustomerStudioSession(request, reply, db, config.sessionSecret)
+      );
       if (!auth) return;
-      const asset = await resolveAccessibleSessionPhotoAsset(
-        db,
-        auth.session,
-        request.params.assetId,
-        reply
+      const asset = await measureStorefront('mongo.asset_access', () =>
+        resolveAccessibleSessionPhotoAsset(db, auth.session, request.params.assetId, reply)
       );
       if (!asset) return;
 
-      const item = await getEffectiveStorage().get(asset.storageKey);
+      const etag = `"${encodeURIComponent(asset.assetId)}-${Date.parse(asset.createdAt)}"`;
+      reply.header('ETag', etag).header('Cache-Control', 'private, no-store');
+      if (request.headers['if-none-match'] === etag) return reply.code(304).send();
+
+      const item = await measureStorefront('storage.read', () =>
+        getEffectiveStorage().get(asset.storageKey)
+      );
       if (!item) {
         return reply.status(404).send({
           statusCode: 404,
@@ -176,10 +134,9 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
 
       return reply
         .header('Content-Type', item.mimeType)
-        .header('Cache-Control', 'private, no-store')
         .header('X-Content-Type-Options', 'nosniff')
         .send(Buffer.from(item.data));
-    }
+    })
   );
 
   // 5. Delete Asset

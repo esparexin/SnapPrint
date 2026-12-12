@@ -9,6 +9,7 @@ import {
   claimNextExpiredAssetForDeletion,
   releaseExpiredAssetLocks,
   releaseWorkerLease,
+  renewWorkerLease,
 } from './repositories/photo-asset-retention.repository.js';
 import { MemoryStorageService } from './storage/storage-service.js';
 import {
@@ -29,6 +30,24 @@ describe('Real MongoDB: Document Retention Concurrency, Leases & Indexes', () =>
 
   afterAll(async () => {
     await stopSharedTestMongoServer();
+  });
+
+  it('renews only the live holder and fences it after another process takes over', async () => {
+    ctx = await createRealMongoTestContext();
+    const { db } = ctx;
+    await ensureIndexes(db);
+
+    const lease = 'smart_paper_submission:lease-test';
+    const now = Date.now();
+    const at = (ms: number) => new Date(now + ms);
+    expect(await acquireWorkerLease(db, lease, 'first', 45_000, at(0))).toBe(true);
+    expect(await renewWorkerLease(db, lease, 'second', 45_000, at(15_000))).toBe(false);
+    expect(await renewWorkerLease(db, lease, 'first', 45_000, at(15_000))).toBe(true);
+    expect(await acquireWorkerLease(db, lease, 'second', 45_000, at(45_000))).toBe(false);
+    expect(await acquireWorkerLease(db, lease, 'second', 45_000, at(60_000))).toBe(true);
+    expect(await renewWorkerLease(db, lease, 'first', 45_000, at(60_000))).toBe(false);
+    await releaseWorkerLease(db, lease, 'first');
+    expect(await renewWorkerLease(db, lease, 'second', 45_000, at(61_000))).toBe(true);
   });
 
   it('prevents overlapping worker leases, atomic-claims expired assets without duplicates, and reconciles manual vs auto race', async () => {

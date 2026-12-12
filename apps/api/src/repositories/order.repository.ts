@@ -18,6 +18,7 @@ export interface OrderDocument {
   studioId: string;
   sessionId: string;
   idempotencyKey: string;
+  submissionFingerprint?: string;
   customerName?: string;
   customerPhone?: string;
   notes?: string;
@@ -41,7 +42,11 @@ export function toOrderContract(doc: OrderDocument): OrderRecord {
   return sanitizeOrderDocument(doc);
 }
 
-export async function createOrderRecord(db: Db, order: OrderRecordInput): Promise<OrderRecord> {
+export async function createOrderRecord(
+  db: Db,
+  order: OrderRecordInput,
+  submissionFingerprint?: string
+): Promise<OrderRecord> {
   const parsed = OrderRecordSchema.parse(order);
   const createdDate = new Date(parsed.createdAt);
   const updatedDate = new Date(parsed.updatedAt);
@@ -52,6 +57,7 @@ export async function createOrderRecord(db: Db, order: OrderRecordInput): Promis
     studioId: parsed.studioId,
     sessionId: parsed.sessionId,
     idempotencyKey: parsed.idempotencyKey,
+    ...(submissionFingerprint ? { submissionFingerprint } : {}),
     customerName: parsed.customerName,
     customerPhone: parsed.customerPhone,
     notes: parsed.notes,
@@ -77,10 +83,14 @@ export async function findOrderByStudioAndIdempotency(
   studioId: string,
   idempotencyKey: string
 ): Promise<OrderRecord | null> {
+  return (await findOrderSubmission(db, studioId, idempotencyKey))?.order ?? null;
+}
+
+export async function findOrderSubmission(db: Db, studioId: string, idempotencyKey: string) {
   const doc = await db
     .collection<OrderDocument>(ORDERS_COLLECTION)
     .findOne({ studioId, idempotencyKey }, { projection: { _id: 0 } });
-  return doc ? toOrderContract(doc) : null;
+  return doc ? { order: toOrderContract(doc), fingerprint: doc.submissionFingerprint } : null;
 }
 
 export async function findOrderById(

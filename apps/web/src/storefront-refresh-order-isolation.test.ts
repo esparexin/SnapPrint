@@ -84,7 +84,7 @@ describe('Storefront Refresh & Order Isolation', () => {
 
   it('persists draft config and stable idempotencyKey across refresh until submission clears it', () => {
     const cfg: DocumentPrintConfig = {
-      assetId: 'ast_draft_1',
+      assetId: 'ast_draft_123456789',
       paperSize: 'A4',
       colorMode: 'color',
       sides: 'double_sided',
@@ -94,31 +94,32 @@ describe('Storefront Refresh & Order Isolation', () => {
       copies: 3,
     };
 
-    saveDraftConfigs('demo-shop', 'sess_alpha', [cfg]);
+    const second = { ...cfg, assetId: 'another_asset_123456789' };
+    saveDraftConfigs('demo-shop', 'sess_alpha', [cfg, second]);
     storeDraftState('demo-shop', 'sess_alpha', {
       customerName: 'Ravi',
       customerPhone: '9876543210',
     });
 
-    const firstAttempt = buildDraftOrderSubmission('demo-shop', 'sess_alpha', [cfg], {
+    const firstAttempt = buildDraftOrderSubmission('demo-shop', 'sess_alpha', [cfg, second], {
       name: 'Ravi',
       phone: '9876543210',
     });
     const afterRefreshRetry = buildDraftOrderSubmission(
       'demo-shop',
       'sess_alpha',
-      loadDraftConfigs('demo-shop', 'sess_alpha'),
+      loadDraftConfigs('demo-shop', 'sess_alpha').reverse(),
       getDraftCustomerInfo('demo-shop', 'sess_alpha')
     );
 
     expect(afterRefreshRetry.idempotencyKey).toBe(firstAttempt.idempotencyKey);
-    expect(loadDraftConfigs('demo-shop', 'sess_alpha')).toEqual([cfg]);
+    expect(afterRefreshRetry.items).toEqual(firstAttempt.items);
 
     // Modifying copies creates a new idempotency key for the new intent
     const modifiedAttempt = buildDraftOrderSubmission(
       'demo-shop',
       'sess_alpha',
-      [{ ...cfg, copies: 4 }],
+      [second, { ...cfg, copies: 4 }],
       { name: 'Ravi', phone: '9876543210' }
     );
     expect(modifiedAttempt.idempotencyKey).not.toBe(firstAttempt.idempotencyKey);

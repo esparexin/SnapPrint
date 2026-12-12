@@ -2,6 +2,7 @@ import {
   AllowedMimeType,
   DocumentPrintConfig,
   QuoteItemBreakdown,
+  PhotoAsset,
   QuoteResponse,
   SmartPaperLayout,
   SmartPaperLayoutSnapshot,
@@ -18,6 +19,8 @@ import {
   validateSmartPaperLayout,
 } from '@snapprint/domain';
 import { Db } from 'mongodb';
+import { listCustomPaperSizes } from './repositories/custom-paper-size.repository.js';
+import { measureStorefront } from './storefront-performance.js';
 import {
   SmartPaperOrderError,
   verifySmartPaperDimensions,
@@ -30,6 +33,7 @@ type AdmittedItem = {
   filename: string;
   mimeType?: AllowedMimeType;
   documentPageCount: number;
+  asset?: PhotoAsset;
   rates?: PricingMatrix;
   printerId?: string;
   printerName?: string;
@@ -47,13 +51,21 @@ export async function buildSmartPaperQuote(
   if (!firstItem)
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', 'A source document is required.');
 
+  let customSizes: ReturnType<typeof listCustomPaperSizes> | undefined;
+  const getCustomSizes = () =>
+    (customSizes ??= measureStorefront('mongo.custom_paper_sizes', () =>
+      listCustomPaperSizes(db, studioId)
+    ));
   for (const group of resolveSmartPaperOutputGroups(layout)) {
-    await verifySmartPaperDimensions(db, studioId, {
-      ...layout,
-      paperSize: group.paperSize,
-      paperWidthMm: group.paperWidthMm,
-      paperHeightMm: group.paperHeightMm,
-    });
+    await verifySmartPaperDimensions(
+      {
+        ...layout,
+        paperSize: group.paperSize,
+        paperWidthMm: group.paperWidthMm,
+        paperHeightMm: group.paperHeightMm,
+      },
+      getCustomSizes
+    );
   }
   const layoutSources = new Map(layout.sources.map((source) => [source.assetId, source]));
   const layoutItems = items.filter((item) => layoutSources.has(item.config.assetId));

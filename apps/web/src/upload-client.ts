@@ -1,12 +1,5 @@
-import {
-  AllowedMimeType,
-  PhotoAsset,
-  PhotoAssetListResponseSchema,
-  PhotoAssetSchema,
-  UploadIntentResponse,
-  UploadIntentResponseSchema,
-} from '@snapprint/contracts';
-import { getApiBaseUrl, requestApiBlob, requestApiJson, requestApiVoid } from './api-client.js';
+import { PhotoAsset, PhotoAssetListResponseSchema, PhotoAssetSchema } from '@snapprint/contracts';
+import { getApiBaseUrl, requestApiResponse, requestApiJson, requestApiVoid } from './api-client.js';
 import { createCustomerError, CustomerApiError } from './customer-client.js';
 
 export function getPhotoPreviewUrl(
@@ -20,19 +13,30 @@ export function getPhotoPreviewUrl(
   return token ? `${path}?token=${encodeURIComponent(token)}` : path;
 }
 
-export function fetchSessionDocumentBlob(
+export interface SessionPreviewBlob {
+  blob: Blob;
+  mimeType: string;
+  etag?: string;
+}
+
+export async function fetchSessionDocumentBlob(
   slug: string,
   sessionId: string,
   assetId: string,
   token: string,
   signal?: AbortSignal,
-  customFetch: typeof fetch = fetch
-): Promise<{ blob: Blob; mimeType: string }> {
-  return requestApiBlob<CustomerApiError>(
+  customFetch: typeof fetch = fetch,
+  cached?: SessionPreviewBlob
+): Promise<SessionPreviewBlob> {
+  const response = await requestApiResponse<CustomerApiError>(
     `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/assets/${encodeURIComponent(assetId)}/preview`,
     {
       method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+      },
+      acceptNotModified: Boolean(cached?.etag),
       signal,
       rethrowAbort: true,
       fetchImpl: customFetch,
@@ -42,29 +46,12 @@ export function fetchSessionDocumentBlob(
       networkErrorMessage: 'Failed to connect to preview service',
     }
   );
-}
-
-export function requestUploadIntent(
-  slug: string,
-  sessionId: string,
-  fileMeta: { filename: string; fileSizeBytes: number; mimeType: AllowedMimeType },
-  token: string,
-  customFetch: typeof fetch = fetch
-): Promise<UploadIntentResponse> {
-  return requestApiJson<UploadIntentResponse, CustomerApiError>(
-    `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/assets/intent`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      json: fileMeta,
-      fetchImpl: customFetch,
-      createError: createCustomerError,
-      fallbackMessage: 'Upload intent authorization failed',
-      defaultErrorCode: 'INTENT_FAILED',
-      networkErrorMessage: 'Failed to connect to upload intent service',
-      schema: UploadIntentResponseSchema,
-    }
-  );
+  if (response.status === 304 && cached) return cached;
+  return {
+    blob: await response.blob(),
+    mimeType: response.headers.get('content-type') || 'application/octet-stream',
+    etag: response.headers.get('etag') || undefined,
+  };
 }
 
 export function uploadPhotoBinary(

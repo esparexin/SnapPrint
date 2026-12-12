@@ -75,6 +75,7 @@ export interface ApiRequestOptions<E extends Error = ApiClientError> {
   networkErrorMessage?: string;
   networkErrorCode?: string;
   rethrowAbort?: boolean;
+  acceptNotModified?: boolean;
   onAbortError?: () => E;
 }
 
@@ -101,6 +102,7 @@ function buildRequestSpec<E extends Error>(
     networkErrorMessage,
     networkErrorCode = 'NETWORK_ERROR',
     rethrowAbort = false,
+    acceptNotModified = false,
     onAbortError,
   } = options;
 
@@ -144,6 +146,7 @@ function buildRequestSpec<E extends Error>(
     networkErrorMessage,
     networkErrorCode,
     rethrowAbort,
+    acceptNotModified,
     onAbortError,
   };
 }
@@ -185,7 +188,7 @@ async function performFetch<E extends Error>(
   } catch (err: unknown) {
     throw normalizeFetchException(err, spec);
   }
-  if (!res.ok) {
+  if (!res.ok && !(spec.acceptNotModified && res.status === 304)) {
     const payload = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
     throw createErrorFromPayload(res.status, payload, spec);
   }

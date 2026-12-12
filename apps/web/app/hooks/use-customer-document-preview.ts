@@ -1,6 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import {
+  cacheSessionPreview,
+  evictSessionPreview,
+  getSessionPreview,
+} from '../../src/session-preview-cache';
 import { fetchSessionDocumentBlob } from '../../src/upload-client';
 
 export function useCustomerDocumentPreview(
@@ -63,9 +68,11 @@ export function useCustomerDocumentPreview(
     setBlobUrl(null);
     setMimeType(null);
 
-    fetchSessionDocumentBlob(slug, sessionId, assetId, token, controller.signal)
+    const cached = getSessionPreview(slug, sessionId, token, assetId);
+    fetchSessionDocumentBlob(slug, sessionId, assetId, token, controller.signal, fetch, cached)
       .then((res) => {
         if (controller.signal.aborted) return;
+        cacheSessionPreview(slug, sessionId, token, assetId, res);
         activeObjectUrl = URL.createObjectURL(res.blob);
         setBlob(res.blob);
         setBlobUrl(activeObjectUrl);
@@ -73,6 +80,7 @@ export function useCustomerDocumentPreview(
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
+        evictSessionPreview(slug, sessionId, token, assetId);
         setError(
           err instanceof Error ? err.message : 'Unable to render preview inline in this browser.'
         );

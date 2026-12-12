@@ -14,9 +14,10 @@ import {
   deleteSessionPhoto,
   getPhotoPreviewUrl,
   listSessionPhotos,
-  requestUploadIntent,
   uploadPhotoBinary,
 } from '../../../src/upload-client';
+import { evictSessionPreview } from '../../../src/session-preview-cache';
+import { uploadProgressFetch } from '../../../src/upload-progress-fetch';
 import { UploadItem } from './photo-item-card';
 
 export interface WorkflowFeedback {
@@ -87,7 +88,7 @@ export function validateAndQueueFiles(
     queued.push({
       mimeType,
       item: {
-        id: `upload_${Math.random().toString(36).substring(2)}_${Date.now()}`,
+        id: crypto.randomUUID(),
         file,
         mimeType,
         previewUrl: createPreviewUrl(file),
@@ -99,21 +100,21 @@ export function validateAndQueueFiles(
   return { queued, error };
 }
 
-export async function uploadSingleAsset(
+function uploadSingleAsset(
   slug: string,
   sessionId: string,
   token: string,
   file: File,
-  mimeType: AllowedMimeType,
-  signal: AbortSignal
+  assetId: string,
+  signal: AbortSignal,
+  onProgress?: (percent: number) => void
 ): Promise<PhotoAsset> {
-  const intent = await requestUploadIntent(
-    slug,
-    sessionId,
-    { filename: file.name, fileSizeBytes: file.size, mimeType },
-    token
-  );
-  return uploadPhotoBinary(intent.uploadUrl, file, token, signal);
+  const target = `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/assets/upload?assetId=${encodeURIComponent(assetId)}`;
+  const transport =
+    onProgress && typeof XMLHttpRequest !== 'undefined'
+      ? uploadProgressFetch(onProgress)
+      : undefined;
+  return uploadPhotoBinary(target, file, token, signal, transport);
 }
 
 export function uploadDocumentWithSession(
@@ -121,19 +122,28 @@ export function uploadDocumentWithSession(
   sessionId: string,
   token: string,
   file: File,
-  mimeType: AllowedMimeType,
+  assetId: string,
   signal: AbortSignal,
-  onSessionCreated?: (session: CustomerSessionResponse) => void
+  onSessionCreated?: (session: CustomerSessionResponse) => void,
+  onProgress?: (percent: number) => void
 ): Promise<PhotoAsset> {
   if (sessionId && token) {
-    return uploadSingleAsset(slug, sessionId, token, file, mimeType, signal);
+    return uploadSingleAsset(slug, sessionId, token, file, assetId, signal, onProgress);
   }
   return ensureCustomerSession(slug).then((fresh) => {
     if (signal.aborted) {
       throw new CustomerApiError('Upload cancelled by user', 0, 'UPLOAD_ABORTED');
     }
     onSessionCreated?.(fresh);
-    return uploadSingleAsset(slug, fresh.session.sessionId, fresh.token, file, mimeType, signal);
+    return uploadSingleAsset(
+      slug,
+      fresh.session.sessionId,
+      fresh.token,
+      file,
+      assetId,
+      signal,
+      onProgress
+    );
   });
 }
 
@@ -160,7 +170,10 @@ export async function deleteDocumentAsset(
   token: string,
   item: UploadItem
 ): Promise<void> {
-  if (item.assetId) await deleteSessionPhoto(slug, sessionId, item.assetId, token);
+  if (item.assetId) {
+    await deleteSessionPhoto(slug, sessionId, item.assetId, token);
+    evictSessionPreview(slug, sessionId, token, item.assetId);
+  }
   revokePreviewUrlIfBlob(item.previewUrl);
 }
 

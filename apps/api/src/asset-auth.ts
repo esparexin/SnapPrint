@@ -149,7 +149,7 @@ export async function resolveSessionPhotoAsset(
   assetId: string,
   reply: FastifyReply
 ): Promise<PhotoAsset | null> {
-  const asset = await findPhotoAssetById(db, session.studioId, session.sessionId, assetId);
+  const asset = await findPhotoAssetById(db, session.studioId, session.sessionId, assetId, true);
   if (!asset) {
     reply.status(404).send({
       statusCode: 404,

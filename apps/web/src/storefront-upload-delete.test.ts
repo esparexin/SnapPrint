@@ -109,7 +109,6 @@ describe('Storefront Upload & Persistent Delete Lifecycle', () => {
   it('syncs PDF/PNG/JPG uploads, displays success/failure feedback, deletes persistently, and blocks double-delete', async () => {
     const studioId = 'studio_vikram';
     const sessionId = 'sess_vikram_12345678';
-    let uploadSeq = 0;
     const deleteDeferred = createDeferred<Response>();
 
     const jsonRes = (status: number, body: unknown) =>
@@ -119,15 +118,6 @@ describe('Storefront Upload & Persistent Delete Lifecycle', () => {
       const url = String(input);
       if (url.endsWith('/assets') && (!init?.method || init.method === 'GET')) {
         return jsonRes(200, { assets: [], totalCount: 0 });
-      }
-      if (url.endsWith('/assets/intent')) {
-        const seq = ++uploadSeq;
-        return jsonRes(200, {
-          assetId: `asset_item_000000000${seq}`,
-          storageKey: `studios/${studioId}/sessions/${sessionId}/a${seq}/f`,
-          uploadUrl: `/public/studios/vikram-mobiles/sessions/${sessionId}/assets/upload?assetId=asset_item_000000000${seq}`,
-          expiresAt: new Date(Date.now() + 60000).toISOString(),
-        });
       }
       if (url.includes('/assets/upload')) {
         const file = (init?.body as FormData).get('file') as File;

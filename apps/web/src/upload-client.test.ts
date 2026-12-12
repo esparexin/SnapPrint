@@ -4,7 +4,6 @@ import {
   fetchSessionDocumentBlob,
   getPhotoPreviewUrl,
   listSessionPhotos,
-  requestUploadIntent,
   uploadPhotoBinary,
 } from './upload-client.js';
 
@@ -25,32 +24,6 @@ describe('Upload Client Layer', () => {
     expect(url).toContain(
       '/public/studios/koramangala-studio/sessions/sess_123/assets/asset_abc/preview?token=my-token-123'
     );
-  });
-
-  it('requests upload intent successfully', async () => {
-    const mockIntent = {
-      assetId: 'asset_1234567890123456',
-      storageKey: 'studios/s1/sessions/sess1/asset_1/test.png',
-      uploadUrl: '/public/studios/s1/sessions/sess1/assets/upload',
-      expiresAt: new Date().toISOString(),
-    };
-
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => mockIntent,
-    });
-
-    const res = await requestUploadIntent(
-      's1',
-      'sess1',
-      { filename: 'test.png', fileSizeBytes: 1024, mimeType: 'image/png' },
-      'valid.token',
-      mockFetch as unknown as typeof fetch
-    );
-
-    expect(res.assetId).toBe('asset_1234567890123456');
-    expect(res.storageKey).toBeDefined();
   });
 
   it('uploads binary photo and parses asset record', async () => {
@@ -179,5 +152,32 @@ describe('Upload Client Layer', () => {
         mockFetch as unknown as typeof fetch
       )
     ).rejects.toMatchObject({ statusCode: 404, code: 'ASSET_NOT_FOUND' });
+  });
+  it('reuses preview bytes only after an authenticated conditional response', async () => {
+    const cached = { blob: new Blob(['%PDF']), mimeType: 'application/pdf', etag: '"preview-1"' };
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 304 }))
+      .mockResolvedValueOnce(
+        Response.json({ code: 'DOCUMENT_EXPIRED', message: 'Document expired' }, { status: 410 })
+      );
+    const preview = () =>
+      fetchSessionDocumentBlob(
+        'vikram-mobiles',
+        'sess_1',
+        'asset_1',
+        'tok_123',
+        undefined,
+        mockFetch,
+        cached
+      );
+    await expect(preview()).resolves.toBe(cached);
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/preview'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer tok_123', 'If-None-Match': '"preview-1"' },
+      })
+    );
+    await expect(preview()).rejects.toMatchObject({ statusCode: 410, code: 'DOCUMENT_EXPIRED' });
   });
 });

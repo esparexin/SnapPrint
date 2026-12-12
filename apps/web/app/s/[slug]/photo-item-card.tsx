@@ -12,6 +12,7 @@ export interface UploadItem {
   previewUrl: string;
   status: 'pending' | 'uploading' | 'completed' | 'failed';
   error?: string;
+  uploadProgress?: number;
   assetId?: string;
   widthPx?: number;
   heightPx?: number;
@@ -78,14 +79,26 @@ export function PhotoItemCard({ item, onRetry, onCancel, onDelete }: PhotoItemCa
             <div
               role="progressbar"
               aria-label={`Uploading ${item.file.name}`}
+              aria-valuenow={item.uploadProgress === 100 ? undefined : item.uploadProgress}
               className="sf-upload-track"
             >
-              <div className="sf-upload-progress-fill" />
+              <div
+                className="sf-upload-progress-fill"
+                style={
+                  item.uploadProgress === undefined || item.uploadProgress === 100
+                    ? undefined
+                    : { width: `${item.uploadProgress}%`, animation: 'none' }
+                }
+              />
             </div>
             <span
               style={{ fontSize: '11px', color: '#0284c7', marginTop: '2px', display: 'block' }}
             >
-              Uploading to private storage...
+              {item.uploadProgress === 100
+                ? 'Checking and saving file…'
+                : item.uploadProgress === undefined
+                  ? 'Uploading file…'
+                  : `Uploading file… ${item.uploadProgress}%`}
             </span>
           </div>
         )}

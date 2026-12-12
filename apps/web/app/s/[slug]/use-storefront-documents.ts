@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AllowedMimeType,
   CustomerSessionResponse,
   DocumentPrintConfig,
   SmartPaperLayout,
@@ -74,11 +73,10 @@ export function useStorefrontDocuments(
   );
 
   const uploadFile = useCallback(
-    (item: UploadItem, mimeType?: AllowedMimeType) =>
+    (item: UploadItem) =>
       actions.performUploadAction({
         ...ctx,
         item,
-        mimeType,
         startEpoch: epochRef.current,
         getEpoch: () => epochRef.current,
         onSessionCreated,

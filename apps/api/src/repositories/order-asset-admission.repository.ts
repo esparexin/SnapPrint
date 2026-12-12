@@ -2,6 +2,7 @@ import { Db } from 'mongodb';
 import { AllowedMimeType, PhotoAsset } from '@snapprint/contracts';
 import { DOCUMENT_EXPIRED_PRINT_MESSAGE, isDocumentAccessible } from '@snapprint/domain';
 import {
+  customerAssetFilter,
   findPhotoAssetsByIds,
   PHOTO_ASSETS_COLLECTION,
   PhotoAssetDocument,
@@ -32,6 +33,7 @@ export async function pinPhotoAssetsForOrder(
           studioId,
           sessionId,
           assetId,
+          ...customerAssetFilter,
           deletionStatus: { $nin: ['deleted', 'deletion_pending'] },
         },
         { $inc: { pendingOrderRefs: 1 }, $set: { pendingOrderPinExpiresAt: pinExpiresAt } },
@@ -48,6 +50,27 @@ export async function pinPhotoAssetsForOrder(
     await unpinPhotoAssetsForOrder(db, studioId, sessionId, pinnedIds);
     throw err;
   }
+}
+
+export async function extendOrderAssetPins(
+  db: Db,
+  studioId: string,
+  sessionId: string,
+  assetIds: readonly string[],
+  now = new Date()
+): Promise<boolean> {
+  const result = await db.collection<PhotoAssetDocument>(PHOTO_ASSETS_COLLECTION).updateMany(
+    {
+      studioId,
+      sessionId,
+      assetId: { $in: [...assetIds] },
+      pendingOrderRefs: { $gt: 0 },
+      pendingOrderPinExpiresAt: { $gt: now },
+      deletionStatus: { $nin: ['deleted', 'deletion_pending'] },
+    },
+    { $max: { pendingOrderPinExpiresAt: new Date(now.getTime() + ORDER_PIN_LEASE_MS) } }
+  );
+  return result.matchedCount === assetIds.length;
 }
 
 export async function unpinPhotoAssetsForOrder(
@@ -80,6 +103,7 @@ export async function claimSessionAssetForDeletion(
       studioId,
       sessionId,
       assetId,
+      ...customerAssetFilter,
       $or: [
         { pendingOrderRefs: { $exists: false } },
         { pendingOrderRefs: { $lte: 0 } },

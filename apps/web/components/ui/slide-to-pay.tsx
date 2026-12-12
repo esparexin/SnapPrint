@@ -69,7 +69,11 @@ export const SlideToPay = memo(function SlideToPay({
       role="region"
       aria-label="Payment Method Selector"
     >
-      {isDual ? (
+      {loading ? (
+        <div role="status" className="sf-slide-single-label">
+          <span>Preparing your order… {amountFormatted}</span>
+        </div>
+      ) : isDual ? (
         <>
           <div className="sf-slide-fill-left" />
           <div className="sf-slide-fill-right" />
