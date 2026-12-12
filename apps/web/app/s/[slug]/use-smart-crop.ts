@@ -9,7 +9,7 @@ type Status = 'idle' | 'detecting' | SmartCropResult['kind'];
 const MESSAGES: Record<Exclude<Status, 'idle'>, string> = {
   detecting: 'Finding document edges…',
   suggestion: 'Review the suggested crop, then apply it or adjust the handles.',
-  'no-boundary': 'No clear rectangle found. Adjust the crop manually.',
+  'no-boundary': "Couldn't detect the document edges. Adjust the crop manually.",
   unavailable: 'Smart Crop is unavailable for this image. Adjust the crop manually.',
 };
 
