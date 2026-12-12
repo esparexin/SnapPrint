@@ -3,7 +3,9 @@ import { Db } from 'mongodb';
 import {
   CreatePlatformAdminUserRequest,
   ListPlatformUsersResponse,
+  ListPlatformUsersResponseSchema,
   PlatformUserItem,
+  UserRole,
 } from '@snapprint/contracts';
 import { AUDIT_LOGS_COLLECTION, PlatformAuditLogDocument } from './platform-admin.repository.js';
 import { revokeAllUserSessions } from './operator-session.repository.js';
@@ -14,24 +16,52 @@ function toIsoString(val: unknown): string {
   return new Date().toISOString();
 }
 
+function normalizePlatformUserStatus(status: unknown): PlatformUserItem['status'] {
+  if (status === 'suspended') return 'suspended';
+  if (status === 'invited' || status === 'pending_verification') return 'pending_verification';
+  return 'active';
+}
+
+const MEMBERSHIP_STATUS_RANK: Record<string, number> = { active: 3, invited: 2, suspended: 1 };
+const MEMBERSHIP_ROLE_RANK: Record<string, number> = {
+  platform_admin: 3,
+  studio_owner: 2,
+  studio_staff: 1,
+};
+
+function membershipPriority(m: Record<string, unknown>): number {
+  const s = typeof m.status === 'string' ? (MEMBERSHIP_STATUS_RANK[m.status] ?? 0) : 0;
+  const r = typeof m.role === 'string' ? (MEMBERSHIP_ROLE_RANK[m.role] ?? 0) : 0;
+  return s * 10 + r;
+}
+
 export async function listPlatformUsers(db: Db, limit = 50): Promise<ListPlatformUsersResponse> {
+  const activeUsersFilter = { status: { $nin: ['deleted', 'closed'] } };
   const users = await db
     .collection('users')
-    .find({}, { projection: { _id: 0 } })
+    .find(activeUsersFilter, { projection: { _id: 0 } })
     .sort({ createdAt: -1 })
     .limit(limit)
     .toArray();
 
   const userIds = users.map((u) => u.id as string);
-  const memberships = await db
-    .collection('user_memberships')
-    .find({ userId: { $in: userIds }, status: 'active' }, { projection: { _id: 0 } })
-    .toArray();
+  const memberships =
+    userIds.length > 0
+      ? await db
+          .collection('user_memberships')
+          .find(
+            { userId: { $in: userIds }, status: { $in: ['active', 'invited', 'suspended'] } },
+            { projection: { _id: 0 } }
+          )
+          .toArray()
+      : [];
 
-  const membershipMap = new Map<string, { role: string; studioId?: string }>();
+  const membershipMap = new Map<string, { role: string; studioId?: string; score: number }>();
   for (const m of memberships) {
-    if (!membershipMap.has(m.userId) || m.role === 'platform_admin') {
-      membershipMap.set(m.userId, { role: m.role, studioId: m.studioId });
+    const score = membershipPriority(m);
+    const existing = membershipMap.get(m.userId);
+    if (!existing || score > existing.score) {
+      membershipMap.set(m.userId, { role: m.role, studioId: m.studioId, score });
     }
   }
 
@@ -68,19 +98,19 @@ export async function listPlatformUsers(db: Db, limit = 50): Promise<ListPlatfor
       id: u.id,
       email: u.email,
       name: u.name,
-      phone: u.phone,
-      status: (u.status || 'active') as 'active' | 'suspended' | 'pending_verification',
-      role: (mem?.role || 'studio_owner') as 'platform_admin' | 'studio_owner' | 'studio_staff',
+      phone: typeof u.phone === 'string' && u.phone.trim() ? u.phone.trim() : undefined,
+      status: normalizePlatformUserStatus(u.status),
+      role: (mem?.role || 'studio_owner') as UserRole,
       studioId: sId,
       studioName,
       createdAt: toIsoString(u.createdAt),
     };
   });
 
-  return {
+  return ListPlatformUsersResponseSchema.parse({
     users: result,
-    total: await db.collection('users').countDocuments({}),
-  };
+    total: await db.collection('users').countDocuments(activeUsersFilter),
+  });
 }
 
 export async function createPlatformAdminUser(
