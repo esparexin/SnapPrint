@@ -89,17 +89,18 @@ describe('Generic MIME PDF classification & page confirmation', () => {
         previewTarget: { doc: pdfDoc, config: cfg! },
         onUpdateConfig: vi.fn(),
         sp: {
-          editorOpen: false,
-          activePageNumber: 1,
-          setActivePageNumber: vi.fn(),
-          prepareInEditorUpload: vi.fn(),
-          resolvePendingAdd: vi.fn(),
-          cancelPendingAdd: vi.fn(),
+          editor: null,
+          editorInitialLayout: undefined,
+          smartPaperLayout: undefined,
+          additions: [],
+
+          uploadPhoto: vi.fn(),
+
           setPreviewAssetId: vi.fn(),
-          setEditorOpen: vi.fn(),
+          openEditor: vi.fn(),
           closeEditor: vi.fn(),
           applyLayout: vi.fn(),
-          triggerUpload: vi.fn(),
+          addPhoto: vi.fn(),
         },
       })
     );

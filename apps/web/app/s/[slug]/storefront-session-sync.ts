@@ -73,7 +73,6 @@ export function createStorefrontDocumentHandlers(p: {
   items: UploadItem[];
   setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void;
   setConfigs: (configs: DocumentPrintConfig[]) => void;
-  setDetachedIds: (ids: Set<string>) => void;
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
   uploadFile: (item: UploadItem) => void;
   rm: (key: string, byAssetId: boolean) => Promise<void>;
@@ -81,16 +80,20 @@ export function createStorefrontDocumentHandlers(p: {
   return {
     resetDocuments: () => {
       clearStorefrontDocumentDraft({ ...p, setItems: (v) => p.setItems(() => v) });
-      p.setDetachedIds(new Set());
     },
-    handleFilesSelected: (f: File[], imageOnly = false) =>
+    handleFilesSelected: (
+      f: File[],
+      imageOnly = false,
+      layoutUpload?: UploadItem['layoutUpload']
+    ) =>
       actions.queueSelectedDocumentFiles(
         f,
         p.items.length,
         p.setFeedback,
         p.setItems,
         p.uploadFile,
-        imageOnly
+        imageOnly,
+        layoutUpload
       ),
     handleCancelUpload: (id: string) => actions.cancelQueuedDocumentUpload(id, p.items, p.setItems),
     handleRetryUpload: (id: string) => {

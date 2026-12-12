@@ -10,18 +10,18 @@ import { DocumentPrintWorkflowProps } from './document-print-workflow-types';
 import { OrderConfirmationView } from './order-confirmation-view';
 import { OrderSummaryCard } from './order-summary-card';
 import { PhotoUploader } from './photo-uploader';
+import type { LayoutUpload } from './smart-paper-workflow-actions';
 import { StorefrontDocumentList } from './storefront-document-list';
 import { StorefrontPreviewModals } from './storefront-preview-modals';
 import { useActiveCustomerOrder } from './use-active-customer-order';
 import { useSmartPaperSettings } from './use-smart-paper-settings';
 import { useSmartPaperWorkflow } from './use-smart-paper-workflow';
 import { useStorefrontDocuments } from './use-storefront-documents';
-
 export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   const { slug, sessionId = '', token = '', isNewSession = false, capabilities } = props;
   const session = { slug, sessionId, token };
-  const printOptions = { capabilities, customPaperSizes: capabilities?.customPaperSizes };
-  const uploadedCbRef = useRef<(assetId: string, isImage: boolean) => void>(null);
+  const uploadedCbRef =
+    useRef<(assetId: string, isImage: boolean, upload?: LayoutUpload) => void>(null);
   const { submittedOrder, setSubmittedOrder, submittedMethod, setSubmittedMethod } =
     useActiveCustomerOrder({ ...session, isNewSession, onRotateSession: props.onRotateSession });
   const docState = useStorefrontDocuments(
@@ -32,16 +32,14 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     Boolean(submittedOrder),
     props.onSessionCreated,
     capabilities,
-    (id, isImg) => uploadedCbRef.current?.(id, isImg)
+    (id, isImg, upload) => uploadedCbRef.current?.(id, isImg, upload)
   );
   const { items, docs, pageCounts, activeConfigs, removingKeys, feedback, setFeedback } = docState;
   const sp = useSmartPaperWorkflow(
     activeConfigs,
     pageCounts,
     setFeedback,
-    docState.handleRemoveAsset,
     docState.syncConfigsFromLayout,
-    docState.inheritAssetSpec,
     slug && sessionId ? { slug, sessionId, hasDocs: docs.length > 0 } : undefined,
     docs
   );
@@ -86,7 +84,6 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       />
     );
   }
-
   return (
     <div className={activeConfigs.length > 0 ? 'sf-workflow--has-sticky' : undefined}>
       {props.isAcceptingOrders === false && <CustomerOfflineBanner />}
@@ -96,9 +93,11 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
           feedback={feedback}
           onDismissFeedback={() => setFeedback(null)}
           onFilesSelected={(f, imgOnly) => {
-            if (!docState.handleFilesSelected(f, imgOnly) && imgOnly) sp.notifyPickerCancelled();
+            const upload = imgOnly ? sp.getPreparedUpload() : undefined;
+            const count = docState.handleFilesSelected(f, imgOnly, upload);
+            if (imgOnly) sp.finishPicker(count > 0);
           }}
-          onPickerCancelled={sp.notifyPickerCancelled}
+          onPickerCancelled={() => sp.finishPicker(false)}
           onRetry={docState.handleRetryUpload}
           onCancel={docState.handleCancelUpload}
           onDelete={docState.handleDeleteItem}
@@ -122,7 +121,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         <section className="sf-section">
           <OrderSummaryCard
             {...session}
-            {...printOptions}
+            {...{ capabilities, customPaperSizes: capabilities?.customPaperSizes }}
             {...{
               pageCounts,
               isAcceptingOrders: props.isAcceptingOrders,
@@ -137,7 +136,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       )}
       <StorefrontPreviewModals
         {...session}
-        {...printOptions}
+        {...{ capabilities, customPaperSizes: capabilities?.customPaperSizes }}
         {...{ docs, pageCounts, previewTarget, sp, resetConfirmation }}
         configs={activeConfigs}
         onUpdateConfig={onUpdateConfig}

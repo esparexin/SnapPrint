@@ -167,8 +167,8 @@ describe('Storefront Save & Continue continuous workflow', () => {
         hk.cur = 0;
         const active = reconcileDocumentConfigs(docs, configs);
         const sync = (l: SmartPaperLayout) =>
-          (configs = buildSyncedLayoutConfigs('naimisha', 'sess_1', active, l).nextConfigs);
-        sp = useSmartPaperWorkflow(active, pageCounts, () => {}, undefined, sync, undefined, scope);
+          (configs = buildSyncedLayoutConfigs('naimisha', 'sess_1', active, l));
+        sp = useSmartPaperWorkflow(active, pageCounts, () => {}, sync, scope);
         limit = useOrderPrintLimit(active, pageCounts, undefined, caps, sp.smartPaperLayout);
         useOrderSummary({
           slug: 'naimisha',
@@ -208,7 +208,7 @@ describe('Storefront Save & Continue continuous workflow', () => {
 
     resetHooks();
     const afterSave = stepWorkflow((sp) => sp.applyLayout(confirmed!));
-    expect(afterSave.sp.editorOpen).toBe(false);
+    expect(afterSave.sp.editor).toBeNull();
     expect(afterSave.sp.smartPaperLayout?.placements).toHaveLength(2);
     expect(afterSave.limit.isOverLimit).toBe(false);
     expect(loadDraftSmartPaperLayout('naimisha', 'sess_1')?.layout.placements).toHaveLength(2);

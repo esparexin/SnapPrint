@@ -147,6 +147,6 @@ describe('Photo print orientation', () => {
     expect(validateSmartPaperLayout(changed, new Map([[assetId, 1]])).valid).toBe(true);
     expect(layout.paperWidthMm).toBe(210);
     const saved = buildSyncedLayoutConfigs('demo', 'session', [config], changed);
-    expect(saved.nextConfigs[0]?.orientation).toBe('landscape');
+    expect(saved[0]?.orientation).toBe('landscape');
   });
 });

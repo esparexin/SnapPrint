@@ -146,3 +146,44 @@ export function compactSmartPaperFaces(
     return { ...p, sheetNumber: next.sheetNumber, side: next.side };
   });
 }
+
+/** Append an independently edited set of images without moving any confirmed placement. */
+export function appendSmartPaperOutputGroups(
+  confirmed: SmartPaperLayout,
+  added: SmartPaperLayout
+): SmartPaperLayout {
+  const current = resolveSmartPaperOutputGroups(confirmed);
+  const used = new Set(current.map((group) => group.groupId));
+  let nextId = 1;
+  const additional = resolveSmartPaperOutputGroups(added).map((group) => {
+    let groupId = group.groupId;
+    while (used.has(groupId)) groupId = `added_${nextId++}`;
+    used.add(groupId);
+    return { ...group, groupId };
+  });
+  const groups = [...current, ...additional];
+  const groupBySource = new Map(
+    groups.flatMap(({ groupId, sourceAssetIds }) => sourceAssetIds.map((id) => [id, groupId]))
+  );
+  return {
+    ...confirmed,
+    sources: [...confirmed.sources, ...added.sources].map((source) => ({
+      ...source,
+      groupId: groupBySource.get(source.assetId),
+    })),
+    groups: groups.map(
+      ({ groupId, paperSize, paperWidthMm, paperHeightMm, colorMode, sides, sourceAssetIds }) => ({
+        groupId,
+        paperSize,
+        paperWidthMm,
+        paperHeightMm,
+        colorMode,
+        sides,
+        sourceAssetIds,
+      })
+    ),
+    placements: groups.flatMap(({ groupId, placements }) =>
+      placements.map((placement) => ({ ...placement, groupId }))
+    ),
+  };
+}

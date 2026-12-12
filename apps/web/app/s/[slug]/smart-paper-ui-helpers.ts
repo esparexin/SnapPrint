@@ -22,18 +22,6 @@ export function computeAspectRatioSignature(ratios: ReadonlyMap<string, number>)
     .join('|');
 }
 
-export function hasMismatchedLayoutSources(
-  configs: DocumentPrintConfig[],
-  layout: SmartPaperLayout | null
-): boolean {
-  if (!layout) return false;
-  const validIds = new Set(configs.map((c) => c.assetId));
-  return (
-    configs.some((c) => !layout.sources.some((s) => s.assetId === c.assetId)) ||
-    layout.sources.some((s) => !validIds.has(s.assetId))
-  );
-}
-
 export function computeAspectRatioMap(
   docs: UploadedDocInfo[],
   pdfPages?: Record<string, RenderedPdfPage>,

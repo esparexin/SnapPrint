@@ -4,36 +4,29 @@ import React from 'react';
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
-  SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { ConfirmModal } from '../../components/confirm-modal';
 import { DocumentPreviewModal } from './document-preview-modal';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
-import { filterSmartPaperImageConfigs } from './smart-paper-workflow-actions';
-import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
+import { collectSmartPaperEditorDocs } from './smart-paper-workflow-actions';
 import { SmartPaperAdjustmentEditor } from './smart-paper-adjustment-editor';
 
-type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
+import type { useSmartPaperWorkflow } from './use-smart-paper-workflow';
 
-interface SmartPaperModalBindings {
-  editorOpen: boolean;
-  smartPaperLayout?: SmartPaperLayout;
-  editorInitialLayout?: SmartPaperLayout;
-  pendingAddAssetId?: string | null;
-  pendingExcludeIds?: readonly string[];
-  initialAddMode?: 'same_page' | 'different_page' | null;
-  activePageNumber: number;
-  setActivePageNumber: (n: number) => void;
-  prepareInEditorUpload: (spec: TargetSpec | undefined, onCancel: () => void) => void;
-  resolvePendingAdd: (mode: 'same_page' | 'different_page') => void;
-  cancelPendingAdd: () => void;
-  setPreviewAssetId: (id: string | null) => void;
-  setEditorOpen: (open: boolean) => void;
-  closeEditor: () => void;
-  applyLayout: (layout: SmartPaperLayout) => void;
-  triggerUpload: (imageOnly?: boolean) => void;
-}
+type SmartPaperModalBindings = Pick<
+  ReturnType<typeof useSmartPaperWorkflow>,
+  | 'editor'
+  | 'editorInitialLayout'
+  | 'smartPaperLayout'
+  | 'additions'
+  | 'openEditor'
+  | 'closeEditor'
+  | 'uploadPhoto'
+  | 'addPhoto'
+  | 'setPreviewAssetId'
+  | 'applyLayout'
+>;
 
 interface Props {
   slug: string;
@@ -66,13 +59,17 @@ export function StorefrontPreviewModals({
   resetConfirmation,
   sp,
 }: Props) {
-  const { spConfigs: imageConfigs, spPageCounts: imagePageCounts } = filterSmartPaperImageConfigs(
-    configs,
-    pageCounts,
-    docs,
-    new Set(sp.pendingExcludeIds)
-  );
-  const imageDocs = docs.filter((doc) => doc.assetId in imagePageCounts);
+  const edit =
+    sp.editor &&
+    collectSmartPaperEditorDocs(
+      docs,
+      configs,
+      pageCounts,
+      sp.editor,
+      sp.editorInitialLayout,
+      sp.smartPaperLayout,
+      sp.additions
+    );
   if (resetConfirmation) {
     return (
       <ConfirmModal
@@ -88,16 +85,7 @@ export function StorefrontPreviewModals({
 
   return (
     <>
-      {sp.pendingAddAssetId && !sp.editorOpen && (
-        <SmartPaperAddPrompt
-          activePageNumber={sp.activePageNumber}
-          title="Add to Printable Layout"
-          confirmLabel="Continue"
-          onCancel={sp.cancelPendingAdd}
-          onConfirm={sp.resolvePendingAdd}
-        />
-      )}
-      {previewTarget && !sp.editorOpen && !sp.pendingAddAssetId && (
+      {previewTarget && !sp.editor && (
         <DocumentPreviewModal
           slug={slug}
           sessionId={sessionId}
@@ -117,10 +105,7 @@ export function StorefrontPreviewModals({
           smartPaperLayout={sp.smartPaperLayout}
           docs={docs}
           onClose={() => sp.setPreviewAssetId(null)}
-          onAdjust={() => {
-            sp.setPreviewAssetId(null);
-            sp.setEditorOpen(true);
-          }}
+          onAdjust={() => sp.openEditor(previewTarget.doc.assetId)}
           onUpdateConfig={
             onUpdateConfig
               ? (updated) => onUpdateConfig(previewTarget.config.assetId, updated)
@@ -128,19 +113,16 @@ export function StorefrontPreviewModals({
           }
         />
       )}
-      {sp.editorOpen && imageConfigs.length > 0 && (
+      {edit && edit.docs.length > 0 && (
         <SmartPaperAdjustmentEditor
-          docs={imageDocs}
-          configs={imageConfigs}
-          pageCounts={imagePageCounts}
+          {...edit}
           customPaperSizes={customPaperSizes}
           initialLayout={sp.editorInitialLayout}
-          initialAddMode={sp.initialAddMode}
+          initialAssetId={sp.editor?.assetId}
           uploadStatus={uploadStatus}
-          onActivePageChange={sp.setActivePageNumber}
-          onPrepareUpload={sp.prepareInEditorUpload}
+          onUploadPhoto={sp.uploadPhoto}
+          onAddExistingPhoto={sp.addPhoto}
           onApply={sp.applyLayout}
-          onAddDocument={() => sp.triggerUpload(true)}
           onClose={sp.closeEditor}
         />
       )}

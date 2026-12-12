@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
+import { SmartPaperLayout } from '@snapprint/contracts';
 
 const hk = { slots: [] as unknown[], cur: 0, eff: [] as Array<() => void> };
 const resetHooks = () => ((hk.slots = []), (hk.cur = 0), (hk.eff = []));
@@ -49,6 +49,7 @@ import {
   reconcileDocumentConfigs,
   type UploadedDocInfo,
 } from '../app/s/[slug]/document-print-workflow-helpers';
+import { collectSmartPaperEditorDocs } from '../app/s/[slug]/smart-paper-workflow-actions';
 import { buildSyncedLayoutConfigs } from '../app/s/[slug]/storefront-document-actions';
 import { useSmartPaperSettings } from '../app/s/[slug]/use-smart-paper-settings';
 import { loadDraftSmartPaperLayout } from './storefront-draft-storage';
@@ -125,18 +126,9 @@ describe('Storefront mixed batch & placement isolation', () => {
         configs,
         counts,
         vi.fn(),
-        undefined,
-        (layout, _, orientation) => {
-          configs = buildSyncedLayoutConfigs(
-            'demo',
-            'sess_1',
-            configs,
-            layout,
-            undefined,
-            orientation
-          ).nextConfigs;
+        (layout, orientation) => {
+          configs = buildSyncedLayoutConfigs('demo', 'sess_1', configs, layout, orientation);
         },
-        undefined,
         { slug: 'demo', sessionId: 'sess_1', hasDocs: true },
         docs
       );
@@ -169,81 +161,89 @@ describe('Storefront mixed batch & placement isolation', () => {
     expect(configs[0]?.scaling).toBe('actual_size');
   });
 
-  it('queues batch images deterministically while isolating PDFs and preserving existing layout on cancel', () => {
-    const [img1, img2, img3, img4, pdfId] = [
+  it('keeps extra photos standalone across save, refresh and cancel until explicitly added', () => {
+    const [a, b, c] = [
       'asset_img_1_12345678',
       'asset_img_2_12345678',
       'asset_img_3_12345678',
-      'asset_img_4_12345678',
-      'asset_pdf_5_12345678',
-    ];
-    let docs: UploadedDocInfo[] = [
-      { assetId: img1, filename: 'p1.jpg', mimeType: 'image/jpeg', pageCount: 1 },
-      { assetId: img2, filename: 'p2.png', mimeType: 'image/png', pageCount: 1 },
-    ];
-    let configs: DocumentPrintConfig[] = reconcileDocumentConfigs(docs, []);
-    const counts: Record<string, number> = {
-      [img1]: 1,
-      [img2]: 1,
-      [img3]: 1,
-      [img4]: 1,
-      [pdfId]: 4,
+    ] as const;
+    const layout = makeTwoImageLayout(a, b);
+    const onlyA = {
+      ...layout,
+      sources: layout.sources.slice(0, 1),
+      placements: layout.placements.slice(0, 1),
+      groups: [{ ...layout.groups![0]!, sourceAssetIds: [a] }],
     };
-    const removed: string[] = [];
-    const inherited: string[] = [];
-    let sp!: ReturnType<typeof useSmartPaperWorkflow>;
-    const step = (fn?: (s: ReturnType<typeof useSmartPaperWorkflow>) => void) => {
+    let docs: UploadedDocInfo[] = [a, b].map((assetId) => ({
+      assetId,
+      filename: 'photo.jpg',
+      pageCount: 1,
+    }));
+    let configs = reconcileDocumentConfigs(docs, []).map((config) =>
+      config.assetId === b ? { ...config, orientation: 'landscape' as const, copies: 2 } : config
+    );
+    const standalone = configs[1];
+    const counts = { [a]: 1, [b]: 1, [c]: 1 };
+    const scope = { slug: 'demo', sessionId: 'sess_1', hasDocs: true };
+    const step = () => {
       hk.cur = 0;
-      sp = useSmartPaperWorkflow(
+      const sp = useSmartPaperWorkflow(
         configs,
         counts,
-        () => {},
-        (id) => void removed.push(id),
-        undefined,
-        (id) => inherited.push(id),
-        { slug: 'demo', sessionId: 'sess_1', hasDocs: true },
+        vi.fn(),
+        (next) => {
+          configs = buildSyncedLayoutConfigs('demo', 'sess_1', configs, next);
+        },
+        scope,
         docs
       );
       flush();
-      fn?.(sp);
+      return sp;
     };
-
-    const layout = makeTwoImageLayout(img1, img2);
-    step((s) => s.applyLayout(layout));
-    step();
-    expect(sp.smartPaperLayout).toBeDefined();
-
-    sp.handleAssetUploaded(pdfId, false);
-    sp.handleAssetUploaded(img3, true);
-    sp.handleAssetUploaded(img4, true);
-    docs = [
-      ...docs,
-      { assetId: img3, filename: 'p3.jpg', mimeType: 'image/jpeg', pageCount: 1 },
-      { assetId: img4, filename: 'p4.png', mimeType: 'image/png', pageCount: 1 },
-      { assetId: pdfId, filename: 'manual.pdf', mimeType: 'application/pdf', pageCount: 4 },
-    ];
+    const edit = (sp: ReturnType<typeof step>) =>
+      collectSmartPaperEditorDocs(
+        docs,
+        configs,
+        counts,
+        sp.editor!,
+        sp.editorInitialLayout,
+        sp.smartPaperLayout,
+        sp.additions
+      );
+    step().openEditor(a);
+    let sp = step();
+    expect(edit(sp).docs.map((doc) => doc.assetId)).toEqual([a]);
+    expect(edit(sp).availablePhotos.map((doc) => doc.assetId)).toEqual([b]);
+    expect(sp.applyLayout(onlyA)).toBeUndefined();
+    sp = step();
+    sp.handleAssetUploaded(c);
+    docs = [...docs, { assetId: c, filename: 'new.png', pageCount: 1 }];
     configs = reconcileDocumentConfigs(docs, configs);
-    step();
-
-    expect(sp.pendingAddAssetId).toBe(img3);
-    expect(sp.pendingExcludeIds).toEqual([img3, img4]);
-    expect(sp.smartPaperLayout).toBeDefined();
-    expect(sp.previewAssetId).toBe(pdfId);
-
-    step((s) => s.cancelPendingAdd());
-    step();
-    expect(removed).toEqual([img3]);
-    expect(sp.pendingAddAssetId).toBe(img4);
-    expect(sp.smartPaperLayout).toBeDefined();
-
-    step((s) => s.resolvePendingAdd('same_page'));
-    step();
-    expect(sp.editorOpen).toBe(true);
-    step((s) => s.handleAssetUploaded(pdfId, false));
-    step((s) => s.closeEditor());
-    step();
-    expect(inherited).toEqual([]);
-    expect(removed).not.toContain(pdfId);
-    expect(removed).toContain(img4);
+    expect(step().previewAssetId).toBe(c);
+    resetHooks();
+    expect(step().smartPaperLayout).toEqual(onlyA);
+    step().openEditor(b);
+    sp = step();
+    expect(sp.editorInitialLayout).toBeUndefined();
+    expect(edit(sp).docs.map((doc) => doc.assetId)).toEqual([b]);
+    sp.closeEditor();
+    expect(step().smartPaperLayout).toEqual(onlyA);
+    expect(configs[1]).toBe(standalone);
+    step().openEditor(a);
+    sp = step();
+    expect(sp.editorInitialLayout).toEqual(onlyA);
+    sp.uploadPhoto(undefined, vi.fn());
+    sp.finishPicker(true);
+    sp.handleAssetUploaded(c, true);
+    expect(step().additions).toEqual([]);
+    step().addPhoto(b);
+    expect(edit(step()).docs.map((doc) => doc.assetId)).toEqual([a, b]);
+    expect(step().applyLayout(layout)).toBeUndefined();
+    expect(step().smartPaperLayout?.sources.map((source) => source.assetId)).toEqual([a, b]);
+    expect(configs.map((config) => config.assetId)).toEqual([a, b, c]);
+    configs = configs.filter((config) => config.assetId !== a);
+    resetHooks();
+    expect(step().smartPaperLayout).toBeUndefined();
+    expect(loadDraftSmartPaperLayout('demo', 'sess_1')).toBeNull();
   });
 });

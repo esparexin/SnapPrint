@@ -16,7 +16,7 @@ import {
   patchAssetCropInLayout,
   patchPlacementItem,
 } from './smart-paper-layout-mutations';
-import { resolveFacePrintSpec } from './smart-paper-sheet-labels';
+import { resolveFacePrintSpec, resolveTargetFaceIndex } from './smart-paper-sheet-labels';
 import {
   computeAspectRatioMap,
   formatAdjustmentValidationError,
@@ -28,15 +28,13 @@ import {
 import { buildPdfAspectRequests, usePdfPagePreviews } from './use-pdf-page-previews';
 import { useSmartPaperLayoutSync } from './use-smart-paper-layout-sync';
 import { useSmartPaperOrientation } from './use-smart-paper-orientation';
-
 export function useSmartPaperAdjustment(
   docs: UploadedDocInfo[],
   configs: DocumentPrintConfig[],
   pageCounts: Record<string, number>,
   customPaperSizes?: readonly CustomPaperSizeSummary[],
   initialLayout?: SmartPaperLayout,
-  initialAddMode?: 'same_page' | 'different_page' | null,
-  initialTargetFace?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
+  initialAssetId?: string
 ) {
   const seed = useMemo(() => deriveInitialAdjustmentSeed(configs, initialLayout, pageCounts), []);
   const [combinedIds] = useState<Set<string>>(seed.combined);
@@ -44,8 +42,14 @@ export function useSmartPaperAdjustment(
   const [cropsByAsset, setCropsByAsset] = useState<Map<string, SmartPaperCrop>>(seed.crops);
   const [subEditor, setSubEditor] = useState<SubEditorState>(null);
   const [error, setError] = useState<string | null>(null);
-  const [faceIdx, setFaceIdx] = useState(0);
-  const [selectedIdx, setSelectedIdx] = useState(0);
+  const startIndex = initialLayout?.placements.findIndex((p) => p.assetId === initialAssetId) ?? -1;
+  const [faceIdx, setFaceIdx] = useState(() => {
+    const place = initialLayout?.placements[startIndex];
+    return place
+      ? resolveTargetFaceIndex(initialLayout!, { ...place, groupId: place.groupId ?? 'default' })
+      : 0;
+  });
+  const [selectedIdx, setSelectedIdx] = useState(Math.max(0, startIndex));
   const [inCanvasAddDismissed, setInCanvasAddDismissed] = useState(false);
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
   const [naturalAspects, setNaturalAspects] = useState<Map<string, number>>(() => new Map());
@@ -75,7 +79,7 @@ export function useSmartPaperAdjustment(
     [configs, layout, removedIds]
   );
   const sync = useSmartPaperLayoutSync({
-    ...{ docs, initialLayout, initialAddMode, initialTargetFace, layout, baselineJson },
+    ...{ docs, initialLayout, layout, baselineJson },
     ...{ manualEditRef, pageCounts, customPaperSizes, combinedIds, cardIds, cropsByAsset },
     ...{ aspectRatios, faceIdx, setLayout, setBaselineJson, setError, setFaceIdx, setSelectedIdx },
     configs: effConfigs,

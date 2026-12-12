@@ -130,15 +130,8 @@ describe('Mixed image and PDF Smart Paper workflow isolation', () => {
       c.assetId === pdfId ? { ...c, pageSelection: '1,3,5' } : c
     );
     const layout = makeTwoImageLayout(img1, img2);
-    const synced = buildSyncedLayoutConfigs(
-      'demo',
-      'sess_1',
-      configs,
-      layout,
-      new Set([img1, img2])
-    );
-    expect(synced.detachedIds).toEqual([]);
-    expect(synced.nextConfigs.find((c) => c.assetId === pdfId)?.pageSelection).toBe('1,3,5');
+    const synced = buildSyncedLayoutConfigs('demo', 'sess_1', configs, layout);
+    expect(synced.find((c) => c.assetId === pdfId)?.pageSelection).toBe('1,3,5');
 
     const counts = { [img1]: 1, [img2]: 1, [pdfId]: 5 };
     let sp!: ReturnType<typeof useSmartPaperWorkflow>;
@@ -148,8 +141,6 @@ describe('Mixed image and PDF Smart Paper workflow isolation', () => {
         configs,
         counts,
         () => {},
-        undefined,
-        undefined,
         undefined,
         { slug: 'demo', sessionId: 'sess_1', hasDocs: true },
         docs
@@ -165,7 +156,7 @@ describe('Mixed image and PDF Smart Paper workflow isolation', () => {
     expect(sp.smartPaperLayout).toBeDefined();
     step((s) => s.handleAssetUploaded('asset_pdf_new_12345', false));
     step();
-    expect(sp.pendingAddAssetId).toBeNull();
+    expect(sp.editor).toBeNull();
     expect(sp.previewAssetId).toBe('asset_pdf_new_12345');
 
     const rejected = validateAndQueueFiles(
