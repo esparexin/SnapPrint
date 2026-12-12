@@ -14,7 +14,7 @@ export function customerOrderRequest(
   fetchImpl: typeof fetch = fetch
 ) {
   return {
-    key: [...customerRequestScope(slug), 'session', sessionId, 'order', orderId] as const,
+    key: [...customerRequestScope(slug), 'session', sessionId, 'order', orderId, token] as const,
     load: (signal: AbortSignal) =>
       fetchOrderDetails(slug, sessionId, token, orderId, fetchImpl, signal),
   };

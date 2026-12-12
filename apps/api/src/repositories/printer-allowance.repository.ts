@@ -1,5 +1,10 @@
 import { Db } from 'mongodb';
-import { CustomPaperSize, PaperSize, StudioPublicCapabilities } from '@snapprint/contracts';
+import {
+  CustomPaperSize,
+  PaperSize,
+  StudioFleetAllowance,
+  StudioPublicCapabilities,
+} from '@snapprint/contracts';
 import {
   deriveStudioCapabilitiesFromFleet,
   doesPrinterAcceptColorMode,
@@ -19,16 +24,6 @@ export {
   prepareOrderAdmission,
   resolveEffectiveStorefrontRates,
 } from './printer-pricing-admission.repository.js';
-
-export interface StudioFleetAllowance {
-  registeredCount: number;
-  activeCount: number;
-  maxActivePrinters?: number;
-  remainingActiveCapacity?: number;
-  activeBwPrinterId?: string;
-  activeColorPrinterId?: string;
-  isLimitReached: boolean;
-}
 
 /**
  * Pure calculation of studio printer fleet allowance from already-loaded printers.

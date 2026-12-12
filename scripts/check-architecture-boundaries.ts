@@ -1,6 +1,7 @@
 import { readdirSync, statSync, readFileSync } from 'fs';
 import { join, relative } from 'path';
 import { findDisplayGovernanceViolations } from './display-governance-rules';
+import { findRequestGovernanceViolations } from './request-governance-rules';
 
 const ROOT = process.cwd();
 let failed = false;
@@ -152,11 +153,18 @@ try {
   failed = true;
 }
 
+for (const file of appFiles) {
+  for (const violation of findRequestGovernanceViolations(file.relativePath, file.content)) {
+    console.error(`REQUEST OWNERSHIP VIOLATION: ${violation}`);
+    failed = true;
+  }
+}
+
 if (failed) {
   console.error('\nNo Hardcoding & Boundary Check failed. Fix the violations listed above.');
   process.exit(1);
 }
 console.log(
-  'No Hardcoding & Boundary Check OK: domain is framework-independent; apps import shared packages by name; no prohibited SDKs; zero hardcoding in schemas, repositories, and UI.'
+  'No Hardcoding & Boundary Check OK: domain is framework-independent; apps import shared packages by name; no prohibited SDKs; zero hardcoding in schemas, repositories, and UI; managed requests use shared ownership.'
 );
 process.exit(0);

@@ -18,7 +18,7 @@ export function useStudioLiveSync(studioId?: string, soundEnabled = false) {
     (event: StudioRealtimeEvent) => {
       if (!studioId || event.studioId !== studioId) return;
       if (soundEnabled) handleRealtimeEvent(event);
-      invalidateStudioEvent(studioId, event.type);
+      invalidateStudioEvent(studioId, event.type, event.orderId);
     },
     [handleRealtimeEvent, soundEnabled, studioId]
   );

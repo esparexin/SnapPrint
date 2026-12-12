@@ -13,6 +13,7 @@ import { StudioIdSchema, StudioPrintRatesSchema, StudioStatusSchema } from './te
 export { PrinterAssignmentTypeSchema, type PrinterAssignmentType } from './printer.js';
 
 import { OrderRecordSchema } from './document-print.js';
+import { StudioFleetAllowanceSchema } from './operator-fleet.js';
 import { PrintJobRecordSchema } from './printer-agent.js';
 
 export const UpdateCustomPaperSizeRequestSchema = z.object({
@@ -76,14 +77,9 @@ export const AdminStudioPrintersResponseSchema = z.object({
     isAcceptingOrders: z.boolean().default(true),
     printRates: StudioPrintRatesSchema.optional(),
   }),
-  allowance: z.object({
-    registeredCount: z.number().int().nonnegative(),
-    activeCount: z.number().int().nonnegative(),
-    /** @deprecated Legacy quota field; always undefined because printer capacity is unbounded. */
-    maxActivePrinters: z.number().int().optional(),
-    /** @deprecated Legacy remaining-capacity field; always undefined because printer capacity is unbounded. */
-    remainingActiveCapacity: z.number().int().optional(),
-    isLimitReached: z.boolean(),
+  allowance: StudioFleetAllowanceSchema.omit({
+    activeBwPrinterId: true,
+    activeColorPrinterId: true,
   }),
   printers: z.array(AdminPrinterConfigItemSchema),
   devices: z.array(

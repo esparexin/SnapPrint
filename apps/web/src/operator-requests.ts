@@ -30,9 +30,19 @@ const eventResources = {
   'printer.status_changed': ['fleet'],
 } as const satisfies Record<StudioRealtimeEvent['type'], readonly OperatorResource[]>;
 
-export function invalidateStudioEvent(studioId: string, type: StudioRealtimeEvent['type']) {
+export function invalidateStudioEvent(
+  studioId: string,
+  type: StudioRealtimeEvent['type'],
+  orderId?: string
+) {
   for (const resource of eventResources[type]) {
     browserRequests.invalidate(operatorRequestKey(studioId, resource));
+  }
+  if (type === 'connected' || (type === 'order.status_changed' && orderId)) {
+    const scope = orderId
+      ? operatorRequestKey(studioId, 'preview', orderId)
+      : operatorRequestKey(studioId, 'preview');
+    browserRequests.invalidate(scope, true);
   }
 }
 

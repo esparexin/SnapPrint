@@ -87,12 +87,14 @@ export function useOperatorQueue(
         ...data,
         orders: applyDeletedAssetToOrders(data.orders, orderId, assetId),
       }));
+      browserRequests.invalidate([...key.slice(0, 4), 'preview', orderId, assetId], true);
       setFeedback({ success: 'Document deleted successfully.' });
+      return true;
     } catch (err) {
       setFeedback({ error: err instanceof Error ? err.message : 'Failed to delete document' });
+      return false;
     }
   }
-
   function handlePaymentSuccess(updatedOrder: OrderRecord) {
     invalidateOperatorMutation(key, 'orders', 'jobs', 'metrics');
     browserRequests.update<OrderListResponse>(key, (data) => ({

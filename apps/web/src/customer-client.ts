@@ -197,12 +197,15 @@ export async function resolveStoredCustomerActiveOrder(
 }
 
 function openCustomerSession(slug: string, rotate: boolean, fetchImpl: typeof fetch) {
-  const key = [...customerRequestScope(slug), 'session', 'create'];
-  if (rotate && !browserRequests.snapshot(key).fetching) clearStoredCustomerSession(slug);
+  const scope = [...customerRequestScope(slug), 'session'];
+  const rotationKey = [...scope, 'rotate'];
+  const rotationPending = browserRequests.snapshot(rotationKey).fetching;
+  if (rotate && !rotationPending) clearStoredCustomerSession(slug);
+  const requiresNewSession = rotate || rotationPending;
   return browserRequests.read(
-    key,
+    requiresNewSession ? rotationKey : [...scope, 'create'],
     async (signal) => {
-      const cached = getStoredCustomerSession(slug);
+      const cached = requiresNewSession ? null : getStoredCustomerSession(slug);
       if (cached) return cached;
       const created = await createCustomerSession(slug, fetchImpl, signal);
       signal.throwIfAborted();

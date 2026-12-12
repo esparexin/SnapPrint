@@ -5,7 +5,8 @@ import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
 import { useSharedRetentionClock } from '../hooks/use-shared-retention-clock';
 import { StudioLiveContext } from '../hooks/use-studio-live-sync';
-import { invalidateStudioEvent } from '../../src/operator-requests';
+import { browserRequests } from '../../src/request-store';
+import { operatorRequestKey } from '../../src/operator-requests';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
 import { OrderFulfillmentOverlays } from './order-fulfillment-overlays';
@@ -54,7 +55,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     if (await handleStatusChange(handoverOrder.orderId, 'completed', true)) setHandoverOrder(null);
   }
   async function onDeleteDocument(orderId: string, assetId: string) {
-    await handleDeleteDocument(orderId, assetId);
+    if (!(await handleDeleteDocument(orderId, assetId))) return;
     if (previewTarget?.item.assetId === assetId)
       setPreviewTarget((prev) =>
         prev ? { ...prev, item: { ...prev.item, isDeleted: true } } : null
@@ -78,7 +79,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         onRefresh={() =>
           activeTab === 'orders'
             ? loadOrders()
-            : invalidateStudioEvent(studioId, 'print_job.updated')
+            : browserRequests.invalidate(operatorRequestKey(studioId, 'jobs'))
         }
         onClose={onClose}
       />

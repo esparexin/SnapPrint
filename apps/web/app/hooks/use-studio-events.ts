@@ -4,6 +4,7 @@ import {
   StudioRealtimeEventSchema,
   StudioRealtimeEventTypeSchema,
 } from '@snapprint/contracts';
+import { authenticatedRequestKey } from '../../src/request-store';
 import { getStudioEventsUrl } from '../../src/print-queue-client';
 
 export function useStudioEvents(
@@ -13,6 +14,8 @@ export function useStudioEvents(
   const [connectedStudioId, setConnectedStudioId] = useState<string>();
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+
+  const generation = authenticatedRequestKey('operator')[1];
 
   useEffect(() => {
     if (!studioId || typeof window === 'undefined' || typeof EventSource === 'undefined') {
@@ -51,7 +54,7 @@ export function useStudioEvents(
       }
       source.close();
     };
-  }, [studioId]);
+  }, [studioId, generation]);
 
   return { isLiveConnected: Boolean(studioId && connectedStudioId === studioId) };
 }

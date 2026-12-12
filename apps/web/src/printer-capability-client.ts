@@ -2,7 +2,8 @@ import {
   ConfirmPrinterCapabilityRequest,
   CreateCustomPaperSizeRequest,
   CustomPaperSize,
-  StandardPaperSizeDefinition,
+  StudioPaperSizesResponse,
+  StudioPaperSizesResponseSchema,
   UpdateCustomPaperSizeRequest,
   UpdatePrinterConfigurationRequest,
 } from '@snapprint/contracts';
@@ -12,11 +13,7 @@ import { createPrinterError, PrinterApiError, StudioPrinter } from './printer-cl
 import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests';
 import { browserRequests } from './request-store';
 
-export interface StudioPaperSizesResponse {
-  standard: StandardPaperSizeDefinition[];
-  custom: CustomPaperSize[];
-  enabledSizes?: string[];
-}
+export type { StudioPaperSizesResponse } from '@snapprint/contracts';
 
 async function requestCapability<T>(
   studioId: string,
@@ -113,6 +110,7 @@ export function fetchStudioPaperSizes(
         signal,
         createError: createPrinterError,
         fallbackMessage: 'Failed to fetch paper sizes',
+        schema: StudioPaperSizesResponseSchema,
       }
     );
   return signal
