@@ -13,6 +13,7 @@ export * from './otp.js';
 export * from './email-change.js';
 export * from './shop-onboarding.js';
 export * from './printer.js';
+export * from './operator-fleet.js';
 export * from './printer-registration.js';
 export * from './print-queue.js';
 export * from './workspace.js';

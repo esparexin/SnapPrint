@@ -1,13 +1,15 @@
+import {
+  StudioDevicesResponse,
+  StudioDevicesResponseSchema,
+  StudioPrintersResponse,
+  StudioPrintersResponseSchema,
+} from '@snapprint/contracts';
+import { computePrinterStatus } from '@snapprint/domain';
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests';
 import { authenticatedRequestKey, browserRequests } from './request-store';
-import type {
-  AgentDevice,
-  AgentPairingKeyResponse,
-  ShopPrinterStatus,
-  StudioFleetAllowance,
-  StudioPrinter,
-} from './printer-fleet-types.js';
+import type { AgentPairingKeyResponse } from './printer-fleet-types.js';
+export { computePrinterStatus } from '@snapprint/domain';
 export * from './printer-fleet-types.js';
 export { getApiBaseUrl };
 
@@ -71,10 +73,7 @@ export async function fetchStudioPrinters(
   studioId: string,
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal
-): Promise<{
-  printers: StudioPrinter[];
-  allowance?: StudioFleetAllowance;
-}> {
+): Promise<StudioPrintersResponse> {
   return requestApiJson(`/studios/${encodeURIComponent(studioId)}/printers`, {
     method: 'GET',
     credentials: 'include',
@@ -83,6 +82,7 @@ export async function fetchStudioPrinters(
     fetchImpl,
     createError: createPrinterError,
     fallbackMessage: 'Failed to fetch studio printers',
+    schema: StudioPrintersResponseSchema,
   });
 }
 
@@ -104,7 +104,7 @@ export async function fetchStudioDevices(
   studioId: string,
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal
-): Promise<{ devices: AgentDevice[] }> {
+): Promise<StudioDevicesResponse> {
   return requestApiJson(`/studios/${encodeURIComponent(studioId)}/devices`, {
     method: 'GET',
     credentials: 'include',
@@ -113,6 +113,7 @@ export async function fetchStudioDevices(
     fetchImpl,
     createError: createPrinterError,
     fallbackMessage: 'Failed to fetch studio devices',
+    schema: StudioDevicesResponseSchema,
   });
 }
 
@@ -129,23 +130,6 @@ export async function revokeAgentDevice(
     fetchImpl,
     {}
   );
-}
-
-export function computePrinterStatus(
-  printers: readonly { status: string; deviceId?: string; isEnabled?: boolean }[],
-  devices: readonly { deviceId?: string; isOnline: boolean }[]
-): ShopPrinterStatus {
-  if (!printers || printers.length === 0) return 'not_added';
-  const onlineDeviceIds = new Set(
-    devices.filter((d) => d.isOnline && d.deviceId).map((d) => d.deviceId)
-  );
-  const hasLivePrinter = printers.some((p) => {
-    if (p.isEnabled === false) return false;
-    if (p.status !== 'online' && p.status !== 'busy') return false;
-    if (p.deviceId) return onlineDeviceIds.has(p.deviceId);
-    return devices.some((d) => d.isOnline);
-  });
-  return hasLivePrinter ? 'connected' : 'offline';
 }
 
 export function clearFleetStatusCache(studioId?: string) {

@@ -34,7 +34,7 @@ export function useOrderDocumentPreview(
     (signal) => fetchOperatorDocumentBlob(studioId, orderId, assetId, fetch, signal),
     { retainMs: 0 }
   );
-  const blob = preview.data?.blob ?? null;
+  const blob = preview.error || preview.fetching ? null : (preview.data?.blob ?? null);
   const [objectUrl, setObjectUrl] = useState<{ blob: Blob; url: string } | null>(null);
   const unavailable = useRef(onUnavailable);
   unavailable.current = onUnavailable;

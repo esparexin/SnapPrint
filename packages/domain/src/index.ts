@@ -42,3 +42,5 @@ export * from './format-size-label.js';
 export * from './printer-telemetry.js';
 export * from './user-lifecycle.js';
 export * from './address-validator.js';
+
+export * from './studio-fleet-status.js';

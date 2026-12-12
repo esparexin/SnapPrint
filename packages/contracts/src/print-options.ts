@@ -19,14 +19,15 @@ export const PaperSizeSchema = z.union([
 ]);
 export type PaperSize = z.infer<typeof PaperSizeSchema>;
 
-export interface StandardPaperSizeDefinition {
-  id: string;
-  name: string;
-  widthMm: number;
-  heightMm: number;
-  widthIn: number;
-  heightIn: number;
-}
+export const StandardPaperSizeDefinitionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  widthMm: z.number(),
+  heightMm: z.number(),
+  widthIn: z.number(),
+  heightIn: z.number(),
+});
+export type StandardPaperSizeDefinition = z.infer<typeof StandardPaperSizeDefinitionSchema>;
 
 export const STANDARD_PAPER_CATALOGUE: readonly StandardPaperSizeDefinition[] = Object.freeze([
   { id: 'A4', name: 'A4 Document', widthMm: 210, heightMm: 297, widthIn: 8.27, heightIn: 11.69 },

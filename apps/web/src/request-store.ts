@@ -84,10 +84,13 @@ export class RequestStore {
     }
     return pending;
   }
-  invalidate(prefix: RequestKey) {
+  invalidate(prefix: RequestKey, discardData = false) {
     for (const entry of this.entries.values()) {
       if (!matches(entry.key, prefix)) continue;
       entry.dirty = true;
+      if (discardData && entry.snapshot.data !== undefined) {
+        this.publish(entry, { fetching: entry.snapshot.fetching });
+      }
       if (!entry.refresh && entry.subscribers.size && visible()) {
         entry.refresh = setTimeout(() => {
           entry.refresh = undefined;
@@ -125,7 +128,6 @@ export class RequestStore {
   private find<T>(key: RequestKey) {
     return this.entries.get(JSON.stringify(key)) as Entry<T> | undefined;
   }
-
   private entry<T>(key: RequestKey, loader: Loader<T>): Entry<T> {
     const existing = this.find<T>(key);
     if (existing) {
@@ -231,9 +233,8 @@ export class RequestStore {
     entry.eviction = setTimeout(() => this.remove(entry), ms);
   }
   private remove<T>(entry: Entry<T>) {
-    const key = JSON.stringify(entry.key);
     if (this.find(entry.key) !== entry) return;
-    this.entries.delete(key);
+    this.entries.delete(JSON.stringify(entry.key));
     entry.active?.controller.abort();
     entry.active = undefined;
     clearTimeout(entry.eviction);
@@ -241,7 +242,6 @@ export class RequestStore {
     clearTimeout(entry.poll);
   }
 }
-
 export const browserRequests = new RequestStore();
 export function resetAuthenticatedRequests(enabled = true) {
   advanceAuthenticatedRequestScope(enabled);

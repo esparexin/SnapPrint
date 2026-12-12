@@ -20,6 +20,7 @@
   - Apps import shared packages strictly by package name (`@snapprint/*`), never deep relative paths.
   - Third-party error SaaS SDKs (Sentry, Datadog, Bugsnag, New Relic) are prohibited (ADR 0003).
   - Source-file line ceilings (`scripts/check-file-sizes.ts`, grandfathered via `.line-budget-baseline.json`): `page.tsx` ≤ 100, hooks ≤ 150, UI components ≤ 150, API `*-routes*.ts` ≤ 200, hard ceiling ≤ 250.
+  - `scripts/request-governance-rules.ts` checks web app sources for direct access to managed reads, component-owned API polling, raw HTTP and duplicate SSE owners. Managed read responses use the applicable shared contract at the web-client boundary.
   - Frontend UI state and interaction stay in `apps/web`; cross-layer types and schemas stay in `packages/contracts`; reusable business calculations stay in `packages/domain`.
   - Backend APIs and repositories remain authoritative for validation, pricing, order state and tenant-scoped persistence. The Windows Print Service remains a physical spooling client and must not become a second backend or pricing authority.
 
@@ -48,7 +49,7 @@ All cross-boundary validation and types live in `packages/contracts/src/` (re-ex
 - **Identity & Sessions:** `identity.ts` (`UserSchema`, `UserRoleSchema`, `PermissionSchema`, `UserMembershipSchema`, `AuthResponseSchema`, `LoginRequestSchema`), `otp.ts` (`RequestOwnerLoginOtpRequestSchema`, `VerifyOwnerLoginOtpRequestSchema`, `RequestOwnerRegistrationOtpRequestSchema`, `VerifyOwnerRegistrationOtpRequestSchema`, `OtpDispatchResponseSchema`), `session.ts` (`CustomerQrSessionSchema`, `CustomerSessionResponseSchema`), `deleted-users.ts`.
 - **Assets & Orders:** `assets.ts` (`UploadIntentRequestSchema`, `UploadIntentResponseSchema`, `PhotoAssetSchema`, `UploadLimits`), `print-options.ts` (shared paper and print settings), `smart-paper.ts` (millimetre-based placement layouts and immutable snapshots), `document-print.ts` (`QuoteRequestSchema`, `QuoteResponseSchema`, `OrderSubmissionRequestSchema`, `OrderRecordSchema`, `OrderStatusUpdateRequestSchema`, `OrderListResponseSchema`).
 - **Payments & Subscriptions:** `payment.ts` (`PaymentInitiateRequestSchema`, `PaymentInitiateResponseSchema`, `PaymentVerifyRequestSchema`, `CounterPaymentRequestSchema`, `PaymentRecordSchema`, `PaymentHistoryResponseSchema`), `subscription.ts` (`SubscriptionSchema`, `SubscriptionPlanSchema`, `DEFAULT_PLAN_PRICES_PAISE`, `PLAN_DURATIONS_DAYS`).
-- **Printers & Agents:** `printer-core.ts`, `printer-agent.ts`, `printer.ts` (capabilities, telemetry, config, print jobs), `printer-registration.ts`.
+- **Printers & Agents:** `printer-core.ts`, `printer-agent.ts`, `printer.ts` (capabilities, telemetry, config, print jobs), `printer-registration.ts`, `operator-fleet.ts` (operator fleet, devices, and paper size read responses).
 - **Platform Admin:** `platform-admin.ts`, `platform-admin-printer.ts`.
 
 Dependency graph:

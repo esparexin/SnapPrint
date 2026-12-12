@@ -172,7 +172,7 @@ describe('Printer Client (apps/web)', () => {
           json: async () => ({
             printers: [
               {
-                id: 'p1',
+                id: 'prn_1',
                 studioId: 'std_1',
                 name: 'HP',
                 driverName: 'Driver',

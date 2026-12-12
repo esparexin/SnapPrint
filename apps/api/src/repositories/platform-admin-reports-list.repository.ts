@@ -1,5 +1,8 @@
 import { Db } from 'mongodb';
-import { OrderRecord, PrintJobRecord } from '@snapprint/contracts';
+import {
+  AdminStudioOrdersReportResponse,
+  AdminStudioJobsReportResponse,
+} from '@snapprint/contracts';
 import { ORDERS_COLLECTION, OrderDocument, toOrderContract } from './order.repository.js';
 import {
   PRINT_JOBS_COLLECTION,
@@ -111,7 +114,7 @@ export async function listAdminStudioOrders(
   db: Db,
   studioId: string,
   opts: { status?: string; limit?: number; skip?: number }
-): Promise<{ orders: OrderRecord[]; total: number }> {
+): Promise<AdminStudioOrdersReportResponse> {
   const filter: Record<string, unknown> = { studioId };
   if (opts.status && opts.status !== 'all') filter.status = opts.status;
   const limit = Math.min(Math.max(1, opts.limit ?? 20), 100);
@@ -128,7 +131,7 @@ export async function listAdminStudioOrders(
     db.collection(ORDERS_COLLECTION).countDocuments(filter),
   ]);
 
-  const orders: OrderRecord[] = [];
+  const orders: AdminStudioOrdersReportResponse['orders'] = [];
   for (const doc of docs) {
     try {
       orders.push(toOrderContract(doc));
@@ -143,7 +146,7 @@ export async function listAdminStudioPrintJobs(
   db: Db,
   studioId: string,
   opts: { printerId?: string; status?: string; limit?: number; skip?: number }
-): Promise<{ jobs: PrintJobRecord[]; total: number }> {
+): Promise<AdminStudioJobsReportResponse> {
   const filter: Record<string, unknown> = { studioId };
   if (opts.printerId && opts.printerId !== 'all') filter.targetPrinterId = opts.printerId;
   if (opts.status && opts.status !== 'all') filter.status = opts.status;
