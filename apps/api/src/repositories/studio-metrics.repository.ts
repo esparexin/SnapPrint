@@ -1,5 +1,6 @@
 import { Db } from 'mongodb';
 import { StudioMetricsResponse, StudioMetricsResponseSchema } from '@snapprint/contracts';
+import { isOpenOrderStatus } from '@snapprint/domain';
 import { ORDERS_COLLECTION, OrderDocument } from './order.repository.js';
 
 export async function getTodayStudioMetrics(
@@ -43,7 +44,7 @@ export async function getTodayStudioMetrics(
     }
 
     // Pending orders waiting for print or fulfillment
-    if (doc.status === 'submitted' || doc.status === 'processing' || doc.status === 'ready') {
+    if (isOpenOrderStatus(doc.status)) {
       pendingOrdersCount += 1;
     }
 

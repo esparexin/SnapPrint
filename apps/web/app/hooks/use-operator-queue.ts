@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { OrderRecord, OrderStatus } from '@snapprint/contracts';
+import { useCallback, useState } from 'react';
+import { OrderListResponse, OrderRecord, OrderStatus } from '@snapprint/contracts';
 import {
   deleteOperatorOrderDocument,
   fetchOperatorOrderQueue,
@@ -14,60 +14,43 @@ import {
   resolveStatusFeedback,
   resolveStatusUpdateError,
 } from './operator-queue-feedback';
+import { browserRequests } from '../../src/request-store';
+import {
+  invalidateOperatorMutation,
+  operatorRequestKey,
+  ORDER_POLL_MS,
+  STUDIO_RECONCILE_MS,
+} from '../../src/operator-requests';
+import { useServerRequest } from './use-server-request';
 import { useAutoDismiss } from './use-auto-dismiss';
 
 export const ORDERS_PAGE_SIZE = 20;
 
-export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilterTab, page = 1) {
-  const [queueState, setQueueState] = useState<{
-    orders: OrderRecord[];
-    totalCount: number;
-    serverTime?: string;
-  }>({ orders: [], totalCount: 0 });
-  const [loading, setLoading] = useState(true);
+export function useOperatorQueue(
+  studioId: string,
+  statusFilter: OrderQueueFilterTab,
+  page: number,
+  active: boolean,
+  live: boolean
+) {
+  const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
+  const key = operatorRequestKey(studioId, 'orders', statusFilter, ORDERS_PAGE_SIZE, skip);
+  const queue = useServerRequest(
+    active ? key : null,
+    (signal) =>
+      fetchOperatorOrderQueue(
+        studioId,
+        statusFilter === 'all' ? undefined : statusFilter,
+        { limit: ORDERS_PAGE_SIZE, skip },
+        signal
+      ),
+    { staleMs: ORDER_POLL_MS, pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS }
+  );
+  const data = queue.data ?? browserRequests.snapshot<OrderListResponse>(key).data;
   const [feedback, setFeedback] = useState<{ error?: string | null; success?: string | null }>({});
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   useAutoDismiss(feedback.success ?? null, () => setFeedback((f) => ({ ...f, success: null })));
   const clearFeedback = useCallback(() => setFeedback({}), []);
-
-  const loadOrders = useCallback(
-    async (silent = false) => {
-      if (!silent) {
-        setLoading(true);
-        clearFeedback();
-      }
-      try {
-        const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
-        const filter = statusFilter === 'all' ? undefined : statusFilter;
-        const res = await fetchOperatorOrderQueue(studioId, filter, {
-          limit: ORDERS_PAGE_SIZE,
-          skip,
-        });
-        setQueueState((prev) => ({
-          orders: res.orders,
-          totalCount: res.totalCount,
-          serverTime: res.serverTime ?? prev.serverTime,
-        }));
-      } catch (err) {
-        if (!silent)
-          setFeedback({ error: err instanceof Error ? err.message : 'Failed to load order queue' });
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [studioId, statusFilter, page, clearFeedback]
-  );
-
-  useEffect(() => {
-    void loadOrders(false);
-    const interval = setInterval(
-      () =>
-        (typeof document === 'undefined' || document.visibilityState === 'visible') &&
-        void loadOrders(true),
-      15000
-    );
-    return () => clearInterval(interval);
-  }, [loadOrders]);
 
   async function handleStatusChange(
     orderId: string,
@@ -84,7 +67,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
         undefined,
         confirmedHandover
       );
-      void loadOrders(true);
+      invalidateOperatorMutation(key, 'orders', 'jobs', 'metrics');
       setFeedback(resolveStatusFeedback(updated, newStatus));
       return true;
     } catch (err) {
@@ -99,9 +82,10 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
     clearFeedback();
     try {
       await deleteOperatorOrderDocument(studioId, orderId, assetId);
-      setQueueState((prev) => ({
-        ...prev,
-        orders: applyDeletedAssetToOrders(prev.orders, orderId, assetId),
+      invalidateOperatorMutation(key, 'orders');
+      browserRequests.update<OrderListResponse>(key, (data) => ({
+        ...data,
+        orders: applyDeletedAssetToOrders(data.orders, orderId, assetId),
       }));
       setFeedback({ success: 'Document deleted successfully.' });
     } catch (err) {
@@ -110,10 +94,12 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
   }
 
   function handlePaymentSuccess(updatedOrder: OrderRecord) {
-    void loadOrders(true);
-    setQueueState((prev) => ({
-      ...prev,
-      orders: prev.orders.map((o) => (o.orderId === updatedOrder.orderId ? updatedOrder : o)),
+    invalidateOperatorMutation(key, 'orders', 'jobs', 'metrics');
+    browserRequests.update<OrderListResponse>(key, (data) => ({
+      ...data,
+      orders: data.orders.map((order) =>
+        order.orderId === updatedOrder.orderId ? updatedOrder : order
+      ),
     }));
     setFeedback({ success: resolvePaymentSuccessMessage(updatedOrder) });
   }
@@ -123,7 +109,7 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
     clearFeedback();
     try {
       const res = await retryOperatorOrderPrint(studioId, order.orderId);
-      void loadOrders(true);
+      invalidateOperatorMutation(key, 'orders', 'jobs', 'metrics');
       setFeedback(resolveRetryFeedback(order, res.resetCount));
     } catch (err) {
       setFeedback({ error: err instanceof Error ? err.message : 'Failed to retry print jobs' });
@@ -133,12 +119,25 @@ export function useOperatorQueue(studioId: string, statusFilter: OrderQueueFilte
   }
 
   return {
-    ...queueState,
-    loading,
-    error: feedback.error ?? null,
+    orders: data?.orders ?? [],
+    totalCount: data?.totalCount ?? 0,
+    serverTime: data?.serverTime,
+    loading: queue.loading,
+    error:
+      feedback.error ??
+      (queue.error && !data
+        ? queue.error instanceof Error
+          ? queue.error.message
+          : 'Failed to load order queue'
+        : null),
     successMessage: feedback.success ?? null,
     updatingId,
-    loadOrders: () => loadOrders(false),
+    loadOrders: () => {
+      clearFeedback();
+      void queue.refresh().catch((err: unknown) => {
+        setFeedback({ error: err instanceof Error ? err.message : 'Failed to load order queue' });
+      });
+    },
     handleStatusChange,
     handleDeleteDocument,
     handlePaymentSuccess,

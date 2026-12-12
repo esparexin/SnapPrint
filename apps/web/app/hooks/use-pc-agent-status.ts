@@ -1,21 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { subscribeStudioFleetStatus } from '../../src/studio-fleet-store';
+import { studioFleetRequest } from '../../src/studio-fleet-store';
+import { useServerRequest } from './use-server-request';
 
 export function usePcAgentStatus(activeStudioId?: string): boolean {
-  const [isPcBound, setIsPcBound] = useState(false);
-
-  useEffect(() => {
-    if (!activeStudioId) {
-      setIsPcBound(false);
-      return;
-    }
-
-    return subscribeStudioFleetStatus(activeStudioId, (state) => {
-      setIsPcBound(state.isPcBound);
-    });
-  }, [activeStudioId]);
-
-  return isPcBound;
+  const fleet = studioFleetRequest(activeStudioId ?? '');
+  return (
+    useServerRequest(activeStudioId ? fleet.key : null, fleet.load, fleet.policy).data?.isPcBound ??
+    false
+  );
 }

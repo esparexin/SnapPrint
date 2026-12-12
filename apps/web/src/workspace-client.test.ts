@@ -15,11 +15,11 @@ import {
 describe('Workspace Client (apps/web)', () => {
   beforeEach(() => {
     clearStudioCache();
-    clearStudioMetricsCache();
+    clearStudioMetricsCache('std_1');
   });
   afterEach(() => {
     clearStudioCache();
-    clearStudioMetricsCache();
+    clearStudioMetricsCache('std_1');
     vi.unstubAllGlobals();
   });
   it('fetchStudioMetrics issues GET /studios/:id/metrics', async () => {

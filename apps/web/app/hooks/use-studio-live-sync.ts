@@ -1,36 +1,27 @@
-import { useCallback, useState } from 'react';
+import { createContext, useCallback } from 'react';
 import { StudioRealtimeEvent } from '@snapprint/contracts';
-import { clearFleetStatusCache } from '../../src/printer-client';
+import { isAuthenticatedRequestEnabled } from '../../src/request-store';
+import { invalidateStudioEvent } from '../../src/operator-requests';
 import { useOrderSoundAlerts } from './use-order-sound-alerts';
 import { useStudioEvents } from './use-studio-events';
 
-export function useStudioLiveSync(studioId: string, onOrdersChange: () => void | Promise<void>) {
-  const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+export const StudioLiveContext = createContext({
+  isLiveConnected: false,
+  muted: false,
+  toggleMute: () => {},
+});
+
+export function useStudioLiveSync(studioId?: string, soundEnabled = false) {
+  if (!isAuthenticatedRequestEnabled()) studioId = undefined;
   const { muted, toggleMute, handleRealtimeEvent } = useOrderSoundAlerts();
-
   const onStudioEvent = useCallback(
-    (evt: StudioRealtimeEvent) => {
-      handleRealtimeEvent(evt);
-      if (evt.type === 'printer.status_changed') {
-        clearFleetStatusCache();
-        return;
-      }
-      void onOrdersChange();
-      setQueueRefreshKey((k) => k + 1);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('snapprint:studio-refresh', { detail: { studioId } }));
-      }
+    (event: StudioRealtimeEvent) => {
+      if (!studioId || event.studioId !== studioId) return;
+      if (soundEnabled) handleRealtimeEvent(event);
+      invalidateStudioEvent(studioId, event.type);
     },
-    [handleRealtimeEvent, onOrdersChange, studioId]
+    [handleRealtimeEvent, soundEnabled, studioId]
   );
-
   const { isLiveConnected } = useStudioEvents(studioId, onStudioEvent);
-
-  return {
-    isLiveConnected,
-    muted,
-    toggleMute,
-    queueRefreshKey,
-    bumpQueueRefresh: () => setQueueRefreshKey((k) => k + 1),
-  };
+  return { isLiveConnected, muted, toggleMute };
 }

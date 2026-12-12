@@ -1,6 +1,10 @@
 import {
+  DocumentDeletionResponse,
+  DocumentDeletionResponseSchema,
   DocumentPrintConfig,
+  OrderListQuery,
   OrderListResponse,
+  OrderQueueFilter,
   OrderListResponseSchema,
   OrderPrintRetryResponse,
   OrderPrintRetryResponseSchema,
@@ -110,12 +114,13 @@ export async function fetchOrderDetails(
   );
 }
 
-export type OrderQueueFilterStatus = OrderStatus | 'open';
+export type OrderQueueFilterStatus = OrderQueueFilter;
 
 export async function fetchOperatorOrderQueue(
   studioId: string,
   status?: OrderQueueFilterStatus,
-  options?: { limit?: number; skip?: number }
+  options?: Omit<OrderListQuery, 'status'>,
+  signal?: AbortSignal
 ): Promise<OrderListResponse> {
   const params = new URLSearchParams();
   if (status) params.set('status', status);
@@ -130,6 +135,7 @@ export async function fetchOperatorOrderQueue(
       credentials: 'include',
       cache: 'no-store',
       createError: createOrderError,
+      signal,
       fallbackMessage: (statusCode) => `Failed to load order queue with status ${statusCode}`,
       schema: OrderListResponseSchema,
     }
@@ -140,7 +146,8 @@ export async function fetchOperatorDocumentBlob(
   studioId: string,
   orderId: string,
   assetId: string,
-  customFetch: typeof fetch = fetch
+  customFetch: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<{ blob: Blob; mimeType: string }> {
   return requestApiBlob<OrderApiError>(
     `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}/preview`,
@@ -148,6 +155,7 @@ export async function fetchOperatorDocumentBlob(
       method: 'GET',
       credentials: 'include',
       defaultMimeType: 'application/pdf',
+      signal,
       fetchImpl: customFetch,
       createError: createOrderError,
       fallbackMessage: (status) => `Failed to fetch document preview (HTTP ${status})`,
@@ -179,7 +187,7 @@ export async function deleteOperatorOrderDocument(
   studioId: string,
   orderId: string,
   assetId: string
-): Promise<{ success: boolean; orderId: string; assetId: string; deletedAt: string }> {
+): Promise<DocumentDeletionResponse> {
   return requestApiJson(
     `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/documents/${encodeURIComponent(assetId)}`,
     {
@@ -187,6 +195,7 @@ export async function deleteOperatorOrderDocument(
       credentials: 'include',
       createError: createOrderError,
       fallbackMessage: (status) => `Failed to delete document with status ${status}`,
+      schema: DocumentDeletionResponseSchema,
     }
   );
 }

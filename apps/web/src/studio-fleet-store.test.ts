@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearFleetStatusCache, resetFleetStatusCacheForTests } from './printer-client.js';
 import {
-  publishStudioFleetSnapshot,
   resetStudioFleetStoreForTests,
   STUDIO_FLEET_POLL_INTERVAL_MS,
   StudioFleetStatusState,
@@ -151,53 +150,21 @@ describe('Centralized Studio Fleet Store', () => {
     unsub();
   });
 
-  it('notifies subscribers when fleet snapshot is published or cache is invalidated', async () => {
-    const doc = createMockDocument('visible');
-    vi.stubGlobal('document', doc);
+  it('coalesces repeated scoped invalidations and notifies subscribers once per result', async () => {
+    vi.stubGlobal('document', createMockDocument());
     const mockFetch = createFleetFetchMock({ online: false });
-    vi.stubGlobal('fetch', mockFetch);
-
     const observed: StudioFleetStatusState[] = [];
-    const unsub = subscribeStudioFleetStatus('std_1', (s) => observed.push(s), {
+    const unsub = subscribeStudioFleetStatus('std_1', (state) => observed.push(state), {
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
     await flushPromises();
     expect(observed.at(-1)?.status).toBe('offline');
 
-    publishStudioFleetSnapshot('std_1', {
-      printers: [
-        {
-          id: 'prn_1',
-          studioId: 'std_1',
-          name: 'HP LaserJet',
-          driverName: 'HP Driver',
-          role: 'primary',
-          isColorSupported: false,
-          supportedPaperSizes: ['A4'],
-          status: 'online',
-          lastSeenAt: '2026-12-04T00:00:00.000Z',
-        },
-      ],
-      devices: [
-        {
-          deviceId: 'dev_1',
-          studioId: 'std_1',
-          hostname: 'SHOP-PC',
-          osPlatform: 'win32',
-          agentVersion: '0.2.3',
-          status: 'active',
-          isOnline: true,
-          lastHeartbeatAt: '2026-12-04T00:00:00.000Z',
-          createdAt: '2026-12-04T00:00:00.000Z',
-        },
-      ],
-    });
-    expect(observed.at(-1)?.status).toBe('connected');
-
-    clearFleetStatusCache();
-    await flushPromises();
+    clearFleetStatusCache('std_1');
+    clearFleetStatusCache('std_1');
+    await vi.advanceTimersByTimeAsync(150);
     expect(mockFetch).toHaveBeenCalledTimes(4);
-
+    expect(observed).toHaveLength(2);
     unsub();
   });
 });

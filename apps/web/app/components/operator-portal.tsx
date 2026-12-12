@@ -6,6 +6,7 @@ import { fetchCurrentUser } from '../../src/auth-client';
 import { isActivePlatformAdmin, resolveStudioAuthorization } from '../../src/studio-authorization';
 import { useOperatorSession } from '../hooks/use-operator-session';
 import { usePcAgentStatus } from '../hooks/use-pc-agent-status';
+import { StudioLiveContext, useStudioLiveSync } from '../hooks/use-studio-live-sync';
 import { usePortalTabRoute } from '../hooks/use-portal-tab-route';
 import { type NavGuardFn, useRegisterNavGuard } from '../hooks/use-unsaved-changes-guard';
 import { OperatorPortalHeader } from './operator-portal-header';
@@ -50,7 +51,6 @@ export function OperatorPortal({
     []
   );
   useRegisterNavGuard(externalNavGuardRef, guardNav);
-
   const authState = auth ? resolveStudioAuthorization(auth, selectedStudioId) : null;
   const isPlatformScope = authState?.selectedStudioId === 'platform_scope';
   const activeStudioId = !isPlatformScope ? authState?.selectedStudioId || undefined : undefined;
@@ -61,19 +61,20 @@ export function OperatorPortal({
     authState && authState.uiState === 'ready' && !isPlatformScope && activeStudioId
   );
   const isPcBound = usePcAgentStatus(activeStudioId);
-
+  const live = useStudioLiveSync(
+    showStudioWorkspace && authState?.can('view_orders') ? activeStudioId : undefined,
+    activeView === 'orders'
+  );
   const refreshAndSelectStudio = async (saved?: { id?: string } | null) => {
     pushView('orders');
     const fresh = await fetchCurrentUser().catch(() => null);
     if (fresh) setAuth(fresh);
     if (saved?.id) setSelectedStudioId(saved.id);
   };
-
-  const handleOpenPairingOrDetails = () =>
-    isPcBound
-      ? guardNav(() => (pushView('printer_setup'), setPrinterSetupTab('workstations')))
-      : setShowPairingModal(true);
-
+  function handleOpenPairingOrDetails() {
+    if (!isPcBound) return setShowPairingModal(true);
+    guardNav(() => (pushView('printer_setup'), setPrinterSetupTab('workstations')));
+  }
   useEffect(() => {
     if (openPairingSignal && openPairingSignal > 0) handleOpenPairingOrDetails();
   }, [openPairingSignal]);
@@ -92,7 +93,6 @@ export function OperatorPortal({
       </div>
     );
   }
-
   if (!auth && sessionError) {
     return (
       <div role="alert" style={{ ...portalStyles.loading, maxWidth: '440px', margin: '2rem auto' }}>
@@ -103,7 +103,6 @@ export function OperatorPortal({
       </div>
     );
   }
-
   if (!auth) {
     return (
       <PortalUnauthenticated
@@ -113,9 +112,7 @@ export function OperatorPortal({
       />
     );
   }
-
   if (!authState) return null;
-
   return (
     <div style={portalStyles.wrapper}>
       <OperatorPortalHeader
@@ -152,22 +149,24 @@ export function OperatorPortal({
         />
       </PortalScopeContainer>
       {(showStudioWorkspace || activeView === 'setup') && (
-        <PortalModals
-          studioId={activeStudioId}
-          studioName={activeStudioName}
-          user={auth.user}
-          operatorRole={authState.effectiveRole ?? undefined}
-          activeView={activeView}
-          inShell={showStudioWorkspace}
-          showPairingModal={showPairingModal}
-          initialPrinterTab={printerSetupTab}
-          printerNavGuardRef={printerNavGuardRef}
-          onClosePairing={() => setShowPairingModal(false)}
-          onBackToHub={() => guardNav(() => pushView('orders'))}
-          onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
-          onEmailChanged={() => setAuth(null)}
-          onSetupComplete={refreshAndSelectStudio}
-        />
+        <StudioLiveContext.Provider value={live}>
+          <PortalModals
+            studioId={activeStudioId}
+            studioName={activeStudioName}
+            user={auth.user}
+            operatorRole={authState.effectiveRole ?? undefined}
+            activeView={activeView}
+            inShell={showStudioWorkspace}
+            showPairingModal={showPairingModal}
+            initialPrinterTab={printerSetupTab}
+            printerNavGuardRef={printerNavGuardRef}
+            onClosePairing={() => setShowPairingModal(false)}
+            onBackToHub={() => guardNav(() => pushView('orders'))}
+            onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
+            onEmailChanged={() => setAuth(null)}
+            onSetupComplete={refreshAndSelectStudio}
+          />
+        </StudioLiveContext.Provider>
       )}
       {showAccountModal && (
         <UserProfileModal

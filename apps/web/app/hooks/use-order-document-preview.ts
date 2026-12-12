@@ -1,7 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchOperatorDocumentBlob, OrderApiError } from '../../src/order-client';
+
+import { operatorRequestKey } from '../../src/operator-requests';
+import { useServerRequest } from './use-server-request';
 
 export function mapPreviewError(err: unknown): string {
   if (err instanceof OrderApiError) {
@@ -26,42 +29,35 @@ export function useOrderDocumentPreview(
   disabled: boolean,
   onUnavailable?: (assetId: string) => void
 ) {
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [mimeType, setMimeType] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!disabled);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadPreview = useCallback(async () => {
-    if (disabled) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchOperatorDocumentBlob(studioId, orderId, assetId);
-      const url = URL.createObjectURL(res.blob);
-      setBlob(res.blob);
-      setBlobUrl((prev) => (prev && URL.revokeObjectURL(prev), url));
-      setMimeType(res.mimeType);
-    } catch (err) {
-      if (err instanceof OrderApiError && err.statusCode === 404) {
-        onUnavailable?.(assetId);
-      }
-      setError(mapPreviewError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [studioId, orderId, assetId, disabled, onUnavailable]);
+  const preview = useServerRequest(
+    disabled ? null : operatorRequestKey(studioId, 'preview', orderId, assetId),
+    (signal) => fetchOperatorDocumentBlob(studioId, orderId, assetId, fetch, signal),
+    { retainMs: 0 }
+  );
+  const blob = preview.data?.blob ?? null;
+  const [objectUrl, setObjectUrl] = useState<{ blob: Blob; url: string } | null>(null);
+  const unavailable = useRef(onUnavailable);
+  unavailable.current = onUnavailable;
 
   useEffect(() => {
-    loadPreview();
-    return () => {
-      setBlob(null);
-      setBlobUrl((prev) => (prev && URL.revokeObjectURL(prev), null));
-    };
-  }, [loadPreview]);
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    setObjectUrl({ blob, url });
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
 
-  return { blob, blobUrl, mimeType, loading, error, loadPreview };
+  useEffect(() => {
+    if (preview.error instanceof OrderApiError && preview.error.statusCode === 404) {
+      unavailable.current?.(assetId);
+    }
+  }, [assetId, preview.error]);
+
+  return {
+    blob,
+    blobUrl: objectUrl?.blob === blob ? (objectUrl?.url ?? null) : null,
+    mimeType: preview.data?.mimeType ?? null,
+    loading: preview.loading || preview.fetching,
+    error: preview.error ? mapPreviewError(preview.error) : null,
+    loadPreview: () => preview.refresh().catch(() => {}),
+  };
 }

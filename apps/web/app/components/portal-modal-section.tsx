@@ -80,6 +80,7 @@ export function PortalModalSection({
   const views: Partial<Record<OperatorView, React.ReactNode>> = {
     orders: (
       <OrderFulfillmentView
+        key={studioId}
         studioId={studioId}
         studioName={resolvedStudioName || 'Current Shop'}
         onClose={inShell ? undefined : onClose}

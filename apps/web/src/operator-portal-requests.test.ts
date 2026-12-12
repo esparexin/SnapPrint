@@ -2,9 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchCurrentUser, logoutOperator, resetAuthClientStateForTests } from './auth-client.js';
-import { clearPaperSizesCache } from './printer-capability-client.js';
-import { resetFleetStatusCacheForTests } from './printer-client.js';
-import { loadFleetSnapshot } from './printer-fleet-bundle.js';
+import { clearPaperSizesCache, fetchStudioPaperSizes } from './printer-capability-client.js';
+import { fetchStudioFleetStatus, resetFleetStatusCacheForTests } from './printer-client.js';
 import { resetStudioFleetStoreForTests, subscribeStudioFleetStatus } from './studio-fleet-store.js';
 import {
   clearStudioCache,
@@ -44,18 +43,18 @@ describe('Operator Portal Request Deduplication & Session Stability (Issue #208)
     resetAuthClientStateForTests();
     resetFleetStatusCacheForTests();
     resetStudioFleetStoreForTests();
-    clearPaperSizesCache();
+    clearPaperSizesCache('std_208');
     clearStudioCache();
-    clearStudioMetricsCache();
+    clearStudioMetricsCache('std_208');
   });
 
   afterEach(() => {
     resetAuthClientStateForTests();
     resetStudioFleetStoreForTests();
     resetFleetStatusCacheForTests();
-    clearPaperSizesCache();
+    clearPaperSizesCache('std_208');
     clearStudioCache();
-    clearStudioMetricsCache();
+    clearStudioMetricsCache('std_208');
     vi.unstubAllGlobals();
   });
 
@@ -83,14 +82,14 @@ describe('Operator Portal Request Deduplication & Session Stability (Issue #208)
       path.resolve(process.cwd(), 'apps/web/app/hooks/use-printer-fleet-data.ts'),
       'utf8'
     );
-    expect(fleetHookSrc).toContain('subscribeStudioFleetStatus');
+    expect(fleetHookSrc).toContain('studioFleetRequest');
     expect(fleetHookSrc).not.toContain('setInterval');
 
     const kpiHookSrc = fs.readFileSync(
       path.resolve(process.cwd(), 'apps/web/app/hooks/use-studio-kpis.ts'),
       'utf8'
     );
-    expect(kpiHookSrc).toContain('clearStudioMetricsCache(studioId)');
+    expect(kpiHookSrc).toContain('useServerRequest');
   });
 
   it('issues only one request per required endpoint when concurrent portal consumers mount for printer_setup', async () => {
@@ -143,7 +142,8 @@ describe('Operator Portal Request Deduplication & Session Stability (Issue #208)
       fetchStudio('std_208'),
       fetchStudio('std_208'),
       fetchStudio('std_208'),
-      loadFleetSnapshot('std_208', { forceFresh: false }),
+      fetchStudioFleetStatus('std_208'),
+      fetchStudioPaperSizes('std_208'),
     ]);
 
     unsubA();
