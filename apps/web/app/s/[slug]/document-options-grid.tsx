@@ -25,7 +25,6 @@ interface DocumentOptionsGridProps {
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   smartPaperActive?: boolean;
-  hideOrientation?: boolean;
   onUpdate: (updated: DocumentPrintConfig) => void;
 }
 
@@ -36,7 +35,6 @@ export function DocumentOptionsGrid({
   printRates,
   capabilities,
   smartPaperActive = false,
-  hideOrientation,
   onUpdate,
 }: DocumentOptionsGridProps) {
   const isSinglePage = pageCount === 1 && !smartPaperActive;
@@ -130,7 +128,7 @@ export function DocumentOptionsGrid({
             })}
           </div>
         </div>
-        {!hideOrientation && (
+        {!smartPaperActive && (
           <DocumentOrientationSelect
             value={config.orientation}
             onChange={(orientation) => onUpdate({ ...config, orientation })}
