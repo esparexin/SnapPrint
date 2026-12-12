@@ -1,4 +1,4 @@
-import type { RequestKey } from './request-types';
+import type { Entry, RequestKey } from './request-types';
 
 export function matches(key: RequestKey, prefix: RequestKey) {
   return prefix.every((part, index) => key[index] === part);
@@ -29,4 +29,14 @@ export function advanceAuthenticatedRequestScope(enabled: boolean) {
 
 export function isAuthenticatedRequestEnabled() {
   return authenticatedRequestsEnabled;
+}
+
+export function pollInterval<T>(entry: Entry<T>) {
+  return Math.min(
+    ...Array.from(
+      entry.subscribers.values(),
+      ({ pollMs }) =>
+        (typeof pollMs === 'function' ? pollMs(entry.snapshot.data) : pollMs) || Infinity
+    )
+  );
 }

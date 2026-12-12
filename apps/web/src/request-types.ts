@@ -23,7 +23,8 @@ export interface Entry<T> {
   updatedAt: number;
   settledAt: number;
   dirty: boolean;
-  active?: { controller: AbortController; promise: Promise<T> };
+  revision: number;
+  active?: { controller: AbortController; promise: Promise<T>; revision: number };
   refresh?: Timer;
   eviction?: Timer;
   poll?: Timer;

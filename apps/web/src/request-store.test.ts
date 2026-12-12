@@ -53,6 +53,59 @@ describe('Scoped browser requests', () => {
     store.clear([]);
   });
 
+  it('makes existing readers, new readers and manual refresh share the post-invalidation result', async () => {
+    const store = new RequestStore();
+    const key = ['scope', 'orders', 'open'];
+    let finish!: (value: string) => void;
+    const load = vi
+      .fn<() => Promise<string>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      .mockResolvedValue('fresh');
+    const existing = store.read(key, load);
+    await vi.advanceTimersByTimeAsync(0);
+    store.invalidate(key);
+    const next = store.read(key, load);
+    const manual = store.read(key, load, {}, true);
+    finish('obsolete');
+    await expect(Promise.all([existing, next, manual])).resolves.toEqual([
+      'fresh',
+      'fresh',
+      'fresh',
+    ]);
+    expect(load).toHaveBeenCalledTimes(2);
+    store.clear([]);
+  });
+
+  it('rechecks a cache hit invalidated before its read settles', async () => {
+    const store = new RequestStore();
+    const key = ['scope', 'orders', 'open'];
+    const load = vi.fn(async () => 'fresh');
+    store.prime(key, load, 'cached');
+    const reading = store.read(key, load, { staleMs: 30_000 });
+    store.invalidate(key);
+    await expect(reading).resolves.toBe('fresh');
+    expect(load).toHaveBeenCalledTimes(1);
+    store.clear([]);
+  });
+
+  it('discards an obsolete error and retries in the current revision', async () => {
+    const store = new RequestStore();
+    const key = ['scope', 'orders', 'open'];
+    let fail!: (error: Error) => void;
+    const load = vi
+      .fn<() => Promise<string>>()
+      .mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+      .mockResolvedValue('fresh');
+    const existing = store.read(key, load);
+    const result = expect(existing).resolves.toBe('fresh');
+    await vi.advanceTimersByTimeAsync(0);
+    store.invalidate(key);
+    fail(new Error('obsolete failure'));
+    await result;
+    expect(load).toHaveBeenCalledTimes(2);
+    store.clear([]);
+  });
+
   it('aborts abandoned filter requests and retains only the current filter result', async () => {
     const store = new RequestStore();
     let oldSignal!: AbortSignal;

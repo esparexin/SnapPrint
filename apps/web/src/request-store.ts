@@ -2,6 +2,7 @@ import {
   advanceAuthenticatedRequestScope,
   documentIfAvailable,
   matches,
+  pollInterval,
   requestIsCurrent,
   visible,
 } from './request-environment';
@@ -64,21 +65,10 @@ export class RequestStore {
     if (!requestIsCurrent(key))
       return Promise.reject(new DOMException('Session changed', 'AbortError'));
     const entry = this.entry(key, loader);
-    if (!force && !entry.active && !this.stale(entry, policy.staleMs)) {
-      return Promise.resolve(entry.snapshot.data as T);
-    }
-    if (force && entry.active && entry.dirty) {
-      return entry.active.promise
-        .catch(() => {})
-        .then(() => {
-          if (this.find(key) !== entry) throw new DOMException('Request scope ended', 'AbortError');
-          return this.read(key, loader, policy, true);
-        });
-    }
-    const pending = this.start(entry);
+    const pending = this.readCurrent(entry, policy.staleMs, force);
     if (!entry.subscribers.size) {
       const retain = () => {
-        if (!entry.subscribers.size) this.retain(entry, policy.retainMs);
+        if (!entry.subscribers.size && !entry.active) this.retain(entry, policy.retainMs);
       };
       void pending.then(retain, retain);
     }
@@ -87,19 +77,14 @@ export class RequestStore {
   invalidate(prefix: RequestKey, discardData = false) {
     for (const entry of this.entries.values()) {
       if (!matches(entry.key, prefix)) continue;
+      entry.revision += 1;
       entry.dirty = true;
       if (discardData && entry.snapshot.data !== undefined) {
         this.publish(entry, { fetching: entry.snapshot.fetching });
       }
-      if (!entry.refresh && entry.subscribers.size && visible()) {
-        entry.refresh = setTimeout(() => {
-          entry.refresh = undefined;
-          if (!entry.active && entry.subscribers.size && visible()) this.background(entry);
-        }, BURST_MS);
-      }
+      this.scheduleRefresh(entry);
     }
   }
-
   prime<T>(key: RequestKey, loader: Loader<T>, data: T) {
     const entry = this.entry(key, loader);
     if (entry.active || entry.snapshot.data !== undefined) return;
@@ -142,6 +127,7 @@ export class RequestStore {
       updatedAt: -Infinity,
       settledAt: -Infinity,
       dirty: true,
+      revision: 0,
     };
     this.entries.set(JSON.stringify(key), entry as Entry<unknown>);
     return entry;
@@ -153,8 +139,24 @@ export class RequestStore {
     entry.snapshot = snapshot;
     for (const listener of entry.subscribers.keys()) listener();
   }
-  private start<T>(entry: Entry<T>): Promise<T> {
-    if (entry.active) return entry.active.promise;
+  private async readCurrent<T>(entry: Entry<T>, staleMs: number | undefined, force: boolean) {
+    while (this.find(entry.key) === entry) {
+      const request =
+        entry.active ?? (force || this.stale(entry, staleMs) ? this.start(entry) : undefined);
+      const revision = request?.revision ?? entry.revision;
+      const outcome = await (request?.promise ?? Promise.resolve(entry.snapshot.data as T)).then(
+        (data) => ({ data }),
+        (error: unknown) => ({ error })
+      );
+      request?.controller.signal.throwIfAborted();
+      if (this.find(entry.key) !== entry) break;
+      if (revision !== entry.revision) continue;
+      if ('error' in outcome) throw outcome.error;
+      return outcome.data;
+    }
+    throw new DOMException('Request scope ended', 'AbortError');
+  }
+  private start<T>(entry: Entry<T>) {
     clearTimeout(entry.eviction);
     clearTimeout(entry.refresh);
     clearTimeout(entry.poll);
@@ -186,42 +188,40 @@ export class RequestStore {
         entry.active = undefined;
         entry.settledAt = Date.now();
         if (entry.dirty && entry.subscribers.size && visible()) {
-          this.invalidate(entry.key);
+          this.scheduleRefresh(entry);
         } else {
           if (entry.snapshot.fetching) this.publish(entry, { ...entry.snapshot, fetching: false });
           this.schedulePoll(entry);
         }
       });
-    entry.active = { controller, promise };
+    const request = { controller, promise, revision: entry.revision };
+    entry.active = request;
     this.publish(entry, { ...entry.snapshot, error: undefined, fetching: true });
-    return promise;
+    return request;
   }
   private background<T>(entry: Entry<T>) {
-    void this.start(entry).catch(() => {});
+    if (!entry.active) void this.start(entry).promise.catch(() => {});
+  }
+  private scheduleRefresh<T>(entry: Entry<T>) {
+    if (entry.refresh || !entry.subscribers.size || !visible()) return;
+    entry.refresh = setTimeout(() => {
+      entry.refresh = undefined;
+      if (entry.subscribers.size && visible()) this.background(entry);
+    }, BURST_MS);
   }
   private schedulePoll<T>(entry: Entry<T>) {
     clearTimeout(entry.poll);
-    const interval = this.pollInterval(entry);
+    const interval = pollInterval(entry);
     if (entry.active || !Number.isFinite(interval) || !visible()) return;
     entry.poll = setTimeout(
       () => this.background(entry),
       Math.max(0, entry.settledAt + interval - Date.now())
     );
   }
-  private pollInterval<T>(entry: Entry<T>) {
-    return Math.min(
-      ...Array.from(
-        entry.subscribers.values(),
-        ({ pollMs }) =>
-          (typeof pollMs === 'function' ? pollMs(entry.snapshot.data) : pollMs) || Infinity
-      )
-    );
-  }
-
   private onVisibility = () => {
     for (const entry of this.entries.values()) {
       if (!entry.subscribers.size) continue;
-      if (visible() && (entry.dirty || Date.now() - entry.settledAt >= this.pollInterval(entry))) {
+      if (visible() && (entry.dirty || Date.now() - entry.settledAt >= pollInterval(entry))) {
         this.background(entry);
       }
       this.schedulePoll(entry);
