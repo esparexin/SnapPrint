@@ -21,12 +21,10 @@ function requestIsCurrent(key: RequestKey) {
 
 export class RequestStore {
   private entries = new Map<string, Entry<unknown>>();
-
   snapshot<T>(key: RequestKey): RequestSnapshot<T> {
     return this.find<T>(key)?.snapshot ?? EMPTY;
   }
-
-  subscribe<T>(key: RequestKey, loader: Loader<T>, policy: RequestPolicy, listener: Listener) {
+  subscribe<T>(key: RequestKey, loader: Loader<T>, policy: RequestPolicy<T>, listener: Listener) {
     if (!requestIsCurrent(key)) return () => {};
     const entry = this.entry(key, loader);
     clearTimeout(entry.eviction);
@@ -57,11 +55,10 @@ export class RequestStore {
       }
     };
   }
-
   read<T>(
     key: RequestKey,
     loader: Loader<T>,
-    policy: RequestPolicy = {},
+    policy: RequestPolicy<T> = {},
     force = false
   ): Promise<T> {
     if (!requestIsCurrent(key))
@@ -79,7 +76,6 @@ export class RequestStore {
     }
     return pending;
   }
-
   invalidate(prefix: RequestKey) {
     for (const entry of this.entries.values()) {
       if (!matches(entry.key, prefix)) continue;
@@ -93,13 +89,20 @@ export class RequestStore {
     }
   }
 
+  prime<T>(key: RequestKey, loader: Loader<T>, data: T) {
+    const entry = this.entry(key, loader);
+    if (entry.active || entry.snapshot.data !== undefined) return;
+    entry.settledAt = entry.updatedAt = Date.now();
+    entry.dirty = false;
+    this.publish(entry, { data, fetching: false });
+    if (!entry.subscribers.size) this.retain(entry);
+  }
   update<T>(key: RequestKey, update: (current: T) => T) {
     const entry = this.find<T>(key);
     if (entry?.snapshot.data !== undefined) {
       this.publish(entry, { ...entry.snapshot, data: update(entry.snapshot.data) });
     }
   }
-
   clear(prefix: RequestKey) {
     for (const entry of this.entries.values()) {
       if (matches(entry.key, prefix)) {
@@ -111,7 +114,6 @@ export class RequestStore {
       documentIfAvailable()?.removeEventListener('visibilitychange', this.onVisibility);
     }
   }
-
   private find<T>(key: RequestKey) {
     return this.entries.get(JSON.stringify(key)) as Entry<T> | undefined;
   }
@@ -134,16 +136,13 @@ export class RequestStore {
     this.entries.set(JSON.stringify(key), entry as Entry<unknown>);
     return entry;
   }
-
   private stale<T>(entry: Entry<T>, staleMs = 0) {
     return entry.dirty || Date.now() - entry.updatedAt >= staleMs;
   }
-
   private publish<T>(entry: Entry<T>, snapshot: RequestSnapshot<T>) {
     entry.snapshot = snapshot;
     for (const listener of entry.subscribers.keys()) listener();
   }
-
   private start<T>(entry: Entry<T>): Promise<T> {
     if (entry.active) return entry.active.promise;
     clearTimeout(entry.eviction);
@@ -152,10 +151,11 @@ export class RequestStore {
     entry.refresh = undefined;
     entry.dirty = false;
     const controller = new AbortController();
+    const load = entry.loader;
     const promise = Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
-        return entry.loader(controller.signal);
+        return load(controller.signal);
       })
       .then((data) => {
         controller.signal.throwIfAborted();
@@ -186,11 +186,9 @@ export class RequestStore {
     this.publish(entry, { ...entry.snapshot, error: undefined, fetching: true });
     return promise;
   }
-
   private background<T>(entry: Entry<T>) {
     void this.start(entry).catch(() => {});
   }
-
   private schedulePoll<T>(entry: Entry<T>) {
     clearTimeout(entry.poll);
     const interval = this.pollInterval(entry);
@@ -200,9 +198,14 @@ export class RequestStore {
       Math.max(0, entry.settledAt + interval - Date.now())
     );
   }
-
   private pollInterval<T>(entry: Entry<T>) {
-    return Math.min(...Array.from(entry.subscribers.values(), (p) => p.pollMs || Infinity));
+    return Math.min(
+      ...Array.from(
+        entry.subscribers.values(),
+        ({ pollMs }) =>
+          (typeof pollMs === 'function' ? pollMs(entry.snapshot.data) : pollMs) || Infinity
+      )
+    );
   }
 
   private onVisibility = () => {
@@ -214,13 +217,11 @@ export class RequestStore {
       this.schedulePoll(entry);
     }
   };
-
   private retain<T>(entry: Entry<T>, ms = DEFAULT_RETENTION_MS) {
     if (this.find(entry.key) !== entry) return;
     clearTimeout(entry.eviction);
     entry.eviction = setTimeout(() => this.remove(entry), ms);
   }
-
   private remove<T>(entry: Entry<T>) {
     const key = JSON.stringify(entry.key);
     if (this.find(entry.key) !== entry) return;
@@ -237,13 +238,11 @@ export const browserRequests = new RequestStore();
 export function authenticatedRequestKey(surface: 'operator' | 'admin', ...parts: RequestKey) {
   return ['authenticated', authGeneration, surface, ...parts] as const;
 }
-
 export function resetAuthenticatedRequests(enabled = true) {
   authenticatedRequestsEnabled = enabled;
   authGeneration += 1;
   browserRequests.clear(['authenticated']);
 }
-
 export function isAuthenticatedRequestEnabled() {
   return authenticatedRequestsEnabled;
 }

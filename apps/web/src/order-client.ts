@@ -99,7 +99,9 @@ export async function fetchOrderDetails(
   slug: string,
   sessionId: string,
   token: string,
-  orderId: string
+  orderId: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<OrderRecord> {
   return requestApiJson<OrderRecord, OrderApiError>(
     `/public/studios/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/orders/${encodeURIComponent(orderId)}`,
@@ -108,6 +110,8 @@ export async function fetchOrderDetails(
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
       createError: createOrderError,
+      fetchImpl,
+      signal,
       fallbackMessage: (status) => `Failed to fetch order with status ${status}`,
       schema: OrderRecordSchema,
     }

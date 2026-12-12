@@ -13,7 +13,7 @@ const SERVER_SNAPSHOT = { fetching: false };
 export function useServerRequest<T>(
   key: RequestKey | null,
   load: (signal: AbortSignal) => Promise<T>,
-  policy: RequestPolicy = {}
+  policy: RequestPolicy<T> = {}
 ) {
   const serialized = key && JSON.stringify(key);
   const stableKey = useMemo(

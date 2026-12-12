@@ -10,6 +10,10 @@ export function isOpenOrderStatus(status: OrderStatus): boolean {
   return OPEN_ORDER_STATUSES.some((open) => open === status);
 }
 
+export function isTerminalOrderStatus(status: OrderStatus): boolean {
+  return !isOpenOrderStatus(status);
+}
+
 export interface OrderTransitionValidation {
   allowed: boolean;
   error?: 'INVALID_STATUS_TRANSITION' | 'ORDER_IN_TERMINAL_STATE' | 'HANDOVER_NOT_CONFIRMED';
@@ -49,7 +53,7 @@ export function canTransitionOrderStatus(
   currentStatus: OrderStatus,
   nextStatus: OrderStatus
 ): OrderTransitionValidation {
-  if (currentStatus === 'completed' || currentStatus === 'cancelled') {
+  if (isTerminalOrderStatus(currentStatus)) {
     return {
       allowed: false,
       error: 'ORDER_IN_TERMINAL_STATE',

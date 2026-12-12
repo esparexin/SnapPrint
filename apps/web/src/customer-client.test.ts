@@ -9,7 +9,7 @@ import {
   getSessionStorageKey,
   getStoredCustomerActiveOrder,
   getStoredCustomerSession,
-  getValidStoredCustomerActiveOrder,
+  resolveStoredCustomerActiveOrder,
   storeCustomerActiveOrder,
   storeCustomerSession,
 } from './customer-client.js';
@@ -96,10 +96,12 @@ describe('Customer Client Layer', () => {
     });
 
     // First call: creates session via API
-    const res1 = await ensureCustomerSession(
-      'koramangala-prints',
-      mockFetch as unknown as typeof fetch
-    );
+    const [res1, concurrent] = await Promise.all([
+      ensureCustomerSession('koramangala-prints', mockFetch as unknown as typeof fetch),
+      ensureCustomerSession('koramangala-prints', mockFetch as unknown as typeof fetch),
+    ]);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(concurrent).toEqual(res1);
     expect(res1.session.sessionId).toBe('sess_1234567890abcdef123456');
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(mockStore[getSessionStorageKey('koramangala-prints')]).toBeDefined();
@@ -150,7 +152,7 @@ describe('Customer Client Layer', () => {
       orderNumber: 'ORD-123456',
       studioId: 'studio_koramangala',
       sessionId: 'sess_1234567890abcdef123456',
-      idempotencyKey: 'idem_123',
+      idempotencyKey: 'idem_12345678',
       status: 'submitted',
       paymentStatus: 'UNPAID',
       currency: 'INR',
@@ -180,13 +182,13 @@ describe('Customer Client Layer', () => {
     expect(getStoredCustomerActiveOrder('koramangala-prints')).toBeNull();
   });
 
-  describe('getValidStoredCustomerActiveOrder', () => {
+  describe('resolveStoredCustomerActiveOrder', () => {
     const mockOrder: OrderRecord = {
       orderId: 'ord_active_12345678',
       orderNumber: 'ORD-123456',
       studioId: 'studio_koramangala',
-      sessionId: 'sess_123',
-      idempotencyKey: 'idem_123',
+      sessionId: 'sess_1234567890abcdef123456',
+      idempotencyKey: 'idem_12345678',
       status: 'submitted',
       paymentStatus: 'UNPAID',
       currency: 'INR',
@@ -201,21 +203,25 @@ describe('Customer Client Layer', () => {
 
     it('purges and returns null for completed or cancelled cached orders', async () => {
       storeCustomerActiveOrder('koramangala-prints', { ...mockOrder, status: 'completed' });
-      const res = await getValidStoredCustomerActiveOrder('koramangala-prints', 'sess_123', 'tok');
-      expect(res).toBeNull();
+      const res = await resolveStoredCustomerActiveOrder(
+        'koramangala-prints',
+        'sess_1234567890abcdef123456',
+        'tok'
+      );
+      expect(res.order).toBeNull();
       expect(getStoredCustomerActiveOrder('koramangala-prints')).toBeNull();
     });
 
     it('purges and returns null when server returns 404 for cached order', async () => {
       storeCustomerActiveOrder('koramangala-prints', mockOrder);
       const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 404 });
-      const res = await getValidStoredCustomerActiveOrder(
+      const res = await resolveStoredCustomerActiveOrder(
         'koramangala-prints',
-        'sess_123',
+        'sess_1234567890abcdef123456',
         'tok',
         mockFetch as unknown as typeof fetch
       );
-      expect(res).toBeNull();
+      expect(res.order).toBeNull();
       expect(getStoredCustomerActiveOrder('koramangala-prints')).toBeNull();
     });
 
@@ -227,13 +233,13 @@ describe('Customer Client Layer', () => {
         status: 200,
         json: async () => freshOrder,
       });
-      const res = await getValidStoredCustomerActiveOrder(
+      const res = await resolveStoredCustomerActiveOrder(
         'koramangala-prints',
-        'sess_123',
+        'sess_1234567890abcdef123456',
         'tok',
         mockFetch as unknown as typeof fetch
       );
-      expect(res?.paymentStatus).toBe('PAID');
+      expect(res.order?.paymentStatus).toBe('PAID');
       expect(getStoredCustomerActiveOrder('koramangala-prints')?.paymentStatus).toBe('PAID');
     });
   });

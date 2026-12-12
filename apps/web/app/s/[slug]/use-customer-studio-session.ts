@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CustomerSessionResponse, PublicStudio } from '@snapprint/contracts';
 import {
-  clearStoredCustomerSession,
   CustomerApiError,
   ensureCustomerSession,
   fetchPublicStudio,
   getStoredCustomerSession,
   rotateCustomerSession,
 } from '../../../src/customer-client';
+
+import { customerRequestScope } from '../../../src/customer-requests';
+import { browserRequests } from '../../../src/request-store';
 
 export function useCustomerStudioSession(
   slug: string,
@@ -55,7 +57,10 @@ export function useCustomerStudioSession(
       setLoading(true);
       setError(null);
       try {
-        const studioData = await fetchPublicStudio(slug);
+        const studioData = await browserRequests.read(
+          [...customerRequestScope(slug), 'public-studio'],
+          (signal) => fetchPublicStudio(slug, fetch, signal)
+        );
         if (!mountedRef.current || seq !== epochRef.current) return;
         setStudio(studioData);
         if (studioData.status === 'active' && !cached) {
@@ -85,7 +90,6 @@ export function useCustomerStudioSession(
 
   const rotateSession = useCallback(async () => {
     const seq = ++epochRef.current;
-    clearStoredCustomerSession(slug);
     setSession(null);
     setIsNewSession(true);
     try {
