@@ -18,7 +18,6 @@ import {
   reconcileConfigWithScaling,
   resolveAvailablePaperSizes,
 } from './document-options-helpers';
-
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
   pageCount?: number;
@@ -26,6 +25,7 @@ interface DocumentOptionsGridProps {
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   smartPaperActive?: boolean;
+  hideOrientation?: boolean;
   onUpdate: (updated: DocumentPrintConfig) => void;
 }
 
@@ -36,6 +36,7 @@ export function DocumentOptionsGrid({
   printRates,
   capabilities,
   smartPaperActive = false,
+  hideOrientation,
   onUpdate,
 }: DocumentOptionsGridProps) {
   const isSinglePage = pageCount === 1 && !smartPaperActive;
@@ -92,7 +93,6 @@ export function DocumentOptionsGrid({
       </div>
     );
   }
-
   return (
     <div>
       <DocumentRateSelector
@@ -130,10 +130,12 @@ export function DocumentOptionsGrid({
             })}
           </div>
         </div>
-        <DocumentOrientationSelect
-          value={config.orientation}
-          onChange={(orientation) => onUpdate({ ...config, orientation })}
-        />
+        {!hideOrientation && (
+          <DocumentOrientationSelect
+            value={config.orientation}
+            onChange={(orientation) => onUpdate({ ...config, orientation })}
+          />
+        )}
         {capabilities?.supportsAdvancedScaling === true && (
           <DocumentScalingSelect
             value={config.scaling}

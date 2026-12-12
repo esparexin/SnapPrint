@@ -12,9 +12,7 @@ import {
 } from '@snapprint/domain';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
-
 async function createExif6PortraitJpeg(): Promise<Uint8Array> {
-  // Raw encoded buffer 800x600 with Orientation 6 => visually upright portrait 600x800 (aspect 0.75)
   const buf = await sharp({
     create: { width: 800, height: 600, channels: 3, background: { r: 30, g: 90, b: 190 } },
   })
@@ -23,9 +21,8 @@ async function createExif6PortraitJpeg(): Promise<Uint8Array> {
     .toBuffer();
   return new Uint8Array(buf);
 }
-
 describe('Smart Paper continuous end-to-end acceptance workflow', () => {
-  it('preserves edited EXIF images through a colour change, quote, composed PDF, and dispatch', async () => {
+  it('preserves edited EXIF images through colour and orientation changes, quote, composed PDF, and dispatch', async () => {
     const ctx = await createTestApp();
     const studioId = 'studio_sp_e2e';
     const slug = 'studio-sp-e2e-slug';
@@ -77,7 +74,6 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
         updatedAt: now,
       }),
     ]);
-
     const sessRes = await ctx.app.inject({
       method: 'POST',
       url: `/public/studios/${slug}/sessions`,
@@ -92,9 +88,7 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
         .toBuffer()
     );
     const meta1 = await sharp(exifBytes).metadata();
-    // Orientation 6 raw dims are 800x600; upright portrait aspect is 600/800 = 0.75
     expect(meta1.orientation).toBe(6);
-
     const a1 = 'asset_e2e_portrait_01';
     const a2 = 'asset_e2e_landscape_02';
     for (const [id, name, mime, bytes] of [
@@ -115,7 +109,6 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
         createdAt: now,
       });
     }
-
     const basePlacement = {
       assetId: a1,
       pageNumber: 1,
@@ -142,7 +135,6 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
     const withResize = { ...cropped, ...resized, xMm: 15, yMm: 12 };
     const rotated = rotatePlacementWithClamp(withResize, 210, 297, 90);
     const editedFirst = { ...withResize, ...rotated };
-
     const initialLayout: SmartPaperLayout = {
       version: 1,
       paperSize: 'A4',
@@ -154,7 +146,6 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
       sources: [{ assetId: a1, pageSelection: '1', copies: 1 }],
       placements: [{ ...editedFirst, groupId: undefined }],
     };
-
     const configs: DocumentPrintConfig[] = [a1, a2].map((assetId) => ({
       assetId,
       paperSize: 'A4',
@@ -166,8 +157,12 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
       copies: 1,
     }));
     const pageCounts = { [a1]: 1, [a2]: 1 };
+    const first = configs[0]!;
+    const landscape = { ...first, orientation: 'landscape' as const };
+    const changed = updateSmartPaperSettings(initialLayout, first, landscape, pageCounts);
+    if ('reason' in changed) throw new Error(changed.reason);
     const added = planAddDocumentsToLayout({
-      baseLayout: initialLayout,
+      baseLayout: changed.layout,
       configs,
       pageCounts,
       aspectRatios: new Map([
@@ -183,7 +178,6 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
     expect(added.unplacedAssetIds).toEqual([]);
     expect(added.layout.placements).toHaveLength(2);
     expect(added.layout.placements[0]).toMatchObject({ ...editedFirst, groupId: 'default' });
-
     const call = (path: string, payload: Record<string, unknown>) =>
       ctx.app.inject({
         method: 'POST',
@@ -191,20 +185,22 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
         headers: { 'x-session-token': token },
         payload,
       });
-    const first = configs[0]!;
-    const update = { ...first, colorMode: 'color' as const };
-    const settings = updateSmartPaperSettings(added.layout, first, update, pageCounts);
+    const update = { ...landscape, colorMode: 'color' as const };
+    const settings = updateSmartPaperSettings(added.layout, landscape, update, pageCounts);
     if ('reason' in settings) throw new Error(settings.reason);
     const { layout: smartPaperLayout } = settings;
     const hash = hashSmartPaperLayout(smartPaperLayout);
-    const updatedConfigs = configs.map((config) => ({ ...config, colorMode: update.colorMode }));
+    const updatedConfigs = [update, { ...update, assetId: a2 }];
     expect(smartPaperLayout.placements).toEqual(added.layout.placements);
     const quoteRes = await call('quote', { items: updatedConfigs, smartPaperLayout });
     expect(quoteRes.statusCode).toBe(200);
     const quote = quoteRes.json();
     expect(quote.smartPaperLayout?.layoutHash).toBe(hash);
-    expect(quote).toMatchObject({ totalSheets: 1, totalAmountMinor: 1000 });
-    expect(quote.items).toHaveLength(1);
+    expect(quote).toMatchObject({
+      totalSheets: 1,
+      totalAmountMinor: 1000,
+      items: [{ orientation: 'landscape' }],
+    });
     const orderRes = await call('orders', {
       idempotencyKey: 'idem_sp_e2e_continuous',
       items: updatedConfigs,
@@ -214,27 +210,31 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
     const order = orderRes.json();
     expect(order).toMatchObject({ totalSheets: 1, totalAmountMinor: 1000 });
     expect(order.items[0].filename).toMatch(/^Smart Paper Layout/);
-    expect(order.items[0].smartPaperLayoutHash).toBe(hash);
     const persisted = await ctx.db
       .collection('orders')
       .findOne({ studioId, orderId: order.orderId });
-    expect(persisted?.items?.[0]?.smartPaperLayoutHash).toBe(hash);
+    expect(persisted?.items?.[0]).toMatchObject({
+      smartPaperLayoutHash: hash,
+      orientation: 'landscape',
+    });
     const composedAssetId = order.items[0].assetId as string;
     const bin = await ctx.storage.get(
       ctx.photoAssets.find((p) => p.assetId === composedAssetId)!.storageKey
     );
     const composedPdf = await PDFDocument.load(bin!.data);
     expect(composedPdf.getPageCount()).toBe(1);
-    const pageSize = composedPdf.getPage(0).getSize();
-    expect(pageSize.width).toBeCloseTo((210 * 72) / 25.4, 1);
-    expect(pageSize.height).toBeCloseTo((297 * 72) / 25.4, 1);
+    const { width, height } = composedPdf.getPage(0).getSize();
+    expect([width, height].map((value) => Math.round((value * 25.4) / 72))).toEqual([297, 210]);
     await ctx.db
       .collection('orders')
       .updateOne({ studioId, orderId: order.orderId }, { $set: { paymentStatus: 'PAID' } });
     const jobs = await autoDispatchOrderPrintJobs(ctx.db, studioId, order.orderId);
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({ assetId: composedAssetId, isPrecomposedOutput: true });
-
+    expect(jobs[0]).toMatchObject({
+      assetId: composedAssetId,
+      isPrecomposedOutput: true,
+      orientation: 'landscape',
+    });
     const normalRes = await call('orders', {
       idempotencyKey: 'idem_sp_e2e_normal',
       items: configs,

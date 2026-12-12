@@ -92,6 +92,7 @@ export function DocumentPreviewModal({
         <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
         <DocumentPreviewHeader
           filename={filename}
+          hideOrientation={canEditImage}
           config={config}
           customPaperSizes={customPaperSizes}
           onClose={onClose}

@@ -7,11 +7,11 @@ import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
 import { SmartPaperEditorActions } from './smart-paper-editor-actions';
 import { SmartPaperPlacementEditor } from './smart-paper-placement-editor';
+import { ConfirmModal } from '../../components/confirm-modal';
 import { SmartPaperStatusBanner } from './smart-paper-status-banner';
 import { SmartPaperActiveSubEditor, useEditorCloseGuard } from './smart-paper-sub-editor';
 import { useSmartPaperAdjustment } from './use-smart-paper-adjustment';
 import { useAdjustDialogPaperBudget } from './use-subeditor-gestures';
-
 type TargetSpec = Pick<C.DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
 interface Props {
   docs: UploadedDocInfo[];
@@ -43,7 +43,7 @@ export function SmartPaperAdjustmentEditor(p: Props) {
   const onDirtyExit = useCallback(() => setConfirmExitOpen(true), []);
   const reqClose = useEditorCloseGuard(ed.isDirty, p.onClose, onDirtyExit);
   const dlg = useDialog({
-    isOpen: !addPromptOpen,
+    isOpen: !addPromptOpen && !ed.orientationConfirmation,
     onClose: reqClose,
     enableSwipeDown: !ed.isDirty,
   });
@@ -54,7 +54,6 @@ export function SmartPaperAdjustmentEditor(p: Props) {
   useEffect(() => {
     p.onActivePageChange?.(activePageNum);
   }, [activePageNum, p.onActivePageChange]);
-
   const startUpload = (
     mode: 'same_page' | 'different_page',
     face?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
@@ -65,6 +64,7 @@ export function SmartPaperAdjustmentEditor(p: Props) {
     p.onPrepareUpload?.(spec, () => ed.setPendingAdd(null));
     p.onAddDocument?.();
   };
+  if (ed.orientationConfirmation) return <ConfirmModal {...ed.orientationConfirmation} />;
   if (addPromptOpen) {
     return (
       <SmartPaperAddPrompt
@@ -108,7 +108,7 @@ export function SmartPaperAdjustmentEditor(p: Props) {
               layout={ed.layout}
               view={ed.view}
               selection={ed.selection}
-              faceIdx={ed.faceIdx}
+              {...{ faceIdx: ed.faceIdx, orientation: ed.orientation }}
               uploadStatus={p.uploadStatus}
               onSelectIdx={ed.setSelectedIdx}
               onSelectFace={ed.setFaceIdx}

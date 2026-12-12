@@ -226,8 +226,10 @@ export function resolveSmartPaperPaperDimensions(
       heightMm: convertLengthToMillimetres(custom.height, custom.unit),
     });
   if (!dimensions) return undefined;
-  const { widthMm, heightMm } = dimensions;
-  return config.orientation === 'landscape'
-    ? { widthMm: heightMm, heightMm: widthMm }
-    : { widthMm, heightMm };
+  const { sheetWidthMm, sheetHeightMm } = getPrintableAreaMm(
+    dimensions.widthMm,
+    dimensions.heightMm,
+    resolveEffectiveOrientation(config.orientation, 0, 0)
+  );
+  return { widthMm: sheetWidthMm, heightMm: sheetHeightMm };
 }

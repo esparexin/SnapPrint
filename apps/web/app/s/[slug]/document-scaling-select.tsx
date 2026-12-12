@@ -7,19 +7,25 @@ import { SELECT_STYLE } from './document-options-helpers';
 export function DocumentOrientationSelect({
   value,
   onChange,
+  photoEditor = false,
+  disabled,
 }: {
   value: PrintOrientation;
+  photoEditor?: boolean;
+  disabled?: boolean;
   onChange: (orientation: PrintOrientation) => void;
 }) {
   const orientationId = useId();
+  const label = photoEditor ? 'Print orientation' : 'Orientation';
   return (
     <div>
       <label htmlFor={orientationId} className="sf-field-label">
-        Orientation
+        {label}
       </label>
       <select
         id={orientationId}
-        aria-label="Orientation"
+        aria-label={label}
+        disabled={disabled}
         className="sf-select-control"
         value={value}
         onChange={(e) => onChange(e.target.value as PrintOrientation)}
@@ -27,7 +33,7 @@ export function DocumentOrientationSelect({
       >
         <option value="portrait">Portrait</option>
         <option value="landscape">Landscape</option>
-        <option value="auto">Auto</option>
+        {!photoEditor && <option value="auto">Auto</option>}
       </select>
     </div>
   );
