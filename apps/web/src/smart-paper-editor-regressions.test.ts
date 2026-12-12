@@ -9,10 +9,7 @@ import {
   deriveEffectiveConfigsFromLayout,
   patchAssetCropInLayout,
 } from '../app/s/[slug]/smart-paper-layout-mutations';
-import {
-  applyTargetSpecToConfigs,
-  buildSyncedLayoutConfigs,
-} from '../app/s/[slug]/storefront-document-actions';
+import { buildSyncedLayoutConfigs } from '../app/s/[slug]/storefront-document-actions';
 
 describe('Smart Paper editor regressions', () => {
   it('snaps rotation handle drag to nearest 90-degree step and advances 90 on tap', () => {
@@ -141,32 +138,12 @@ describe('Smart Paper editor regressions', () => {
       ],
     };
     const synced = buildSyncedLayoutConfigs('demo', 'sess_1', configs, layout);
-    expect(synced.detachedIds).toEqual(['asset_b_1234567890']);
-    expect(synced.nextConfigs).toHaveLength(1);
-    expect(synced.nextConfigs[0]).toMatchObject({ copies: 1, pageSelection: '1' });
-
-    const inherited = applyTargetSpecToConfigs(
-      'demo',
-      'sess_1',
-      synced.nextConfigs,
-      'asset_c_1234567890',
-      {
-        paperSize: 'A4',
-        colorMode: 'color',
-        sides: 'double_sided',
-      }
-    );
-    expect(inherited.find((c) => c.assetId === 'asset_c_1234567890')).toMatchObject({
-      colorMode: 'color',
-      sides: 'double_sided',
-    });
-
-    const effective = deriveEffectiveConfigsFromLayout(
-      [...configs, inherited.find((c) => c.assetId === 'asset_c_1234567890')!],
-      layout,
-      new Set(['asset_b_1234567890'])
-    );
-    expect(effective.map((c) => c.assetId)).toEqual(['asset_a_1234567890', 'asset_c_1234567890']);
+    expect(synced).toHaveLength(2);
+    expect(synced[0]).toMatchObject({ copies: 1, pageSelection: '1' });
+    expect(synced[1]).toBe(configs[1]);
+    expect(
+      deriveEffectiveConfigsFromLayout(configs, layout, new Set([configs[1]!.assetId]))
+    ).toEqual([expect.objectContaining({ assetId: configs[0]!.assetId })]);
   });
 
   it('preserves portrait crop aspect ratio proportionally without stretching thin crops', () => {

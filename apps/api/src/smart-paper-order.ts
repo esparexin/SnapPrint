@@ -12,7 +12,6 @@ import {
   calculateSmartPaperLayoutPricing,
   classifyUploadWorkflow,
   hashSmartPaperLayout,
-  isSupportedPrintDocument,
   isSupportedSmartPaperImage,
   PricingMatrix,
   resolveSmartPaperOutputGroups,
@@ -79,12 +78,12 @@ export async function buildSmartPaperQuote(
   }
   if (
     layoutSources.size !== layoutItems.length ||
-    normalItems.some((item) => !isSupportedPrintDocument(item.filename, item.mimeType))
+    normalItems.some((item) => !classifyUploadWorkflow(item.filename, item.mimeType))
   ) {
     throw new SmartPaperOrderError(
       422,
       'LAYOUT_SOURCE_MISMATCH',
-      'The confirmed layout must include every selected source image exactly once.'
+      'Each confirmed layout source must match exactly one order item, and standalone files must be supported.'
     );
   }
   for (const item of layoutItems) {

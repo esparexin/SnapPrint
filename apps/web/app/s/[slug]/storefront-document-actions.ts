@@ -24,7 +24,11 @@ export async function performUploadAction(params: {
   onSessionCreated?: (session: CustomerSessionResponse) => void;
   patchItem: (id: string, p: Partial<UploadItem>) => void;
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void;
-  onAssetUploaded?: (assetId: string, isImage: boolean) => void;
+  onAssetUploaded?: (
+    assetId: string,
+    isImage: boolean,
+    upload?: UploadItem['layoutUpload']
+  ) => void;
 }): Promise<void> {
   const {
     slug,
@@ -60,7 +64,7 @@ export async function performUploadAction(params: {
     safePatch(docHelpers.makeCompletedUploadPatch(asset));
     setFeedback({ kind: 'success', message: `Uploaded "${item.file.name}" successfully.` });
     const isImage = isSupportedSmartPaperImage(asset.originalFilename, asset.mimeType);
-    onAssetUploaded?.(asset.assetId, isImage);
+    onAssetUploaded?.(asset.assetId, isImage, item.layoutUpload);
   } catch (err) {
     if (startEpoch !== getEpoch()) return;
     const message = err instanceof Error ? err.message : 'Upload failed';
@@ -136,7 +140,8 @@ export function queueSelectedDocumentFiles(
   setFeedback: (fb: docHelpers.WorkflowFeedback | null) => void,
   setItems: (fn: (prev: UploadItem[]) => UploadItem[]) => void,
   uploadFile: (item: UploadItem) => void,
-  imageOnly = false
+  imageOnly = false,
+  layoutUpload?: UploadItem['layoutUpload']
 ): number {
   setFeedback(null);
   const { queued, error } = docHelpers.validateAndQueueFiles(
@@ -147,8 +152,9 @@ export function queueSelectedDocumentFiles(
   );
   if (error) setFeedback({ kind: 'error', message: error });
   if (queued.length > 0) {
-    setItems((prev) => [...prev, ...queued.map((q) => q.item)]);
-    queued.forEach(({ item }) => uploadFile(item));
+    const items = queued.map(({ item }) => ({ ...item, layoutUpload }));
+    setItems((prev) => [...prev, ...items]);
+    items.forEach(uploadFile);
   }
   return queued.length;
 }
@@ -171,17 +177,15 @@ export function buildSyncedLayoutConfigs(
   sessionId: string,
   activeConfigs: readonly DocumentPrintConfig[],
   layout: SmartPaperLayout,
-  eligibleAssetIds?: ReadonlySet<string>,
   orientationUpdate?: LayoutOrientationUpdate
-): { nextConfigs: DocumentPrintConfig[]; detachedIds: string[] } {
+): DocumentPrintConfig[] {
   const sourceByAsset = new Map(layout.sources.map((s) => [s.assetId, s]));
   const groupByAsset = new Map(
     resolveSmartPaperOutputGroups(layout).flatMap((group) =>
       group.sourceAssetIds.map((assetId) => [assetId, group] as const)
     )
   );
-  const detachedIds: string[] = [];
-  const nextConfigs = activeConfigs.flatMap((config) => {
+  const nextConfigs = activeConfigs.map((config) => {
     const { assetId } = config;
     const source = sourceByAsset.get(assetId);
     const group = groupByAsset.get(assetId);
@@ -191,42 +195,22 @@ export function buildSyncedLayoutConfigs(
         paperWidthMm === paperHeightMm
           ? config.orientation
           : resolveEffectiveOrientation('auto', paperWidthMm, paperHeightMm);
-      return [
-        {
-          ...config,
-          ...{ paperSize, colorMode, sides },
-          orientation: orientationUpdate?.assetIds.includes(assetId)
-            ? orientationUpdate.orientation
-            : paperOrientation,
-          copies: source.copies,
-          pageSelection: source.pageSelection,
-        },
-      ];
+      return {
+        ...config,
+        paperSize,
+        colorMode,
+        sides,
+        orientation: orientationUpdate?.assetIds.includes(assetId)
+          ? orientationUpdate.orientation
+          : paperOrientation,
+        copies: source.copies,
+        pageSelection: source.pageSelection,
+      };
     }
-    if (eligibleAssetIds && !eligibleAssetIds.has(assetId)) return [config];
-    detachedIds.push(assetId);
-    return [];
+    return config;
   });
   saveDraftConfigs(slug, sessionId, nextConfigs);
-  return { nextConfigs, detachedIds };
-}
-export function applyTargetSpecToConfigs(
-  slug: string,
-  sessionId: string,
-  prev: readonly DocumentPrintConfig[],
-  assetId: string,
-  spec: Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>,
-  capabilities?: StudioPublicCapabilities
-): DocumentPrintConfig[] {
-  const base =
-    prev.find((c) => c.assetId === assetId) ??
-    docHelpers.createDefaultConfig(assetId, capabilities);
-  const updated: DocumentPrintConfig = { ...base, ...spec };
-  const next = prev.some((c) => c.assetId === assetId)
-    ? prev.map((c) => (c.assetId === assetId ? updated : c))
-    : [...prev, updated];
-  saveDraftConfigs(slug, sessionId, next);
-  return next;
+  return nextConfigs;
 }
 export function triggerAssetRemoval(params: {
   key: string;

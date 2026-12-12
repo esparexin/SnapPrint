@@ -108,17 +108,18 @@ describe('PDF page confirmation & preview controls', () => {
         previewTarget: { doc: fivePdf, config: confirmed },
         onUpdateConfig: vi.fn(),
         sp: {
-          editorOpen: false,
-          activePageNumber: 1,
-          setActivePageNumber: vi.fn(),
-          prepareInEditorUpload: vi.fn(),
-          resolvePendingAdd: vi.fn(),
-          cancelPendingAdd: vi.fn(),
+          editor: null,
+          editorInitialLayout: undefined,
+          smartPaperLayout: undefined,
+          additions: [],
+
+          uploadPhoto: vi.fn(),
+
           setPreviewAssetId: vi.fn(),
-          setEditorOpen: vi.fn(),
+          openEditor: vi.fn(),
           closeEditor: vi.fn(),
           applyLayout: vi.fn(),
-          triggerUpload: vi.fn(),
+          addPhoto: vi.fn(),
         },
       })
     );

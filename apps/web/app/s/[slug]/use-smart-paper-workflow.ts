@@ -2,57 +2,42 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
+import { appendSmartPaperOutputGroups, validateSmartPaperLayout } from '@snapprint/domain';
 import {
   readWorkflowDraft,
   type WorkflowDraftScope,
   writeWorkflowDraft,
 } from '../../../src/storefront-draft-storage';
-import * as h from './document-print-workflow-helpers';
+import * as h from './smart-paper-workflow-actions';
+import type { UploadedDocInfo, WorkflowFeedback } from './document-print-workflow-helpers';
 import type { LayoutOrientationUpdate } from './storefront-document-actions';
-
-type TargetSpec = Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
 
 export function useSmartPaperWorkflow(
   activeConfigs: DocumentPrintConfig[],
   pageCounts: Record<string, number>,
-  setFeedback: (fb: h.WorkflowFeedback | null) => void,
-  onRemoveAsset?: (assetId: string) => void,
+  setFeedback: (fb: WorkflowFeedback | null) => void,
   onSyncLayoutConfigs?: (
     layout: SmartPaperLayout,
-    excludeIds?: ReadonlySet<string>,
     orientationUpdate?: LayoutOrientationUpdate
   ) => void,
-  onInheritUploadSpec?: (assetId: string, spec: TargetSpec) => void,
   draftScope?: WorkflowDraftScope,
-  docs?: h.UploadedDocInfo[]
+  docs?: UploadedDocInfo[]
 ) {
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [pendingAddQueue, setPendingAddQueue] = useState<string[]>([]);
-  const [initialAddMode, setInitialAddMode] = useState<'same_page' | 'different_page' | null>(null);
-  const [activePageNumber, setActivePageNumber] = useState(1);
+  const [editor, setEditor] = useState<h.EditorTarget | null>(null);
+  const [additions, setAdditions] = useState<h.EditorAddition[]>([]);
   const [layoutSel, setLayoutSel] = useState(() => readWorkflowDraft(draftScope));
-  const refs = useRef(h.createWorkflowRefs(editorOpen, layoutSel, draftScope));
-  const exKey = h.syncWorkflowRefState(
-    refs,
-    editorOpen,
-    layoutSel,
-    draftScope,
-    pendingAddQueue,
-    docs
-  );
-  const { spConfigs, spPageCounts } = useMemo(
-    () => h.buildSmartPaperFilterState(activeConfigs, pageCounts, docs, exKey),
-    [activeConfigs, pageCounts, docs, exKey]
-  );
+  const refs = useRef({
+    scope: draftScope,
+    prevScope: draftScope ? `${draftScope.slug}:${draftScope.sessionId}` : '',
+    hadDocs: Boolean(draftScope?.hasDocs),
+    editor,
+    picker: null as { upload: h.LayoutUpload; onCancel: () => void } | null,
+    upload: null as ((imageOnly?: boolean) => void) | null,
+  });
+  refs.current.scope = draftScope;
+  refs.current.editor = editor;
   const workflowKinds = useMemo(() => h.buildWorkflowKindMap(docs), [docs]);
-  const clearTransient = useCallback(() => {
-    refs.current.added.clear();
-    refs.current.spec = null;
-    setInitialAddMode(null);
-    setEditorOpen(false);
-  }, []);
-  const paused = Boolean(editorOpen || pendingAddQueue.length > 0 || initialAddMode);
   const scopeKey = draftScope
     ? `${draftScope.slug}:${draftScope.sessionId}:${draftScope.hasDocs}`
     : '';
@@ -61,74 +46,103 @@ export function useSmartPaperWorkflow(
     h.runSmartPaperReconcile({
       refs,
       layoutSel,
-      activeConfigs: spConfigs,
-      pageCounts: spPageCounts,
+      activeConfigs,
+      pageCounts,
       workflowKinds,
-      paused,
+      paused: Boolean(editor),
       setLayoutSel,
       setFeedback,
     });
-  }, [scopeKey, layoutSel, paused, spConfigs, spPageCounts, workflowKinds, setFeedback]);
+  }, [scopeKey, layoutSel, editor, activeConfigs, pageCounts, workflowKinds, setFeedback]);
 
-  const handleAssetUploaded = useCallback(
-    (assetId: string, isImage = true) =>
-      h.resolveUploadedAssetAction({
-        refs,
-        assetId,
-        isImage,
-        onInheritUploadSpec,
-        enqueuePendingAdd: (id) => setPendingAddQueue((q) => (q.includes(id) ? q : [...q, id])),
-        setPreviewAssetId,
-      }),
-    [onInheritUploadSpec]
-  );
-  const saveLayout = useCallback(
-    (layout: SmartPaperLayout, orientationUpdate?: LayoutOrientationUpdate) => {
-      onSyncLayoutConfigs?.(layout, new Set(refs.current.pendingQueue), orientationUpdate);
-      const nextSel = { layout };
-      setLayoutSel(nextSel);
-      writeWorkflowDraft(refs.current.scope, nextSel);
-    },
-    [onSyncLayoutConfigs]
-  );
-  const applyLayout = (layout: SmartPaperLayout) => {
-    clearTransient();
-    saveLayout(layout);
+  const closeEditor = () => {
+    refs.current.editor = null;
+    refs.current.picker = null;
+    setAdditions([]);
+    setEditor(null);
   };
-  const actions = useMemo(
-    () =>
-      h.createSmartPaperStableActions({
-        refs,
-        clearTransient,
-        onRemoveAsset,
-        setInitialAddMode,
-        setPendingAddQueue,
-        setEditorOpen,
-        setPreviewAssetId,
-        setActivePageNumber,
-        clearLayout: (sc) => (setLayoutSel(null), writeWorkflowDraft(sc, null)),
-      }),
-    [clearTransient, onRemoveAsset]
+  const addPhoto = useCallback((assetId: string, spec?: h.LayoutPrintSpec) => {
+    setAdditions((current) =>
+      current.some((entry) => entry.assetId === assetId) ? current : [...current, { assetId, spec }]
+    );
+  }, []);
+  const handleAssetUploaded = useCallback(
+    (assetId: string, isImage = true, upload?: h.LayoutUpload) => {
+      if (isImage && upload && upload.target === refs.current.editor) {
+        addPhoto(assetId, upload.spec);
+      } else if (!refs.current.editor) {
+        setPreviewAssetId((current) => current ?? assetId);
+      }
+    },
+    [addPhoto]
   );
+  const saveLayout = (layout: SmartPaperLayout, orientationUpdate?: LayoutOrientationUpdate) => {
+    onSyncLayoutConfigs?.(layout, orientationUpdate);
+    const next = { layout };
+    setLayoutSel(next);
+    writeWorkflowDraft(refs.current.scope, next);
+  };
+  const smartPaperLayout = layoutSel?.layout.sources.every(({ assetId }) =>
+    activeConfigs.some((config) => config.assetId === assetId)
+  )
+    ? layoutSel.layout
+    : undefined;
+  const editorInitialLayout = smartPaperLayout?.sources.some(
+    ({ assetId }) => assetId === editor?.assetId
+  )
+    ? smartPaperLayout
+    : undefined;
+
   return {
     previewAssetId,
     setPreviewAssetId,
-    editorOpen,
-    setEditorOpen,
-    smartPaperLayout:
-      layoutSel &&
-      layoutSel.layout.sources.every((source) => spPageCounts[source.assetId] !== undefined)
-        ? layoutSel.layout
-        : undefined,
-    editorInitialLayout: paused ? layoutSel?.layout : undefined,
-    pendingAddAssetId: pendingAddQueue[0] ?? null,
-    pendingExcludeIds: pendingAddQueue,
-    initialAddMode,
-    activePageNumber,
-    setActivePageNumber,
+    editor,
+    additions,
+    smartPaperLayout,
+    editorInitialLayout,
+    openEditor: (assetId: string) => {
+      const target = { assetId };
+      refs.current.editor = target;
+      setPreviewAssetId(null);
+      setEditor(target);
+    },
+    closeEditor,
+    addPhoto,
     handleAssetUploaded,
-    applyLayout,
     saveLayout,
-    ...actions,
+    applyLayout: (layout: SmartPaperLayout) => {
+      const next =
+        smartPaperLayout && editor && !editorInitialLayout
+          ? appendSmartPaperOutputGroups(smartPaperLayout, layout)
+          : layout;
+      const validation = validateSmartPaperLayout(
+        next,
+        new Map(Object.entries(pageCounts)),
+        workflowKinds
+      );
+      if (!validation.valid) return validation.errors[0]?.message;
+      closeEditor();
+      saveLayout(validation.layout);
+      return undefined;
+    },
+    uploadPhoto: (spec: h.LayoutPrintSpec | undefined, onCancel: () => void) => {
+      if (!editor) return;
+      refs.current.picker = { upload: { target: editor, spec }, onCancel };
+      refs.current.upload?.(true);
+    },
+    getPreparedUpload: () => refs.current.picker?.upload,
+    finishPicker: (selected: boolean) => {
+      if (!selected) refs.current.picker?.onCancel();
+      refs.current.picker = null;
+    },
+    registerUploadTrigger: (fn: (imageOnly?: boolean) => void) => {
+      refs.current.upload = fn;
+    },
+    resetSmartPaper: () => {
+      closeEditor();
+      setPreviewAssetId(null);
+      setLayoutSel(null);
+      writeWorkflowDraft(refs.current.scope, null);
+    },
   };
 }

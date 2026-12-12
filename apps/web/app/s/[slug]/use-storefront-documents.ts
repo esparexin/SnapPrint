@@ -26,13 +26,12 @@ export function useStorefrontDocuments(
   hasActiveOrder = false,
   onSessionCreated?: (s: CustomerSessionResponse) => void,
   capabilities?: StudioPublicCapabilities,
-  onAssetUploaded?: (assetId: string, isImage: boolean) => void
+  onAssetUploaded?: (assetId: string, isImage: boolean, upload?: UploadItem['layoutUpload']) => void
 ) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [configs, setConfigs] = useState<DocumentPrintConfig[]>(() =>
     loadDraftConfigs(slug, sessionId)
   );
-  const [detachedIds, setDetachedIds] = useState<Set<string>>(() => new Set());
   const [removingKeys, setRemovingKeys] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<docHelpers.WorkflowFeedback | null>(null);
   const removingRef = useRef<Set<string>>(new Set());
@@ -62,10 +61,7 @@ export function useStorefrontDocuments(
     [slug, sessionId, token, isNewSession, hasActiveOrder]
   );
 
-  const docs = useMemo(
-    () => docHelpers.toCompletedDocs(items).filter((d) => !detachedIds.has(d.assetId)),
-    [items, detachedIds]
-  );
+  const docs = useMemo(() => docHelpers.toCompletedDocs(items), [items]);
   const pageCounts = useMemo(() => buildDocumentPageCounts(docs), [docs]);
   const activeConfigs = useMemo(
     () => docHelpers.reconcileDocumentConfigs(docs, configs, capabilities),
@@ -98,30 +94,13 @@ export function useStorefrontDocuments(
     setConfigs((p) =>
       actions.persistUpdatedConfigList(slug, sessionId, docs, p, assetId, updated, capabilities)
     );
-  const inheritAssetSpec = useCallback(
-    (assetId: string, spec: Pick<DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>) =>
-      setConfigs((p) =>
-        actions.applyTargetSpecToConfigs(slug, sessionId, p, assetId, spec, capabilities)
-      ),
-    [slug, sessionId, capabilities]
-  );
   const syncConfigsFromLayout = (
     layout: SmartPaperLayout,
-    excludeIds?: ReadonlySet<string>,
     orientationUpdate?: actions.LayoutOrientationUpdate
-  ) => {
-    const eligibleIds = docHelpers.getSmartPaperImageAssetIds(docs, excludeIds);
-    const { nextConfigs, detachedIds } = actions.buildSyncedLayoutConfigs(
-      slug,
-      sessionId,
-      activeConfigs,
-      layout,
-      eligibleIds,
-      orientationUpdate
+  ) =>
+    setConfigs(
+      actions.buildSyncedLayoutConfigs(slug, sessionId, activeConfigs, layout, orientationUpdate)
     );
-    if (detachedIds.length > 0) setDetachedIds((prev) => new Set([...prev, ...detachedIds]));
-    setConfigs(nextConfigs);
-  };
   return {
     items,
     docs,
@@ -131,14 +110,12 @@ export function useStorefrontDocuments(
     feedback,
     setFeedback,
     handleUpdateConfig,
-    inheritAssetSpec,
     syncConfigsFromLayout,
     ...createStorefrontDocumentHandlers({
       ...ctx,
       epochRef,
       syncAbortRef,
       items,
-      setDetachedIds,
       uploadFile,
       rm,
     }),

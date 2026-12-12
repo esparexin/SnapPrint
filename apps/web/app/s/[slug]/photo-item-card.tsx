@@ -3,6 +3,7 @@
 import React from 'react';
 import type { AllowedMimeType } from '@snapprint/contracts';
 import { isSupportedPrintDocument } from '@snapprint/domain';
+import type { LayoutUpload } from './smart-paper-workflow-actions';
 import { AlertIcon, FileTextIcon, TrashIcon } from './storefront-icons';
 
 export interface UploadItem {
@@ -22,6 +23,7 @@ export interface UploadItem {
   pageCount?: number;
   expiresAt?: string;
   abortController?: AbortController;
+  layoutUpload?: LayoutUpload;
 }
 
 interface PhotoItemCardProps {

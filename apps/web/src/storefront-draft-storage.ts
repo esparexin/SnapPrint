@@ -235,9 +235,7 @@ export function reconcileWorkflowDraft(p: {
   }
   cur.hadDocs = true;
   const counts = new Map(p.activeConfigs.map((c) => [c.assetId, p.pageCounts[c.assetId] ?? 1]));
-  const ok =
-    counts.size === p.layoutSel.layout.sources.length &&
-    validateSmartPaperLayout(p.layoutSel.layout, counts, p.workflowKinds).valid;
+  const ok = validateSmartPaperLayout(p.layoutSel.layout, counts, p.workflowKinds).valid;
   if (!ok) {
     p.setLayoutSel(null);
     writeWorkflowDraft(sc, null);

@@ -12,15 +12,6 @@ import {
 } from '@snapprint/domain';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
-async function createExif6PortraitJpeg(): Promise<Uint8Array> {
-  const buf = await sharp({
-    create: { width: 800, height: 600, channels: 3, background: { r: 30, g: 90, b: 190 } },
-  })
-    .withMetadata({ orientation: 6 })
-    .jpeg()
-    .toBuffer();
-  return new Uint8Array(buf);
-}
 describe('Smart Paper continuous end-to-end acceptance workflow', () => {
   it('preserves edited EXIF images through colour and orientation changes, quote, composed PDF, and dispatch', async () => {
     const ctx = await createTestApp();
@@ -79,16 +70,18 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
       url: `/public/studios/${slug}/sessions`,
     });
     const { session, token } = sessRes.json() as { session: { sessionId: string }; token: string };
-    const exifBytes = await createExif6PortraitJpeg();
-    const secondBytes = new Uint8Array(
-      await sharp({
-        create: { width: 400, height: 250, channels: 3, background: { r: 220, g: 80, b: 40 } },
-      })
-        .png()
-        .toBuffer()
-    );
-    const meta1 = await sharp(exifBytes).metadata();
-    expect(meta1.orientation).toBe(6);
+    const exifBytes = await sharp({
+      create: { width: 800, height: 600, channels: 3, background: { r: 30, g: 90, b: 190 } },
+    })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const secondBytes = await sharp({
+      create: { width: 400, height: 250, channels: 3, background: { r: 220, g: 80, b: 40 } },
+    })
+      .png()
+      .toBuffer();
+    expect((await sharp(exifBytes).metadata()).orientation).toBe(6);
     const a1 = 'asset_e2e_portrait_01';
     const a2 = 'asset_e2e_landscape_02';
     for (const [id, name, mime, bytes] of [
@@ -178,13 +171,21 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
     expect(added.unplacedAssetIds).toEqual([]);
     expect(added.layout.placements).toHaveLength(2);
     expect(added.layout.placements[0]).toMatchObject({ ...editedFirst, groupId: 'default' });
-    const call = (path: string, payload: Record<string, unknown>) =>
-      ctx.app.inject({
+    const call = async (path: 'quote' | 'orders', payload: Record<string, unknown>) => {
+      const response = await ctx.app.inject({
         method: 'POST',
         url: `/public/studios/${slug}/sessions/${session.sessionId}/${path}`,
         headers: { 'x-session-token': token },
         payload,
       });
+      expect(response.statusCode).toBe(path === 'quote' ? 200 : 201);
+      return response.json();
+    };
+    const orders = ctx.db.collection('orders');
+    const dispatchPaid = async (orderId: string) => {
+      await orders.updateOne({ studioId, orderId }, { $set: { paymentStatus: 'PAID' } });
+      return autoDispatchOrderPrintJobs(ctx.db, studioId, orderId);
+    };
     const update = { ...landscape, colorMode: 'color' as const };
     const settings = updateSmartPaperSettings(added.layout, landscape, update, pageCounts);
     if ('reason' in settings) throw new Error(settings.reason);
@@ -192,27 +193,21 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
     const hash = hashSmartPaperLayout(smartPaperLayout);
     const updatedConfigs = [update, { ...update, assetId: a2 }];
     expect(smartPaperLayout.placements).toEqual(added.layout.placements);
-    const quoteRes = await call('quote', { items: updatedConfigs, smartPaperLayout });
-    expect(quoteRes.statusCode).toBe(200);
-    const quote = quoteRes.json();
+    const quote = await call('quote', { items: updatedConfigs, smartPaperLayout });
     expect(quote.smartPaperLayout?.layoutHash).toBe(hash);
     expect(quote).toMatchObject({
       totalSheets: 1,
       totalAmountMinor: 1000,
       items: [{ orientation: 'landscape' }],
     });
-    const orderRes = await call('orders', {
+    const order = await call('orders', {
       idempotencyKey: 'idem_sp_e2e_continuous',
       items: updatedConfigs,
       smartPaperLayout,
     });
-    expect(orderRes.statusCode).toBe(201);
-    const order = orderRes.json();
     expect(order).toMatchObject({ totalSheets: 1, totalAmountMinor: 1000 });
     expect(order.items[0].filename).toMatch(/^Smart Paper Layout/);
-    const persisted = await ctx.db
-      .collection('orders')
-      .findOne({ studioId, orderId: order.orderId });
+    const persisted = await orders.findOne({ studioId, orderId: order.orderId });
     expect(persisted?.items?.[0]).toMatchObject({
       smartPaperLayoutHash: hash,
       orientation: 'landscape',
@@ -225,25 +220,29 @@ describe('Smart Paper continuous end-to-end acceptance workflow', () => {
     expect(composedPdf.getPageCount()).toBe(1);
     const { width, height } = composedPdf.getPage(0).getSize();
     expect([width, height].map((value) => Math.round((value * 25.4) / 72))).toEqual([297, 210]);
-    await ctx.db
-      .collection('orders')
-      .updateOne({ studioId, orderId: order.orderId }, { $set: { paymentStatus: 'PAID' } });
-    const jobs = await autoDispatchOrderPrintJobs(ctx.db, studioId, order.orderId);
+    const jobs = await dispatchPaid(order.orderId);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({
       assetId: composedAssetId,
       isPrecomposedOutput: true,
       orientation: 'landscape',
     });
-    const normalRes = await call('orders', {
+    const normalItems = [landscape, configs[1]!];
+    const normalQuote = await call('quote', { items: normalItems });
+    expect(normalQuote.items[0]).toMatchObject({ assetId: a1, orientation: 'landscape' });
+    const normalOrder = await call('orders', {
       idempotencyKey: 'idem_sp_e2e_normal',
-      items: configs,
+      items: normalItems,
     });
-    expect(normalRes.statusCode).toBe(201);
-    const normalOrder = normalRes.json();
-    expect(normalOrder.items).toHaveLength(2);
-    expect(normalOrder).toMatchObject({ totalSheets: 2, totalAmountMinor: 400 });
-    expect(normalOrder.items.map((i: { assetId: string }) => i.assetId)).toEqual([a1, a2]);
+    expect(normalOrder).toMatchObject({
+      totalSheets: 2,
+      totalAmountMinor: 400,
+      items: [{ assetId: a1, orientation: 'landscape' }, { assetId: a2 }],
+    });
+    const normalJobs = await dispatchPaid(normalOrder.orderId);
+    const landscapeJob = normalJobs.find((job) => job.assetId === a1);
+    expect(landscapeJob).toMatchObject({ assetId: a1, orientation: 'landscape' });
+    expect(landscapeJob?.isPrecomposedOutput).toBeUndefined();
     await ctx.app.close();
   });
 });

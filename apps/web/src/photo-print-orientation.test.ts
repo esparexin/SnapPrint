@@ -8,7 +8,7 @@ import {
   validateSmartPaperLayout,
 } from '@snapprint/domain';
 import { describe, expect, it, vi } from 'vitest';
-import { DocumentConfigForm } from '../app/s/[slug]/document-config-form';
+import { StorefrontDocumentList } from '../app/s/[slug]/storefront-document-list';
 import { DocumentPreviewModal } from '../app/s/[slug]/document-preview-modal';
 import { createDefaultConfig } from '../app/s/[slug]/document-print-workflow-helpers';
 import { SmartPaperAdjustmentEditor } from '../app/s/[slug]/smart-paper-adjustment-editor';
@@ -46,7 +46,7 @@ const layout: SmartPaperLayout = {
 };
 
 describe('Photo print orientation', () => {
-  it('offers Portrait and Landscape in Edit Image and hides orientation in photo settings and preview', () => {
+  it('offers Portrait and Landscape in Edit Image', () => {
     const editor = render(
       React.createElement(SmartPaperAdjustmentEditor, {
         docs: [doc],
@@ -61,40 +61,72 @@ describe('Photo print orientation', () => {
     expect(editor).toContain('>Portrait</option>');
     expect(editor).toContain('>Landscape</option>');
     expect(editor).not.toContain('>Auto</option>');
-
-    const savedConfig = { ...config, orientation: 'landscape' as const };
-    const settings = render(
-      React.createElement(DocumentConfigForm, {
-        ...doc,
-        config: savedConfig,
-        capabilities: {
-          supportedPaperSizes: ['A4'],
-          supportsDuplex: false,
-          supportsColor: false,
-          supportedDuplexSizes: [],
-        },
-        smartPaperActive: true,
-        onUpdate: vi.fn(),
-        onPreview: vi.fn(),
-        onRemove: vi.fn(),
-      })
-    );
-    expect(settings).toContain('Paper Size');
-    expect(settings).not.toContain('Orientation');
-    const preview = render(
-      React.createElement(DocumentPreviewModal, {
-        ...doc,
-        slug: 'demo',
-        sessionId: 'session',
-        token: 'token',
-        config: savedConfig,
-        onAdjust: vi.fn(),
-        onClose: vi.fn(),
-      })
-    );
-    expect(preview).toContain('Edit Image');
-    expect(preview).not.toContain('Landscape');
   });
+
+  it.each([
+    { name: 'a normal image', asset: doc, confirmed: false, savedLayout: undefined },
+    { name: 'a confirmed image', asset: doc, confirmed: true, savedLayout: layout },
+    {
+      name: 'an unedited image next to a confirmed layout',
+      asset: { ...doc, assetId: 'asset_image_23456789' },
+      confirmed: false,
+      savedLayout: layout,
+    },
+    {
+      name: 'a PDF next to a confirmed layout',
+      asset: {
+        ...doc,
+        assetId: 'asset_pdf_123456789',
+        filename: 'document.pdf',
+        mimeType: 'application/pdf',
+      },
+      confirmed: false,
+      savedLayout: layout,
+    },
+  ])(
+    'uses confirmed layout membership for orientation settings and preview of $name',
+    ({ asset, confirmed, savedLayout }) => {
+      const savedConfig = { ...config, assetId: asset.assetId, orientation: 'landscape' as const };
+      const settings = render(
+        React.createElement(StorefrontDocumentList, {
+          docs: [asset],
+          activeConfigs: [savedConfig],
+          capabilities: {
+            supportedPaperSizes: ['A4'],
+            supportsDuplex: false,
+            supportsColor: false,
+            supportedDuplexSizes: [],
+          },
+          removingKeys: [],
+          expandedIds: [asset.assetId],
+          smartPaperLayout: savedLayout,
+          onToggleExpand: vi.fn(),
+          onUpdateConfig: vi.fn(),
+          onPreview: vi.fn(),
+          onRemoveAsset: vi.fn(),
+        })
+      );
+      expect(settings).toContain('Paper Size');
+      expect(settings.includes('aria-label="Orientation"')).toBe(!confirmed);
+      expect(settings.includes('value="landscape" selected=""')).toBe(!confirmed);
+
+      const preview = render(
+        React.createElement(DocumentPreviewModal, {
+          ...asset,
+          slug: 'demo',
+          sessionId: 'session',
+          token: 'token',
+          config: savedConfig,
+          smartPaperLayout: savedLayout,
+          docs: [doc, asset],
+          onAdjust: vi.fn(),
+          onClose: vi.fn(),
+        })
+      );
+      expect(preview.includes('Edit Image')).toBe(asset.mimeType !== 'application/pdf');
+      expect(preview.includes(' · Landscape')).toBe(!confirmed);
+    }
+  );
 
   it('requires a refit for an incompatible rotated placement and preserves its crop', () => {
     const counts = { [assetId]: 1 };
@@ -115,6 +147,6 @@ describe('Photo print orientation', () => {
     expect(validateSmartPaperLayout(changed, new Map([[assetId, 1]])).valid).toBe(true);
     expect(layout.paperWidthMm).toBe(210);
     const saved = buildSyncedLayoutConfigs('demo', 'session', [config], changed);
-    expect(saved.nextConfigs[0]?.orientation).toBe('landscape');
+    expect(saved[0]?.orientation).toBe('landscape');
   });
 });

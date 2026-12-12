@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import type * as C from '@snapprint/contracts';
 import { useDialog } from '../../hooks/use-dialog';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { SmartPaperAddPrompt } from './smart-paper-add-prompt';
+import { useSmartPaperAddPhoto } from './use-smart-paper-add-photo';
+import type { LayoutPrintSpec } from './smart-paper-workflow-actions';
 import { SmartPaperEditorActions } from './smart-paper-editor-actions';
 import { SmartPaperPlacementEditor } from './smart-paper-placement-editor';
 import { ConfirmModal } from '../../components/confirm-modal';
@@ -12,19 +14,18 @@ import { SmartPaperStatusBanner } from './smart-paper-status-banner';
 import { SmartPaperActiveSubEditor, useEditorCloseGuard } from './smart-paper-sub-editor';
 import { useSmartPaperAdjustment } from './use-smart-paper-adjustment';
 import { useAdjustDialogPaperBudget } from './use-subeditor-gestures';
-type TargetSpec = Pick<C.DocumentPrintConfig, 'paperSize' | 'colorMode' | 'sides'>;
 interface Props {
   docs: UploadedDocInfo[];
   configs: C.DocumentPrintConfig[];
   pageCounts: Record<string, number>;
   customPaperSizes?: readonly C.CustomPaperSizeSummary[];
   initialLayout?: C.SmartPaperLayout;
-  initialAddMode?: 'same_page' | 'different_page' | null;
+  initialAssetId?: string;
   uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
-  onActivePageChange?: (pageNum: number) => void;
-  onPrepareUpload?: (spec: TargetSpec | undefined, onCancel: () => void) => void;
-  onApply: (layout: C.SmartPaperLayout) => void;
-  onAddDocument?: () => void;
+  availablePhotos?: readonly UploadedDocInfo[];
+  onUploadPhoto?: (spec: LayoutPrintSpec | undefined, onCancel: () => void) => void;
+  onAddExistingPhoto?: (assetId: string) => void;
+  onApply: (layout: C.SmartPaperLayout) => string | void;
   onClose: () => void;
 }
 
@@ -35,45 +36,24 @@ export function SmartPaperAdjustmentEditor(p: Props) {
     p.pageCounts,
     p.customPaperSizes,
     p.initialLayout,
-    p.initialAddMode
+    p.initialAssetId
   );
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
-  const [addPromptOpen, setAddPromptOpen] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+  const addPhoto = useSmartPaperAddPhoto(p, ed);
   const dialogRef = useRef<HTMLDivElement>(null);
   const onDirtyExit = useCallback(() => setConfirmExitOpen(true), []);
   const reqClose = useEditorCloseGuard(ed.isDirty, p.onClose, onDirtyExit);
   const dlg = useDialog({
-    isOpen: !addPromptOpen && !ed.orientationConfirmation,
+    isOpen: !addPhoto.prompt && !ed.orientationConfirmation,
     onClose: reqClose,
     enableSwipeDown: !ed.isDirty,
   });
-  const visibleError = ed.error ?? ed.validationError ?? p.uploadStatus?.error;
-  const budgetKey = `${addPromptOpen}:${confirmExitOpen}:${!!ed.subEditor}:${!!visibleError}:${ed.view?.faces.length ?? 0}:${ed.layout?.placements.length ?? 0}:${ed.inCanvasAddDismissed}`;
+  const visibleError = ed.error ?? ed.validationError ?? p.uploadStatus?.error ?? saveError;
+  const budgetKey = `${!!addPhoto.prompt}:${confirmExitOpen}:${!!ed.subEditor}:${!!visibleError}:${ed.view?.faces.length ?? 0}:${ed.layout?.placements.length ?? 0}:${ed.inCanvasAddDismissed}`;
   useAdjustDialogPaperBudget(dialogRef, budgetKey);
-  const activePageNum = ed.activeFace?.displayPageNumber ?? ed.faceIdx + 1;
-  useEffect(() => {
-    p.onActivePageChange?.(activePageNum);
-  }, [activePageNum, p.onActivePageChange]);
-  const startUpload = (
-    mode: 'same_page' | 'different_page',
-    face?: { groupId: string; sheetNumber: number; side: 'front' | 'back' }
-  ) => {
-    if ((p.uploadStatus?.uploadingCount ?? 0) > 0) return;
-    ed.setPendingAdd(mode, face);
-    const spec = mode === 'same_page' ? ed.getActiveFaceSpec(face ?? ed.activeFace) : undefined;
-    p.onPrepareUpload?.(spec, () => ed.setPendingAdd(null));
-    p.onAddDocument?.();
-  };
   if (ed.orientationConfirmation) return <ConfirmModal {...ed.orientationConfirmation} />;
-  if (addPromptOpen) {
-    return (
-      <SmartPaperAddPrompt
-        activePageNumber={activePageNum}
-        onCancel={() => (ed.setPendingAdd(null), setAddPromptOpen(false))}
-        onConfirm={(mode) => (setAddPromptOpen(false), startUpload(mode, ed.activeFace))}
-      />
-    );
-  }
+  if (addPhoto.prompt) return <SmartPaperAddPrompt {...addPhoto.prompt} />;
   return (
     <div
       role="dialog"
@@ -114,10 +94,10 @@ export function SmartPaperAdjustmentEditor(p: Props) {
               onSelectFace={ed.setFaceIdx}
               updatePlacement={ed.updatePlacement}
               onRemovePlacement={ed.removePlacement}
-              onAddToActiveSheet={p.onAddDocument ? (f) => startUpload('same_page', f) : undefined}
+              onAddToActiveSheet={p.onUploadPhoto ? addPhoto.onAddToActiveSheet : undefined}
               inCanvasAddDismissed={ed.inCanvasAddDismissed}
               onDismissInCanvasAdd={ed.dismissInCanvasAdd}
-              onOpenAddPrompt={p.onAddDocument ? () => setAddPromptOpen(true) : undefined}
+              onOpenAddPrompt={p.onUploadPhoto ? addPhoto.onOpenAddPrompt : undefined}
               onReportNaturalAspect={ed.reportNaturalAspect}
             />
           )}
@@ -132,13 +112,13 @@ export function SmartPaperAdjustmentEditor(p: Props) {
         {(!ed.subEditor || confirmExitOpen) && (
           <SmartPaperEditorActions
             confirmExitOpen={confirmExitOpen}
-            isValid={ed.isValid}
+            isValid={ed.isValid && !p.uploadStatus?.uploadingCount}
             onCrop={ed.selection && ed.startCrop}
             onContinueEditing={() => setConfirmExitOpen(false)}
             onDiscardExit={p.onClose}
             onSave={() => {
               const v = ed.confirmLayout();
-              if (v) p.onApply(v);
+              if (v) setSaveError(p.onApply(v) || undefined);
             }}
             onCancel={reqClose}
           />

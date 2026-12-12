@@ -14,7 +14,7 @@ import {
 type TargetFace = { groupId: string; sheetNumber: number; side: 'front' | 'back' };
 
 export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
-  const { docs, initialAddMode, initialTargetFace, layout } = input;
+  const { docs, layout } = input;
   const { configs, pageCounts, customPaperSizes, aspectRatios, faceIdx } = input;
   const { setLayout, setError, setFaceIdx, setSelectedIdx } = input;
   const view = useMemo(
@@ -28,8 +28,8 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
   );
   const [unplacedIds, setUnplacedIds] = useState<string[]>([]);
   const [incompatibleIds, setIncompatibleIds] = useState<string[]>([]);
-  const pendingModeRef = useRef<'same_page' | 'different_page' | null>(initialAddMode ?? null);
-  const pendingFaceRef = useRef<TargetFace | undefined>(initialTargetFace);
+  const pendingModeRef = useRef<'same_page' | 'different_page' | null>(null);
+  const pendingFaceRef = useRef<TargetFace | undefined>(undefined);
   const handledAddSigRef = useRef<string | null>(null);
   const latestRef = useRef({ input, activeFace });
   latestRef.current = { input, activeFace };
@@ -118,8 +118,6 @@ export function useSmartPaperLayoutSync(input: SmartPaperSyncInput) {
     handledAddSigRef.current = addSig;
     const mode = pendingModeRef.current;
     const face = pendingFaceRef.current;
-    pendingModeRef.current = null;
-    pendingFaceRef.current = undefined;
     if (!mode) {
       setUnplacedIds((prev) => Array.from(new Set([...prev, ...added])));
       setError('Choose Same Page or Different Page to place the added photo.');

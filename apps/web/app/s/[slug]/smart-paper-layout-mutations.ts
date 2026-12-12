@@ -75,8 +75,6 @@ export const VISUAL_CROP_HANDLES = [
 export interface SmartPaperSyncInput {
   docs: UploadedDocInfo[];
   initialLayout?: SmartPaperLayout;
-  initialAddMode?: 'same_page' | 'different_page' | null;
-  initialTargetFace?: { groupId: string; sheetNumber: number; side: 'front' | 'back' };
   layout: SmartPaperLayout | null;
   baselineJson: string;
   manualEditRef: { current: boolean };
