@@ -6,13 +6,13 @@ import {
   buildInitialAdminRates,
 } from '../app/admin/admin-printer-selects.js';
 import { resetFleetStatusCacheForTests, StudioPrinter } from './printer-client.js';
-import { clearPaperSizesCache } from './printer-capability-client.js';
+import { clearPaperSizesCache, fetchStudioPaperSizes } from './printer-capability-client.js';
 import {
   buildInitialPrinterFormState,
   sanitizeRatesForPrinter,
   saveFullPrinterConfig,
 } from './printer-custom-size-sync.js';
-import { loadFleetSnapshot } from './printer-fleet-bundle.js';
+import { fetchStudio } from './workspace-client.js';
 import { clearStudioCache } from './workspace-client.js';
 
 describe('Printer Configuration Form State, Sanitization & Retry Idempotency (apps/web)', () => {
@@ -20,7 +20,7 @@ describe('Printer Configuration Form State, Sanitization & Retry Idempotency (ap
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     resetFleetStatusCacheForTests();
-    clearPaperSizesCache();
+    clearPaperSizesCache('std_208');
     clearStudioCache();
   });
 
@@ -190,7 +190,7 @@ describe('Printer Configuration Form State, Sanitization & Retry Idempotency (ap
     expect(ops).toEqual(['create', 'delete', 'delete', 'patch', 'delete-404', 'patch']);
   });
 
-  it('loadFleetSnapshot fetches studio when initialStudio is null', async () => {
+  it('loads studio context and paper sizes independently for printer setup', async () => {
     vi.stubGlobal('window', { location: { hostname: 'localhost' } });
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
       const u = String(url);
@@ -226,11 +226,12 @@ describe('Printer Configuration Form State, Sanitization & Retry Idempotency (ap
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const snap = await loadFleetSnapshot('std_null_test', {
-      forceFresh: true,
-      initialStudio: null,
-    });
-    expect(snap.studio?.id).toBe('std_null_test');
-    expect(snap.enabledSizes).toEqual(['A4', 'A3']);
+    const [studio, sizes] = await Promise.all([
+      fetchStudio('std_null_test'),
+      fetchStudioPaperSizes('std_null_test'),
+    ]);
+    expect(studio.studio.id).toBe('std_null_test');
+    expect(sizes.enabledSizes).toEqual(['A4', 'A3']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

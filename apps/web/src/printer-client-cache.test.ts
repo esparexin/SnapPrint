@@ -5,8 +5,7 @@ import {
   generateAgentPairingKey,
   revokeAgentDevice,
 } from './printer-client';
-import { updatePrinterConfiguration } from './printer-capability-client';
-import { getCachedFleetSnapshot, loadFleetSnapshot } from './printer-fleet-bundle';
+import { fetchStudioPaperSizes, updatePrinterConfiguration } from './printer-capability-client';
 
 describe('Printer Client Fleet Cache Eviction', () => {
   beforeEach(() => {
@@ -97,43 +96,20 @@ describe('Printer Client Fleet Cache Eviction', () => {
     expect(mockFetch).toHaveBeenCalledTimes(5);
   });
 
-  it('loadFleetSnapshot skips /studios/:id fetch when initialStudio is provided and populates snapshot cache', async () => {
-    const prevFetch = globalThis.fetch;
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          printers: [],
-          allowance: { registeredCount: 0, activeCount: 0, isLimitReached: false },
-        }),
-      })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ devices: [] }) })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ standard: [], custom: [], enabledSizes: ['A4'] }),
-      });
-    globalThis.fetch = mockFetch as unknown as typeof fetch;
-    try {
-      const studioObj = {
-        id: 'std_snap',
-        slug: 'snap',
-        name: 'Snap Studio',
-        status: 'active' as const,
-        settings: { currency: 'INR' as const, autoApproveOrders: false, isAcceptingOrders: true },
-        createdAt: '',
-        updatedAt: '',
-      };
-      const snap = await loadFleetSnapshot('std_snap', {
-        forceFresh: true,
-        initialStudio: studioObj,
-      });
-      expect(snap.studio?.name).toBe('Snap Studio');
-      expect(getCachedFleetSnapshot('std_snap')?.studio?.id).toBe('std_snap');
-      // Only printers, devices, and paper-sizes should be fetched (no duplicate /studios/:id)
-      expect(mockFetch).toHaveBeenCalledTimes(3);
-    } finally {
-      globalThis.fetch = prevFetch;
-    }
+  it('reuses resolved fleet and paper sizes without fetching studio details', async () => {
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const pathname = new URL(String(url)).pathname;
+      if (pathname.endsWith('/printers')) return Response.json({ printers: [] });
+      if (pathname.endsWith('/devices')) return Response.json({ devices: [] });
+      if (pathname.endsWith('/paper-sizes')) return Response.json({ standard: [], custom: [] });
+      throw new Error(`Unexpected request: ${pathname}`);
+    }) as typeof fetch;
+    await Promise.all([
+      fetchStudioFleetStatus('std_snap', mockFetch),
+      fetchStudioFleetStatus('std_snap', mockFetch),
+      fetchStudioPaperSizes('std_snap', undefined, mockFetch),
+      fetchStudioPaperSizes('std_snap', undefined, mockFetch),
+    ]);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 });

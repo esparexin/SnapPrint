@@ -5,11 +5,15 @@ import {
   StaffMember,
   Studio,
   StudioMetricsResponse,
+  StudioMetricsResponseSchema,
   StudioSettings,
   UpdateStudioProfileRequest,
 } from '@snapprint/contracts';
 
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
+
+import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests.js';
+import { browserRequests, authenticatedRequestKey } from './request-store.js';
 
 export { getApiBaseUrl };
 
@@ -31,6 +35,7 @@ async function requestJson<T>(
   return requestApiJson<T, WorkspaceApiError>(endpoint, {
     method: options.method,
     body: options.body,
+    signal: options.signal ?? undefined,
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
@@ -41,39 +46,28 @@ async function requestJson<T>(
   });
 }
 
-const metricsCache = new Map<
-  string,
-  { timestamp: number; promise: Promise<StudioMetricsResponse> }
->();
-
-export function clearStudioMetricsCache(studioId?: string): void {
-  if (studioId) metricsCache.delete(studioId);
-  else metricsCache.clear();
+export function clearStudioMetricsCache(studioId: string) {
+  browserRequests.invalidate(operatorRequestKey(studioId, 'metrics'));
 }
 
-export async function fetchStudioMetrics(
+export function fetchStudioMetrics(
   studioId: string,
-  customFetch?: typeof fetch
+  customFetch: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<StudioMetricsResponse> {
-  if (customFetch) {
-    return requestJson<StudioMetricsResponse>(
-      `/studios/${encodeURIComponent(studioId)}/metrics`,
-      { method: 'GET' },
-      customFetch
-    );
-  }
-  const now = Date.now();
-  const cached = metricsCache.get(studioId);
-  if (cached && now - cached.timestamp < 10_000) return cached.promise;
-  const promise = requestJson<StudioMetricsResponse>(
-    `/studios/${encodeURIComponent(studioId)}/metrics`,
-    { method: 'GET' }
-  ).catch((err) => {
-    if (metricsCache.get(studioId)?.promise === promise) metricsCache.delete(studioId);
-    throw err;
-  });
-  metricsCache.set(studioId, { timestamp: now, promise });
-  return promise;
+  const load = (signal: AbortSignal) =>
+    requestApiJson(`/studios/${encodeURIComponent(studioId)}/metrics`, {
+      credentials: 'include',
+      fetchImpl: customFetch,
+      signal,
+      schema: StudioMetricsResponseSchema,
+      createError: createWorkspaceError,
+    });
+  return signal
+    ? load(signal)
+    : browserRequests.read(operatorRequestKey(studioId, 'metrics'), load, {
+        staleMs: STUDIO_RECONCILE_MS,
+      });
 }
 
 export async function fetchStudioStaff(
@@ -87,69 +81,39 @@ export async function fetchStudioStaff(
   );
 }
 
-const studioCache = new Map<
-  string,
-  { timestamp: number; promise: Promise<{ studio: Studio; role: string; permissions: string[] }> }
->();
-let operatorStudiosCache: {
-  timestamp: number;
-  promise: Promise<Array<{ studio: Studio; role?: string; status?: string }>>;
-} | null = null;
+const STUDIO_STALE_MS = 10_000;
 
 export function clearStudioCache(studioId?: string): void {
-  if (studioId) studioCache.delete(studioId);
-  else studioCache.clear();
-  operatorStudiosCache = null;
+  if (studioId) browserRequests.invalidate(operatorRequestKey(studioId, 'studio'));
+  browserRequests.invalidate(authenticatedRequestKey('operator', 'studios'));
 }
 
-export async function fetchOperatorStudios(
-  customFetch?: typeof fetch
-): Promise<Array<{ studio: Studio; role?: string; status?: string }>> {
-  if (customFetch) {
-    return requestJson<Array<{ studio: Studio; role?: string; status?: string }>>(
+export function fetchOperatorStudios(customFetch?: typeof fetch) {
+  const load = () =>
+    requestJson<Array<{ studio: Studio; role?: string; status?: string }>>(
       '/operator/studios',
       { method: 'GET' },
       customFetch
     );
-  }
-  const now = Date.now();
-  if (operatorStudiosCache && now - operatorStudiosCache.timestamp < 10_000) {
-    return operatorStudiosCache.promise;
-  }
-  const promise = requestJson<Array<{ studio: Studio; role?: string; status?: string }>>(
-    '/operator/studios',
-    { method: 'GET' }
-  ).catch((err) => {
-    if (operatorStudiosCache?.promise === promise) operatorStudiosCache = null;
-    throw err;
-  });
-  operatorStudiosCache = { timestamp: now, promise };
-  return promise;
+  return customFetch
+    ? load()
+    : browserRequests.read(authenticatedRequestKey('operator', 'studios'), load, {
+        staleMs: STUDIO_STALE_MS,
+      });
 }
 
-export async function fetchStudio(
-  studioId: string,
-  customFetch?: typeof fetch
-): Promise<{ studio: Studio; role: string; permissions: string[] }> {
-  if (customFetch) {
-    return requestJson<{ studio: Studio; role: string; permissions: string[] }>(
+export function fetchStudio(studioId: string, customFetch?: typeof fetch, signal?: AbortSignal) {
+  const load = (signal?: AbortSignal) =>
+    requestJson<{ studio: Studio; role: string; permissions: string[] }>(
       `/studios/${encodeURIComponent(studioId)}`,
-      { method: 'GET' },
+      { method: 'GET', signal },
       customFetch
     );
-  }
-  const now = Date.now();
-  const cached = studioCache.get(studioId);
-  if (cached && now - cached.timestamp < 10_000) return cached.promise;
-  const promise = requestJson<{ studio: Studio; role: string; permissions: string[] }>(
-    `/studios/${encodeURIComponent(studioId)}`,
-    { method: 'GET' }
-  ).catch((err) => {
-    if (studioCache.get(studioId)?.promise === promise) studioCache.delete(studioId);
-    throw err;
-  });
-  studioCache.set(studioId, { timestamp: now, promise });
-  return promise;
+  return customFetch || signal
+    ? load(signal)
+    : browserRequests.read(operatorRequestKey(studioId, 'studio'), load, {
+        staleMs: STUDIO_STALE_MS,
+      });
 }
 
 export async function inviteStudioStaff(

@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { PrinterPrintMode, PrinterRole, Studio } from '@snapprint/contracts';
+import { operatorRequestKey, STUDIO_RECONCILE_MS } from '../../src/operator-requests';
 import { deleteStudioPrinter } from '../../src/printer-client';
-import { deleteAgentDevice, updatePrinterConfiguration } from '../../src/printer-capability-client';
 import {
-  FleetSnapshot,
-  getCachedFleetSnapshot,
-  loadFleetSnapshot,
-} from '../../src/printer-fleet-bundle';
-import { subscribeStudioFleetStatus } from '../../src/studio-fleet-store';
+  deleteAgentDevice,
+  fetchStudioPaperSizes,
+  updatePrinterConfiguration,
+} from '../../src/printer-capability-client';
+import { studioFleetRequest } from '../../src/studio-fleet-store';
+import { fetchStudio } from '../../src/workspace-client';
+import { useServerRequest } from './use-server-request';
 
 export interface PrinterConfigPatch {
   isEnabled?: boolean;
@@ -18,82 +20,38 @@ export interface PrinterConfigPatch {
 }
 
 export function usePrinterFleetData(studioId: string, initialStudio?: Studio | null) {
-  const cached = getCachedFleetSnapshot(studioId);
-  const [snap, setSnap] = useState<FleetSnapshot>(
-    cached ?? {
-      printers: [],
-      devices: [],
-      standardSizes: [],
-      customSizes: [],
-      enabledSizes: ['A4'],
-      allowance: null,
-      studio: initialStudio ?? null,
-    }
+  const fleetRequest = studioFleetRequest(studioId);
+  const fleet = useServerRequest(fleetRequest.key, fleetRequest.load, fleetRequest.policy);
+  const sizes = useServerRequest(
+    operatorRequestKey(studioId, 'paper-sizes', ''),
+    (signal) => fetchStudioPaperSizes(studioId, undefined, fetch, signal),
+    { staleMs: STUDIO_RECONCILE_MS }
   );
-  const [loading, setLoading] = useState(!cached);
+  const studio = useServerRequest(
+    initialStudio ? null : operatorRequestKey(studioId, 'studio'),
+    (signal) => fetchStudio(studioId, undefined, signal)
+  );
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const mountedRef = useRef(true);
-  const requestIdRef = useRef(0);
 
-  useEffect(() => {
-    if (initialStudio) setSnap((prev) => ({ ...prev, studio: initialStudio }));
-  }, [initialStudio]);
-
-  const loadAll = async (silent = false, forceFresh = !silent) => {
-    if (!silent) setLoading(true);
+  const loadAll = async () => {
     setError(null);
-    const reqId = ++requestIdRef.current;
-
     try {
-      const next = await loadFleetSnapshot(studioId, {
-        forceFresh,
-        initialStudio,
-        fallbackStudio: snap.studio,
-      });
-      if (mountedRef.current && reqId === requestIdRef.current) setSnap(next);
+      await Promise.all([
+        fleet.refresh(),
+        sizes.refresh().catch(() => {}),
+        studio.refresh().catch(() => {}),
+      ]);
     } catch (err) {
-      if (mountedRef.current && reqId === requestIdRef.current) {
-        setError(err instanceof Error ? err.message : 'Failed to load printers');
-      }
-    } finally {
-      if (mountedRef.current && reqId === requestIdRef.current && !silent) setLoading(false);
+      setError(err instanceof Error ? err.message : 'Failed to load printers');
     }
   };
-
-  useEffect(() => {
-    mountedRef.current = true;
-    loadAll(Boolean(getCachedFleetSnapshot(studioId)), false);
-    const unsubscribe = subscribeStudioFleetStatus(studioId, (fleetState) => {
-      if (!mountedRef.current) return;
-      setSnap((prev) => {
-        if (
-          prev.printers === fleetState.printers &&
-          prev.devices === fleetState.devices &&
-          prev.allowance === (fleetState.allowance ?? null)
-        ) {
-          return prev;
-        }
-        return {
-          ...prev,
-          printers: fleetState.printers,
-          devices: fleetState.devices,
-          allowance: fleetState.allowance ?? null,
-        };
-      });
-    });
-    return () => {
-      mountedRef.current = false;
-      unsubscribe();
-    };
-  }, [studioId]);
 
   const runMutation = async (id: string, fn: () => Promise<unknown>, fallbackMsg: string) => {
     setUpdatingId(id);
     setError(null);
     try {
       await fn();
-      await loadAll(true, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : fallbackMsg);
     } finally {
@@ -102,11 +60,17 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
   };
 
   return {
-    ...snap,
-    loading,
-    error,
+    printers: fleet.data?.printers ?? [],
+    devices: fleet.data?.devices ?? [],
+    standardSizes: sizes.data?.standard ?? [],
+    customSizes: sizes.data?.custom ?? [],
+    enabledSizes: sizes.data?.enabledSizes ?? ['A4'],
+    allowance: fleet.data?.allowance ?? null,
+    studio: initialStudio ?? studio.data?.studio ?? null,
+    loading: fleet.loading || sizes.loading || fleet.fetching,
+    error: error ?? (fleet.error instanceof Error ? fleet.error.message : null),
     updatingId,
-    loadAll: (silent = false) => loadAll(silent, true),
+    loadAll,
     handleConfigPatch: (printerId: string, patch: PrinterConfigPatch) =>
       runMutation(
         printerId,

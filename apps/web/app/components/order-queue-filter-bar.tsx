@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { OrderStatus } from '@snapprint/contracts';
+import { OrderQueueFilter } from '@snapprint/contracts';
 
-export type OrderQueueFilterTab = OrderStatus | 'open' | 'all';
+export type OrderQueueFilterTab = OrderQueueFilter | 'all';
 
 interface OrderQueueFilterBarProps {
   statusFilter: OrderQueueFilterTab;

@@ -50,7 +50,7 @@ describe('Printer Config Save, Print Type Draft, and Tile Controls (#209)', () =
   afterEach(() => {
     vi.unstubAllGlobals();
     resetFleetStatusCacheForTests();
-    clearPaperSizesCache();
+    clearPaperSizesCache('std_208');
   });
 
   it('stages printMode via onPrintModeChange without calling onConfigPatch, while preserving role and enablement', () => {

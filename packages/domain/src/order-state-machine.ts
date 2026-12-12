@@ -1,5 +1,15 @@
 import type { OrderStatus } from '@snapprint/contracts';
 
+export const OPEN_ORDER_STATUSES = [
+  'submitted',
+  'processing',
+  'ready',
+] as const satisfies readonly OrderStatus[];
+
+export function isOpenOrderStatus(status: OrderStatus): boolean {
+  return OPEN_ORDER_STATUSES.some((open) => open === status);
+}
+
 export interface OrderTransitionValidation {
   allowed: boolean;
   error?: 'INVALID_STATUS_TRANSITION' | 'ORDER_IN_TERMINAL_STATE' | 'HANDOVER_NOT_CONFIRMED';

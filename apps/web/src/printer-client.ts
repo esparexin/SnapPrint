@@ -1,4 +1,6 @@
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
+import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests';
+import { authenticatedRequestKey, browserRequests } from './request-store';
 import type {
   AgentDevice,
   AgentPairingKeyResponse,
@@ -31,12 +33,14 @@ export const createPrinterError: ErrorFactory<PrinterApiError> = (
 ) => new PrinterApiError(message, statusCode, code, errors);
 
 async function mutateStudioJson<T>(
+  studioId: string,
   method: 'POST' | 'PATCH' | 'DELETE',
   path: string,
   fallbackMessage: string,
   fetchImpl: typeof fetch,
   body?: unknown
 ): Promise<T> {
+  const key = operatorRequestKey(studioId, 'fleet');
   const data = await requestApiJson<T, PrinterApiError>(path, {
     method,
     credentials: 'include',
@@ -45,7 +49,7 @@ async function mutateStudioJson<T>(
     createError: createPrinterError,
     fallbackMessage,
   });
-  clearFleetStatusCache();
+  browserRequests.invalidate(key);
   return data;
 }
 
@@ -54,6 +58,7 @@ export async function generateAgentPairingKey(
   fetchImpl: typeof fetch = fetch
 ): Promise<AgentPairingKeyResponse> {
   return mutateStudioJson(
+    studioId,
     'POST',
     `/studios/${encodeURIComponent(studioId)}/agent/pairing-keys`,
     'Failed to generate agent pairing key',
@@ -64,7 +69,8 @@ export async function generateAgentPairingKey(
 
 export async function fetchStudioPrinters(
   studioId: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<{
   printers: StudioPrinter[];
   allowance?: StudioFleetAllowance;
@@ -73,6 +79,7 @@ export async function fetchStudioPrinters(
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
+    signal,
     fetchImpl,
     createError: createPrinterError,
     fallbackMessage: 'Failed to fetch studio printers',
@@ -85,6 +92,7 @@ export async function deleteStudioPrinter(
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; printerId: string }> {
   return mutateStudioJson(
+    studioId,
     'DELETE',
     `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`,
     'Failed to remove printer',
@@ -94,12 +102,14 @@ export async function deleteStudioPrinter(
 
 export async function fetchStudioDevices(
   studioId: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<{ devices: AgentDevice[] }> {
   return requestApiJson(`/studios/${encodeURIComponent(studioId)}/devices`, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
+    signal,
     fetchImpl,
     createError: createPrinterError,
     fallbackMessage: 'Failed to fetch studio devices',
@@ -112,6 +122,7 @@ export async function revokeAgentDevice(
   fetchImpl: typeof fetch = fetch
 ): Promise<{ success: boolean; deviceId: string; status: string }> {
   return mutateStudioJson(
+    studioId,
     'POST',
     `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/revoke`,
     'Failed to revoke device',
@@ -137,72 +148,37 @@ export function computePrinterStatus(
   return hasLivePrinter ? 'connected' : 'offline';
 }
 
-let cachedFleetPromise: {
-  studioId: string;
-  timestamp: number;
-  promise: Promise<{
-    printers: StudioPrinter[];
-    devices: AgentDevice[];
-    allowance?: StudioFleetAllowance | null;
-  }>;
-} | null = null;
-
-const fleetCacheInvalidationListeners = new Set<() => void>();
-
-export function subscribeFleetCacheInvalidation(listener: () => void): () => void {
-  fleetCacheInvalidationListeners.add(listener);
-  return () => {
-    fleetCacheInvalidationListeners.delete(listener);
-  };
+export function clearFleetStatusCache(studioId?: string) {
+  if (studioId) browserRequests.invalidate(operatorRequestKey(studioId, 'fleet'));
+  else browserRequests.clear(authenticatedRequestKey('operator'));
 }
 
-export function clearFleetStatusCache(notifyListeners = true): void {
-  cachedFleetPromise = null;
-  if (notifyListeners) {
-    for (const listener of fleetCacheInvalidationListeners) {
-      listener();
-    }
-  }
-}
-export function resetFleetStatusCacheForTests(): void {
-  clearFleetStatusCache(false);
+export function resetFleetStatusCacheForTests() {
+  browserRequests.clear(authenticatedRequestKey('operator'));
 }
 
-export async function fetchStudioFleetStatus(
+export function fetchStudioFleetStatus(studioId: string, fetchImpl: typeof fetch = fetch) {
+  return browserRequests.read(
+    operatorRequestKey(studioId, 'fleet'),
+    (signal) => loadStudioFleetStatus(studioId, fetchImpl, signal),
+    { staleMs: STUDIO_RECONCILE_MS }
+  );
+}
+
+export async function loadStudioFleetStatus(
   studioId: string,
-  fetchImpl: typeof fetch = fetch
-): Promise<{
-  printers: StudioPrinter[];
-  devices: AgentDevice[];
-  allowance?: StudioFleetAllowance | null;
-  status: ShopPrinterStatus;
-}> {
-  const now = Date.now();
-  if (
-    !cachedFleetPromise ||
-    cachedFleetPromise.studioId !== studioId ||
-    now - cachedFleetPromise.timestamp > 10_000
-  ) {
-    const promise = Promise.all([
-      fetchStudioPrinters(studioId, fetchImpl),
-      fetchStudioDevices(studioId, fetchImpl),
-    ])
-      .then(([pRes, dRes]) => ({
-        printers: pRes.printers,
-        devices: dRes.devices,
-        allowance: pRes.allowance ?? null,
-      }))
-      .catch((err) => {
-        if (cachedFleetPromise?.promise === promise) cachedFleetPromise = null;
-        throw err;
-      });
-    cachedFleetPromise = { studioId, timestamp: now, promise };
-  }
-  const { printers, devices, allowance } = await cachedFleetPromise.promise;
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+) {
+  const [{ printers, allowance }, { devices }] = await Promise.all([
+    fetchStudioPrinters(studioId, fetchImpl, signal),
+    fetchStudioDevices(studioId, fetchImpl, signal),
+  ]);
   return {
     printers,
     devices,
-    allowance,
+    allowance: allowance ?? null,
     status: computePrinterStatus(printers, devices),
+    isPcBound: devices.some((device) => device.status === 'active'),
   };
 }

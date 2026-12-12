@@ -18,7 +18,8 @@ const createQueueError: ErrorFactory<PrintQueueApiError> = (message, statusCode,
 export async function fetchStudioPrintJobs(
   studioId: string,
   query: StudioPrintJobsQuery = {},
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
 ): Promise<StudioPrintJobsResponse> {
   const params = new URLSearchParams();
   if (query.status) params.set('status', query.status);
@@ -32,6 +33,7 @@ export async function fetchStudioPrintJobs(
       method: 'GET',
       credentials: 'include',
       cache: 'no-store',
+      signal,
       fetchImpl,
       createError: createQueueError,
       fallbackMessage: (status) => `Failed to load print queue (HTTP ${status})`,

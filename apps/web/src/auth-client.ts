@@ -14,6 +14,7 @@ import {
   VerifyOwnerRegistrationOtpRequest,
   VerifyOwnerRegistrationOtpRequestSchema,
 } from '@snapprint/contracts';
+import { resetAuthenticatedRequests } from './request-store.js';
 import {
   ApiClientError,
   ErrorFactory,
@@ -62,11 +63,13 @@ let inFlightCurrentUser: {
 
 export function invalidateCurrentUserRequest(kind: 'login' | 'logout' = 'login'): void {
   authSessionEpoch += 1;
+  resetAuthenticatedRequests(kind === 'login');
   lastAuthMutation = kind;
   inFlightCurrentUser = null;
 }
 
 export function resetAuthClientStateForTests(): void {
+  resetAuthenticatedRequests();
   authSessionEpoch = 0;
   lastAuthMutation = 'none';
   inFlightCurrentUser = null;
@@ -189,16 +192,21 @@ export async function verifyOwnerLoginOtp(
 
 export async function logoutOperator(customFetch: typeof fetch = fetch): Promise<void> {
   invalidateCurrentUserRequest('logout');
-  await requestApiVoid('/auth/logout', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-    fetchImpl: customFetch,
-    createError: createAuthError,
-    fallbackMessage: 'Server error occurred during logout',
-    defaultErrorCode: 'LOGOUT_FAILED',
-    networkErrorMessage: 'Network failure: unable to reach authentication server to logout',
-  });
+  try {
+    await requestApiVoid('/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      fetchImpl: customFetch,
+      createError: createAuthError,
+      fallbackMessage: 'Server error occurred during logout',
+      defaultErrorCode: 'LOGOUT_FAILED',
+      networkErrorMessage: 'Network failure: unable to reach authentication server to logout',
+    });
+  } catch (error) {
+    resetAuthenticatedRequests();
+    throw error;
+  }
   invalidateCurrentUserRequest('logout');
 }
 

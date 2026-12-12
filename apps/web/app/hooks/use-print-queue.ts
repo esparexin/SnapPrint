@@ -1,46 +1,34 @@
-import { useCallback, useEffect, useState } from 'react';
-import { PrintQueueJobItem, StudioPrintJobsFilter } from '@snapprint/contracts';
+import { useState } from 'react';
+import { StudioPrintJobsFilter } from '@snapprint/contracts';
 import { fetchStudioPrintJobs, requeueStudioPrintJob } from '../../src/print-queue-client';
+import {
+  invalidateOperatorMutation,
+  operatorRequestKey,
+  ORDER_POLL_MS,
+  STUDIO_RECONCILE_MS,
+} from '../../src/operator-requests';
+import { useServerRequest } from './use-server-request';
 
-export function usePrintQueue(studioId: string, refreshSignal: number) {
+const PAGE_SIZE = 25;
+
+export function usePrintQueue(studioId: string, live: boolean) {
   const [filter, setFilter] = useState<StudioPrintJobsFilter>('active');
-  const [jobs, setJobs] = useState<PrintQueueJobItem[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
-
-  const loadJobs = useCallback(
-    async (silent = false) => {
-      if (!silent) setLoading(true);
-      try {
-        const res = await fetchStudioPrintJobs(studioId, { status: filter, limit: 25, skip: 0 });
-        setJobs(res.jobs);
-        setTotalCount(res.totalCount);
-        setError(null);
-      } catch (err) {
-        if (!silent) setError(err instanceof Error ? err.message : 'Failed to load print queue');
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [studioId, filter]
+  const key = operatorRequestKey(studioId, 'jobs', filter, PAGE_SIZE, 0);
+  const jobs = useServerRequest(
+    key,
+    (signal) =>
+      fetchStudioPrintJobs(studioId, { status: filter, limit: PAGE_SIZE, skip: 0 }, fetch, signal),
+    { staleMs: ORDER_POLL_MS, pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS }
   );
-
-  useEffect(() => {
-    void loadJobs(false);
-  }, [loadJobs]);
-
-  useEffect(() => {
-    if (refreshSignal > 0) void loadJobs(true);
-  }, [refreshSignal, loadJobs]);
 
   async function handleRequeue(jobId: string) {
     setBusyJobId(jobId);
     setError(null);
     try {
       await requeueStudioPrintJob(studioId, jobId);
-      await loadJobs(true);
+      invalidateOperatorMutation(key, 'jobs', 'orders', 'metrics');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to requeue print job');
     } finally {
@@ -48,5 +36,14 @@ export function usePrintQueue(studioId: string, refreshSignal: number) {
     }
   }
 
-  return { filter, setFilter, jobs, totalCount, loading, error, busyJobId, handleRequeue };
+  return {
+    filter,
+    setFilter,
+    jobs: jobs.data?.jobs ?? [],
+    totalCount: jobs.data?.totalCount ?? 0,
+    loading: jobs.loading,
+    busyJobId,
+    handleRequeue,
+    error: error ?? (jobs.error instanceof Error ? jobs.error.message : null),
+  };
 }

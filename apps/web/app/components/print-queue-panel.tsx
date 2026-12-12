@@ -7,7 +7,7 @@ import { PrintQueueRow } from './print-queue-row';
 
 interface PrintQueuePanelProps {
   studioId: string;
-  refreshSignal: number;
+  live: boolean;
 }
 
 const FILTERS: { id: StudioPrintJobsFilter; label: string }[] = [
@@ -19,9 +19,9 @@ const FILTERS: { id: StudioPrintJobsFilter; label: string }[] = [
   { id: 'all', label: 'All Jobs' },
 ];
 
-export function PrintQueuePanel({ studioId, refreshSignal }: PrintQueuePanelProps) {
+export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
   const { filter, setFilter, jobs, totalCount, loading, error, busyJobId, handleRequeue } =
-    usePrintQueue(studioId, refreshSignal);
+    usePrintQueue(studioId, live);
 
   return (
     <div>

@@ -1,37 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { StudioRealtimeEvent, StudioRealtimeEventSchema } from '@snapprint/contracts';
+import {
+  StudioRealtimeEvent,
+  StudioRealtimeEventSchema,
+  StudioRealtimeEventTypeSchema,
+} from '@snapprint/contracts';
 import { getStudioEventsUrl } from '../../src/print-queue-client';
-
-const EVENT_TYPES = [
-  'connected',
-  'order.created',
-  'order.payment_paid',
-  'order.status_changed',
-  'print_job.updated',
-  'printer.status_changed',
-] as const;
 
 export function useStudioEvents(
   studioId: string | undefined,
   onEvent: (event: StudioRealtimeEvent) => void
 ): { isLiveConnected: boolean } {
-  const [isLiveConnected, setIsLiveConnected] = useState(false);
+  const [connectedStudioId, setConnectedStudioId] = useState<string>();
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
 
   useEffect(() => {
     if (!studioId || typeof window === 'undefined' || typeof EventSource === 'undefined') {
-      setIsLiveConnected(false);
+      setConnectedStudioId(undefined);
       return;
     }
 
     const source = new EventSource(getStudioEventsUrl(studioId), { withCredentials: true });
+    let receivedHandshake = false;
     const handleMessage = (raw: MessageEvent<string>) => {
       try {
         const parsed = StudioRealtimeEventSchema.safeParse(JSON.parse(raw.data));
-        if (!parsed.success) return;
+        if (!parsed.success || parsed.data.studioId !== studioId) return;
         if (parsed.data.type === 'connected') {
-          setIsLiveConnected(true);
+          setConnectedStudioId(studioId);
+          if (receivedHandshake) onEventRef.current(parsed.data);
+          receivedHandshake = true;
           return;
         }
         onEventRef.current(parsed.data);
@@ -40,20 +38,20 @@ export function useStudioEvents(
       }
     };
 
-    for (const evtType of EVENT_TYPES) {
+    for (const evtType of StudioRealtimeEventTypeSchema.options) {
       source.addEventListener(evtType, handleMessage as EventListener);
     }
-    source.onopen = () => setIsLiveConnected(true);
-    source.onerror = () => setIsLiveConnected(false);
+    source.onopen = () => setConnectedStudioId(studioId);
+    source.onerror = () => setConnectedStudioId(undefined);
 
     return () => {
-      setIsLiveConnected(false);
-      for (const evtType of EVENT_TYPES) {
+      setConnectedStudioId(undefined);
+      for (const evtType of StudioRealtimeEventTypeSchema.options) {
         source.removeEventListener(evtType, handleMessage as EventListener);
       }
       source.close();
     };
   }, [studioId]);
 
-  return { isLiveConnected };
+  return { isLiveConnected: Boolean(studioId && connectedStudioId === studioId) };
 }

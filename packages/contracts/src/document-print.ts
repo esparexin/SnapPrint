@@ -216,8 +216,11 @@ export const OrderCancellationRequestSchema = z.object({
 });
 export type OrderCancellationRequest = z.infer<typeof OrderCancellationRequestSchema>;
 
+export const OrderQueueFilterSchema = z.union([OrderStatusSchema, z.literal('open')]);
+export type OrderQueueFilter = z.infer<typeof OrderQueueFilterSchema>;
+
 export const OrderListQuerySchema = z.object({
-  status: OrderStatusSchema.optional(),
+  status: OrderQueueFilterSchema.optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   skip: z.coerce.number().int().nonnegative().optional(),
 });

@@ -1,6 +1,10 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { OrderRecordSchema, OrderStatusUpdateRequestSchema } from '@snapprint/contracts';
+import {
+  OrderQueueFilterSchema,
+  OrderRecordSchema,
+  OrderStatusUpdateRequestSchema,
+} from '@snapprint/contracts';
 import {
   canAuthorizePrint,
   canConfirmCustomerHandover,
@@ -14,7 +18,6 @@ import {
   countOrdersByStudio,
   findOrderById,
   listOrdersByStudio,
-  OrderQueryFilterStatus,
   updateOrderStatus,
 } from './repositories/order.repository.js';
 import { enforceOrderItemsNotExpiredForPrint } from './repositories/print-job-retention.repository.js';
@@ -40,15 +43,12 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
   opts
 ) => {
   const getEffectiveDb = (): Db => opts?.db ?? getDb();
-
-  // Register document access and deletion sub-routes
   await app.register(operatorDocumentRoutes, opts);
   await app.register(operatorRetryRoutes, opts);
 
-  // Operator Operational Queue: List Orders
   app.get<{
     Params: { studioId: string };
-    Querystring: { status?: OrderQueryFilterStatus; limit?: string; skip?: string };
+    Querystring: { status?: string; limit?: string; skip?: string };
   }>(
     '/studios/:studioId/orders',
     { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
@@ -56,17 +56,19 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
       const db = getEffectiveDb();
       const limit = Math.min(Math.max(1, parseInt(request.query.limit || '50', 10) || 50), 100);
       const skip = Math.max(0, parseInt(request.query.skip || '0', 10) || 0);
-      const [orders, totalCount] = await Promise.all([
-        listOrdersByStudio(db, request.studioId!, { status: request.query.status, limit, skip }),
-        countOrdersByStudio(db, request.studioId!, request.query.status),
-      ]);
+      const status = OrderQueueFilterSchema.optional().safeParse(request.query.status || undefined);
+      const [orders, totalCount] = status.success
+        ? await Promise.all([
+            listOrdersByStudio(db, request.studioId!, { status: status.data, limit, skip }),
+            countOrdersByStudio(db, request.studioId!, status.data),
+          ])
+        : ([[], 0] as const);
       return reply.send(
         await buildEnrichedOrderListResponse(db, request.studioId!, orders, totalCount, limit, skip)
       );
     }
   );
 
-  // Operator Operational Queue: Update Order Status with State Machine & Audit Trail
   app.patch<{ Params: { studioId: string; orderId: string } }>(
     '/studios/:studioId/orders/:orderId/status',
     { preHandler: [requireStudioPermission('manage_order_status', getEffectiveDb)] },

@@ -2,12 +2,14 @@ import { Db } from 'mongodb';
 import {
   OrderAuditEvent,
   OrderPaymentStatus,
+  OrderQueueFilter,
   OrderRecord,
   OrderRecordInput,
   OrderRecordSchema,
   OrderStatus,
   SmartPaperLayoutSnapshot,
 } from '@snapprint/contracts';
+import { OPEN_ORDER_STATUSES } from '@snapprint/domain';
 import { sanitizeOrderDocument } from './order-sanitizer.js';
 
 export const ORDERS_COLLECTION = 'orders';
@@ -116,17 +118,13 @@ export async function findOrderBySessionAndId(
   return doc ? toOrderContract(doc) : null;
 }
 
-export type OrderQueryFilterStatus = OrderStatus | 'open';
-
-const OPEN_ORDER_STATUSES: OrderStatus[] = ['submitted', 'processing', 'ready'];
-
-function resolveStatusMongoFilter(status?: OrderQueryFilterStatus): unknown {
+function resolveStatusMongoFilter(status?: OrderQueueFilter): unknown {
   if (!status) return undefined;
   return status === 'open' ? { $in: OPEN_ORDER_STATUSES } : status;
 }
 
 export interface ListOrdersOptions {
-  status?: OrderQueryFilterStatus;
+  status?: OrderQueueFilter;
   limit?: number;
   skip?: number;
 }
@@ -134,7 +132,7 @@ export interface ListOrdersOptions {
 export async function countOrdersByStudio(
   db: Db,
   studioId: string,
-  status?: OrderQueryFilterStatus
+  status?: OrderQueueFilter
 ): Promise<number> {
   const filter: Record<string, unknown> = { studioId };
   const statusFilter = resolveStatusMongoFilter(status);

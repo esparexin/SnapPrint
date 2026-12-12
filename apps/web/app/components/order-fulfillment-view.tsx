@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
 import { ORDERS_PAGE_SIZE, useOperatorQueue } from '../hooks/use-operator-queue';
 import { useSharedRetentionClock } from '../hooks/use-shared-retention-clock';
-import { useStudioLiveSync } from '../hooks/use-studio-live-sync';
+import { StudioLiveContext } from '../hooks/use-studio-live-sync';
+import { invalidateStudioEvent } from '../../src/operator-requests';
 import { OrderFulfillmentHeader } from './order-fulfillment-header';
 import { OrderFulfillmentList } from './order-fulfillment-list';
 import { OrderFulfillmentOverlays } from './order-fulfillment-overlays';
@@ -30,6 +31,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
   } | null>(null);
   const [unavailableAssetIds, setUnavailableAssetIds] = useState<Set<string>>(new Set());
 
+  const { isLiveConnected, muted, toggleMute } = useContext(StudioLiveContext);
   const {
     orders,
     totalCount,
@@ -44,11 +46,8 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     handlePaymentSuccess,
     handleRetryPrint,
     clearFeedback,
-  } = useOperatorQueue(studioId, statusFilter, page);
+  } = useOperatorQueue(studioId, statusFilter, page, activeTab === 'orders', isLiveConnected);
   const retentionNowMs = useSharedRetentionClock(serverTime);
-
-  const { isLiveConnected, muted, toggleMute, queueRefreshKey, bumpQueueRefresh } =
-    useStudioLiveSync(studioId, loadOrders);
 
   async function handleConfirmHandover() {
     if (!handoverOrder) return;
@@ -76,11 +75,15 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         soundMuted={muted}
         onSelectTab={setActiveTab}
         onToggleSound={toggleMute}
-        onRefresh={() => (void loadOrders(), bumpQueueRefresh())}
+        onRefresh={() =>
+          activeTab === 'orders'
+            ? loadOrders()
+            : invalidateStudioEvent(studioId, 'print_job.updated')
+        }
         onClose={onClose}
       />
       {activeTab === 'print_queue' ? (
-        <PrintQueuePanel studioId={studioId} refreshSignal={queueRefreshKey} />
+        <PrintQueuePanel studioId={studioId} live={isLiveConnected} />
       ) : (
         <>
           <OrderQueueFilterBar
