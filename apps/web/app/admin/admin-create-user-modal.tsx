@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PlatformUserItem } from '@snapprint/contracts';
 import { createPlatformAdminUser } from '../../src/platform-admin-client';
 import { ModalSheetShell } from '../components/modal-sheet-shell';
 import { adminLayoutStyles } from './admin-layout-styles';
@@ -10,10 +9,9 @@ import { adminTableStyles } from './admin-table-styles';
 export interface AdminCreateUserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreated: (user: PlatformUserItem) => void;
 }
 
-export function AdminCreateUserModal({ isOpen, onClose, onCreated }: AdminCreateUserModalProps) {
+export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -30,12 +28,11 @@ export function AdminCreateUserModal({ isOpen, onClose, onCreated }: AdminCreate
     setError(null);
 
     try {
-      const res = await createPlatformAdminUser({
+      await createPlatformAdminUser({
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim() || undefined,
       });
-      onCreated(res.user);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to provision platform admin user');

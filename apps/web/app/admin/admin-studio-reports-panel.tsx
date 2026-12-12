@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { AdminStudioPrintReportSummary, OrderRecord, PrintJobRecord } from '@snapprint/contracts';
+import { useAdminStudioReports } from './use-admin-studio-reports';
 import {
   adminCardStyle,
   adminGridStyle,
@@ -12,23 +12,13 @@ import {
 import { AdminStudioReportsCards } from './admin-studio-reports-cards';
 import { AdminStudioReportsTables } from './admin-studio-reports-tables';
 
-interface AdminStudioReportsPanelProps {
-  report: AdminStudioPrintReportSummary | null;
-  orders: { items: OrderRecord[]; total: number };
-  jobs: { items: PrintJobRecord[]; total: number };
-  onLoadOrdersPage: (skip: number) => Promise<void>;
-  onLoadJobsPage: (skip: number) => Promise<void>;
-}
-
 const formatRs = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
 
-export function AdminStudioReportsPanel({
-  report,
-  orders,
-  jobs,
-  onLoadOrdersPage,
-  onLoadJobsPage,
-}: AdminStudioReportsPanelProps) {
+export function AdminStudioReportsPanel({ studioId }: { studioId: string | null }) {
+  const { report, orders, jobs, orderSkip, jobSkip, setOrderSkip, setJobSkip, error } =
+    useAdminStudioReports(studioId);
+  if (error) return <p role="alert">{error}</p>;
+
   if (!report) {
     return (
       <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
@@ -108,9 +98,11 @@ export function AdminStudioReportsPanel({
 
       <AdminStudioReportsTables
         orders={orders}
+        orderSkip={orderSkip}
+        jobSkip={jobSkip}
         jobs={jobs}
-        onLoadOrdersPage={onLoadOrdersPage}
-        onLoadJobsPage={onLoadJobsPage}
+        onLoadOrdersPage={setOrderSkip}
+        onLoadJobsPage={setJobSkip}
       />
     </div>
   );

@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
-import {
-  deletePlatformSubscriptionPlan,
-  listPlatformSubscriptionPlans,
-} from '../../src/platform-plans-client';
+import { deletePlatformSubscriptionPlan } from '../../src/platform-plans-client';
+import { useAdminPlanCatalog } from './use-admin-plan-catalog';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminPlanModal } from './admin-plan-modal';
 import { AdminPlanRetireModal } from './admin-plan-retire-modal';
@@ -15,29 +13,14 @@ import { adminTableStyles } from './admin-table-styles';
 const HEADERS = ['PLAN NAME', 'CATEGORY', 'DURATION', 'PRICE', 'STATUS'];
 
 export function AdminPlansView() {
-  const [plans, setPlans] = useState<SubscriptionPlanDefinition[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const catalog = useAdminPlanCatalog();
+  const [actionError, setError] = useState<string | null>(null);
+  const plans = catalog.data?.plans ?? [];
+  const loading = catalog.loading;
+  const error = actionError ?? (catalog.error instanceof Error ? catalog.error.message : null);
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlanDefinition | null | 'new'>(null);
   const [planToDelete, setPlanToDelete] = useState<SubscriptionPlanDefinition | null>(null);
   const [deleting, setDeleting] = useState(false);
-
-  const loadPlans = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await listPlatformSubscriptionPlans();
-      setPlans(res.plans);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load plans');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadPlans();
-  }, [loadPlans]);
 
   const confirmDelete = async () => {
     if (!planToDelete) return;
@@ -45,7 +28,6 @@ export function AdminPlansView() {
     try {
       await deletePlatformSubscriptionPlan(planToDelete.id);
       setPlanToDelete(null);
-      await loadPlans();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete plan');
     } finally {
@@ -122,7 +104,6 @@ export function AdminPlansView() {
           onClose={() => setSelectedPlan(null)}
           onSaved={() => {
             setSelectedPlan(null);
-            void loadPlans();
           }}
         />
       )}

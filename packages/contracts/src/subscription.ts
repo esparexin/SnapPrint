@@ -138,6 +138,11 @@ export const SubscriptionPlanDefinitionSchema = z.object({
 });
 export type SubscriptionPlanDefinition = z.infer<typeof SubscriptionPlanDefinitionSchema>;
 
+export const SubscriptionPlansResponseSchema = z.object({
+  plans: z.array(SubscriptionPlanDefinitionSchema),
+});
+export type SubscriptionPlansResponse = z.infer<typeof SubscriptionPlansResponseSchema>;
+
 export const CreateSubscriptionPlanRequestSchema = z.object({
   id: z
     .string()

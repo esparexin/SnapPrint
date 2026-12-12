@@ -11,3 +11,22 @@ export function documentIfAvailable() {
 export function visible() {
   return documentIfAvailable()?.visibilityState !== 'hidden';
 }
+
+let authGeneration = 0;
+let authenticatedRequestsEnabled = true;
+
+export function requestIsCurrent(key: RequestKey) {
+  return key[0] !== 'authenticated' || (authenticatedRequestsEnabled && key[1] === authGeneration);
+}
+
+export function authenticatedRequestKey(surface: 'operator' | 'admin', ...parts: RequestKey) {
+  return ['authenticated', authGeneration, surface, ...parts] as const;
+}
+export function advanceAuthenticatedRequestScope(enabled: boolean) {
+  authenticatedRequestsEnabled = enabled;
+  authGeneration += 1;
+}
+
+export function isAuthenticatedRequestEnabled() {
+  return authenticatedRequestsEnabled;
+}

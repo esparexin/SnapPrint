@@ -111,6 +111,10 @@ describe('Admin Dashboard Consolidation & UI Consistency (Issue #228)', () => {
       React.createElement(AdminShopTable, {
         studios,
         loading: false,
+        currentPage: 1,
+        totalPages: 1,
+        totalStudios: studios.length,
+        onPageChange: vi.fn(),
         onInspect: vi.fn(),
         onManageStatus: vi.fn(),
         onManageSubscription: vi.fn(),

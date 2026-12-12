@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
 import { AdminShopTableRow } from './admin-shop-table-row';
 import { AdminTablePagination } from './admin-table-pagination';
@@ -8,6 +8,10 @@ import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminShopTableProps {
   studios: PlatformStudioItem[];
+  currentPage: number;
+  totalPages: number;
+  totalStudios: number;
+  onPageChange: (page: number) => void;
   loading: boolean;
   onInspect: (studio: PlatformStudioItem) => void;
   onManageStatus: (studio: PlatformStudioItem) => void;
@@ -21,6 +25,10 @@ export interface AdminShopTableProps {
 export function AdminShopTable({
   studios,
   loading,
+  currentPage,
+  totalPages,
+  totalStudios,
+  onPageChange,
   onInspect,
   onManageStatus,
   onManageSubscription,
@@ -29,21 +37,8 @@ export function AdminShopTable({
   statusFilter = 'all',
   searchTerm = '',
 }: AdminShopTableProps) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(studios.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const displayedStudios = studios.slice((safePage - 1) * pageSize, safePage * pageSize);
-
-  const onSearch = (val: string) => {
-    setCurrentPage(1);
-    onFilterChange(statusFilter, val);
-  };
-
-  const onStatus = (val: string) => {
-    setCurrentPage(1);
-    onFilterChange(val, searchTerm);
-  };
+  const onSearch = (val: string) => onFilterChange(statusFilter, val);
+  const onStatus = (val: string) => onFilterChange(val, searchTerm);
 
   return (
     <section aria-label="Tenants Directory" className="admin-card">
@@ -107,7 +102,7 @@ export function AdminShopTable({
                 </td>
               </tr>
             ) : (
-              displayedStudios.map((s) => (
+              studios.map((s) => (
                 <AdminShopTableRow
                   key={s.id}
                   studio={s}
@@ -122,10 +117,10 @@ export function AdminShopTable({
         </table>
       </div>
       <AdminTablePagination
-        currentPage={safePage}
+        currentPage={currentPage}
         totalPages={totalPages}
-        totalItems={studios.length}
-        onPageChange={setCurrentPage}
+        totalItems={totalStudios}
+        onPageChange={onPageChange}
       />
     </section>
   );

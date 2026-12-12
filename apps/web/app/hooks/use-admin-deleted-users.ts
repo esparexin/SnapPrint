@@ -1,69 +1,38 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { DeletedUserItem } from '@snapprint/contracts';
+import { useState } from 'react';
 import { listDeletedUsers } from '../../src/platform-admin-client';
+import { adminRequestKey, ADMIN_STALE_MS } from '../../src/admin-requests';
+import { useServerRequest } from './use-server-request';
 
-export function useAdminDeletedUsers(initialLimit = 20) {
-  const [users, setUsers] = useState<DeletedUserItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function useAdminDeletedUsers(limit = 20) {
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
-  const limit = initialLimit;
-
-  const loadData = useCallback(
-    async (searchQuery?: string, targetPage?: number) => {
-      setLoading(true);
-      setError(null);
-      const activeSearch = searchQuery !== undefined ? searchQuery : searchTerm;
-      const activePage = targetPage !== undefined ? targetPage : page;
-      const skip = (activePage - 1) * limit;
-
-      try {
-        const res = await listDeletedUsers({
-          search: activeSearch.trim() || undefined,
-          limit,
-          skip,
-        });
-        setUsers(res.users);
-        setTotal(res.total);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load deleted accounts');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [searchTerm, page, limit]
+  const search = searchTerm.trim();
+  const skip = (page - 1) * limit;
+  const response = useServerRequest(
+    adminRequestKey('deleted-users', search, limit, skip),
+    (signal) => listDeletedUsers({ search: search || undefined, limit, skip }, fetch, signal),
+    { staleMs: ADMIN_STALE_MS }
   );
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleSearch = (term: string) => {
-    setSearchTerm(term);
-    setPage(1);
-    loadData(term, 1);
-  };
-
-  const handlePageChange = (newPage: number) => {
-    setPage(newPage);
-    loadData(searchTerm, newPage);
-  };
+  const total = response.data?.total ?? 0;
 
   return {
-    users,
+    users: response.data?.users ?? [],
     total,
-    loading,
-    error,
+    loading: response.loading,
+    error: response.error instanceof Error ? response.error.message : null,
     searchTerm,
     page,
     limit,
     totalPages: Math.ceil(total / limit) || 1,
-    handleSearch,
-    handlePageChange,
-    reload: () => loadData(searchTerm, page),
+    handleSearch: (term: string) => {
+      if (term.trim() === search && page === 1) void response.refresh().catch(() => {});
+      else {
+        setSearchTerm(term);
+        setPage(1);
+      }
+    },
+    handlePageChange: setPage,
   };
 }

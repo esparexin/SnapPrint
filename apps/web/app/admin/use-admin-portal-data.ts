@@ -1,126 +1,90 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  PlatformAuditEntry,
-  PlatformMetricsResponse,
-  PlatformStudioItem,
-  PlatformUserItem,
-  StudioStatus,
-} from '@snapprint/contracts';
+import { useState } from 'react';
+import { PlatformStudioItem, StudioStatus } from '@snapprint/contracts';
 import * as adminClient from '../../src/platform-admin-client';
 import type { TabNavGuardRef } from '../hooks/tab-route-store';
-import { AdminTabType, getTabFetchRequirements } from './admin-tab-route';
+import { getTabFetchRequirements } from './admin-tab-route';
 import { useAdminTabRoute } from './use-admin-tab-route';
+
+import { adminRequestKey, ADMIN_STALE_MS } from '../../src/admin-requests';
+import { browserRequests } from '../../src/request-store';
+import { useServerRequest } from '../hooks/use-server-request';
+import { useAdminDirectory } from './use-admin-directory';
 
 export { getTabFetchRequirements };
 
 export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
   const { activeTab, setActiveTab } = useAdminTabRoute(navGuardRef);
-  const [metrics, setMetrics] = useState<PlatformMetricsResponse | null>(null);
-  const [studios, setStudios] = useState<PlatformStudioItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<PlatformAuditEntry[]>([]);
-  const [users, setUsers] = useState<PlatformUserItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [selectedStudio, setSelectedStudio] = useState<PlatformStudioItem | null>(null);
   const [inspectStudio, setInspectStudio] = useState<PlatformStudioItem | null>(null);
   const [overrideSubStudio, setOverrideSubStudio] = useState<PlatformStudioItem | null>(null);
   const [showCreateAdmin, setShowCreateAdmin] = useState(false);
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [searchTerm, setSearchTerm] = useState('');
   const [printerConfigStudioId, setPrinterConfigStudioId] = useState<string | null>(null);
-  const loadedTabsRef = useRef<Set<AdminTabType>>(new Set());
-
-  const loadDataForTab = useCallback(
-    async (tab: AdminTabType, stFilter?: StudioStatus, scFilter?: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const req = getTabFetchRequirements(tab);
-        const tasks: Promise<unknown>[] = [];
-        if (req.needsMetrics) tasks.push(adminClient.getPlatformMetrics().then(setMetrics));
-        if (req.needsStudios) {
-          const query = tab === 'overview' ? { status: stFilter, search: scFilter } : {};
-          tasks.push(adminClient.listPlatformStudios(query).then((r) => setStudios(r.studios)));
-        }
-        if (req.needsAudit)
-          tasks.push(adminClient.listPlatformAuditLogs(50).then((r) => setAuditLogs(r.auditLogs)));
-        if (req.needsUsers)
-          tasks.push(adminClient.listPlatformUsers(50).then((r) => setUsers(r.users)));
-        await Promise.all(tasks);
-        loadedTabsRef.current.add(tab);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Failed to fetch platform administration data'
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
+  const req = getTabFetchRequirements(activeTab);
+  const directory = useAdminDirectory(activeTab, req.needsStudios);
+  const policy = { staleMs: ADMIN_STALE_MS };
+  const metrics = useServerRequest(
+    req.needsMetrics ? adminRequestKey('metrics') : null,
+    (signal) => adminClient.getPlatformMetrics(fetch, signal),
+    policy
+  );
+  const audit = useServerRequest(
+    req.needsAudit ? adminRequestKey('audit', 50) : null,
+    (signal) => adminClient.listPlatformAuditLogs(50, fetch, signal),
+    policy
+  );
+  const users = useServerRequest(
+    req.needsUsers ? adminRequestKey('users', 50) : null,
+    (signal) => adminClient.listPlatformUsers(50, fetch, signal),
+    policy
   );
 
-  const loadData = useCallback(
-    (stFilter?: StudioStatus, scFilter?: string) => {
-      const effectiveStatus =
-        stFilter ?? (statusFilter === 'all' ? undefined : (statusFilter as StudioStatus));
-      const effectiveSearch = scFilter !== undefined ? scFilter : searchTerm || undefined;
-      return loadDataForTab(activeTab, effectiveStatus, effectiveSearch);
-    },
-    [activeTab, loadDataForTab, statusFilter, searchTerm]
-  );
-
-  useEffect(() => {
-    if (!loadedTabsRef.current.has(activeTab)) {
-      void loadDataForTab(
-        activeTab,
-        activeTab === 'overview' && statusFilter !== 'all'
-          ? (statusFilter as StudioStatus)
-          : undefined,
-        activeTab === 'overview' ? searchTerm || undefined : undefined
-      );
+  const loadData = () => {
+    setActionError(null);
+    if (req.needsMetrics) browserRequests.invalidate(adminRequestKey('metrics'));
+    if (req.needsStudios) browserRequests.invalidate(adminRequestKey('studios'));
+    if (req.needsUsers) browserRequests.invalidate(adminRequestKey('users'));
+    if (req.needsAudit) browserRequests.invalidate(adminRequestKey('audit'));
+    if (activeTab === 'deleted_users') browserRequests.invalidate(adminRequestKey('deleted-users'));
+    if (activeTab === 'plans' || activeTab === 'subscriptions') {
+      browserRequests.invalidate(adminRequestKey('plans'));
     }
-  }, [activeTab, loadDataForTab, statusFilter, searchTerm]);
+    if (activeTab === 'printers_pricing') {
+      browserRequests.invalidate(adminRequestKey('printers'));
+      browserRequests.invalidate(adminRequestKey('reports'));
+    }
+  };
 
   const handleToggleStatus = async (userId: string, targetStatus: 'active' | 'suspended') => {
     setTogglingUserId(userId);
-    setError(null);
+    setActionError(null);
     try {
       await adminClient.updatePlatformUserStatus(userId, targetStatus);
-      await loadDataForTab('users');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update user status');
+      setActionError(err instanceof Error ? err.message : 'Failed to update user status');
     } finally {
       setTogglingUserId(null);
     }
   };
-
-  const handleDirectoryFilter = (nextStatus: string, nextSearch: string) => {
-    setStatusFilter(nextStatus || 'all');
-    setSearchTerm(nextSearch);
-    const apiStatus =
-      !nextStatus || nextStatus === 'all' ? undefined : (nextStatus as StudioStatus);
-    void loadDataForTab('overview', apiStatus, nextSearch.trim() || undefined);
-  };
-
-  const handleKpiFilter = (flt: StudioStatus | 'all') => handleDirectoryFilter(flt, searchTerm);
 
   const openPrinterConfig = (studioId: string) => {
     setPrinterConfigStudioId(studioId);
     setActiveTab('printers_pricing');
   };
 
+  const readError = metrics.error ?? directory.error ?? audit.error ?? users.error;
   return {
     activeTab,
     setActiveTab,
-    metrics,
-    studios,
-    auditLogs,
-    users,
-    loading,
-    error,
+    ...directory,
+    metrics: metrics.data ?? null,
+    auditLogs: audit.data?.auditLogs ?? [],
+    users: users.data?.users ?? [],
+    loading: directory.loading || metrics.loading || audit.loading || users.loading,
+    error: actionError ?? (readError instanceof Error ? readError.message : null),
     selectedStudio,
     setSelectedStudio,
     inspectStudio,
@@ -130,12 +94,10 @@ export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
     showCreateAdmin,
     setShowCreateAdmin,
     togglingUserId,
-    statusFilter,
-    searchTerm,
     loadData,
     handleToggleStatus,
-    handleDirectoryFilter,
-    handleKpiFilter,
+    handleKpiFilter: (status: StudioStatus | 'all') =>
+      directory.handleDirectoryFilter(status, directory.searchTerm),
     printerConfigStudioId,
     setPrinterConfigStudioId,
     openPrinterConfig,

@@ -9,7 +9,6 @@ export interface AdminSubscriptionOverrideModalProps {
   studioName: string;
   isOpen: boolean;
   onClose: () => void;
-  onUpdated: () => void;
 }
 
 export function AdminSubscriptionOverrideModal({
@@ -17,7 +16,6 @@ export function AdminSubscriptionOverrideModal({
   studioName,
   isOpen,
   onClose,
-  onUpdated,
 }: AdminSubscriptionOverrideModalProps) {
   return (
     <ModalSheetShell
@@ -35,7 +33,6 @@ export function AdminSubscriptionOverrideModal({
         <AdminSubscriptionOverrideForm
           studioId={studioId}
           onSuccess={() => {
-            onUpdated();
             onClose();
           }}
           onCancel={onClose}

@@ -1,0 +1,43 @@
+'use client';
+
+import { useState } from 'react';
+import { adminRequestKey, ADMIN_REPORT_PAGE_SIZE, ADMIN_STALE_MS } from '../../src/admin-requests';
+import {
+  getAdminStudioReportSummary,
+  listAdminStudioOrders,
+  listAdminStudioPrintJobs,
+} from '../../src/platform-admin-printer-client';
+import { useServerRequest } from '../hooks/use-server-request';
+
+export function useAdminStudioReports(studioId: string | null) {
+  const [orderSkip, setOrderSkip] = useState(0);
+  const [jobSkip, setJobSkip] = useState(0);
+  const policy = { staleMs: ADMIN_STALE_MS };
+  const limit = ADMIN_REPORT_PAGE_SIZE;
+  const summary = useServerRequest(
+    studioId ? adminRequestKey('reports', studioId, 'summary') : null,
+    (signal) => getAdminStudioReportSummary(studioId!, fetch, signal),
+    policy
+  );
+  const orders = useServerRequest(
+    studioId ? adminRequestKey('reports', studioId, 'orders', limit, orderSkip) : null,
+    (signal) => listAdminStudioOrders(studioId!, { limit, skip: orderSkip }, fetch, signal),
+    policy
+  );
+  const jobs = useServerRequest(
+    studioId ? adminRequestKey('reports', studioId, 'jobs', limit, jobSkip) : null,
+    (signal) => listAdminStudioPrintJobs(studioId!, { limit, skip: jobSkip }, fetch, signal),
+    policy
+  );
+  const readError = summary.error ?? orders.error ?? jobs.error;
+  return {
+    report: summary.data ?? null,
+    orders: { items: orders.data?.orders ?? [], total: orders.data?.total ?? 0 },
+    jobs: { items: jobs.data?.jobs ?? [], total: jobs.data?.total ?? 0 },
+    orderSkip,
+    jobSkip,
+    setOrderSkip,
+    setJobSkip,
+    error: readError instanceof Error ? readError.message : null,
+  };
+}

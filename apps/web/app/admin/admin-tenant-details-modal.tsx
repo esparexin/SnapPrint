@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { PlatformStudioDetailsResponse, PlatformStudioItem } from '@snapprint/contracts';
+import React, { useState } from 'react';
+import { PlatformStudioItem } from '@snapprint/contracts';
 import { getPlatformStudioDetails } from '../../src/platform-admin-client';
 import { ModalSheetShell } from '../components/modal-sheet-shell';
 import { adminLayoutStyles } from './admin-layout-styles';
@@ -10,7 +10,10 @@ import { AdminTenantFleetSection } from './admin-tenant-fleet-section';
 import { AdminTenantOverviewSection } from './admin-tenant-overview-section';
 import { AdminTenantStatsSection } from './admin-tenant-stats-section';
 
-export interface AdminTenantDetailsModalProps {
+import { adminRequestKey, ADMIN_STALE_MS } from '../../src/admin-requests';
+import { useServerRequest } from '../hooks/use-server-request';
+
+interface AdminTenantDetailsModalProps {
   studio: PlatformStudioItem;
   isOpen: boolean;
   onClose: () => void;
@@ -23,25 +26,16 @@ export function AdminTenantDetailsModal({
   onClose,
   onConfigurePrinters,
 }: AdminTenantDetailsModalProps) {
-  const [details, setDetails] = useState<PlatformStudioDetailsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [isOverrideOpen, setIsOverrideOpen] = useState(false);
-
-  const loadDetails = React.useCallback(() => {
-    setLoading(true);
-    setError(null);
-    getPlatformStudioDetails(studio.id)
-      .then(setDetails)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to fetch details'))
-      .finally(() => setLoading(false));
-  }, [studio.id]);
-
-  useEffect(() => {
-    if (isOpen) {
-      loadDetails();
-    }
-  }, [isOpen, loadDetails]);
+  const {
+    data: details,
+    loading,
+    error,
+  } = useServerRequest(
+    isOpen ? adminRequestKey('studio-details', studio.id) : null,
+    (signal) => getPlatformStudioDetails(studio.id, fetch, signal),
+    { staleMs: ADMIN_STALE_MS }
+  );
 
   return (
     <>
@@ -62,9 +56,9 @@ export function AdminTenantDetailsModal({
         }
       >
         <div style={{ padding: '1rem 1.25rem 1.25rem' }}>
-          {error && (
+          {Boolean(error) && (
             <div role="alert" style={adminLayoutStyles.errorBanner}>
-              {error}
+              {error instanceof Error ? error.message : 'Failed to fetch details'}
             </div>
           )}
           {loading && (
@@ -96,7 +90,6 @@ export function AdminTenantDetailsModal({
           studioName={studio.name}
           isOpen={isOverrideOpen}
           onClose={() => setIsOverrideOpen(false)}
-          onUpdated={loadDetails}
         />
       )}
     </>

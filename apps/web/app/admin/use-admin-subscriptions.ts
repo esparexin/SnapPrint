@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { PlatformStudioItem, SubscriptionPlanDefinition } from '@snapprint/contracts';
+import { useMemo, useState } from 'react';
+import { PlatformStudioItem } from '@snapprint/contracts';
 import {
   computeTierCounts,
   filterStudiosByPlan,
@@ -9,13 +9,11 @@ import {
   SubscriptionSortColumn,
   SortDirection,
 } from './admin-subscription-helpers';
-import {
-  listPlatformSubscriptionPlans,
-  notifyStudioSubscription,
-} from '../../src/platform-plans-client';
+import { notifyStudioSubscription } from '../../src/platform-plans-client';
+import { useAdminPlanCatalog } from './use-admin-plan-catalog';
 
 export function useAdminSubscriptions(studios: PlatformStudioItem[]) {
-  const [plans, setPlans] = useState<SubscriptionPlanDefinition[]>([]);
+  const plans = useAdminPlanCatalog().data?.plans ?? [];
   const [query, setQuery] = useState('');
   const [planFilter, setPlanFilter] = useState<string>('all');
   const [sortCol, setSortCol] = useState<SubscriptionSortColumn>('studio');
@@ -24,18 +22,6 @@ export function useAdminSubscriptions(studios: PlatformStudioItem[]) {
   const [pendingNotifyStudio, setPendingNotifyStudio] = useState<PlatformStudioItem | null>(null);
   const [notifyError, setNotifyError] = useState<string | null>(null);
   const [notifying, setNotifying] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    listPlatformSubscriptionPlans()
-      .then((res) => {
-        if (active && Array.isArray(res.plans)) setPlans(res.plans);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const counts = useMemo(() => computeTierCounts(studios), [studios]);
   const filtered = useMemo(

@@ -12,10 +12,9 @@ export interface AdminStatusModalProps {
   studio: PlatformStudioItem;
   isOpen: boolean;
   onClose: () => void;
-  onUpdated: (updated: PlatformStudioItem) => void;
 }
 
-export function AdminStatusModal({ studio, isOpen, onClose, onUpdated }: AdminStatusModalProps) {
+export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalProps) {
   const [selectedStatus, setSelectedStatus] = useState<StudioStatus>(studio.status);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -38,11 +37,10 @@ export function AdminStatusModal({ studio, isOpen, onClose, onUpdated }: AdminSt
     setError(null);
 
     try {
-      const res = await updatePlatformStudioStatus(studio.id, {
+      await updatePlatformStudioStatus(studio.id, {
         status: selectedStatus as 'active' | 'suspended' | 'pending_review' | 'closed',
         reason: reason.trim() || undefined,
       });
-      onUpdated(res.studio);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update studio status');
