@@ -5,11 +5,14 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isSupportedSmartPaperImage, resolveSmartPaperOutputGroups } from '@snapprint/domain';
+import {
+  isSupportedSmartPaperImage,
+  resolveEffectiveOrientation,
+  resolveSmartPaperOutputGroups,
+} from '@snapprint/domain';
 import { saveDraftConfigs } from '../../../src/storefront-draft-storage';
 import * as docHelpers from './document-print-workflow-helpers';
 import { UploadItem } from './photo-item-card';
-
 export async function performUploadAction(params: {
   slug: string;
   sessionId: string;
@@ -148,7 +151,6 @@ export function queueSelectedDocumentFiles(
   }
   return queued.length;
 }
-
 export function cancelQueuedDocumentUpload(
   id: string,
   items: readonly UploadItem[],
@@ -159,12 +161,10 @@ export function cancelQueuedDocumentUpload(
     prev.map((i) => (i.id === id ? { ...i, status: 'failed', error: 'Upload cancelled' } : i))
   );
 }
-
 export type LayoutOrientationUpdate = {
   assetIds: readonly string[];
   orientation: DocumentPrintConfig['orientation'];
 };
-
 export function buildSyncedLayoutConfigs(
   slug: string,
   sessionId: string,
@@ -185,17 +185,18 @@ export function buildSyncedLayoutConfigs(
     const source = sourceByAsset.get(assetId);
     const group = groupByAsset.get(assetId);
     if (source && group) {
-      const { paperSize, colorMode, sides } = group;
-      const orientation = orientationUpdate?.assetIds.includes(assetId)
-        ? orientationUpdate.orientation
-        : config.orientation;
+      const { paperSize, colorMode, sides, paperWidthMm, paperHeightMm } = group;
+      const paperOrientation =
+        paperWidthMm === paperHeightMm
+          ? config.orientation
+          : resolveEffectiveOrientation('auto', paperWidthMm, paperHeightMm);
       return [
         {
           ...config,
-          paperSize,
-          colorMode,
-          sides,
-          orientation,
+          ...{ paperSize, colorMode, sides },
+          orientation: orientationUpdate?.assetIds.includes(assetId)
+            ? orientationUpdate.orientation
+            : paperOrientation,
           copies: source.copies,
           pageSelection: source.pageSelection,
         },
@@ -208,7 +209,6 @@ export function buildSyncedLayoutConfigs(
   saveDraftConfigs(slug, sessionId, nextConfigs);
   return { nextConfigs, detachedIds };
 }
-
 export function applyTargetSpecToConfigs(
   slug: string,
   sessionId: string,
@@ -227,7 +227,6 @@ export function applyTargetSpecToConfigs(
   saveDraftConfigs(slug, sessionId, next);
   return next;
 }
-
 export function triggerAssetRemoval(params: {
   key: string;
   byAssetId: boolean;

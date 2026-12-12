@@ -6,7 +6,7 @@ import {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isSupportedPrintDocument } from '@snapprint/domain';
+import { isSupportedPrintDocument, isSupportedSmartPaperImage } from '@snapprint/domain';
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, TrashIcon } from './storefront-icons';
@@ -131,6 +131,7 @@ export function DocumentConfigForm({
             printRates={printRates}
             capabilities={capabilities}
             smartPaperActive={smartPaperActive}
+            hideOrientation={isSupportedSmartPaperImage(filename, mimeType)}
             onUpdate={onUpdate}
           />
           <DocumentCopiesStepper

@@ -8,6 +8,7 @@ interface DocumentPreviewHeaderProps {
   filename: string;
   config: DocumentPrintConfig;
   pageCount?: number;
+  hideOrientation?: boolean;
   customPaperSizes?: readonly CustomPaperSizeSummary[];
   onClose: () => void;
 }
@@ -22,6 +23,7 @@ export function DocumentPreviewHeader({
   filename,
   config,
   customPaperSizes,
+  hideOrientation,
   onClose,
 }: DocumentPreviewHeaderProps) {
   return (
@@ -62,7 +64,7 @@ export function DocumentPreviewHeader({
             whiteSpace: 'nowrap',
           }}
         >
-          {`${resolveFormatLabel(config.paperSize, customPaperSizes)} · ${formatOrientationLabel(config.orientation)} · ${config.colorMode === 'color' ? 'Colour' : 'Black & White'} · ${config.sides === 'double_sided' ? 'Duplex' : 'Single-Sided'}`}
+          {`${resolveFormatLabel(config.paperSize, customPaperSizes)}${hideOrientation ? '' : ` · ${formatOrientationLabel(config.orientation)}`} · ${config.colorMode === 'color' ? 'Colour' : 'Black & White'} · ${config.sides === 'double_sided' ? 'Duplex' : 'Single-Sided'}`}
         </div>
       </div>
       <button

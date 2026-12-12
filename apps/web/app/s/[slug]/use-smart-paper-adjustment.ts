@@ -27,6 +27,7 @@ import {
 } from './smart-paper-ui-helpers';
 import { buildPdfAspectRequests, usePdfPagePreviews } from './use-pdf-page-previews';
 import { useSmartPaperLayoutSync } from './use-smart-paper-layout-sync';
+import { useSmartPaperOrientation } from './use-smart-paper-orientation';
 
 export function useSmartPaperAdjustment(
   docs: UploadedDocInfo[],
@@ -93,28 +94,24 @@ export function useSmartPaperAdjustment(
     const ratio = resolvedAspect && resolvedAspect > 0 ? resolvedAspect : aspectRatios.get(assetId);
     setLayout((c) => (c ? patchAssetCropInLayout(c, assetId, crop, ratio) : c));
   };
-  const visible = sync.view?.visible;
+  const { visible, activeGroup } = sync.view ?? {};
   const selection = visible?.find(({ index }) => index === selectedIdx) ?? visible?.[0];
+  const paperOrientation = useSmartPaperOrientation(layout, activeGroup, {
+    ...{ configs, manualEditRef, setLayout, setError, pageCounts, customPaperSizes },
+  });
   return {
-    subEditor,
-    setSubEditor,
-    aspectRatios,
-    reportNaturalAspect,
-    layout,
+    ...{ subEditor, setSubEditor, aspectRatios, reportNaturalAspect, layout },
+    ...paperOrientation,
     view: sync.view,
     faceIdx: sync.safeFaceIdx,
     activeFace: sync.activeFace,
     setFaceIdx,
-    selection,
+    ...{ selection, setSelectedIdx, error, inCanvasAddDismissed, setCardCrop },
     startCrop: () => setSubEditor(resolveCropSubEditor(selection)),
-    setSelectedIdx,
     unplacedIds: sync.unplacedIds,
     incompatibleIds: sync.incompatibleIds,
     setPendingAdd: sync.setPendingAdd,
-    error,
-    inCanvasAddDismissed,
     dismissInCanvasAdd: () => setInCanvasAddDismissed(true),
-    setCardCrop,
     getActiveFaceSpec: (face: { groupId: string } | undefined = sync.activeFace) =>
       resolveFacePrintSpec(layout, face, resolveSmartPaperOutputGroups),
     validationError:
