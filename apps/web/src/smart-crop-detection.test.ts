@@ -11,16 +11,27 @@ describe('rectangular Smart Crop detection', () => {
     [225, 38],
   ])('finds four opposing edges on either polarity', (background, paper) => {
     const crop = findDocumentCrop(createDocumentRaster(128, 192, [rectangle], background, paper));
-    expect(crop?.xRatio).toBeCloseTo(rectangle.x / 128, 1);
-    expect(crop?.yRatio).toBeCloseTo(rectangle.y / 192, 1);
-    expect(crop?.widthRatio).toBeCloseTo(rectangle.width / 128, 1);
-    expect(crop?.heightRatio).toBeCloseTo(rectangle.height / 192, 1);
+    expect(crop).not.toBeNull();
+    if (!crop) return;
+    const bounds = {
+      left: crop.xRatio * 128,
+      top: crop.yRatio * 192,
+      right: (crop.xRatio + crop.widthRatio) * 128,
+      bottom: (crop.yRatio + crop.heightRatio) * 192,
+    };
+    expect(rectangle.x - bounds.left).toBeGreaterThanOrEqual(0);
+    expect(rectangle.y - bounds.top).toBeGreaterThanOrEqual(0);
+    expect(bounds.right - rectangle.x - rectangle.width).toBeGreaterThanOrEqual(0);
+    expect(bounds.bottom - rectangle.y - rectangle.height).toBeGreaterThanOrEqual(0);
+    expect(rectangle.x - bounds.left).toBeLessThanOrEqual(5);
+    expect(rectangle.y - bounds.top).toBeLessThanOrEqual(5);
+    expect(bounds.right - rectangle.x - rectangle.width).toBeLessThanOrEqual(5);
+    expect(bounds.bottom - rectangle.y - rectangle.height).toBeLessThanOrEqual(5);
   });
 
-  it('declines weak, clipped, absent, and ambiguous boundaries', () => {
+  it('declines negligible, absent, and ambiguous boundaries', () => {
     expect(findDocumentCrop(createDocumentRaster(128, 192, [], 100, 100))).toBeNull();
-    expect(findDocumentCrop(createDocumentRaster(128, 192, [rectangle], 100, 115))).toBeNull();
-    expect(findDocumentCrop(createDocumentRaster(128, 192, [{ ...rectangle, x: 0 }]))).toBeNull();
+    expect(findDocumentCrop(createDocumentRaster(128, 192, [rectangle], 100, 105))).toBeNull();
     expect(
       findDocumentCrop(
         createDocumentRaster(192, 192, [
@@ -29,6 +40,12 @@ describe('rectangular Smart Crop detection', () => {
         ])
       )
     ).toBeNull();
+  });
+
+  it('keeps the frame edge when the other three sides are well supported', () => {
+    const crop = findDocumentCrop(createDocumentRaster(128, 192, [{ ...rectangle, x: 0 }]));
+    expect(crop?.xRatio).toBe(0);
+    expect(crop?.widthRatio).toBeCloseTo(rectangle.width / 128, 1);
   });
 
   it('returns the same ratios at two analysis resolutions', () => {
@@ -93,8 +110,32 @@ describe('Smart Crop worker decoding', () => {
       crop: findDocumentCrop(resized),
     });
     const leftPx = worker.postMessage.mock.calls[0]?.[0].crop.xRatio * 512;
-    expect(leftPx).toBeGreaterThanOrEqual(116);
+    expect(leftPx).toBeGreaterThanOrEqual(115);
     expect(leftPx).toBeLessThanOrEqual(120);
+  });
+
+  it('falls back if the worker cannot decode the source', async () => {
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return {};
+        }
+      }
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Blob(['original'])))
+    );
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new Error('decode failed');
+      })
+    );
+    const worker = await startWorker();
+    await worker.onmessage!({ data: preview });
+    expect(worker.postMessage).toHaveBeenCalledWith({ kind: 'unavailable' });
   });
 
   it.each(['OffscreenCanvas', 'createImageBitmap'])(

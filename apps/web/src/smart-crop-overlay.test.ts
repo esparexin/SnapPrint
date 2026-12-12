@@ -123,7 +123,10 @@ describe('Smart Crop editor interactions', () => {
     vi.stubGlobal('Worker', TestWorker);
     vi.stubGlobal('window', { setTimeout, clearTimeout });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('starts lazily and applies a suggestion only after manual correction and confirmation', () => {
     const crop = mountCrop();
@@ -167,6 +170,31 @@ describe('Smart Crop editor interactions', () => {
     expect(crop.onApply).not.toHaveBeenCalled();
     hooks.values = [];
     expect(mountCrop().selection()?.left).toBe('18%');
+  });
+
+  it('preserves an explicit sub-percent trim and clears it only when reset to the full image', () => {
+    const crop = mountCrop();
+    const trim = { xRatio: 0.002, yRatio: 0.001, widthRatio: 0.996, heightRatio: 0.999 };
+    crop.click('Smart Crop');
+    TestWorker.instances[0]!.respond({ kind: 'suggestion', crop: trim });
+    crop.click('Apply Crop');
+    expect(crop.onApply).toHaveBeenLastCalledWith(trim, 128 / 192);
+    crop.click('Reset Crop');
+    crop.click('Apply Crop');
+    expect(crop.onApply).toHaveBeenLastCalledWith(undefined, 128 / 192);
+  });
+
+  it('terminates detection at the timeout and ignores a late suggestion', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { setTimeout, clearTimeout });
+    const crop = mountCrop();
+    crop.click('Smart Crop');
+    const worker = TestWorker.instances[0]!;
+    vi.advanceTimersByTime(8000);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    worker.respond({ kind: 'suggestion', crop: suggestion });
+    expect(crop.selection()?.left).toBe('18%');
+    expect(crop.onApply).not.toHaveBeenCalled();
   });
 
   it('keeps the existing crop after failed detection or missing Worker support', () => {

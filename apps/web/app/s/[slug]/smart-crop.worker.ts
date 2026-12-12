@@ -39,11 +39,10 @@ async function detect(source: SmartCropSource): Promise<SmartCropResult> {
     resizeQuality: 'medium',
   });
   try {
-    // Some engines can ignore resize options. Require the same axis orientation as the preview.
-    if (
-      Math.abs(image.width / image.height - resizeWidth / resizeHeight) >
-      (0.04 * width) / height
-    ) {
+    // Engines that skip resize may still return the full, upright preview dimensions.
+    const resized = image.width === resizeWidth && image.height === resizeHeight;
+    const upright = image.width === width && image.height === height;
+    if (!resized && !upright) {
       return { kind: 'unavailable' };
     }
     context.drawImage(image, 0, 0, resizeWidth, resizeHeight);

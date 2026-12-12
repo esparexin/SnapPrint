@@ -118,9 +118,7 @@ export function getCropSelectionStyle(crop: SmartPaperCrop) {
 }
 
 export function isFullCropBox(crop: SmartPaperCrop): boolean {
-  return (
-    crop.xRatio < 0.01 && crop.yRatio < 0.01 && crop.widthRatio > 0.99 && crop.heightRatio > 0.99
-  );
+  return crop.xRatio === 0 && crop.yRatio === 0 && crop.widthRatio === 1 && crop.heightRatio === 1;
 }
 
 export function bindCardWheelZoom(
