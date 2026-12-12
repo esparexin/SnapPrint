@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { PhotoAssetListResponseSchema, UploadIntentResponseSchema } from '@snapprint/contracts';
-import { buildPrivateStorageKey } from '@snapprint/domain';
 import {
   authenticateCustomerSession,
   listAccessibleSessionAssets,
@@ -16,6 +15,7 @@ import { measureStorefront, traceStorefront } from './storefront-performance.js'
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { deleteCustomerSessionAsset } from './document-lifecycle.js';
+import { buildAssetStorageKey } from './retained-asset-storage.js';
 import { getStorageService, StorageService } from './storage/storage-service.js';
 
 export interface AssetRouteOptions {
@@ -46,7 +46,8 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
       );
       if (!intent) return;
       const assetId = randomUUID();
-      const storageKey = buildPrivateStorageKey(
+      const storageKey = buildAssetStorageKey(
+        getEffectiveStorage(),
         studio.id,
         session.sessionId,
         assetId,

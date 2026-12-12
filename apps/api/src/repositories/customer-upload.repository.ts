@@ -1,6 +1,7 @@
 import type { PhotoAsset } from '@snapprint/contracts';
 import { validateUploadRequest } from '@snapprint/domain';
 import type { Db } from 'mongodb';
+import { withoutStoragePrefix } from '../storage/s3-storage-key.js';
 import {
   countPhotoAssetsBySession,
   createPhotoAssetRecord,
@@ -13,7 +14,7 @@ const UPLOAD_RESERVATION_MS = 5 * 60_000;
 
 export type UploadReservation =
   | { kind: 'stored'; asset: PhotoAsset }
-  | { kind: 'reserved' }
+  | { kind: 'reserved'; storageKey: string }
   | { kind: 'error'; status: number; code: string; message: string };
 
 // Called while the tenant/session upload admission lease is held.
@@ -31,7 +32,7 @@ export async function reserveCustomerUpload(
   if (existing) {
     if (
       existing.uploadHash !== hash ||
-      existing.storageKey !== asset.storageKey ||
+      withoutStoragePrefix(existing.storageKey) !== withoutStoragePrefix(asset.storageKey) ||
       existing.deletionStatus !== 'active' ||
       (existing.expiresAt && existing.expiresAt <= now)
     ) {
@@ -53,7 +54,7 @@ export async function reserveCustomerUpload(
       { $set: { uploadOwner: owner, pendingUploadUntil: expires } }
     );
     return updated.matchedCount === 1
-      ? { kind: 'reserved' }
+      ? { kind: 'reserved', storageKey: existing.storageKey }
       : {
           kind: 'error',
           status: 409,
@@ -91,7 +92,7 @@ export async function reserveCustomerUpload(
       message: 'This upload identifier has already been used.',
     };
   }
-  return { kind: 'reserved' };
+  return { kind: 'reserved', storageKey: asset.storageKey };
 }
 
 export async function completeCustomerUpload(db: Db, asset: PhotoAsset, owner: string) {

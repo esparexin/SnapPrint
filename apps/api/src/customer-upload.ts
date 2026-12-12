@@ -3,7 +3,6 @@ import { setTimeout } from 'node:timers/promises';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { Db } from 'mongodb';
 import { PhotoAssetSchema, UploadAssetQuerySchema, UploadLimits } from '@snapprint/contracts';
-import { buildPrivateStorageKey } from '@snapprint/domain';
 import { requireCustomerStudioSession } from './asset-auth.js';
 import { inspectUploadedFileWithPhysicalMeta } from './asset-inspector.js';
 import {
@@ -15,7 +14,11 @@ import {
   acquireWorkerLease,
   releaseWorkerLease,
 } from './repositories/photo-asset-retention.repository.js';
-import { discardRetainedAsset, writeRetainedAsset } from './retained-asset-storage.js';
+import {
+  buildAssetStorageKey,
+  discardRetainedAsset,
+  writeRetainedAsset,
+} from './retained-asset-storage.js';
 import { measureStorefront } from './storefront-performance.js';
 import type { StorageService } from './storage/storage-service.js';
 
@@ -50,6 +53,7 @@ export async function handleCustomerUpload(
   if (!inspection.ok) return fail(inspection.statusCode, inspection.code, inspection.message);
   const { studio, session } = auth;
   const assetId = query.data.assetId ?? randomUUID();
+  const storage = getStorage();
   const parsed = PhotoAssetSchema.safeParse({
     ...inspection,
     assetId,
@@ -57,12 +61,12 @@ export async function handleCustomerUpload(
     sessionId: session.sessionId,
     originalFilename: file.filename,
     fileSizeBytes: buffer.length,
-    storageKey: buildPrivateStorageKey(studio.id, session.sessionId, assetId, file.filename),
+    storageKey: buildAssetStorageKey(storage, studio.id, session.sessionId, assetId, file.filename),
     createdAt: new Date().toISOString(),
   });
   if (!parsed.success) return fail(400, 'INVALID_UPLOAD', 'Invalid upload metadata.');
 
-  const asset = parsed.data;
+  const proposedAsset = parsed.data;
   const hash = await measureStorefront('document.fingerprint', () =>
     createHash('sha256').update(buffer).digest('hex')
   );
@@ -80,7 +84,7 @@ export async function handleCustomerUpload(
 
   const reservation = await measureStorefront('mongo.upload_reserve', async () => {
     try {
-      return await reserveCustomerUpload(db, asset, hash, owner);
+      return await reserveCustomerUpload(db, proposedAsset, hash, owner);
     } finally {
       await releaseWorkerLease(db, leaseId, owner).catch((err: unknown) => {
         request.log.warn(
@@ -95,7 +99,7 @@ export async function handleCustomerUpload(
   }
   if (reservation.kind === 'stored') return reply.code(201).send(reservation.asset);
 
-  const storage = getStorage();
+  const asset = { ...proposedAsset, storageKey: reservation.storageKey };
   try {
     await writeRetainedAsset(storage, asset, buffer);
     const saved = await measureStorefront('mongo.upload_complete', () =>

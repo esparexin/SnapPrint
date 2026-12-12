@@ -1,6 +1,9 @@
 import { promises as fs } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { S3Client } from '@aws-sdk/client-s3';
 import { CloudinaryStorageService } from './cloudinary-storage-service.js';
+import { routeS3Storage } from './s3-storage-routing.js';
+import { S3StorageService } from './s3-storage-service.js';
 
 export type StorageDeleteOutcome =
   | 'deleted'
@@ -14,6 +17,7 @@ export interface StorageDeleteResult {
 }
 
 export interface StorageService {
+  prepareKey?(storageKey: string): string;
   put(storageKey: string, data: Uint8Array, mimeType: string): Promise<void>;
   get(storageKey: string): Promise<{ data: Uint8Array; mimeType: string } | null>;
   delete(storageKey: string): Promise<boolean>;
@@ -138,6 +142,8 @@ export function setStorageService(service: StorageService): void {
 export interface StorageConfig {
   nodeEnv?: string;
   storageBaseDir?: string;
+  s3BucketName?: string;
+  awsRegion?: string;
   cloudinaryCloudName?: string;
   cloudinaryApiKey?: string;
   cloudinaryApiSecret?: string;
@@ -148,6 +154,17 @@ export interface StorageConfig {
 export function createStorageService(
   config: StorageConfig = {},
   customFetch: typeof fetch = fetch
+): StorageService {
+  const legacy = createLegacyStorageService(config, customFetch);
+  if (!config.s3BucketName) return legacy;
+  if (!config.awsRegion) throw new Error('AWS_REGION is required when S3_BUCKET_NAME is set');
+  const s3 = new S3StorageService(config.s3BucketName, new S3Client({ region: config.awsRegion }));
+  return routeS3Storage(s3, legacy);
+}
+
+function createLegacyStorageService(
+  config: StorageConfig,
+  customFetch: typeof fetch
 ): StorageService {
   let cloudName = config.cloudinaryCloudName;
   let apiKey = config.cloudinaryApiKey;
