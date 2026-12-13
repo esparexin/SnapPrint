@@ -160,6 +160,21 @@ for (const file of appFiles) {
   }
 }
 
+// 8. Database null-safety: every MongoClient instantiation in apps/api/src must
+//    pass MONGO_CLIENT_OPTIONS or ignoreUndefined: true to prevent BSON null coercion.
+const apiSrcFiles = readSourceFiles(join(ROOT, 'apps/api/src'));
+for (const file of apiSrcFiles) {
+  const clientCalls = file.content.match(/new\s+MongoClient\([^)]*\)/g) ?? [];
+  for (const call of clientCalls) {
+    if (!/MONGO_CLIENT_OPTIONS|ignoreUndefined:\s*true/.test(call)) {
+      console.error(
+        `GOVERNANCE VIOLATION: ${file.relativePath} constructs MongoClient without MONGO_CLIENT_OPTIONS or ignoreUndefined: true (${call}).`
+      );
+      failed = true;
+    }
+  }
+}
+
 if (failed) {
   console.error('\nNo Hardcoding & Boundary Check failed. Fix the violations listed above.');
   process.exit(1);

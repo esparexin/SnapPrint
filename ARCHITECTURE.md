@@ -20,6 +20,7 @@
   - Apps import shared packages strictly by package name (`@snapprint/*`), never deep relative paths.
   - Third-party error SaaS SDKs (Sentry, Datadog, Bugsnag, New Relic) are prohibited (ADR 0003).
   - Source-file line ceilings (`scripts/check-file-sizes.ts`, grandfathered via `.line-budget-baseline.json`): `page.tsx` ≤ 100, hooks ≤ 150, UI components ≤ 150, API `*-routes*.ts` ≤ 200, hard ceiling ≤ 250.
+  - `scripts/check-architecture-boundaries.ts` enforces domain isolation, package-name imports, prohibited SDK bans, zero-hardcoding rules, and `MongoClient` `ignoreUndefined: true` / `MONGO_CLIENT_OPTIONS` usage across `apps/api/src`.
   - `scripts/request-governance-rules.ts` checks web app sources for direct access to managed reads, component-owned API polling, raw HTTP and duplicate SSE owners. Managed read responses use the applicable shared contract at the web-client boundary.
   - Frontend UI state and interaction stay in `apps/web`; cross-layer types and schemas stay in `packages/contracts`; reusable business calculations stay in `packages/domain`.
   - Backend APIs and repositories remain authoritative for validation, pricing, order state and tenant-scoped persistence. The Windows Print Service remains a physical spooling client and must not become a second backend or pricing authority.
