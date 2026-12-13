@@ -180,6 +180,13 @@ To prevent the recurrence of issues remediated during the comprehensive audit (P
 - Automated tests must never execute destructive operations against production databases.
 - Never weaken meaningful test assertions merely to satisfy CI.
 
+### 8.7. Database Null-Safety & Contract Boundary Validation
+
+- Every `MongoClient` instance in `apps/api/src/` (including CLI scripts and test helpers) must use `MONGO_CLIENT_OPTIONS` or explicitly enable `ignoreUndefined: true` (enforced by `pnpm check:governance`) so optional `undefined` properties are never coerced to BSON `null`.
+- Repositories must never persist `null` (e.g. via `|| null`) for fields modeled as `.optional()` without `.nullable()` in `@snapprint/contracts`.
+- Repository-to-DTO mappers must coerce legacy `null` or whitespace-only optional string fields to `undefined` and validate outbound payloads on the server against the canonical `@snapprint/contracts` `*ResponseSchema.parse(...)` before returning HTTP JSON.
+- Regression tests for admin and public read endpoints/mappers must include legacy `null`-field document fixtures.
+
 ---
 
 ## 9. Permanent Database Migration & Production Deployment Governance

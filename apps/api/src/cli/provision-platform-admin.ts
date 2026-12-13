@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Db, MongoClient } from 'mongodb';
+import { MONGO_CLIENT_OPTIONS } from '../db.js';
 
 interface ProvisionOptions {
   email: string;
@@ -22,7 +23,7 @@ export async function provisionPlatformAdmin({
   if (customDb) {
     db = customDb;
   } else {
-    client = new MongoClient(mongoUri);
+    client = new MongoClient(mongoUri, MONGO_CLIENT_OPTIONS);
     await client.connect();
     db = client.db(dbName);
   }
