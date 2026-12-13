@@ -1,6 +1,6 @@
-import { degrees, PDFDocument } from 'pdf-lib';
-import sharp from 'sharp';
+import { degrees, PDFDocument, type PDFImage } from 'pdf-lib';
 import { SmartPaperLayout, SmartPaperPlacement, UploadLimits } from '@snapprint/contracts';
+import { embedSmartPaperImage } from './smart-paper-image.js';
 
 export interface SmartPaperSourceBinary {
   mimeType: string;
@@ -87,7 +87,8 @@ async function drawPlacement(
   layout: SmartPaperLayout,
   placement: SmartPaperPlacement,
   source: SmartPaperSourceBinary,
-  pdfSources: Map<string, Promise<PDFDocument>>
+  pdfSources: Map<string, Promise<PDFDocument>>,
+  embeddedImages: Map<string, PDFImage>
 ): Promise<void> {
   const frame = getTargetFrame(placement);
   const frameBottom = layout.paperHeightMm * POINTS_PER_MM - frame.y - frame.height;
@@ -121,30 +122,23 @@ async function drawPlacement(
         rotate: degrees(toPdfClockwiseDegrees(effectiveRotation)),
       });
   } else if (source.mimeType.startsWith('image/')) {
-    const orientedBuffer = await sharp(source.data).rotate().toBuffer();
-    let pipeline = sharp(orientedBuffer);
-    if (layout.colorMode === 'black_and_white') pipeline = pipeline.grayscale();
-    if (placement.crop) {
-      const meta = await pipeline.metadata();
-      const imgW = meta.width ?? 1;
-      const imgH = meta.height ?? 1;
-      const left = Math.max(0, Math.min(imgW - 1, Math.round(placement.crop.xRatio * imgW)));
-      const top = Math.max(0, Math.min(imgH - 1, Math.round(placement.crop.yRatio * imgH)));
-      const width = Math.max(
-        1,
-        Math.min(imgW - left, Math.round(placement.crop.widthRatio * imgW))
-      );
-      const height = Math.max(
-        1,
-        Math.min(imgH - top, Math.round(placement.crop.heightRatio * imgH))
-      );
-      pipeline = pipeline.extract({ left, top, width, height });
+    const crop = placement.crop;
+    const imageKey = JSON.stringify([
+      placement.assetId,
+      crop?.xRatio,
+      crop?.yRatio,
+      crop?.widthRatio,
+      crop?.heightRatio,
+    ]);
+    let embedded = embeddedImages.get(imageKey);
+    if (!embedded) {
+      embedded = await embedSmartPaperImage(output, source, layout.colorMode, crop);
+      embeddedImages.set(imageKey, embedded);
     }
-    const normalized = await pipeline.png().toBuffer();
-    const embedded = await output.embedPng(normalized);
+    const image = embedded;
     drawable = { width: embedded.width, height: embedded.height };
     draw = (x, y, width, height) =>
-      page.drawImage(embedded, {
+      page.drawImage(image, {
         x,
         y,
         width,
@@ -173,6 +167,7 @@ export async function composeSmartPaperPdf(
 ): Promise<Uint8Array> {
   const output = await PDFDocument.create();
   const pdfSources = new Map<string, Promise<PDFDocument>>();
+  const embeddedImages = new Map<string, PDFImage>();
   const maxSheetNumber = Math.max(...layout.placements.map((placement) => placement.sheetNumber));
   const pointWidth = layout.paperWidthMm * POINTS_PER_MM;
   const pointHeight = layout.paperHeightMm * POINTS_PER_MM;
@@ -189,7 +184,7 @@ export async function composeSmartPaperPdf(
       for (const placement of placements) {
         const source = sources.get(placement.assetId);
         if (!source) throw new Error('A source asset is unavailable for composition.');
-        await drawPlacement(output, page, layout, placement, source, pdfSources);
+        await drawPlacement(output, page, layout, placement, source, pdfSources, embeddedImages);
       }
     }
   }
