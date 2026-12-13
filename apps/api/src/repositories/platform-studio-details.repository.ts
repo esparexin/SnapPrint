@@ -3,13 +3,26 @@ import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import { computeStudioFleetAllowance } from './printer-allowance.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
-import { toPlatformStudioItem } from './platform-admin.repository.js';
+import { normalizeOptionalString, toPlatformStudioItem } from './platform-admin.repository.js';
 import { getAdminStudioPrintReportSummary } from './platform-admin-reports.repository.js';
 
 function toIsoString(val: unknown): string {
   if (val instanceof Date) return val.toISOString();
   if (typeof val === 'string') return new Date(val).toISOString();
   return new Date().toISOString();
+}
+
+function normalizeStudioLocation(location: StudioDocument['location']): StudioDocument['location'] {
+  if (!location) return undefined;
+  const state = normalizeOptionalString(location.state);
+  const pincode = normalizeOptionalString(location.pincode);
+  const addressLine = normalizeOptionalString(location.addressLine);
+  return {
+    city: location.city,
+    ...(state ? { state } : {}),
+    ...(pincode ? { pincode } : {}),
+    ...(addressLine ? { addressLine } : {}),
+  };
 }
 
 export async function getPlatformStudioDetails(
@@ -112,22 +125,25 @@ export async function getPlatformStudioDetails(
     rawPrinters.length
   );
 
+  const tagline = normalizeOptionalString(doc.tagline);
+  const location = normalizeStudioLocation(doc.location);
+
   return {
     studio: {
       ...studioItem,
-      tagline: doc.tagline,
-      location: doc.location,
+      tagline,
+      location,
       currency: doc.settings?.currency || 'INR',
       maxActivePrinters: computeStudioFleetAllowance([]).maxActivePrinters,
       autoApproveOrders: doc.settings?.autoApproveOrders ?? false,
-      payment: doc.payment,
+      payment: studioItem.payment,
     },
     owner: owner
       ? {
           id: owner.id || doc.ownerUserId || 'unknown',
           name: owner.name,
           email: owner.email,
-          phone: owner.phone,
+          phone: normalizeOptionalString(owner.phone),
           status: owner.status || 'active',
           createdAt: toIsoString(owner.createdAt),
         }

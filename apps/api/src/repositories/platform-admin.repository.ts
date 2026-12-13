@@ -2,8 +2,10 @@ import { Db } from 'mongodb';
 import {
   ListPlatformStudiosQuery,
   ListPlatformStudiosResponse,
+  ListPlatformStudiosResponseSchema,
   PlatformMetricsResponse,
   PlatformStudioItem,
+  PlatformStudioItemSchema,
   SubscriptionPlanId,
   SubscriptionStatus,
 } from '@snapprint/contracts';
@@ -84,6 +86,23 @@ function toIsoString(val: unknown): string {
   return new Date().toISOString();
 }
 
+export function normalizeOptionalString(val: unknown): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizeStudioPayment(payment: StudioDocument['payment']): StudioDocument['payment'] {
+  if (!payment) return undefined;
+  const razorpayKeyId = normalizeOptionalString(payment.razorpayKeyId);
+  return {
+    enableCounterPayment: Boolean(payment.enableCounterPayment),
+    enableOnlinePayment: Boolean(payment.enableOnlinePayment),
+    isRazorpayConfirmed: Boolean(payment.isRazorpayConfirmed),
+    ...(razorpayKeyId ? { razorpayKeyId } : {}),
+  };
+}
+
 export function toPlatformStudioItem(
   doc: StudioDocument,
   owner?: { name?: string; email?: string },
@@ -95,23 +114,31 @@ export function toPlatformStudioItem(
     expiresAt?: string;
   } | null
 ): PlatformStudioItem {
-  return {
+  const settingsContactEmail = normalizeOptionalString(doc.settings?.contactEmail);
+  const topContactEmail = normalizeOptionalString(doc.contactEmail);
+  const settingsContactPhone = normalizeOptionalString(doc.settings?.contactPhone);
+  const topContactPhone = normalizeOptionalString(doc.contactPhone);
+
+  return PlatformStudioItemSchema.parse({
     id: doc.id,
     slug: doc.slug,
     name: doc.name,
     status: doc.status,
-    ownerUserId: doc.ownerUserId,
-    ownerName: owner?.name,
-    ownerEmail: owner?.email ?? doc.settings?.contactEmail ?? doc.contactEmail,
-    contactPhone: doc.settings?.contactPhone ?? doc.contactPhone,
-    contactEmail: doc.settings?.contactEmail ?? doc.contactEmail,
-    isAcceptingOrders: doc.settings?.isAcceptingOrders,
+    ownerUserId: normalizeOptionalString(doc.ownerUserId),
+    ownerName: normalizeOptionalString(owner?.name),
+    ownerEmail: normalizeOptionalString(owner?.email) ?? settingsContactEmail ?? topContactEmail,
+    contactPhone: settingsContactPhone ?? topContactPhone,
+    contactEmail: settingsContactEmail ?? topContactEmail,
+    isAcceptingOrders:
+      typeof doc.settings?.isAcceptingOrders === 'boolean'
+        ? doc.settings.isAcceptingOrders
+        : undefined,
     printerCount: printerCount ?? 0,
-    payment: doc.payment,
+    payment: normalizeStudioPayment(doc.payment),
     subscription: subscription ?? undefined,
     createdAt: toIsoString(doc.createdAt),
     updatedAt: toIsoString(doc.updatedAt),
-  };
+  });
 }
 
 export async function listPlatformStudios(
@@ -196,7 +223,7 @@ export async function listPlatformStudios(
     }
   }
 
-  return {
+  return ListPlatformStudiosResponseSchema.parse({
     studios: paginated.map((s) =>
       toPlatformStudioItem(
         s,
@@ -206,5 +233,5 @@ export async function listPlatformStudios(
       )
     ),
     total,
-  };
+  });
 }
