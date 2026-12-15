@@ -1,4 +1,4 @@
-import { degrees, PDFDocument } from 'pdf-lib';
+import { degrees, PDFDocument, PDFImage } from 'pdf-lib';
 import sharp from 'sharp';
 import { SmartPaperLayout, SmartPaperPlacement, UploadLimits } from '@snapprint/contracts';
 
@@ -87,7 +87,8 @@ async function drawPlacement(
   layout: SmartPaperLayout,
   placement: SmartPaperPlacement,
   source: SmartPaperSourceBinary,
-  pdfSources: Map<string, Promise<PDFDocument>>
+  pdfSources: Map<string, Promise<PDFDocument>>,
+  images: Map<string, PDFImage>
 ): Promise<void> {
   const frame = getTargetFrame(placement);
   const frameBottom = layout.paperHeightMm * POINTS_PER_MM - frame.y - frame.height;
@@ -121,27 +122,38 @@ async function drawPlacement(
         rotate: degrees(toPdfClockwiseDegrees(effectiveRotation)),
       });
   } else if (source.mimeType.startsWith('image/')) {
-    const orientedBuffer = await sharp(source.data).rotate().toBuffer();
-    let pipeline = sharp(orientedBuffer);
-    if (layout.colorMode === 'black_and_white') pipeline = pipeline.grayscale();
-    if (placement.crop) {
-      const meta = await pipeline.metadata();
-      const imgW = meta.width ?? 1;
-      const imgH = meta.height ?? 1;
-      const left = Math.max(0, Math.min(imgW - 1, Math.round(placement.crop.xRatio * imgW)));
-      const top = Math.max(0, Math.min(imgH - 1, Math.round(placement.crop.yRatio * imgH)));
-      const width = Math.max(
-        1,
-        Math.min(imgW - left, Math.round(placement.crop.widthRatio * imgW))
-      );
-      const height = Math.max(
-        1,
-        Math.min(imgH - top, Math.round(placement.crop.heightRatio * imgH))
-      );
-      pipeline = pipeline.extract({ left, top, width, height });
+    // Geometry is applied when drawing; only source pixels and crop affect the embedding.
+    // Color mode is constant within this output document. Never share PDFImage across outputs.
+    const crop = placement.crop;
+    const imageKey = JSON.stringify([
+      placement.assetId,
+      crop ? [crop.xRatio, crop.yRatio, crop.widthRatio, crop.heightRatio] : null,
+    ]);
+    let embedded = images.get(imageKey);
+    if (!embedded) {
+      const orientedBuffer = await sharp(source.data).rotate().toBuffer();
+      let pipeline = sharp(orientedBuffer);
+      if (layout.colorMode === 'black_and_white') pipeline = pipeline.grayscale();
+      if (placement.crop) {
+        const meta = await pipeline.metadata();
+        const imgW = meta.width ?? 1;
+        const imgH = meta.height ?? 1;
+        const left = Math.max(0, Math.min(imgW - 1, Math.round(placement.crop.xRatio * imgW)));
+        const top = Math.max(0, Math.min(imgH - 1, Math.round(placement.crop.yRatio * imgH)));
+        const width = Math.max(
+          1,
+          Math.min(imgW - left, Math.round(placement.crop.widthRatio * imgW))
+        );
+        const height = Math.max(
+          1,
+          Math.min(imgH - top, Math.round(placement.crop.heightRatio * imgH))
+        );
+        pipeline = pipeline.extract({ left, top, width, height });
+      }
+      const normalized = await pipeline.png().toBuffer();
+      embedded = await output.embedPng(normalized);
+      images.set(imageKey, embedded);
     }
-    const normalized = await pipeline.png().toBuffer();
-    const embedded = await output.embedPng(normalized);
     drawable = { width: embedded.width, height: embedded.height };
     draw = (x, y, width, height) =>
       page.drawImage(embedded, {
@@ -173,6 +185,7 @@ export async function composeSmartPaperPdf(
 ): Promise<Uint8Array> {
   const output = await PDFDocument.create();
   const pdfSources = new Map<string, Promise<PDFDocument>>();
+  const images = new Map<string, PDFImage>();
   const maxSheetNumber = Math.max(...layout.placements.map((placement) => placement.sheetNumber));
   const pointWidth = layout.paperWidthMm * POINTS_PER_MM;
   const pointHeight = layout.paperHeightMm * POINTS_PER_MM;
@@ -189,7 +202,7 @@ export async function composeSmartPaperPdf(
       for (const placement of placements) {
         const source = sources.get(placement.assetId);
         if (!source) throw new Error('A source asset is unavailable for composition.');
-        await drawPlacement(output, page, layout, placement, source, pdfSources);
+        await drawPlacement(output, page, layout, placement, source, pdfSources, images);
       }
     }
   }
