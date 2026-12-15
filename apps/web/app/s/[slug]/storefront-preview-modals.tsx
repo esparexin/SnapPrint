@@ -1,18 +1,26 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import {
   CustomPaperSizeSummary,
   DocumentPrintConfig,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { ConfirmModal } from '../../components/confirm-modal';
-import { DocumentPreviewModal } from './document-preview-modal';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import { collectSmartPaperEditorDocs } from './smart-paper-workflow-actions';
-import { SmartPaperAdjustmentEditor } from './smart-paper-adjustment-editor';
 
 import type { useSmartPaperWorkflow } from './use-smart-paper-workflow';
+
+const DocumentPreviewModal = dynamic(
+  () => import('./document-preview-modal').then((m) => m.DocumentPreviewModal),
+  { ssr: false }
+);
+const SmartPaperAdjustmentEditor = dynamic(
+  () => import('./smart-paper-adjustment-editor').then((m) => m.SmartPaperAdjustmentEditor),
+  { ssr: false }
+);
 
 type SmartPaperModalBindings = Pick<
   ReturnType<typeof useSmartPaperWorkflow>,

@@ -1,9 +1,14 @@
 'use client';
 
 import React, { CSSProperties, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AuthResponse } from '@snapprint/contracts';
 import { OwnerLoginOtpForm } from './owner-login-otp-form';
-import { OwnerRegisterForm } from './owner-register-form';
+
+const OwnerRegisterForm = dynamic(
+  () => import('./owner-register-form').then((m) => m.OwnerRegisterForm),
+  { ssr: false }
+);
 
 /**
  * ARCHITECTURAL RULE & SSOT:

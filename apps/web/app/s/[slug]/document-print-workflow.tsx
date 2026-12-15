@@ -8,18 +8,20 @@ import { useExpandedDocs } from '../../hooks/use-expanded-docs';
 import { CustomerOfflineBanner } from './customer-status-views';
 import { resolvePreviewTarget, summarizeUploadStatus } from './document-print-workflow-helpers';
 import { DocumentPrintWorkflowProps } from './document-print-workflow-types';
-import { OrderConfirmationView } from './order-confirmation-view';
 import { OrderSummaryCard } from './order-summary-card';
 import { PhotoUploader } from './photo-uploader';
 import type { LayoutUpload } from './smart-paper-workflow-actions';
 import { StorefrontDocumentList } from './storefront-document-list';
+import { OrderConfirmationView } from './storefront-lazy-views';
 import { StorefrontPreviewModals } from './storefront-preview-modals';
 import { useActiveCustomerOrder } from './use-active-customer-order';
 import { useSmartPaperSettings } from './use-smart-paper-settings';
 import { useSmartPaperWorkflow } from './use-smart-paper-workflow';
 import { useStorefrontDocuments } from './use-storefront-documents';
+
 export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   const { slug, sessionId = '', token = '', isNewSession = false, capabilities } = props;
+  const customPaperSizes = capabilities?.customPaperSizes;
   const session = { slug, sessionId, token };
   const uploadedCbRef =
     useRef<(assetId: string, isImage: boolean, upload?: LayoutUpload) => void>(null);
@@ -70,6 +72,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     setSubmittedMethod(method ?? 'cash');
     setSubmittedOrder(order);
   };
+  const shared = { ...session, capabilities, customPaperSizes, pageCounts };
   if (submittedOrder) {
     return (
       <OrderConfirmationView
@@ -120,14 +123,10 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       {activeConfigs.length > 0 && (
         <section className="sf-section">
           <OrderSummaryCard
-            {...session}
-            {...{ capabilities, customPaperSizes: capabilities?.customPaperSizes }}
-            {...{
-              pageCounts,
-              isAcceptingOrders: props.isAcceptingOrders,
-              contactPhone: props.contactPhone,
-              payment: props.payment,
-            }}
+            {...shared}
+            isAcceptingOrders={props.isAcceptingOrders}
+            contactPhone={props.contactPhone}
+            payment={props.payment}
             configs={activeConfigs}
             smartPaperLayout={sp.smartPaperLayout}
             onOrderSubmitted={handleOrderSubmitted}
@@ -135,9 +134,11 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         </section>
       )}
       <StorefrontPreviewModals
-        {...session}
-        {...{ capabilities, customPaperSizes: capabilities?.customPaperSizes }}
-        {...{ docs, pageCounts, previewTarget, sp, resetConfirmation }}
+        {...shared}
+        docs={docs}
+        previewTarget={previewTarget}
+        sp={sp}
+        resetConfirmation={resetConfirmation}
         configs={activeConfigs}
         onUpdateConfig={onUpdateConfig}
         uploadStatus={summarizeUploadStatus(items, feedback)}
