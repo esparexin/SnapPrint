@@ -6,6 +6,7 @@ import {
   CustomPaperSize,
   UpdateCustomPaperSizeRequest,
 } from '@snapprint/contracts';
+import { mergeAndValidatePrintRatesPatch } from '@snapprint/domain';
 import {
   createCustomPaperSize,
   deleteCustomPaperSize,
@@ -14,6 +15,7 @@ import {
 import { AUDIT_LOGS_COLLECTION } from './platform-admin-audit.repository.js';
 import { findStudioPrinterById } from './printer.repository.js';
 import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
+import { PrintRatesValidationError } from './studio-payment-sync.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 
 export async function recordAdminAudit(
@@ -114,7 +116,14 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
     nextSettings.autoApproveOrders = patch.autoApproveOrders;
   if (patch.isAcceptingOrders !== undefined)
     nextSettings.isAcceptingOrders = patch.isAcceptingOrders;
-  if (patch.printRates !== undefined) nextSettings.printRates = patch.printRates;
+  if (patch.printRates !== undefined) {
+    const merged = mergeAndValidatePrintRatesPatch({
+      existingRates: current.settings?.printRates,
+      incomingRates: patch.printRates,
+    });
+    if (!merged.ok) throw new PrintRatesValidationError(merged.message, merged.issues);
+    nextSettings.printRates = merged.rates;
+  }
 
   await db
     .collection(STUDIOS_COLLECTION)

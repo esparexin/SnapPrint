@@ -7,6 +7,7 @@ import {
   OrderRecordInput,
   OrderRecordSchema,
   OrderStatus,
+  PricingTierBreakdown,
   SmartPaperLayoutSnapshot,
 } from '@snapprint/contracts';
 import { OPEN_ORDER_STATUSES } from '@snapprint/domain';
@@ -31,6 +32,7 @@ export interface OrderDocument {
   status: OrderStatus;
   paidAmountMinor?: number;
   paymentStatus?: OrderPaymentStatus;
+  pricingBreakdown?: PricingTierBreakdown[];
   smartPaperLayout?: SmartPaperLayoutSnapshot;
   jobsDispatchedAt?: Date;
   jobsDispatchLockUntil?: Date;
@@ -70,6 +72,7 @@ export async function createOrderRecord(
     status: parsed.status,
     paidAmountMinor: parsed.paidAmountMinor ?? 0,
     paymentStatus: parsed.paymentStatus ?? 'UNPAID',
+    ...(parsed.pricingBreakdown ? { pricingBreakdown: parsed.pricingBreakdown } : {}),
     smartPaperLayout: parsed.smartPaperLayout,
     events: parsed.events ?? [],
     createdAt: Number.isNaN(createdDate.getTime()) ? new Date() : createdDate,

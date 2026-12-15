@@ -4,7 +4,6 @@ import { QuoteRequestSchema, QuoteResponseSchema } from '@snapprint/contracts';
 import {
   calculateOrderQuote,
   collectOmittedPageSelectionAssetIds,
-  PricingMatrix,
   validateMultiPageSelectionConfirmation,
 } from '@snapprint/domain';
 import { authenticateCustomerSession, verifyStudioSessionOwnership } from './asset-auth.js';
@@ -70,9 +69,7 @@ export async function registerCustomerOrderQuoteRoute(
         }
 
         try {
-          const rates = (admission.rates ?? studio.settings.printRates) as
-            | PricingMatrix
-            | undefined;
+          const rates = admission.rates ?? studio.settings.printRates;
           const layout = bodyResult.data.smartPaperLayout;
           const quote = layout
             ? await measureStorefront('pricing.smart_paper', () =>

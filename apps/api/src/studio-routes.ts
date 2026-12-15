@@ -1,6 +1,10 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { PaperSizeSchema, StudioSettingsSchema } from '@snapprint/contracts';
+import {
+  PaperSizeSchema,
+  StudioSchema,
+  UpdateStudioSettingsRequestSchema,
+} from '@snapprint/contracts';
 import { resolveStudioPaymentFlags, validateExplicitPaymentFlags } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { requireOperatorAuth, requireStudioPermission } from './plugins/authorization.js';
@@ -9,12 +13,11 @@ import {
   findStudiosByIds,
   updateStudioSettings,
 } from './repositories/studio.repository.js';
+import { PrintRatesValidationError } from './repositories/studio-payment-sync.js';
 
 export interface StudioRouteOptions {
   db?: Db;
 }
-
-const UpdateSettingsSchema = StudioSettingsSchema.partial();
 
 const ALLOWED_COLOR_MODES = new Set(['black_and_white', 'color']);
 
@@ -68,7 +71,7 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (request, reply) => {
       const db = getEffectiveDb();
-      const parseResult = UpdateSettingsSchema.safeParse(request.body);
+      const parseResult = UpdateStudioSettingsRequestSchema.safeParse(request.body);
       if (!parseResult.success) {
         reply.status(400).send({
           statusCode: 400,
@@ -129,8 +132,20 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
         }
       }
 
-      const updated = await updateStudioSettings(db, request.studioId!, parseResult.data);
-      return reply.status(200).send(updated);
+      try {
+        const updated = await updateStudioSettings(db, request.studioId!, parseResult.data);
+        return reply.status(200).send(updated ? StudioSchema.parse(updated) : null);
+      } catch (err) {
+        if (err instanceof PrintRatesValidationError) {
+          return reply.status(400).send({
+            statusCode: 400,
+            code: 'VALIDATION_ERROR',
+            message: err.message,
+            issues: err.issues,
+          });
+        }
+        throw err;
+      }
     }
   );
 };
