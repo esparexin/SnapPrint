@@ -15,6 +15,7 @@ import {
   adminUpdateCustomPaperSizeWithAudit,
   adminUpdateStudioPrintSettingsWithAudit,
 } from './repositories/platform-admin-printer.repository.js';
+import { PrintRatesValidationError } from './repositories/studio-payment-sync.js';
 
 export interface PlatformAdminPaperRoutesOptions {
   getCustomDb?: () => Db;
@@ -140,18 +141,30 @@ export const platformAdminPaperRoutes: FastifyPluginAsync<PlatformAdminPaperRout
           .status(400)
           .send({ statusCode: 400, code: 'VALIDATION_ERROR', message: 'Invalid print settings.' });
       }
-      const updated = await adminUpdateStudioPrintSettingsWithAudit(
-        getActiveDb(),
-        sId.data,
-        body.data,
-        req.operator?.user.id || 'system'
-      );
-      if (!updated) {
-        return reply
-          .status(404)
-          .send({ statusCode: 404, code: 'STUDIO_NOT_FOUND', message: 'Studio not found.' });
+      try {
+        const updated = await adminUpdateStudioPrintSettingsWithAudit(
+          getActiveDb(),
+          sId.data,
+          body.data,
+          req.operator?.user.id || 'system'
+        );
+        if (!updated) {
+          return reply
+            .status(404)
+            .send({ statusCode: 404, code: 'STUDIO_NOT_FOUND', message: 'Studio not found.' });
+        }
+        return reply.status(200).send({ success: true, settings: updated.settings });
+      } catch (err) {
+        if (err instanceof PrintRatesValidationError) {
+          return reply.status(400).send({
+            statusCode: 400,
+            code: 'VALIDATION_ERROR',
+            message: err.message,
+            issues: err.issues,
+          });
+        }
+        throw err;
       }
-      return reply.status(200).send({ success: true, settings: updated.settings });
     }
   );
 };

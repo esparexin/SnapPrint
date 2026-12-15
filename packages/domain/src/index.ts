@@ -10,6 +10,7 @@ export * from './image-inspector.js';
 export * from './pdf-inspector.js';
 export * from './page-range.js';
 export * from './print-pricing.js';
+export * from './first-print-pricing.js';
 export * from './print-geometry.js';
 export * from './smart-paper-layout.js';
 export * from './smart-paper-layout-validation.js';

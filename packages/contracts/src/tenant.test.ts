@@ -83,12 +83,80 @@ describe('Tenant Contracts', () => {
   it('validates studio print rates contract', () => {
     const validRates = {
       A4: {
-        black_and_white: { singleSidedMinor: 250, doubleSidedMinor: 400 },
+        black_and_white: {
+          singleSidedMinor: 250,
+          doubleSidedMinor: 400,
+          firstPrintSingleSidedMinor: 500,
+          firstPrintDoubleSidedMinor: 700,
+        },
         color: { singleSidedMinor: 1500, doubleSidedMinor: 2500 },
       },
     };
     const parsed = StudioSettingsSchema.safeParse({ printRates: validRates });
     expect(parsed.success).toBe(true);
     expect(parsed.data?.printRates?.A4?.black_and_white?.singleSidedMinor).toBe(250);
+    expect(parsed.data?.printRates?.A4?.black_and_white?.firstPrintSingleSidedMinor).toBe(500);
+  });
+
+  it('enforces first print price floor >= regular price and non-nullability', () => {
+    // Equal to regular and zero values are valid
+    expect(
+      StudioSettingsSchema.safeParse({
+        printRates: {
+          A4: {
+            black_and_white: {
+              singleSidedMinor: 0,
+              doubleSidedMinor: 300,
+              firstPrintSingleSidedMinor: 0,
+              firstPrintDoubleSidedMinor: 300,
+            },
+          },
+        },
+      }).success
+    ).toBe(true);
+
+    // Lower than regular must fail
+    expect(
+      StudioSettingsSchema.safeParse({
+        printRates: {
+          A4: {
+            black_and_white: {
+              singleSidedMinor: 200,
+              doubleSidedMinor: 400,
+              firstPrintSingleSidedMinor: 150,
+            },
+          },
+        },
+      }).success
+    ).toBe(false);
+
+    expect(
+      StudioSettingsSchema.safeParse({
+        printRates: {
+          A4: {
+            black_and_white: {
+              singleSidedMinor: 200,
+              doubleSidedMinor: 400,
+              firstPrintDoubleSidedMinor: 350,
+            },
+          },
+        },
+      }).success
+    ).toBe(false);
+
+    // Nullable values must be rejected
+    expect(
+      StudioSettingsSchema.safeParse({
+        printRates: {
+          A4: {
+            black_and_white: {
+              singleSidedMinor: 200,
+              doubleSidedMinor: 400,
+              firstPrintSingleSidedMinor: null,
+            },
+          },
+        },
+      }).success
+    ).toBe(false);
   });
 });

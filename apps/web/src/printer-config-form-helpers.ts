@@ -1,9 +1,12 @@
 import {
   CustomPaperSize,
   CustomPaperUnit,
+  FirstPrintClearTarget,
   PaperSize,
   PrinterPrintMode,
+  SheetPricingRateContract,
   StudioPrintRatesContract,
+  StudioPrintRatesSchema,
 } from '@snapprint/contracts';
 import {
   DEFAULT_DOCUMENT_PRINT_RATES,
@@ -60,32 +63,74 @@ export function buildInitialPrinterFormState(
   };
 }
 
+function normalizeRateEntryForCompare(rate: SheetPricingRateContract): SheetPricingRateContract {
+  return {
+    singleSidedMinor: rate.singleSidedMinor,
+    doubleSidedMinor: rate.doubleSidedMinor,
+    ...(rate.firstPrintSingleSidedMinor !== undefined
+      ? { firstPrintSingleSidedMinor: rate.firstPrintSingleSidedMinor }
+      : {}),
+    ...(rate.firstPrintDoubleSidedMinor !== undefined
+      ? { firstPrintDoubleSidedMinor: rate.firstPrintDoubleSidedMinor }
+      : {}),
+  };
+}
+
 function normalizeRatesForCompare(rates: StudioPrintRatesContract): string {
-  const normalized: Record<
-    string,
-    Record<string, { singleSidedMinor: number; doubleSidedMinor: number }>
-  > = {};
+  const normalized: Record<string, Record<string, SheetPricingRateContract>> = {};
   for (const size of Object.keys(rates).sort()) {
     const entry = rates[size];
     if (!entry) continue;
-    const out: Record<string, { singleSidedMinor: number; doubleSidedMinor: number }> = {};
+    const out: Record<string, SheetPricingRateContract> = {};
     if (entry.black_and_white) {
-      out.black_and_white = {
-        singleSidedMinor: entry.black_and_white.singleSidedMinor,
-        doubleSidedMinor: entry.black_and_white.doubleSidedMinor,
-      };
+      out.black_and_white = normalizeRateEntryForCompare(entry.black_and_white);
     }
     if (entry.color) {
-      out.color = {
-        singleSidedMinor: entry.color.singleSidedMinor,
-        doubleSidedMinor: entry.color.doubleSidedMinor,
-      };
+      out.color = normalizeRateEntryForCompare(entry.color);
     }
     if (out.black_and_white || out.color) {
       normalized[size] = out;
     }
   }
   return JSON.stringify(normalized);
+}
+
+export function validatePrintRatesBeforeSave(rates: StudioPrintRatesContract): string | null {
+  const parsed = StudioPrintRatesSchema.safeParse(rates);
+  if (parsed.success) return null;
+  return (
+    parsed.error.issues[0]?.message ||
+    'First print price must be greater than or equal to the regular price.'
+  );
+}
+
+export function computeClearedFirstPrintPrices(
+  previousRates: StudioPrintRatesContract | undefined,
+  nextRates: StudioPrintRatesContract
+): FirstPrintClearTarget[] {
+  if (!previousRates) return [];
+  const cleared: FirstPrintClearTarget[] = [];
+  for (const [size, modes] of Object.entries(previousRates)) {
+    if (!modes) continue;
+    for (const mode of ['black_and_white', 'color'] as const) {
+      const prev = modes[mode];
+      const next = nextRates[size]?.[mode];
+      if (!prev || !next) continue;
+      if (
+        prev.firstPrintSingleSidedMinor !== undefined &&
+        next.firstPrintSingleSidedMinor === undefined
+      ) {
+        cleared.push({ paperSize: size as PaperSize, colorMode: mode, side: 'single_sided' });
+      }
+      if (
+        prev.firstPrintDoubleSidedMinor !== undefined &&
+        next.firstPrintDoubleSidedMinor === undefined
+      ) {
+        cleared.push({ paperSize: size as PaperSize, colorMode: mode, side: 'double_sided' });
+      }
+    }
+  }
+  return cleared;
 }
 
 export const isPrinterFormDirty = (

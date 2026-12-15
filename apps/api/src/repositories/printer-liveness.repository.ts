@@ -12,7 +12,11 @@ import {
   PrinterStatus,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import {
+  normalizePrinterRole,
+  normalizeStudioPrintRates,
+  resolveEffectivePrintMode,
+} from '@snapprint/domain';
 import {
   AGENT_DEVICES_COLLECTION,
   AgentDeviceDocument,
@@ -58,6 +62,7 @@ export function normalizePrinterDocument(p: StudioPrinterDocument): StudioPrinte
     role: normalizePrinterRole(p.role),
     printMode: resolveEffectivePrintMode(p),
     isEnabled: p.isEnabled !== false,
+    ...(p.printRates !== undefined ? { printRates: normalizeStudioPrintRates(p.printRates) } : {}),
   };
 }
 

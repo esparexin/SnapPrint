@@ -1,5 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { OrderRecordInput, PhotoAsset, SmartPaperLayout } from '@snapprint/contracts';
+import {
+  OrderRecord,
+  OrderRecordInput,
+  PhotoAsset,
+  QuoteResponse,
+  SmartPaperLayout,
+} from '@snapprint/contracts';
 import {
   classifyUploadWorkflow,
   getSmartPaperPrintablePageCount,
@@ -58,9 +64,8 @@ export async function composeAndStoreSmartPaperAssets(
     ])
   );
   const validation = validateSmartPaperLayout(layout, pageCounts, workflowKinds);
-  if (!validation.valid) {
+  if (!validation.valid)
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', validation.errors[0]!.message);
-  }
 
   const sources = new Map<string, { mimeType: string; data: Uint8Array }>();
   const storageConcurrency = 3;
@@ -162,20 +167,16 @@ export async function persistComposedSmartPaperOrder(params: {
   db: Db;
   storage: StorageService;
   log: FastifyBaseLogger;
-  order: Omit<OrderRecordInput, 'items' | 'totalSheets' | 'totalAmountMinor' | 'smartPaperLayout'>;
-  quote: {
-    items: OrderRecordInput['items'];
-    totalSheets: number;
-    totalAmountMinor: number;
-    smartPaperLayout?: OrderRecordInput['smartPaperLayout'];
-  };
+  order: Omit<
+    OrderRecordInput,
+    'items' | 'totalSheets' | 'totalAmountMinor' | 'pricingBreakdown' | 'smartPaperLayout'
+  >;
+  quote: QuoteResponse;
   layout: SmartPaperLayout;
   assertLease?: () => Promise<void>;
   admittedAssets?: readonly PhotoAsset[];
-  persist: (
-    record: OrderRecordInput
-  ) => Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }>;
-}): Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }> {
+  persist: (record: OrderRecordInput) => Promise<{ order: OrderRecord; created: boolean }>;
+}): Promise<{ order: OrderRecord; created: boolean }> {
   const { db, storage, log, order, quote, layout, assertLease, admittedAssets, persist } = params;
   const outputs = await composeAndStoreSmartPaperAssets(
     db,
@@ -204,9 +205,8 @@ export async function persistComposedSmartPaperOrder(params: {
         outputHashSha256: output.contentHashSha256,
       };
     });
-    if (outputCursor !== outputs.length) {
+    if (outputCursor !== outputs.length)
       throw new Error('Smart Paper output count does not match the quote.');
-    }
     await assertLease?.();
     persisting = true;
     const result = await persist({
@@ -214,6 +214,7 @@ export async function persistComposedSmartPaperOrder(params: {
       items: mappedItems,
       totalSheets: quote.totalSheets,
       totalAmountMinor: quote.totalAmountMinor,
+      ...(quote.pricingBreakdown ? { pricingBreakdown: quote.pricingBreakdown } : {}),
       smartPaperLayout: quote.smartPaperLayout,
       events: [
         ...(order.events ?? []),
@@ -230,9 +231,8 @@ export async function persistComposedSmartPaperOrder(params: {
     if (!result.created) await discardOutputs();
     return result;
   } catch (error) {
-    if (!persisting) {
-      await discardOutputs();
-    } else {
+    if (!persisting) await discardOutputs();
+    else {
       // Resolve an ambiguous MongoDB acknowledgement before removing referenced files.
       try {
         if (!(await findOrderById(db, order.studioId, order.orderId))) await discardOutputs();

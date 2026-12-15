@@ -13,6 +13,7 @@ import { resolveCustomerPaymentMethods } from '@snapprint/domain';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
 import { OrderPrintLimitNotice } from './order-print-limit-notice';
+import { PricingTierBreakdownList } from './pricing-tier-breakdown-list';
 import { useOrderPrintLimit } from './use-order-print-limit';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
 import { orderSummaryStyles as s, fallbackPaymentSettings } from './order-summary-styles';
@@ -82,6 +83,10 @@ export function OrderSummaryCard({
       {summary.quote && (
         <div>
           <OrderItemsBreakdown items={summary.quote.items} customPaperSizes={customPaperSizes} />
+          <PricingTierBreakdownList
+            pricingBreakdown={summary.quote.pricingBreakdown}
+            customPaperSizes={customPaperSizes}
+          />
           <div style={s.totalRow}>
             <div>
               <span style={s.totalLabel}>Total Bill</span>

@@ -8,11 +8,12 @@ import {
   SmartPaperLayoutSnapshot,
 } from '@snapprint/contracts';
 import {
+  applyFirstPrintPricingToQuoteItems,
   calculateOrderQuote,
   calculateSmartPaperLayoutPricing,
   classifyUploadWorkflow,
+  FlexiblePricingMatrix,
   isSupportedSmartPaperImage,
-  PricingMatrix,
   resolveSmartPaperOutputGroups,
   validateSmartPaperLayout,
 } from '@snapprint/domain';
@@ -33,7 +34,7 @@ type AdmittedItem = {
   mimeType?: AllowedMimeType;
   documentPageCount: number;
   asset?: PhotoAsset;
-  rates?: PricingMatrix;
+  rates?: FlexiblePricingMatrix;
   printerId?: string;
   printerName?: string;
   paperSizeLabel?: string;
@@ -44,7 +45,7 @@ export async function buildSmartPaperQuote(
   studioId: string,
   items: readonly AdmittedItem[],
   layout: SmartPaperLayout,
-  rates?: PricingMatrix
+  rates?: FlexiblePricingMatrix
 ): Promise<QuoteResponse> {
   const firstItem = items[0];
   if (!firstItem)
@@ -126,8 +127,7 @@ export async function buildSmartPaperQuote(
   const layoutHash = hashSmartPaperLayout(validation.layout);
   const groups = resolveSmartPaperOutputGroups(validation.layout);
   const itemsByCopy: QuoteItemBreakdown[] = [];
-  let totalSheets = 0;
-  let totalAmountMinor = 0;
+  const itemRatesList: Array<FlexiblePricingMatrix | undefined> = [];
   for (let copyIndex = 0; copyIndex < validation.layout.copies; copyIndex++) {
     for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
       const group = groups[groupIndex]!;
@@ -153,7 +153,8 @@ export async function buildSmartPaperQuote(
           'Each output group must match the selected order documents.'
         );
       }
-      const pricing = calculateSmartPaperLayoutPricing(groupLayout, representative.rates ?? rates);
+      const itemRates = representative.rates ?? rates;
+      const pricing = calculateSmartPaperLayoutPricing(groupLayout, itemRates);
       if (
         groupItems.some(
           (item) =>
@@ -169,9 +170,6 @@ export async function buildSmartPaperQuote(
         );
       }
       const hasStandardCard = group.placements.some((p) => p.frameMode === 'standard_card');
-      const subtotalMinor = pricing.subtotalMinor;
-      totalSheets += pricing.totalSheets;
-      totalAmountMinor += subtotalMinor;
       itemsByCopy.push({
         itemId: `sp_${layoutHash.slice(0, 20)}_copy_${String(copyIndex + 1).padStart(3, '0')}_group_${String(groupIndex + 1).padStart(2, '0')}`,
         assetId: representative.config.assetId,
@@ -187,27 +185,33 @@ export async function buildSmartPaperQuote(
         selectedPagesCount: pricing.printablePageCount,
         sheetsCount: pricing.sheetsCount,
         unitPriceMinor: pricing.unitPriceMinor,
-        subtotalMinor,
+        subtotalMinor: pricing.subtotalMinor,
         printerId: representative.printerId,
         printerName: representative.printerName,
         paperSizeLabel: representative.paperSizeLabel,
         smartPaperLayoutHash: layoutHash,
       });
+      itemRatesList.push(itemRates);
     }
   }
   const normalQuote =
     normalItems.length > 0 ? calculateOrderQuote({ items: [...normalItems], rates }) : null;
   if (normalQuote) {
-    itemsByCopy.push(...normalQuote.items);
-    totalSheets += normalQuote.totalSheets;
-    totalAmountMinor += normalQuote.totalAmountMinor;
+    normalQuote.items.forEach((item, idx) => {
+      itemsByCopy.push(item);
+      itemRatesList.push(normalItems[idx]?.rates ?? rates);
+    });
   }
+  const finalized = applyFirstPrintPricingToQuoteItems(
+    itemsByCopy.map((breakdown, idx) => ({ breakdown, rates: itemRatesList[idx] }))
+  );
   const smartPaperLayout: SmartPaperLayoutSnapshot = { layout: validation.layout, layoutHash };
 
   return {
-    items: itemsByCopy,
-    totalSheets,
-    totalAmountMinor,
+    items: finalized.items,
+    totalSheets: finalized.totalSheets,
+    totalAmountMinor: finalized.totalAmountMinor,
+    ...(finalized.pricingBreakdown ? { pricingBreakdown: finalized.pricingBreakdown } : {}),
     currency: 'INR',
     calculatedAt: new Date().toISOString(),
     smartPaperLayout,

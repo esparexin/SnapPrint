@@ -5,12 +5,13 @@ import {
   ColorMode,
   PaperSize,
   PrintSides,
+  SheetPricingRateContract,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { resolvePaperSizeCapabilityFlags } from '@snapprint/domain';
-import { DocumentRateOptionButton, ModeHeader } from './document-rate-button';
-import { DEFAULT_RATES, formatRupees } from './print-rate-card';
+import { DocumentRateOptionButton, ModeHeader, RatePriceSublabel } from './document-rate-button';
+import { DEFAULT_RATES } from './print-rate-card';
 
 interface DocumentRateSelectorProps {
   colorMode: ColorMode;
@@ -32,30 +33,38 @@ export function DocumentRateSelector({
   onSelect,
 }: DocumentRateSelectorProps) {
   const paperRates = printRates?.[paperSize] || printRates?.A4 || DEFAULT_RATES.A4;
-  const bw = paperRates?.black_and_white || DEFAULT_RATES.A4.black_and_white;
-  const color = paperRates?.color || DEFAULT_RATES.A4.color;
+  const bw: SheetPricingRateContract =
+    paperRates?.black_and_white || DEFAULT_RATES.A4.black_and_white;
+  const color: SheetPricingRateContract = paperRates?.color || DEFAULT_RATES.A4.color;
 
   const { isBwSupported, isColorSupported, isBwDuplexSupported, isColorDuplexSupported } =
     resolvePaperSizeCapabilityFlags(paperSize, capabilities, printRates);
   const bothModes = isBwSupported && isColorSupported;
 
-  const singleSublabel = (minor: number) => (
-    <>
-      <span style={{ fontWeight: 600 }}>{formatRupees(minor)}</span>/page
-    </>
-  );
-
-  const duplexSublabel = (minor: number) => (
-    <>
-      <span style={{ fontWeight: 600 }}>{formatRupees(minor)}</span>/sheet
-    </>
+  const isFirstActive = (reg: number, first?: number) => first !== undefined && first > reg;
+  const hasFirstPrintOnSize = Boolean(
+    (isBwSupported &&
+      (isFirstActive(bw.singleSidedMinor, bw.firstPrintSingleSidedMinor) ||
+        (!isSinglePage &&
+          isBwDuplexSupported &&
+          isFirstActive(bw.doubleSidedMinor, bw.firstPrintDoubleSidedMinor)))) ||
+      (isColorSupported &&
+        (isFirstActive(color.singleSidedMinor, color.firstPrintSingleSidedMinor) ||
+          (!isSinglePage &&
+            isColorDuplexSupported &&
+            isFirstActive(color.doubleSidedMinor, color.firstPrintDoubleSidedMinor))))
   );
 
   const renderModeColumn = (
     mode: ColorMode,
     label: string,
     bg: string,
-    rates: { singleSidedMinor: number; doubleSidedMinor: number }
+    rates: {
+      singleSidedMinor: number;
+      doubleSidedMinor: number;
+      firstPrintSingleSidedMinor?: number;
+      firstPrintDoubleSidedMinor?: number;
+    }
   ) => {
     const isColorMode = mode === 'color';
     const modeDuplexSupported =
@@ -74,7 +83,13 @@ export function DocumentRateSelector({
         >
           <DocumentRateOptionButton
             label="Single-sided"
-            sublabel={singleSublabel(rates.singleSidedMinor)}
+            sublabel={
+              <RatePriceSublabel
+                regularMinor={rates.singleSidedMinor}
+                firstPrintMinor={rates.firstPrintSingleSidedMinor}
+                unit="page"
+              />
+            }
             isSelected={isSingle}
             isColor={isColorMode}
             onClick={() => onSelect(mode, 'single_sided')}
@@ -82,7 +97,13 @@ export function DocumentRateSelector({
           {modeDuplexSupported && (
             <DocumentRateOptionButton
               label="Back-to-Back"
-              sublabel={duplexSublabel(rates.doubleSidedMinor)}
+              sublabel={
+                <RatePriceSublabel
+                  regularMinor={rates.doubleSidedMinor}
+                  firstPrintMinor={rates.firstPrintDoubleSidedMinor}
+                  unit="sheet"
+                />
+              }
               isSelected={isDouble}
               isColor={isColorMode}
               onClick={() => onSelect(mode, 'double_sided')}
@@ -112,6 +133,11 @@ export function DocumentRateSelector({
             color
           )}
       </div>
+      {hasFirstPrintOnSize && (
+        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
+          First print pricing applies once for each applicable print rate in your order.
+        </div>
+      )}
     </div>
   );
 }

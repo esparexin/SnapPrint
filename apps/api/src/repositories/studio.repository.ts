@@ -13,10 +13,12 @@ import {
   StudioSlugSchema,
   StudioStatus,
   StudioStatusSchema,
+  UpdateStudioSettingsRequest,
   z,
 } from '@snapprint/contracts';
+import { normalizeStudioPrintRates } from '@snapprint/domain';
 import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
-import { buildSyncedPaymentAndSettingsOnSettingsPatch } from './studio-payment-sync.js';
+import { prepareStudioSettingsPatch } from './studio-payment-sync.js';
 
 export const STUDIOS_COLLECTION = 'studios';
 
@@ -79,7 +81,13 @@ export function toStudioContract(doc: StudioDocument): Studio {
     tagline: doc.tagline || undefined,
     address: doc.location?.addressLine || undefined,
     settings: doc.settings
-      ? { ...omitLegacyQuotaSetting(doc.settings), contactPhone: resolvedPhone }
+      ? {
+          ...omitLegacyQuotaSetting(doc.settings),
+          ...(doc.settings.printRates !== undefined
+            ? { printRates: normalizeStudioPrintRates(doc.settings.printRates) }
+            : {}),
+          contactPhone: resolvedPhone,
+        }
       : doc.settings,
     ...(capabilities && Object.keys(capabilities).length > 0 ? { capabilities } : {}),
     payment: doc.payment,
@@ -91,17 +99,7 @@ export function toStudioContract(doc: StudioDocument): Studio {
 export async function createStudio(db: Db, input: CreateStudioInput): Promise<Studio> {
   const validated = CreateStudioInputSchema.parse(input);
   const now = new Date();
-
-  const doc: StudioDocument = {
-    id: validated.id,
-    slug: validated.slug,
-    name: validated.name,
-    status: validated.status,
-    settings: validated.settings,
-    createdAt: now,
-    updatedAt: now,
-  };
-
+  const doc: StudioDocument = { ...validated, createdAt: now, updatedAt: now };
   await db.collection<StudioDocument>(STUDIOS_COLLECTION).insertOne(doc);
   return toStudioContract(doc);
 }
@@ -122,10 +120,7 @@ export async function findStudioDocumentBySlug(
   slug: string
 ): Promise<StudioDocument | null> {
   const parsedSlug = StudioSlugSchema.safeParse(slug);
-  if (!parsedSlug.success) {
-    return null;
-  }
-
+  if (!parsedSlug.success) return null;
   return db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
     .findOne({ slug: parsedSlug.data }, { projection: { _id: 0 } });
@@ -142,21 +137,19 @@ export async function findStudiosByIds(db: Db, ids: string[]): Promise<Studio[]>
     .collection<StudioDocument>(STUDIOS_COLLECTION)
     .find({ id: { $in: ids } }, { projection: { _id: 0 } })
     .toArray();
-
   return docs.map(toStudioContract);
 }
 
 export async function updateStudioSettings(
   db: Db,
   id: string,
-  settings: Partial<StudioSettings>
+  settings: UpdateStudioSettingsRequest
 ): Promise<Studio | null> {
   const currentDoc = await findStudioDocumentById(db, id);
   if (!currentDoc) return null;
 
-  const patch = omitLegacyQuotaSetting(settings);
-  if (Object.keys(patch).length === 0) return toStudioContract(currentDoc);
-  const synced = buildSyncedPaymentAndSettingsOnSettingsPatch(currentDoc, patch);
+  const synced = prepareStudioSettingsPatch(currentDoc, settings);
+  if (!synced) return toStudioContract(currentDoc);
   await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
     .updateOne({ id }, { $set: { ...synced, updatedAt: new Date() } });
@@ -171,7 +164,6 @@ export async function updateStudioStatus(
   const result = await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
     .updateOne({ id }, { $set: { status, updatedAt: new Date() } });
-
   return result.matchedCount > 0;
 }
 
@@ -194,7 +186,6 @@ export async function updateStudioProfile(
     .collection<StudioDocument>(STUDIOS_COLLECTION)
     .findOne({ id }, { projection: { _id: 0 } });
   if (!current) return null;
-
   const updateDoc: Record<string, unknown> = { updatedAt: new Date() };
   if (fields.tagline !== undefined) updateDoc.tagline = fields.tagline || undefined;
   if (fields.status !== undefined) updateDoc.status = fields.status;
@@ -242,6 +233,5 @@ export async function updateStudioProfile(
   }
 
   await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: updateDoc });
-
   return findStudioById(db, id);
 }

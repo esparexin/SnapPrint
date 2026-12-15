@@ -12,6 +12,7 @@ import {
   getAdminStudioPrintersView,
 } from './repositories/platform-admin-printer.repository.js';
 import { findStudioPrinterById } from './repositories/printer.repository.js';
+import { PrintRatesValidationError } from './repositories/studio-payment-sync.js';
 
 export interface PlatformAdminPrinterRoutesOptions {
   getCustomDb?: () => Db;
@@ -93,14 +94,26 @@ export const platformAdminPrinterRoutes: FastifyPluginAsync<
           message: 'Duplex not supported.',
         });
       }
-      const updated = await adminUpdatePrinterWithAudit(
-        db,
-        sId.data,
-        pId.data,
-        body.data,
-        req.operator?.user.id || 'system'
-      );
-      return reply.status(200).send({ success: true, printer: updated });
+      try {
+        const updated = await adminUpdatePrinterWithAudit(
+          db,
+          sId.data,
+          pId.data,
+          body.data,
+          req.operator?.user.id || 'system'
+        );
+        return reply.status(200).send({ success: true, printer: updated });
+      } catch (err) {
+        if (err instanceof PrintRatesValidationError) {
+          return reply.status(400).send({
+            statusCode: 400,
+            code: 'VALIDATION_ERROR',
+            message: err.message,
+            issues: err.issues,
+          });
+        }
+        throw err;
+      }
     }
   );
 };

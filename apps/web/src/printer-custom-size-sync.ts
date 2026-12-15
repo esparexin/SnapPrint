@@ -14,7 +14,11 @@ import {
   updatePrinterConfiguration,
 } from './printer-capability-client.js';
 import type { StudioPrinter } from './printer-client.js';
-import { sanitizeRatesForPrinter } from './printer-config-form-helpers.js';
+import {
+  computeClearedFirstPrintPrices,
+  sanitizeRatesForPrinter,
+  validatePrintRatesBeforeSave,
+} from './printer-config-form-helpers.js';
 
 export * from './printer-config-form-helpers.js';
 
@@ -163,10 +167,14 @@ export async function saveFullPrinterConfig(
     ...printer,
     printMode: effectivePrintMode,
   });
+  const validationErr = validatePrintRatesBeforeSave(sanitizedRates);
+  if (validationErr) throw new Error(validationErr);
+  const clearFirstPrintPrices = computeClearedFirstPrintPrices(printer.printRates, sanitizedRates);
   await updatePrinterConfiguration(studioId, printer.id, {
     printMode: effectivePrintMode,
     supportedPaperSizes: finalSizes,
     supportedDuplexSizes: printer.duplexSupport === 'supported' ? finalSizes : [],
     printRates: sanitizedRates,
+    ...(clearFirstPrintPrices.length > 0 ? { clearFirstPrintPrices } : {}),
   });
 }

@@ -1,18 +1,21 @@
 'use client';
 
 import React from 'react';
-import { CustomPaperSizeSummary, OrderRecord } from '@snapprint/contracts';
+import { CustomPaperSizeSummary, OrderRecord, PricingTierBreakdown } from '@snapprint/contracts';
 import { buildPrintDetailRows, formatCurrencyMinor } from './order-confirmation-styles';
+import { PricingTierBreakdownList } from './pricing-tier-breakdown-list';
 
 interface OrderPrintDetailsSectionProps {
   items: OrderRecord['items'];
   totalAmountMinor: number;
+  pricingBreakdown?: readonly PricingTierBreakdown[];
   customPaperSizes?: readonly CustomPaperSizeSummary[];
 }
 
 export const OrderPrintDetailsSection = React.memo(function OrderPrintDetailsSection({
   items,
   totalAmountMinor,
+  pricingBreakdown,
   customPaperSizes,
 }: OrderPrintDetailsSectionProps) {
   const hasMultipleItems = items.length > 1;
@@ -34,6 +37,10 @@ export const OrderPrintDetailsSection = React.memo(function OrderPrintDetailsSec
           </div>
         ))}
       </div>
+      <PricingTierBreakdownList
+        pricingBreakdown={pricingBreakdown}
+        customPaperSizes={customPaperSizes}
+      />
       <div className="sf-confirm-total-row">
         <span>Total Amount</span>
         <span className="sf-confirm-total-amount">{formatCurrencyMinor(totalAmountMinor)}</span>

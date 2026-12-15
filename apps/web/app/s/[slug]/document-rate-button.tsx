@@ -1,6 +1,36 @@
 'use client';
 
 import React from 'react';
+import { formatRupees } from './print-rate-card';
+
+export function RatePriceSublabel({
+  regularMinor,
+  firstPrintMinor,
+  unit,
+}: {
+  regularMinor: number;
+  firstPrintMinor?: number;
+  unit: 'page' | 'sheet';
+}) {
+  if (firstPrintMinor !== undefined && firstPrintMinor > regularMinor) {
+    return (
+      <span style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+        <span>
+          First print: <strong style={{ fontWeight: 600 }}>{formatRupees(firstPrintMinor)}</strong>
+        </span>
+        <span>
+          Each additional print:{' '}
+          <strong style={{ fontWeight: 600 }}>{formatRupees(regularMinor)}</strong>
+        </span>
+      </span>
+    );
+  }
+  return (
+    <>
+      <span style={{ fontWeight: 600 }}>{formatRupees(regularMinor)}</span>/{unit}
+    </>
+  );
+}
 
 const baseBoxStyle: React.CSSProperties = {
   padding: '6px 9px',
