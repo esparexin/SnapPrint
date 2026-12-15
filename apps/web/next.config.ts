@@ -17,6 +17,17 @@ function resolvePrintServiceVersion(): string {
   return '0.2.9';
 }
 
+const PUBLIC_STATIC_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
+const PUBLIC_STATIC_ASSET_PATHS = [
+  '/brand/:path*',
+  '/favicon/:path*',
+  '/favicon.ico',
+  '/favicon.png',
+  '/icon.png',
+  '/apple-icon.png',
+  '/site.webmanifest',
+] as const;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   env: {
@@ -47,6 +58,10 @@ const nextConfig: NextConfig = {
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ],
     },
+    ...PUBLIC_STATIC_ASSET_PATHS.map((source) => ({
+      source,
+      headers: [{ key: 'Cache-Control', value: PUBLIC_STATIC_CACHE_CONTROL }],
+    })),
   ],
   webpack: (config) => {
     config.resolve.alias = {
