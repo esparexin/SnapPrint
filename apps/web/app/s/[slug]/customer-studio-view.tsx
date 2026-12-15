@@ -17,15 +17,25 @@ interface CustomerStudioViewProps {
   slug: string;
   initialStudio?: PublicStudio | null;
   initialError?: string | null;
+  initialErrorStatus?: number;
+  initialErrorCode?: string;
 }
 
 export function CustomerStudioView({
   slug,
   initialStudio = null,
   initialError = null,
+  initialErrorStatus,
+  initialErrorCode,
 }: CustomerStudioViewProps) {
   const { studio, session, isNewSession, loading, error, rotateSession, handleSessionCreated } =
-    useCustomerStudioSession(slug, initialStudio, initialError);
+    useCustomerStudioSession(
+      slug,
+      initialStudio,
+      initialError,
+      initialErrorStatus,
+      initialErrorCode
+    );
 
   if (loading) return <CustomerStudioLoading />;
   if (error || !studio) return <CustomerStudioError slug={slug} error={error} />;

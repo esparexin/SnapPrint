@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AuthResponse } from '@snapprint/contracts';
 import { fetchCurrentUser } from '../../src/auth-client';
 import { isActivePlatformAdmin, resolveStudioAuthorization } from '../../src/studio-authorization';
@@ -15,8 +16,12 @@ import { OperatorStudioHub } from './operator-studio-hub';
 import { PortalModals } from './portal-modals';
 import { PortalScopeContainer } from './portal-scope-container';
 import { PortalUnauthenticated } from './portal-unauthenticated';
-import { UserProfileModal } from './user-profile-modal';
 import { useStudioNames } from './use-studio-names';
+
+const UserProfileModal = dynamic(
+  () => import('./user-profile-modal').then((m) => m.UserProfileModal),
+  { ssr: false }
+);
 
 export interface OperatorPortalProps {
   initialMode?: 'email_otp' | 'register';

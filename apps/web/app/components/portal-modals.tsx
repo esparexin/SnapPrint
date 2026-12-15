@@ -1,12 +1,17 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Studio, User } from '@snapprint/contracts';
 import { StudioOnboardingProfile } from '../../src/studio-client';
 import { createFallbackStudio, fetchStudio } from '../../src/workspace-client';
-import { AgentPairingModal } from './agent-pairing-modal';
 import { OperatorView } from './operator-portal-header';
 import { PortalModalSection } from './portal-modal-section';
+
+const AgentPairingModal = dynamic(
+  () => import('./agent-pairing-modal').then((m) => m.AgentPairingModal),
+  { ssr: false }
+);
 
 export interface PortalModalsProps {
   studioId?: string;

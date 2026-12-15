@@ -10,6 +10,7 @@ import {
   MIN_PRINT_SCALING_AGENT_VERSION,
   PaperSizeSchema,
   PaperSizes,
+  PricingTierBreakdownSchema,
   PrintableMarginsMmSchema,
   PrintOrientationSchema,
   PrintOrientations,
@@ -29,6 +30,7 @@ export {
   MIN_PRINT_SCALING_AGENT_VERSION,
   PaperSizeSchema,
   PaperSizes,
+  PricingTierBreakdownSchema,
   PrintableMarginsMmSchema,
   PrintOrientationSchema,
   PrintOrientations,
@@ -133,6 +135,7 @@ export const QuoteResponseSchema = z.object({
   totalAmountMinor: z.number().int().nonnegative(),
   currency: z.literal('INR'),
   calculatedAt: z.string().datetime(),
+  pricingBreakdown: z.array(PricingTierBreakdownSchema).optional(),
   smartPaperLayout: SmartPaperLayoutSnapshotSchema.optional(),
 });
 export type QuoteResponse = z.infer<typeof QuoteResponseSchema>;
@@ -187,6 +190,7 @@ export const OrderRecordSchema = z.object({
   paidAmountMinor: z.number().int().nonnegative().default(0).optional(),
   paymentStatus: OrderPaymentStatusSchema.default('UNPAID').optional(),
   printJobSummary: OrderPrintJobSummarySchema.optional(),
+  pricingBreakdown: z.array(PricingTierBreakdownSchema).optional(),
   smartPaperLayout: SmartPaperLayoutSnapshotSchema.optional(),
   events: z.array(OrderAuditEventSchema).default([]),
   createdAt: z.string().datetime(),

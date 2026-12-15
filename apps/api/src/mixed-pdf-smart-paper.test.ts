@@ -2,7 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
-import { hashSmartPaperLayout } from '@snapprint/domain';
+import { hashSmartPaperLayout } from '@snapprint/domain/server';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 

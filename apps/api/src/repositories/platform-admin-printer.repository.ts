@@ -7,7 +7,11 @@ import {
   CustomPaperSize,
 } from '@snapprint/contracts';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
-import { normalizePrinterRole, resolveEffectivePrintMode } from '@snapprint/domain';
+import {
+  normalizePrinterRole,
+  normalizeStudioPrintRates,
+  resolveEffectivePrintMode,
+} from '@snapprint/domain';
 import { recordAdminAudit } from './platform-admin-paper-size.repository.js';
 import { updateAdminStudioPrinter } from './printer-config.repository.js';
 import {
@@ -52,7 +56,7 @@ function toAdminPrinterItem(
     isDefaultOsPrinter: Boolean(p.isDefaultOsPrinter),
     isEnabled: p.isEnabled !== false,
     assignmentType: p.assignmentType || 'agent_discovered',
-    printRates: p.printRates,
+    printRates: p.printRates !== undefined ? normalizeStudioPrintRates(p.printRates) : undefined,
     customPaperSizes: customSizes.filter((c) => c.printerId === p.id),
     lastSeenAt: new Date(p.lastSeenAt || Date.now()).toISOString(),
   };
@@ -85,7 +89,10 @@ export async function getAdminStudioPrintersView(
       maxActivePrinters: allowance.maxActivePrinters,
       autoApproveOrders: studio.settings?.autoApproveOrders ?? false,
       isAcceptingOrders: studio.settings?.isAcceptingOrders ?? true,
-      printRates: studio.settings?.printRates,
+      printRates:
+        studio.settings?.printRates !== undefined
+          ? normalizeStudioPrintRates(studio.settings.printRates)
+          : undefined,
     },
     allowance: {
       registeredCount: allowance.registeredCount,

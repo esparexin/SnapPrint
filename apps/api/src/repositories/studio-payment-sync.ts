@@ -1,6 +1,26 @@
-import { ShopPaymentSettings, StudioSettings, StudioSettingsSchema } from '@snapprint/contracts';
-import { resolveStudioPaymentFlags } from '@snapprint/domain';
+import {
+  ShopPaymentSettings,
+  StudioSettings,
+  StudioSettingsSchema,
+  UpdateStudioSettingsRequest,
+} from '@snapprint/contracts';
+import {
+  mergeAndValidatePrintRatesPatch,
+  normalizeStudioPrintRates,
+  resolveStudioPaymentFlags,
+} from '@snapprint/domain';
+import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
 import type { StudioDocument } from './studio.repository.js';
+
+export class PrintRatesValidationError extends Error {
+  constructor(
+    message: string,
+    public readonly issues: unknown[] = []
+  ) {
+    super(message);
+    this.name = 'PrintRatesValidationError';
+  }
+}
 
 export function buildSyncedPaymentAndSettingsForProfile(
   current: StudioDocument,
@@ -40,7 +60,13 @@ export function buildSyncedPaymentAndSettingsOnSettingsPatch(
   currentDoc: StudioDocument,
   patch: Partial<StudioSettings>
 ): { settings: StudioSettings; payment?: ShopPaymentSettings } {
-  const baseNext = StudioSettingsSchema.parse({ ...currentDoc.settings, ...patch });
+  const baseSettings = {
+    ...currentDoc.settings,
+    ...(currentDoc.settings?.printRates !== undefined
+      ? { printRates: normalizeStudioPrintRates(currentDoc.settings.printRates) }
+      : {}),
+  };
+  const baseNext = StudioSettingsSchema.parse({ ...baseSettings, ...patch });
   if (
     patch.counterPaymentEnabled === undefined &&
     patch.onlinePaymentEnabled === undefined &&
@@ -84,4 +110,23 @@ export function buildSyncedPaymentAndSettingsOnSettingsPatch(
         }
       : {}),
   };
+}
+
+export function prepareStudioSettingsPatch(
+  currentDoc: StudioDocument,
+  settings: UpdateStudioSettingsRequest
+): { settings: StudioSettings; payment?: ShopPaymentSettings } | null {
+  const { clearFirstPrintPrices, ...restSettings } = settings;
+  const patch = omitLegacyQuotaSetting(restSettings);
+  if (patch.printRates !== undefined || (clearFirstPrintPrices?.length ?? 0) > 0) {
+    const merged = mergeAndValidatePrintRatesPatch({
+      existingRates: currentDoc.settings?.printRates,
+      incomingRates: patch.printRates,
+      clearFirstPrintPrices,
+    });
+    if (!merged.ok) throw new PrintRatesValidationError(merged.message, merged.issues);
+    patch.printRates = merged.rates;
+  }
+  if (Object.keys(patch).length === 0) return null;
+  return buildSyncedPaymentAndSettingsOnSettingsPatch(currentDoc, patch);
 }

@@ -7,13 +7,8 @@ import {
   RequestOwnerLoginOtpRequestSchema,
   VerifyOwnerLoginOtpRequestSchema,
 } from '@snapprint/contracts';
-import {
-  calculateOtpExpiry,
-  generateSecureOtp,
-  hashOtpVerifier,
-  isAccountLockedOut,
-  verifyOtp,
-} from '@snapprint/domain';
+import { calculateOtpExpiry, isAccountLockedOut } from '@snapprint/domain';
+import { generateSecureOtp, hashOtpVerifier, verifyOtp } from '@snapprint/domain/server';
 import {
   checkCsrfOrigin,
   issueOperatorSessionCookie,

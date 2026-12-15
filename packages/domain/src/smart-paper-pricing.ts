@@ -1,9 +1,9 @@
-import { SmartPaperLayout } from '@snapprint/contracts';
+import { QuoteItemBreakdown, SmartPaperLayout } from '@snapprint/contracts';
 import {
-  calculatePrintCostPerCopyMinor,
-  DEFAULT_DOCUMENT_PRINT_RATES,
-  PricingMatrix,
-} from './print-pricing.js';
+  applyFirstPrintPricingToQuoteItems,
+  resolveEffectiveSheetRates,
+} from './first-print-pricing.js';
+import { DEFAULT_DOCUMENT_PRINT_RATES, FlexiblePricingMatrix } from './print-pricing.js';
 import { getSmartPaperPrintablePageCount } from './smart-paper-layout-validation.js';
 import { resolveSmartPaperOutputGroups } from './smart-paper-output-groups.js';
 
@@ -18,13 +18,16 @@ export interface SmartPaperLayoutPricing {
 
 export function calculateSmartPaperLayoutPricing(
   layout: SmartPaperLayout,
-  rates: PricingMatrix = DEFAULT_DOCUMENT_PRINT_RATES
+  rates: FlexiblePricingMatrix = DEFAULT_DOCUMENT_PRINT_RATES
 ): SmartPaperLayoutPricing {
   let printablePageCount = 0;
   let sheetsCount = 0;
-  let subtotalMinor = 0;
   let unitPriceMinor = 0;
+  const copies = Math.max(1, Math.min(100, layout.copies));
   const resolvedGroups = resolveSmartPaperOutputGroups(layout);
+  const pricingEntries: Array<{ breakdown: QuoteItemBreakdown; rates?: FlexiblePricingMatrix }> =
+    [];
+
   for (const group of resolvedGroups) {
     const groupLayout = {
       ...layout,
@@ -37,30 +40,36 @@ export function calculateSmartPaperLayoutPricing(
       placements: group.placements,
     };
     const groupPrintablePages = getSmartPaperPrintablePageCount(groupLayout);
-    const defaultPaperRates =
-      DEFAULT_DOCUMENT_PRINT_RATES[group.paperSize] ?? DEFAULT_DOCUMENT_PRINT_RATES.A4;
-    const paperRates = rates[group.paperSize] ?? defaultPaperRates;
-    const defaultColorRates =
-      defaultPaperRates[group.colorMode] ?? defaultPaperRates.black_and_white;
-    const colorRates = paperRates[group.colorMode] ?? defaultColorRates;
-    const singleSidedRate = colorRates.singleSidedMinor ?? defaultColorRates.singleSidedMinor;
-    const doubleSidedRate = colorRates.doubleSidedMinor ?? defaultColorRates.doubleSidedMinor;
+    const colorRates = resolveEffectiveSheetRates(rates, group.paperSize, group.colorMode);
     const isDuplex = group.sides === 'double_sided';
     const groupSheets = isDuplex ? Math.ceil(groupPrintablePages / 2) : groupPrintablePages;
     printablePageCount += groupPrintablePages;
     sheetsCount += groupSheets;
     if (resolvedGroups.length === 1) {
-      unitPriceMinor = isDuplex ? doubleSidedRate : singleSidedRate;
+      unitPriceMinor = isDuplex ? colorRates.doubleSidedMinor : colorRates.singleSidedMinor;
     }
-    subtotalMinor += calculatePrintCostPerCopyMinor(
-      groupPrintablePages,
-      isDuplex,
-      singleSidedRate,
-      doubleSidedRate
-    );
+    pricingEntries.push({
+      rates,
+      breakdown: {
+        assetId: group.sourceAssetIds[0] ?? 'smart_paper_group',
+        filename: group.groupId,
+        paperSize: group.paperSize,
+        colorMode: group.colorMode,
+        sides: group.sides,
+        orientation: group.paperWidthMm > group.paperHeightMm ? 'landscape' : 'portrait',
+        scaling: 'fit_to_page',
+        pageSelection: 'all',
+        copies,
+        documentPageCount: groupPrintablePages,
+        selectedPagesCount: groupPrintablePages,
+        sheetsCount: groupSheets,
+        unitPriceMinor: isDuplex ? colorRates.doubleSidedMinor : colorRates.singleSidedMinor,
+        subtotalMinor: 0,
+      },
+    });
   }
-  const copies = Math.max(1, Math.min(100, layout.copies));
-  subtotalMinor *= copies;
+
+  const finalized = applyFirstPrintPricingToQuoteItems(pricingEntries);
 
   return {
     printablePageCount,
@@ -68,6 +77,6 @@ export function calculateSmartPaperLayoutPricing(
     totalSheets: sheetsCount * copies,
     copies,
     unitPriceMinor,
-    subtotalMinor,
+    subtotalMinor: finalized.totalAmountMinor,
   };
 }

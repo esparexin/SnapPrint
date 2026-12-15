@@ -20,6 +20,7 @@ export interface ShopPrintRatesFieldsProps {
   supportsColor?: boolean;
   supportsBlackAndWhite?: boolean;
   supportsDuplex?: boolean;
+  showFirstPrintPricing?: boolean;
   onChange: (rates: StudioPrintRatesContract) => void;
 }
 
@@ -41,6 +42,7 @@ export function ShopPrintRatesFields({
   supportsColor = true,
   supportsBlackAndWhite = true,
   supportsDuplex = true,
+  showFirstPrintPricing = true,
   onChange,
 }: ShopPrintRatesFieldsProps) {
   const configured = Object.keys(printRates).filter((k): k is PaperSize =>
@@ -54,21 +56,19 @@ export function ShopPrintRatesFields({
   const defaultRates = DEFAULT_DOCUMENT_PRINT_RATES[currentSize] || DEFAULT_DOCUMENT_PRINT_RATES.A4;
   const currentSizeRates = printRates[currentSize] || defaultRates;
 
-  const updateRate = (
+  const updateRateField = (
     mode: 'black_and_white' | 'color',
-    side: 'singleSidedMinor' | 'doubleSidedMinor',
-    rupees: number
+    field:
+      | 'singleSidedMinor'
+      | 'doubleSidedMinor'
+      | 'firstPrintSingleSidedMinor'
+      | 'firstPrintDoubleSidedMinor',
+    rupees: number | undefined
   ) => {
-    const minor = Math.max(0, Math.round(rupees * 100));
-    const modeRates = currentSizeRates[mode] || defaultRates[mode];
-    const nextSizeRates: StudioPrintRatesContract[string] = {
-      ...(currentSizeRates.black_and_white
-        ? { black_and_white: currentSizeRates.black_and_white }
-        : {}),
-      ...(currentSizeRates.color ? { color: currentSizeRates.color } : {}),
-    };
-    nextSizeRates[mode] = { ...modeRates, [side]: minor };
-    onChange({ ...printRates, [currentSize]: nextSizeRates });
+    const modeRates = { ...(currentSizeRates[mode] || defaultRates[mode]) };
+    if (rupees === undefined) delete modeRates[field];
+    else modeRates[field] = Math.max(0, Math.round(rupees * 100));
+    onChange({ ...printRates, [currentSize]: { ...currentSizeRates, [mode]: modeRates } });
   };
 
   const dim = PAPER_DIMENSIONS[currentSize];
@@ -136,8 +136,11 @@ export function ShopPrintRatesFields({
         supportsColor={supportsColor}
         supportsBw={supportsBlackAndWhite}
         supportsDuplex={supportsDuplex}
-        onUpdateBwRate={(side, rs) => updateRate('black_and_white', side, rs)}
-        onUpdateColorRate={(side, rs) => updateRate('color', side, rs)}
+        showFirstPrintPricing={showFirstPrintPricing}
+        onUpdateBwRate={(side, rs) => updateRateField('black_and_white', side, rs)}
+        onUpdateColorRate={(side, rs) => updateRateField('color', side, rs)}
+        onUpdateBwFirstPrintRate={(side, rs) => updateRateField('black_and_white', side, rs)}
+        onUpdateColorFirstPrintRate={(side, rs) => updateRateField('color', side, rs)}
       />
 
       <ShopPricingPreviewCard paperSize={currentSize} sizeLabel={curCustom?.name} />

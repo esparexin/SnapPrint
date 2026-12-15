@@ -1,4 +1,4 @@
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp, TestAuthContext } from './auth-test-helper.js';
 
 export interface PlatformTestContext extends TestAuthContext {

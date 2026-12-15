@@ -4,8 +4,8 @@ import { OrderRecord, OrderRecordInput, SmartPaperLayout } from '@snapprint/cont
 import {
   calculateOrderQuote,
   evaluateOrderPrintLimit,
+  FlexiblePricingMatrix,
   formatOrderPrintLimitMessage,
-  PricingMatrix,
 } from '@snapprint/domain';
 import {
   createOrderRecord,
@@ -19,7 +19,7 @@ import { measureStorefront } from './storefront-performance.js';
 type AdmittedItems = Parameters<typeof buildSmartPaperQuote>[2];
 type OrderBase = Omit<
   OrderRecordInput,
-  'items' | 'totalSheets' | 'totalAmountMinor' | 'smartPaperLayout'
+  'items' | 'totalSheets' | 'totalAmountMinor' | 'pricingBreakdown' | 'smartPaperLayout'
 >;
 type OrderLimitPolicy = {
   capabilities?: Parameters<typeof evaluateOrderPrintLimit>[1];
@@ -43,7 +43,7 @@ export async function submitCustomerOrderIdempotent(
   log: FastifyBaseLogger | undefined,
   order: OrderBase,
   items: AdmittedItems,
-  rates: PricingMatrix | undefined,
+  rates: FlexiblePricingMatrix | undefined,
   layout?: SmartPaperLayout,
   limitPolicy?: OrderLimitPolicy,
   guard?: { fingerprint: string; assertActive: () => Promise<void>; fence: () => Promise<void> }
@@ -58,6 +58,7 @@ export async function submitCustomerOrderIdempotent(
       items: quote.items,
       totalSheets: quote.totalSheets,
       totalAmountMinor: quote.totalAmountMinor,
+      ...(quote.pricingBreakdown ? { pricingBreakdown: quote.pricingBreakdown } : {}),
     });
   }
 
@@ -90,7 +91,7 @@ export async function submitCustomerOrder(
   log: FastifyBaseLogger | undefined,
   order: OrderBase,
   items: AdmittedItems,
-  rates: PricingMatrix | undefined,
+  rates: FlexiblePricingMatrix | undefined,
   layout?: SmartPaperLayout,
   limitPolicy?: OrderLimitPolicy
 ): Promise<OrderRecord> {

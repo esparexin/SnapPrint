@@ -1,16 +1,20 @@
 import { Db } from 'mongodb';
 import {
   AdminUpdatePrinterRequest,
+  FirstPrintClearTarget,
   PaperSize,
   PrinterPrintMode,
   PrinterRole,
   StudioPrintRatesContract,
+  StudioPrintRatesSchema,
 } from '@snapprint/contracts';
 import {
+  mergeAndValidatePrintRatesPatch,
   normalizePrinterRole,
   resolveEffectivePrintMode,
   sanitizePrinterRates,
 } from '@snapprint/domain';
+import { PrintRatesValidationError } from './studio-payment-sync.js';
 import {
   normalizePrinterDocument,
   PRINTERS_COLLECTION,
@@ -70,12 +74,25 @@ export async function updateAdminStudioPrinter(
     );
   }
   if (patch.printRates !== undefined) {
-    updateData.printRates = sanitizePrinterRates(
-      patch.printRates,
+    const merged = mergeAndValidatePrintRatesPatch({
+      existingRates: existing.printRates,
+      incomingRates: patch.printRates,
+    });
+    if (!merged.ok) throw new PrintRatesValidationError(merged.message, merged.issues);
+    const sanitized = sanitizePrinterRates(
+      merged.rates,
       effectiveColor,
       effectiveDuplex === 'supported',
       effectivePrintMode
     );
+    const parsed = StudioPrintRatesSchema.safeParse(sanitized);
+    if (!parsed.success) {
+      throw new PrintRatesValidationError(
+        parsed.error.issues[0]?.message || 'Invalid print rates.',
+        parsed.error.issues
+      );
+    }
+    updateData.printRates = parsed.data;
   }
 
   await db
@@ -96,6 +113,7 @@ export async function updateStudioPrinterConfiguration(
     supportedPaperSizes?: PaperSize[];
     supportedDuplexSizes?: PaperSize[];
     printRates?: StudioPrintRatesContract;
+    clearFirstPrintPrices?: FirstPrintClearTarget[];
     isEnabled?: boolean;
     printMode?: PrinterPrintMode;
     role?: PrinterRole;
@@ -135,13 +153,29 @@ export async function updateStudioPrinterConfiguration(
       effectiveSizes.includes(s)
     );
   }
-  if (config.printRates !== undefined) {
-    updateData.printRates = sanitizePrinterRates(
-      config.printRates,
-      printer.isColorSupported,
-      printer.duplexSupport === 'supported',
-      nextPrintMode
-    );
+  if (config.printRates !== undefined || (config.clearFirstPrintPrices?.length ?? 0) > 0) {
+    const merged = mergeAndValidatePrintRatesPatch({
+      existingRates: printer.printRates,
+      incomingRates: config.printRates,
+      clearFirstPrintPrices: config.clearFirstPrintPrices,
+    });
+    if (!merged.ok) throw new PrintRatesValidationError(merged.message, merged.issues);
+    if (merged.rates !== undefined) {
+      const sanitized = sanitizePrinterRates(
+        merged.rates,
+        printer.isColorSupported,
+        printer.duplexSupport === 'supported',
+        nextPrintMode
+      );
+      const parsed = StudioPrintRatesSchema.safeParse(sanitized);
+      if (!parsed.success) {
+        throw new PrintRatesValidationError(
+          parsed.error.issues[0]?.message || 'Invalid print rates.',
+          parsed.error.issues
+        );
+      }
+      updateData.printRates = parsed.data;
+    }
   }
 
   await db

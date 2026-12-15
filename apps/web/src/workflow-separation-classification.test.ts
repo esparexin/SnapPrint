@@ -15,6 +15,21 @@ import { PhotoItemCard } from '../app/s/[slug]/photo-item-card';
 import { StorefrontPreviewModals } from '../app/s/[slug]/storefront-preview-modals';
 import { resolveSelectedPageNumbers } from './print-preview-helpers';
 
+vi.mock('next/dynamic', async () => {
+  const { DocumentPreviewModal } = await import('../app/s/[slug]/document-preview-modal');
+  const { SmartPaperAdjustmentEditor } = await import(
+    '../app/s/[slug]/smart-paper-adjustment-editor'
+  );
+  return {
+    default: (loader: () => Promise<unknown>) => {
+      const src = loader.toString();
+      if (src.includes('document-preview-modal')) return DocumentPreviewModal;
+      if (src.includes('smart-paper-adjustment-editor')) return SmartPaperAdjustmentEditor;
+      return () => null;
+    },
+  };
+});
+
 const render = untypedRender as (el: React.ReactElement) => string;
 
 describe('Generic MIME PDF classification & page confirmation', () => {

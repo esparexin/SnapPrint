@@ -16,6 +16,7 @@ import {
   toOperatorPrinterResponse,
   updateStudioPrinterConfiguration,
 } from './repositories/printer.repository.js';
+import { PrintRatesValidationError } from './repositories/studio-payment-sync.js';
 
 export interface PrinterConfigRoutesOptions {
   db?: Db;
@@ -103,17 +104,29 @@ export async function registerPrinterConfigRoutes(
         });
       }
 
-      const updated = await updateStudioPrinterConfiguration(
-        db,
-        request.params.studioId,
-        request.params.printerId,
-        body.data
-      );
+      try {
+        const updated = await updateStudioPrinterConfiguration(
+          db,
+          request.params.studioId,
+          request.params.printerId,
+          body.data
+        );
 
-      return reply.send({
-        success: true,
-        printer: toOperatorPrinterResponse(updated!),
-      });
+        return reply.send({
+          success: true,
+          printer: toOperatorPrinterResponse(updated!),
+        });
+      } catch (err) {
+        if (err instanceof PrintRatesValidationError) {
+          return reply.status(400).send({
+            statusCode: 400,
+            code: 'VALIDATION_ERROR',
+            message: err.message,
+            issues: err.issues,
+          });
+        }
+        throw err;
+      }
     }
   );
 

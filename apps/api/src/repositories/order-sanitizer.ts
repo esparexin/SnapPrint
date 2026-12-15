@@ -6,6 +6,8 @@ import {
   OrderStatus,
   PaperSize,
   PaperSizeSchema,
+  PricingTierBreakdown,
+  PricingTierBreakdownSchema,
   ColorMode,
   PrintSides,
   PrintOrientation,
@@ -51,7 +53,14 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
   const selPages = Math.max(1, Math.floor(Number(item.selectedPagesCount) || docPages));
   const sheets = Math.max(1, Math.floor(Number(item.sheetsCount) || 1));
   const unitPrice = Math.max(0, Math.floor(Number(item.unitPriceMinor) || 0));
-  const subtotal = Math.max(0, Math.floor(Number(item.subtotalMinor) || unitPrice * sheets));
+  const rawSubtotal =
+    item.subtotalMinor !== null && item.subtotalMinor !== undefined
+      ? Number(item.subtotalMinor)
+      : NaN;
+  const subtotal = Math.max(
+    0,
+    Math.floor(Number.isFinite(rawSubtotal) ? rawSubtotal : unitPrice * sheets)
+  );
 
   const colorModes: ColorMode[] = ['black_and_white', 'color'];
   const sides: PrintSides[] = ['single_sided', 'double_sided'];
@@ -185,6 +194,14 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
   const parsedLayout = doc.smartPaperLayout
     ? SmartPaperLayoutSnapshotSchema.safeParse(doc.smartPaperLayout)
     : undefined;
+  const parsedPricingBreakdown: PricingTierBreakdown[] | undefined = Array.isArray(
+    doc.pricingBreakdown
+  )
+    ? doc.pricingBreakdown
+        .map((tier) => PricingTierBreakdownSchema.safeParse(tier))
+        .filter((r): r is { success: true; data: PricingTierBreakdown } => r.success)
+        .map((r) => r.data)
+    : undefined;
 
   return OrderRecordSchema.parse({
     orderId: rawOrderId,
@@ -202,6 +219,9 @@ export function sanitizeOrderDocument(doc: OrderDocument): OrderRecord {
     status,
     paidAmountMinor: typeof doc.paidAmountMinor === 'number' ? doc.paidAmountMinor : 0,
     paymentStatus,
+    ...(parsedPricingBreakdown && parsedPricingBreakdown.length > 0
+      ? { pricingBreakdown: parsedPricingBreakdown }
+      : {}),
     smartPaperLayout: parsedLayout?.success ? parsedLayout.data : undefined,
     events,
     createdAt: toIsoString(doc.createdAt),

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from 'mongodb';
 import type { OrderRecord, OrderSubmissionRequest, Studio } from '@snapprint/contracts';
-import { type PricingMatrix, validateMultiPageSelectionConfirmation } from '@snapprint/domain';
+import { validateMultiPageSelectionConfirmation } from '@snapprint/domain';
 import { findOrderSubmission } from './repositories/order.repository.js';
 import {
   pinPhotoAssetsForOrder,
@@ -158,7 +158,7 @@ export async function executeCustomerOrderSubmission(params: {
         updatedAt: nowIso,
       },
       admission.items!,
-      (admission.rates ?? studio.settings.printRates) as PricingMatrix | undefined,
+      admission.rates ?? studio.settings.printRates,
       payload.smartPaperLayout,
       { capabilities: studio.capabilities, contactPhone: studio.settings?.contactPhone },
       lease ? { ...lease, fingerprint: fingerprintOrderRequest(sessionId, payload) } : undefined

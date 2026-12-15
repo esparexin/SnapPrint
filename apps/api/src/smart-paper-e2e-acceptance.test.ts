@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { DocumentPrintConfig, SmartPaperLayout } from '@snapprint/contracts';
 import {
   applyCropToVisualPlacement,
-  hashSmartPaperLayout,
   planAddDocumentsToLayout,
   resizeVisualPlacementFromCorner,
   rotatePlacementWithClamp,
   updateSmartPaperSettings,
 } from '@snapprint/domain';
+import { hashSmartPaperLayout } from '@snapprint/domain/server';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 import { autoDispatchOrderPrintJobs } from './repositories/printer.repository.js';
 describe('Smart Paper continuous end-to-end acceptance workflow', () => {

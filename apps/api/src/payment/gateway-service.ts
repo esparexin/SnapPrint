@@ -1,4 +1,7 @@
-import { verifyRazorpayPaymentSignature, verifyRazorpayWebhookSignature } from '@snapprint/domain';
+import {
+  verifyRazorpayPaymentSignature,
+  verifyRazorpayWebhookSignature,
+} from '@snapprint/domain/server';
 import type { AppConfig } from '../config.js';
 import {
   fetchRazorpayOrderPayments,

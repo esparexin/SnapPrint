@@ -56,7 +56,8 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
             db,
             studio,
             undefined,
-            pendingFleet.then((fleet) => fleet.activePrinters.length > 0)
+            pendingFleet.then((fleet) => fleet.activePrinters.length > 0),
+            pendingFleet.then((fleet) => fleet.hasOnlineAgent)
           )
         );
         if (!avail.allowed) {

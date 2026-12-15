@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DOCUMENT_EXPIRED_PRINT_MESSAGE, hashPassword } from '@snapprint/domain';
+import { DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp } from './auth-test-helper.js';
 import {
   makeRetentionAsset,

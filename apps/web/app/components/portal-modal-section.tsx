@@ -5,13 +5,15 @@ import { Studio, User } from '@snapprint/contracts';
 import { StudioOnboardingProfile } from '../../src/studio-client';
 import { OperatorView } from './operator-portal-header';
 import { OrderFulfillmentView } from './order-fulfillment-view';
-import { PrinterPageSetupView } from './printer-page-setup-view';
-import { ProfileSettingsView } from './profile-settings-view';
-import { SetupWizardModal } from './setup-wizard-modal';
-import { ShopPaymentModal } from './shop-payment-modal';
-import { StaffManagementModal } from './staff-management-modal';
-import { StudioQrModal } from './studio-qr-modal';
-import { StudioSubscriptionModal } from './studio-subscription-modal';
+import {
+  PrinterPageSetupView,
+  ProfileSettingsView,
+  SetupWizardModal,
+  ShopPaymentModal,
+  StaffManagementModal,
+  StudioQrModal,
+  StudioSubscriptionModal,
+} from './portal-lazy-views';
 
 export interface PortalModalSectionProps {
   studioId?: string;

@@ -83,6 +83,25 @@ describe('Document Print & Xerox Contracts', () => {
       calculatedAt: new Date().toISOString(),
     });
     expect(quoteRes.success).toBe(true);
+
+    const quoteWithBreakdown = QuoteResponseSchema.safeParse({
+      ...quoteRes.data,
+      pricingBreakdown: [
+        {
+          paperSize: 'A4',
+          colorMode: 'black_and_white',
+          sides: 'single_sided',
+          totalUnits: 20,
+          firstPrintUnitMinor: 500,
+          regularUnitMinor: 200,
+          additionalUnits: 19,
+          additionalSubtotalMinor: 3800,
+          tierSubtotalMinor: 4300,
+          hasFirstPrintPricing: true,
+        },
+      ],
+    });
+    expect(quoteWithBreakdown.success).toBe(true);
   });
 
   it('validates order submission and persisted order schema', () => {
