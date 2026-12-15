@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
+  OrderRecord,
   OrderRecordInput,
   PhotoAsset,
   QuoteResponse,
@@ -63,9 +64,8 @@ export async function composeAndStoreSmartPaperAssets(
     ])
   );
   const validation = validateSmartPaperLayout(layout, pageCounts, workflowKinds);
-  if (!validation.valid) {
+  if (!validation.valid)
     throw new SmartPaperOrderError(400, 'INVALID_LAYOUT', validation.errors[0]!.message);
-  }
 
   const sources = new Map<string, { mimeType: string; data: Uint8Array }>();
   const storageConcurrency = 3;
@@ -175,12 +175,19 @@ export async function persistComposedSmartPaperOrder(params: {
   layout: SmartPaperLayout;
   assertLease?: () => Promise<void>;
   admittedAssets?: readonly PhotoAsset[];
-  persist: (
-    record: OrderRecordInput
-  ) => Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }>;
-}): Promise<{ order: import('@snapprint/contracts').OrderRecord; created: boolean }> {
+  persist: (record: OrderRecordInput) => Promise<{ order: OrderRecord; created: boolean }>;
+}): Promise<{ order: OrderRecord; created: boolean }> {
   const { db, storage, log, order, quote, layout, assertLease, admittedAssets, persist } = params;
-  const outputs = await composeAndStoreSmartPaperAssets(db, storage, order.studioId, order.sessionId, layout, log, assertLease, admittedAssets);
+  const outputs = await composeAndStoreSmartPaperAssets(
+    db,
+    storage,
+    order.studioId,
+    order.sessionId,
+    layout,
+    log,
+    assertLease,
+    admittedAssets
+  );
   const discardOutputs = async () => {
     for (const output of outputs) await discardRetainedAsset(db, storage, output.asset, log);
   };
@@ -230,7 +237,10 @@ export async function persistComposedSmartPaperOrder(params: {
       try {
         if (!(await findOrderById(db, order.studioId, order.orderId))) await discardOutputs();
       } catch (err) {
-        log.warn({ errName: err instanceof Error ? err.name : undefined, orderId: order.orderId }, 'Order write could not be reconciled');
+        log.warn(
+          { errName: err instanceof Error ? err.name : undefined, orderId: order.orderId },
+          'Order write could not be reconciled'
+        );
       }
     }
     throw error;

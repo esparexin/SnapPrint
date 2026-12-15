@@ -6,8 +6,8 @@ import {
   Studio,
   StudioMetricsResponse,
   StudioMetricsResponseSchema,
-  StudioSettings,
   UpdateStudioProfileRequest,
+  UpdateStudioSettingsRequest,
 } from '@snapprint/contracts';
 
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
@@ -161,7 +161,7 @@ export async function updateStudioProfile(
 
 export async function updateStudioSettings(
   studioId: string,
-  settings: Partial<StudioSettings>,
+  settings: UpdateStudioSettingsRequest,
   customFetch?: typeof fetch
 ): Promise<Studio> {
   clearStudioCache(studioId);

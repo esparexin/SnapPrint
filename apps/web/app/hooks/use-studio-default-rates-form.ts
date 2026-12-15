@@ -4,7 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PaperSize, Studio, StudioPrintRatesContract } from '@snapprint/contracts';
 import { DEFAULT_DOCUMENT_PRINT_RATES } from '@snapprint/domain';
 import { clearPaperSizesCache } from '../../src/printer-capability-client';
-import { isPrinterFormDirty } from '../../src/printer-config-form-helpers';
+import {
+  computeClearedFirstPrintPrices,
+  isPrinterFormDirty,
+  validatePrintRatesBeforeSave,
+} from '../../src/printer-config-form-helpers';
 import { updateStudioProfile } from '../../src/studio-client';
 import { updateStudioSettings, WorkspaceApiError } from '../../src/workspace-client';
 import { useAutoDismiss } from './use-auto-dismiss';
@@ -75,12 +79,24 @@ export function useStudioDefaultRatesForm({
   };
 
   const persistFallback = async (): Promise<boolean> => {
+    const validationErr = validatePrintRatesBeforeSave(rates);
+    if (validationErr) {
+      setNotice({ kind: 'error', text: validationErr });
+      return false;
+    }
     setSaving(true);
     setNotice(null);
+    const clearFirstPrintPrices = computeClearedFirstPrintPrices(
+      studio.settings?.printRates,
+      rates
+    );
     try {
       await Promise.all([
         updateStudioProfile(studioId, { capabilities: { supportedPaperSizes: fallbackSizes } }),
-        updateStudioSettings(studioId, { printRates: rates }),
+        updateStudioSettings(studioId, {
+          printRates: rates,
+          ...(clearFirstPrintPrices.length > 0 ? { clearFirstPrintPrices } : {}),
+        }),
       ]);
       clearPaperSizesCache(studioId);
       setNotice({ kind: 'saved', text: 'Studio fallback paper sizes & print rates saved.' });
