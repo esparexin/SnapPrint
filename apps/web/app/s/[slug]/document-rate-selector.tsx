@@ -135,7 +135,7 @@ export function DocumentRateSelector({
       </div>
       {hasFirstPrintOnSize && (
         <div style={{ fontSize: '11px', color: '#64748b', marginTop: '5px' }}>
-          First print rate applies once per pricing category in your order.
+          First print pricing applies once for each applicable print rate in your order.
         </div>
       )}
     </div>

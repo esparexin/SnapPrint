@@ -77,7 +77,9 @@ describe('Storefront: First Print Rate Display & Pricing Breakdown UI', () => {
     expect(html).toContain('₹2');
     expect(html).toContain('₹8');
     expect(html).toContain('₹4');
-    expect(html).toContain('First print rate applies once per pricing category in your order.');
+    expect(html).toContain(
+      'First print pricing applies once for each applicable print rate in your order.'
+    );
   });
 
   it('renders single-tier and multi-tier backend breakdowns cleanly without exposing internal IDs', () => {
