@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 
 describe('Agent Pending Jobs Event-Driven Long-Polling', () => {

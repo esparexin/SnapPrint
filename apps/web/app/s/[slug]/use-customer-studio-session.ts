@@ -5,26 +5,35 @@ import { CustomerSessionResponse, PublicStudio } from '@snapprint/contracts';
 import {
   CustomerApiError,
   ensureCustomerSession,
-  fetchPublicStudio,
   getStoredCustomerSession,
   rotateCustomerSession,
 } from '../../../src/customer-client';
 
 import { customerRequestScope } from '../../../src/customer-requests';
 import { browserRequests } from '../../../src/request-store';
+import {
+  fetchPublicStudioWithRecovery,
+  resolveInitialStorefrontState,
+} from '../../../src/storefront-ssr-recovery';
 
 export function useCustomerStudioSession(
   slug: string,
   initialStudio: PublicStudio | null = null,
-  initialError: string | null = null
+  initialError: string | null = null,
+  initialErrorStatus?: number,
+  initialErrorCode?: string
 ) {
+  const initialState = resolveInitialStorefrontState(
+    initialStudio,
+    initialError,
+    initialErrorStatus,
+    initialErrorCode
+  );
   const [studio, setStudio] = useState<PublicStudio | null>(initialStudio);
   const [session, setSession] = useState<CustomerSessionResponse | null>(null);
   const [isNewSession, setIsNewSession] = useState(false);
-  const [loading, setLoading] = useState(!initialStudio && !initialError);
-  const [error, setError] = useState<CustomerApiError | null>(
-    initialError ? new CustomerApiError(initialError, 500) : null
-  );
+  const [loading, setLoading] = useState(initialState.loading);
+  const [error, setError] = useState<CustomerApiError | null>(initialState.error);
   const mountedRef = useRef(true);
   const epochRef = useRef(0);
 
@@ -54,12 +63,16 @@ export function useCustomerStudioSession(
         return;
       }
 
+      if (initialState.skipClientFetch) {
+        return;
+      }
+
       setLoading(true);
       setError(null);
       try {
         const studioData = await browserRequests.read(
           [...customerRequestScope(slug), 'public-studio'],
-          (signal) => fetchPublicStudio(slug, fetch, signal)
+          (signal) => fetchPublicStudioWithRecovery(slug, fetch, signal)
         );
         if (!mountedRef.current || seq !== epochRef.current) return;
         setStudio(studioData);
@@ -86,7 +99,7 @@ export function useCustomerStudioSession(
     return () => {
       mountedRef.current = false;
     };
-  }, [slug, initialStudio]);
+  }, [slug, initialStudio, initialState.skipClientFetch]);
 
   const rotateSession = useCallback(async () => {
     const seq = ++epochRef.current;

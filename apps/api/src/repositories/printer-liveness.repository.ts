@@ -72,10 +72,15 @@ export async function listStudioPrinters(
   return docs.map(normalizePrinterDocument);
 }
 
-export async function listStudioPrintersWithLiveness(
+export interface StudioPrintersAndLiveness {
+  printers: StudioPrinterDocument[];
+  hasOnlineAgent: boolean;
+}
+
+export async function listStudioPrintersAndAgentLiveness(
   db: Db,
   studioId: string
-): Promise<StudioPrinterDocument[]> {
+): Promise<StudioPrintersAndLiveness> {
   const cutoff = new Date(Date.now() - AGENT_HEARTBEAT_TIMEOUT_MS);
   const [rawPrinters, allStudioDevices] = await Promise.all([
     db
@@ -103,7 +108,7 @@ export async function listStudioPrintersWithLiveness(
 
   const printers = rawPrinters.map(normalizePrinterDocument);
   if (allStudioDevices.length === 0) {
-    return printers;
+    return { printers, hasOnlineAgent: false };
   }
 
   const hostByDeviceId = new Map<string, string>();
@@ -119,22 +124,34 @@ export async function listStudioPrintersWithLiveness(
       if (d.agentVersion) onlineVersions.push(d.agentVersion);
     }
   }
+  const hasOnlineAgent = onlineDeviceIds.size > 0;
   const fallbackOnlineVersion = onlineVersions.length === 1 ? onlineVersions[0] : undefined;
 
-  return printers.map((p) => {
-    const isDeviceOnline = p.deviceId ? onlineDeviceIds.has(p.deviceId) : onlineDeviceIds.size > 0;
-    const resolvedVersion =
-      (p.deviceId ? versionByDeviceId.get(p.deviceId) : undefined) ?? fallbackOnlineVersion;
-    return {
-      ...p,
-      ...(p.deviceId && hostByDeviceId.has(p.deviceId)
-        ? { deviceHostname: hostByDeviceId.get(p.deviceId) }
-        : {}),
-      ...(resolvedVersion ? { agentVersion: resolvedVersion } : {}),
-      // Preserve online, busy, error, or offline when agent device heartbeat is active.
-      status: isDeviceOnline ? p.status : 'offline',
-    };
-  });
+  return {
+    hasOnlineAgent,
+    printers: printers.map((p) => {
+      const isDeviceOnline = p.deviceId ? onlineDeviceIds.has(p.deviceId) : hasOnlineAgent;
+      const resolvedVersion =
+        (p.deviceId ? versionByDeviceId.get(p.deviceId) : undefined) ?? fallbackOnlineVersion;
+      return {
+        ...p,
+        ...(p.deviceId && hostByDeviceId.has(p.deviceId)
+          ? { deviceHostname: hostByDeviceId.get(p.deviceId) }
+          : {}),
+        ...(resolvedVersion ? { agentVersion: resolvedVersion } : {}),
+        // Preserve online, busy, error, or offline when agent device heartbeat is active.
+        status: isDeviceOnline ? p.status : 'offline',
+      };
+    }),
+  };
+}
+
+export async function listStudioPrintersWithLiveness(
+  db: Db,
+  studioId: string
+): Promise<StudioPrinterDocument[]> {
+  const { printers } = await listStudioPrintersAndAgentLiveness(db, studioId);
+  return printers;
 }
 
 export function buildSyncedPrinterFields(

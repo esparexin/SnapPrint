@@ -3,17 +3,19 @@
 import React, { useRef, useState } from 'react';
 import { AuthResponse, User } from '@snapprint/contracts';
 import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
-import { AdminAuditTable } from './admin-audit-table';
-import { AdminDeletedUsersView } from './admin-deleted-users-view';
 import { AdminKpiGrid } from './admin-kpi-grid';
 import { adminLayoutStyles } from './admin-layout-styles';
-import { AdminPlansView } from './admin-plans-view';
 import { AdminPortalHeader } from './admin-portal-header';
-import { AdminPortalModals } from './admin-portal-modals';
-import { AdminPrinterPricingView } from './admin-printer-pricing-view';
 import { AdminShopTable } from './admin-shop-table';
-import { AdminSubscriptionsView } from './admin-subscriptions-view';
-import { AdminUserTable } from './admin-user-table';
+import {
+  AdminAuditTable,
+  AdminDeletedUsersView,
+  AdminPlansView,
+  AdminPortalModals,
+  AdminPrinterPricingView,
+  AdminSubscriptionsView,
+  AdminUserTable,
+} from './admin-lazy-views';
 import { useAdminPortalData } from './use-admin-portal-data';
 
 export function AdminPortalView({

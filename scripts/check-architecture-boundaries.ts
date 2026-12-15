@@ -175,6 +175,41 @@ for (const file of apiSrcFiles) {
   }
 }
 
+// 9. Browser-safe vs server-only domain boundary:
+//    Browser-safe @snapprint/domain exports must remain free of Node built-ins and Buffer,
+//    and apps/web must never import @snapprint/domain/server or wildcard @snapprint/domain.
+const serverDomainAllowlist = new Set([
+  'packages/domain/src/server.ts',
+  'packages/domain/src/password.ts',
+  'packages/domain/src/otp.ts',
+  'packages/domain/src/signature-verification.ts',
+  'packages/domain/src/smart-paper-layout-hash.ts',
+]);
+for (const file of domainFiles) {
+  const rel = file.relativePath.replaceAll('\\', '/');
+  if (serverDomainAllowlist.has(rel) || /\.test\.ts$/.test(rel)) continue;
+  if (/from\s+['"]node:/.test(file.content) || /\bBuffer\b/.test(file.content)) {
+    console.error(
+      `BOUNDARY VIOLATION: ${rel} uses Node.js built-ins or Buffer outside server-only domain modules.`
+    );
+    failed = true;
+  }
+}
+for (const file of readSourceFiles(join(ROOT, 'apps/web'))) {
+  if (/from\s+['"]@snapprint\/domain\/server['"]/.test(file.content)) {
+    console.error(
+      `BOUNDARY VIOLATION: ${file.relativePath} imports server-only @snapprint/domain/server in web app.`
+    );
+    failed = true;
+  }
+  if (/import\s+\*\s+as\s+\w+\s+from\s+['"]@snapprint\/domain['"]/.test(file.content)) {
+    console.error(
+      `BOUNDARY VIOLATION: ${file.relativePath} uses wildcard namespace import from @snapprint/domain; use named imports.`
+    );
+    failed = true;
+  }
+}
+
 if (failed) {
   console.error('\nNo Hardcoding & Boundary Check failed. Fix the violations listed above.');
   process.exit(1);

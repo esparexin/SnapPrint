@@ -5,6 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentCopiesStepper } from '../app/s/[slug]/document-copies-stepper';
 import { DocumentPreviewFooter } from '../app/s/[slug]/document-preview-footer';
 import { StorefrontPreviewModals } from '../app/s/[slug]/storefront-preview-modals';
+
+vi.mock('next/dynamic', async () => {
+  const { DocumentPreviewModal } = await import('../app/s/[slug]/document-preview-modal');
+  const { SmartPaperAdjustmentEditor } = await import(
+    '../app/s/[slug]/smart-paper-adjustment-editor'
+  );
+  return {
+    default: (loader: () => Promise<unknown>) => {
+      const src = loader.toString();
+      if (src.includes('document-preview-modal')) return DocumentPreviewModal;
+      if (src.includes('smart-paper-adjustment-editor')) return SmartPaperAdjustmentEditor;
+      return () => null;
+    },
+  };
+});
 import {
   getPageSelectionValidationError,
   reconcileDocumentConfigs,

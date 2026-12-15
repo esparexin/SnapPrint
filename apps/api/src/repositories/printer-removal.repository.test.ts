@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DiscoveredPrinter } from '@snapprint/contracts';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp, TestAuthContext } from '../auth-test-helper.js';
 import {
   deleteStudioPrinter,

@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp } from './auth-test-helper.js';
 import { signSessionToken } from './session-token.js';
 

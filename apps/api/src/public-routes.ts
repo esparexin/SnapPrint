@@ -24,7 +24,6 @@ import {
 import { getStudioSubscription } from './repositories/subscription.repository.js';
 import {
   getStudioActivePrintersAndCapabilities,
-  hasOnlineAgentDevice,
   resolveEffectiveStorefrontRates,
 } from './repositories/printer.repository.js';
 import { signSessionToken } from './session-token.js';
@@ -63,17 +62,16 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
 
     const studio = toStudioContract(doc);
 
-    const [printerData, sub, hasOnlineAgent] = await Promise.all([
+    const [printerData, sub] = await Promise.all([
       getStudioActivePrintersAndCapabilities(db, studio.id),
       getStudioSubscription(db, studio.id),
-      hasOnlineAgentDevice(db, studio.id),
     ]);
 
     const avail = evaluateStorefrontCheckoutAvailability({
       studioStatus: studio.status,
       isAcceptingOrders: studio.settings.isAcceptingOrders ?? true,
       hasActiveSubscription: Boolean(sub && isSubscriptionActive(sub.expiresAt)),
-      hasOnlineAgent,
+      hasOnlineAgent: printerData.hasOnlineAgent,
       hasActivePrinter: printerData.activePrinters.length > 0,
     });
     const studioSizes =

@@ -2,6 +2,7 @@ import type { Viewport } from 'next';
 import { PublicStudio } from '@snapprint/contracts';
 import { CustomerStudioView } from './customer-studio-view';
 import { fetchPublicStudio } from '../../../src/customer-client';
+import { classifyStorefrontSsrError } from '../../../src/storefront-ssr-recovery';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -22,16 +23,27 @@ export default async function StudioLandingPage({ params }: StudioLandingPagePro
   const { slug } = await params;
   let initialStudio: PublicStudio | null = null;
   let initialError: string | null = null;
+  let initialErrorStatus: number | undefined;
+  let initialErrorCode: string | undefined;
 
   try {
     initialStudio = await fetchPublicStudio(slug);
   } catch (err: unknown) {
-    initialError = err instanceof Error ? err.message : 'Studio could not be resolved';
+    const classified = classifyStorefrontSsrError(err);
+    initialError = classified.message;
+    initialErrorStatus = classified.statusCode;
+    initialErrorCode = classified.code;
   }
 
   return (
     <main style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
-      <CustomerStudioView slug={slug} initialStudio={initialStudio} initialError={initialError} />
+      <CustomerStudioView
+        slug={slug}
+        initialStudio={initialStudio}
+        initialError={initialError}
+        initialErrorStatus={initialErrorStatus}
+        initialErrorCode={initialErrorCode}
+      />
     </main>
   );
 }

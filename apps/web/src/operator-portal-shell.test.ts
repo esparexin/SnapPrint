@@ -8,6 +8,50 @@ import { OperatorPortalHeader } from '../app/components/operator-portal-header.j
 import { OperatorStudioHub, SHOP_MENU_TABS } from '../app/components/operator-studio-hub.js';
 import { PortalModals } from '../app/components/portal-modals.js';
 import PortalPage from '../app/portal/page.js';
+
+vi.mock('next/dynamic', async () => {
+  const [
+    { AgentPairingModal },
+    { PrinterPageSetupView },
+    { ProfileSettingsView },
+    { SetupWizardModal },
+    { ShopPaymentModal },
+    { StaffManagementModal },
+    { StudioQrModal },
+    { StudioSubscriptionModal },
+    { UserProfileModal },
+    { OwnerRegisterForm },
+  ] = await Promise.all([
+    import('../app/components/agent-pairing-modal.js'),
+    import('../app/components/printer-page-setup-view.js'),
+    import('../app/components/profile-settings-view.js'),
+    import('../app/components/setup-wizard-modal.js'),
+    import('../app/components/shop-payment-modal.js'),
+    import('../app/components/staff-management-modal.js'),
+    import('../app/components/studio-qr-modal.js'),
+    import('../app/components/studio-subscription-modal.js'),
+    import('../app/components/user-profile-modal.js'),
+    import('../app/components/owner-register-form.js'),
+  ]);
+  const map: Array<[string, unknown]> = [
+    ['agent-pairing-modal', AgentPairingModal],
+    ['printer-page-setup-view', PrinterPageSetupView],
+    ['profile-settings-view', ProfileSettingsView],
+    ['setup-wizard-modal', SetupWizardModal],
+    ['shop-payment-modal', ShopPaymentModal],
+    ['staff-management-modal', StaffManagementModal],
+    ['studio-qr-modal', StudioQrModal],
+    ['studio-subscription-modal', StudioSubscriptionModal],
+    ['user-profile-modal', UserProfileModal],
+    ['owner-register-form', OwnerRegisterForm],
+  ];
+  return {
+    default: (loader: () => Promise<unknown>) => {
+      const src = loader.toString();
+      return map.find(([key]) => src.includes(key))?.[1] ?? (() => null);
+    },
+  };
+});
 import { signOutToHome } from './auth-client.js';
 import { DEFAULT_SERVICE_BINARY_NAME } from './printer-client.js';
 

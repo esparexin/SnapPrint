@@ -16,6 +16,7 @@ import {
 import {
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
+  listStudioPrintersAndAgentLiveness,
   listStudioPrintersWithLiveness,
   normalizePrinterDocument,
 } from './printer-liveness.repository.js';
@@ -117,9 +118,10 @@ export async function getStudioActivePrintersAndCapabilities(
   activePrinters: StudioPrinterDocument[];
   capabilities: StudioPublicCapabilities;
   customSizes: CustomPaperSize[];
+  hasOnlineAgent: boolean;
 }> {
-  const [allPrinters, allCustomSizes] = await Promise.all([
-    listStudioPrintersWithLiveness(db, studioId),
+  const [{ printers: allPrinters, hasOnlineAgent }, allCustomSizes] = await Promise.all([
+    listStudioPrintersAndAgentLiveness(db, studioId),
     listCustomPaperSizes(db, studioId),
   ]);
   const { eligiblePrinters, capabilities } = deriveStudioCapabilitiesFromFleet(
@@ -131,6 +133,7 @@ export async function getStudioActivePrintersAndCapabilities(
     activePrinters: allPrinters.filter((p) => eligibleIds.has(p.id)),
     capabilities,
     customSizes: allCustomSizes,
+    hasOnlineAgent,
   };
 }
 

@@ -1,7 +1,7 @@
 import fastify, { FastifyInstance } from 'fastify';
 import fastifyCookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { assetRoutes } from './asset-routes.js';
 import { authLoginOtpRoutes } from './auth-login-otp-routes.js';
 import { authRegistrationRoutes } from './auth-registration-routes.js';

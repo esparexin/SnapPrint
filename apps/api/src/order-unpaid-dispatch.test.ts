@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp } from './auth-test-helper.js';
 
 describe('Unpaid Print Authorization & Confirmation Matrix (payment_required)', () => {

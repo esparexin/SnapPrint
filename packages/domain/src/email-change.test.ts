@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildEmailChangeOtpContext,
-  hashOtpVerifier,
   isAccountLockedOut,
   isMeaningfulOperatorActivity,
   maskEmailAddress,
   validateReplacementEmail,
-  verifyOtp,
 } from './index.js';
+import { hashOtpVerifier, verifyOtp } from './server.js';
 
 describe('Email Change Domain Logic (@snapprint/domain)', () => {
   it('binds OTP verifiers strictly to intent, userId, challengeId, and email', () => {

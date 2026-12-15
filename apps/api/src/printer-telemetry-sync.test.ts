@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentSyncPrintersRequestSchema } from '@snapprint/contracts';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp } from './auth-test-helper.js';
 
 describe('Native Print Service Telemetry Sync (apps/api)', () => {
