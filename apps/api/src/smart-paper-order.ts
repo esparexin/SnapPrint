@@ -11,12 +11,12 @@ import {
   calculateOrderQuote,
   calculateSmartPaperLayoutPricing,
   classifyUploadWorkflow,
-  hashSmartPaperLayout,
   isSupportedSmartPaperImage,
   PricingMatrix,
   resolveSmartPaperOutputGroups,
   validateSmartPaperLayout,
 } from '@snapprint/domain';
+import { hashSmartPaperLayout } from '@snapprint/domain/server';
 import { Db } from 'mongodb';
 import { listCustomPaperSizes } from './repositories/custom-paper-size.repository.js';
 import { measureStorefront } from './storefront-performance.js';

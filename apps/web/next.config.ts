@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
-  webpack: (config, { isServer, webpack }) => {
+  webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
       canvas: false,
@@ -58,17 +58,6 @@ const nextConfig: NextConfig = {
       '.mjs': ['.mts', '.mjs'],
       '.cjs': ['.cts', '.cjs'],
     };
-    if (!isServer) {
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        crypto: false,
-      };
-      config.plugins.push(
-        new webpack.NormalModuleReplacementPlugin(/^node:/, (resource: { request: string }) => {
-          resource.request = resource.request.replace(/^node:/, '');
-        })
-      );
-    }
     return config;
   },
 };

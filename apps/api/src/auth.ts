@@ -1,7 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import { AuthResponseSchema, LoginRequestSchema } from '@snapprint/contracts';
-import { verifyPassword } from '@snapprint/domain';
+import { verifyPassword } from '@snapprint/domain/server';
 import {
   checkCsrfOrigin,
   clearOperatorSessionCookie,

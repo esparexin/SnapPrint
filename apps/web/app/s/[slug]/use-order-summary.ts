@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import type * as C from '@snapprint/contracts';
-import * as domain from '@snapprint/domain';
+import {
+  isCompatibleSmartPaperQuote,
+  SMART_PAPER_LAYOUT_CONFIRMATION_ERROR,
+} from '@snapprint/domain';
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
 import * as draft from '../../../src/storefront-draft-storage';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
 import { mapOrderSubmitError } from './order-summary-styles';
 
-interface UseOrderSummaryOptions {
+type OrderOpts = {
   slug: string;
   sessionId: string;
   token: string;
@@ -16,15 +19,13 @@ interface UseOrderSummaryOptions {
   pageCounts?: Record<string, number>;
   smartPaperLayout?: C.SmartPaperLayout;
   onOrderSubmitted: (order: C.OrderRecord, method?: 'cash' | 'online') => void;
-}
-
+};
 const activeOrderSubmissions = new Set<string>();
-
-type QuoteState = { key: string; quote: C.QuoteResponse } | null;
-
-export function useOrderSummary(opts: UseOrderSummaryOptions) {
+export function useOrderSummary(opts: OrderOpts) {
   const { slug, sessionId, token, configs, pageCounts, smartPaperLayout, onOrderSubmitted } = opts;
-  const [quoteState, setQuoteState] = useState<QuoteState>(null);
+  const [quoteState, setQuoteState] = useState<{ key: string; quote: C.QuoteResponse } | null>(
+    null
+  );
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,12 +37,11 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
   const payloadHash = JSON.stringify([configs, pageCounts ?? {}, smartPaperLayout ?? null]);
   const requestKey = `${slug}:${sessionId}:${token}:${payloadHash}`;
   const isCompat = (q: C.QuoteResponse) =>
-    !smartPaperLayout || domain.isCompatibleSmartPaperQuote(smartPaperLayout, q);
+    !smartPaperLayout || isCompatibleSmartPaperQuote(smartPaperLayout, q);
   const quote =
     quoteState?.key === requestKey && isCompat(quoteState.quote) ? quoteState.quote : null;
 
   useEffect(() => setCustomerInfo(draft.getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
-
   useEffect(() => {
     let mounted = true;
     const controller = new AbortController();
@@ -85,7 +85,6 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
       controller.abort();
     };
   }, [slug, sessionId, token, requestKey]);
-
   async function submitOrder(
     method: 'cash' | 'online' = 'cash',
     limitGuard?: { isOverLimit: boolean; reopenNotice: () => void }
@@ -94,7 +93,7 @@ export function useOrderSummary(opts: UseOrderSummaryOptions) {
     if (configs.length === 0 || submitting || activeOrderSubmissions.has(lockKey)) return;
     if (!quote || !isCompat(quote)) {
       setSliderResetKey((k) => k + 1);
-      if (smartPaperLayout) setError(domain.SMART_PAPER_LAYOUT_CONFIRMATION_ERROR);
+      if (smartPaperLayout) setError(SMART_PAPER_LAYOUT_CONFIRMATION_ERROR);
       return;
     }
     if (limitGuard?.isOverLimit) {

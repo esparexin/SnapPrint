@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   SmartPaperLayout,
   SmartPaperLayoutSchema,
@@ -231,9 +230,4 @@ export function getSmartPaperPrintablePageCount(layout: SmartPaperLayout): numbe
     printablePages += sheetNumbers.length * 2 - (lastSides.has('back') ? 0 : 1);
   }
   return printablePages;
-}
-
-export function hashSmartPaperLayout(layout: SmartPaperLayout): string {
-  const parsed = SmartPaperLayoutSchema.parse(layout);
-  return createHash('sha256').update(JSON.stringify(parsed)).digest('hex');
 }

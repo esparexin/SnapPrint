@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp, seedTestStudio, TestAuthContext } from './auth-test-helper.js';
 
 const ORIGIN_HEADERS = { origin: 'http://localhost:3000' };

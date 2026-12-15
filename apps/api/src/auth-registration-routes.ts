@@ -8,12 +8,8 @@ import {
   RequestOwnerRegistrationOtpRequestSchema,
   VerifyOwnerRegistrationOtpRequestSchema,
 } from '@snapprint/contracts';
-import {
-  calculateOtpExpiry,
-  generateSecureOtp,
-  hashOtpVerifier,
-  verifyOtp,
-} from '@snapprint/domain';
+import { calculateOtpExpiry } from '@snapprint/domain';
+import { generateSecureOtp, hashOtpVerifier, verifyOtp } from '@snapprint/domain/server';
 import { checkCsrfOrigin, issueOperatorSessionCookie } from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';

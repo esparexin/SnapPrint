@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp } from './auth-test-helper.js';
 
 describe('Printer Device Lifecycle & Fleet Management (apps/api)', () => {

@@ -6,7 +6,7 @@ import {
   VerifyRazorpayConfigRequestSchema,
   VerifySubscriptionPaymentRequestSchema,
 } from '@snapprint/contracts';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp, seedTestStudio } from './auth-test-helper.js';
 import { prepareOrderAdmission } from './repositories/printer-allowance.repository.js';
 

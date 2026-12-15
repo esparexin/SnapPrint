@@ -1,4 +1,5 @@
-import { calculateDocumentExpiry, hashPassword } from '@snapprint/domain';
+import { calculateDocumentExpiry } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { createTestApp } from './auth-test-helper.js';
 
 export async function seedRetentionEnv() {

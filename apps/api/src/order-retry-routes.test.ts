@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword } from '@snapprint/domain';
+import { hashPassword } from '@snapprint/domain/server';
 import { OrderAuditEvent } from '@snapprint/contracts';
 import { createTestApp } from './auth-test-helper.js';
 

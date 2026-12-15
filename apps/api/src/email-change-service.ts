@@ -6,11 +6,9 @@ import {
   calculateOtpExpiry,
   DEFAULT_RESEND_COOLDOWN_SECONDS,
   EmailChangeOtpIntent,
-  generateSecureOtp,
-  hashOtpVerifier,
   isAccountLockedOut,
-  verifyOtp,
 } from '@snapprint/domain';
+import { generateSecureOtp, hashOtpVerifier, verifyOtp } from '@snapprint/domain/server';
 import { MAX_FAILED_LOGIN_ATTEMPTS } from './auth-utils.js';
 import type { AppConfig } from './config.js';
 import {
