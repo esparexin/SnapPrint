@@ -9,12 +9,17 @@ import {
   evaluateOrderFulfillmentEntitlement,
   evaluateStorefrontCheckoutAvailability,
   extendSubscription,
+  isPrinterEligible,
   isSubscriptionActive,
   StorefrontCheckoutAvailabilityDecision,
 } from '@snapprint/domain';
 import { findOrderById } from './order.repository.js';
 import { listPaymentsByOrder } from './payment.repository.js';
-import { hasActivePrinterAssigned, hasOnlineAgentDevice } from './printer.repository.js';
+import {
+  hasActivePrinterAssigned,
+  hasOnlineAgentDevice,
+  listStudioPrintersAndAgentLiveness,
+} from './printer.repository.js';
 
 export {
   SUBSCRIPTION_ORDERS_COLLECTION,
@@ -171,14 +176,25 @@ export async function checkStudioCheckoutAvailability(
     settings?: { isAcceptingOrders?: boolean };
   },
   now: Date | string = new Date(),
-  cachedActivePrinter?: boolean | Promise<boolean>
+  cachedActivePrinter?: boolean | Promise<boolean>,
+  cachedOnlineAgent?: boolean | Promise<boolean>
 ): Promise<StorefrontCheckoutAvailabilityDecision> {
+  const unifiedLiveness =
+    cachedActivePrinter === undefined && cachedOnlineAgent === undefined
+      ? listStudioPrintersAndAgentLiveness(db, studio.id)
+      : undefined;
   const [sub, hasOnlineAgent, hasActivePrinter] = await Promise.all([
     getStudioSubscription(db, studio.id, now),
-    hasOnlineAgentDevice(db, studio.id),
-    cachedActivePrinter !== undefined
-      ? cachedActivePrinter
-      : hasActivePrinterAssigned(db, studio.id),
+    unifiedLiveness
+      ? unifiedLiveness.then((res) => res.hasOnlineAgent)
+      : cachedOnlineAgent !== undefined
+        ? cachedOnlineAgent
+        : hasOnlineAgentDevice(db, studio.id),
+    unifiedLiveness
+      ? unifiedLiveness.then((res) => res.printers.some(isPrinterEligible))
+      : cachedActivePrinter !== undefined
+        ? cachedActivePrinter
+        : hasActivePrinterAssigned(db, studio.id),
   ]);
   const hasActiveSubscription = Boolean(sub && isSubscriptionActive(sub.expiresAt, now));
 
