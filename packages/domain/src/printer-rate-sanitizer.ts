@@ -55,6 +55,12 @@ export function normalizeStudioPrintRates(raw: unknown): StudioPrintRatesContrac
       normalized[size] = modeMap;
     }
   }
+  if (
+    Object.keys(normalized).length === 0 &&
+    Object.values(raw as Record<string, unknown>).some((v) => typeof v === 'number')
+  ) {
+    return raw as StudioPrintRatesContract;
+  }
   return normalized;
 }
 
