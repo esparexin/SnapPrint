@@ -116,4 +116,32 @@ describe('Smart Paper layout pricing', () => {
     expect(quote.subtotalMinor).toBe(2 * (bw + color));
     expect(quote.unitPriceMinor).toBe(0);
   });
+
+  it('applies first print pricing once per rate tier across Smart Paper copies and groups', () => {
+    const customRates = {
+      A4: {
+        black_and_white: {
+          singleSidedMinor: 200,
+          doubleSidedMinor: 400,
+          firstPrintSingleSidedMinor: 500,
+          firstPrintDoubleSidedMinor: 800,
+        },
+        color: {
+          singleSidedMinor: 1000,
+          doubleSidedMinor: 1800,
+          firstPrintSingleSidedMinor: 1500,
+        },
+      },
+    };
+    const quote = calculateSmartPaperLayoutPricing(
+      layout('single_sided', 2, [
+        placement('asset_1234567890abcdef', 1, 'front'),
+        placement('asset_2234567890abcdef', 2, 'front'),
+      ]),
+      customRates
+    );
+    // 2 sheets * 2 copies = 4 prints: 500 + 3 * 200 = 1100
+    expect(quote.totalSheets).toBe(4);
+    expect(quote.subtotalMinor).toBe(1100);
+  });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
+import { FirstPrintClearTargetSchema, StudioIdSchema, StudioPrintRatesSchema } from './tenant.js';
 import { PaperSizeSchema, PrintableMarginsMmSchema } from './print-options.js';
 
 export const PrinterAssignmentTypeSchema = z.enum(['agent_discovered', 'admin_assigned']);
@@ -153,6 +153,7 @@ export const UpdatePrinterConfigurationRequestSchema = z.object({
   supportedPaperSizes: z.array(PaperSizeSchema).min(1).optional(),
   supportedDuplexSizes: z.array(PaperSizeSchema).optional(),
   printRates: StudioPrintRatesSchema.optional(),
+  clearFirstPrintPrices: z.array(FirstPrintClearTargetSchema).max(200).optional(),
   isEnabled: z.boolean().optional(),
   printMode: PrinterPrintModeSchema.optional(),
   isColorSupported: z.boolean().optional(),

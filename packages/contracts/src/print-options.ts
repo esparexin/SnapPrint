@@ -89,3 +89,18 @@ export const PrintableMarginsMmSchema = z.object({
 export type PrintableMarginsMm = z.infer<typeof PrintableMarginsMmSchema>;
 
 export const MIN_PRINT_SCALING_AGENT_VERSION = '0.2.8';
+
+export const PricingTierBreakdownSchema = z.object({
+  paperSize: PaperSizeSchema,
+  paperSizeLabel: z.string().optional(),
+  colorMode: ColorModeSchema,
+  sides: PrintSidesSchema,
+  totalUnits: z.number().int().positive(),
+  firstPrintUnitMinor: z.number().int().nonnegative(),
+  regularUnitMinor: z.number().int().nonnegative(),
+  additionalUnits: z.number().int().nonnegative(),
+  additionalSubtotalMinor: z.number().int().nonnegative(),
+  tierSubtotalMinor: z.number().int().nonnegative(),
+  hasFirstPrintPricing: z.boolean(),
+});
+export type PricingTierBreakdown = z.infer<typeof PricingTierBreakdownSchema>;

@@ -4,8 +4,13 @@ import {
   PaperSize,
   QuoteItemBreakdown,
   QuoteResponse,
+  StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import { parsePageRange, validateExplicitPageRange } from './page-range.js';
+import {
+  applyFirstPrintPricingToQuoteItems,
+  resolveEffectiveSheetRates,
+} from './first-print-pricing.js';
 
 /**
  * Standard Xerox & Document Print Shop Rates in minor units (paise, 100 paise = 1 INR).
@@ -15,9 +20,12 @@ import { parsePageRange, validateExplicitPageRange } from './page-range.js';
 export interface SheetPricingRate {
   singleSidedMinor: number;
   doubleSidedMinor: number;
+  firstPrintSingleSidedMinor?: number;
+  firstPrintDoubleSidedMinor?: number;
 }
 
 export type PricingMatrix = Record<PaperSize, Record<ColorMode, SheetPricingRate>>;
+export type FlexiblePricingMatrix = PricingMatrix | StudioPrintRatesContract;
 
 export const DEFAULT_DOCUMENT_PRINT_RATES: PricingMatrix = {
   A4: {
@@ -46,7 +54,7 @@ export interface CalculateItemQuoteParams {
   config: DocumentPrintConfig;
   filename: string;
   documentPageCount: number;
-  rates?: PricingMatrix;
+  rates?: FlexiblePricingMatrix;
 }
 
 export function calculateItemSheetsCount(
@@ -70,7 +78,7 @@ export function calculateItemSheetsCount(
   return { selectedPagesCount, sheetsCount, copies, isDuplex };
 }
 
-export function calculateItemQuote({
+function calculateBaseItemQuote({
   config,
   filename,
   documentPageCount,
@@ -83,25 +91,14 @@ export function calculateItemQuote({
     config.copies
   );
 
-  const defaultPaperRates =
-    DEFAULT_DOCUMENT_PRINT_RATES[config.paperSize] || DEFAULT_DOCUMENT_PRINT_RATES.A4;
-  const paperRates = rates?.[config.paperSize] || defaultPaperRates;
-  const defaultColorRates =
-    defaultPaperRates[config.colorMode] || defaultPaperRates.black_and_white;
-  const colorRates = paperRates?.[config.colorMode] || defaultColorRates;
-
-  const singleSidedRate = colorRates.singleSidedMinor ?? defaultColorRates.singleSidedMinor;
-  const doubleSidedRate = colorRates.doubleSidedMinor ?? defaultColorRates.doubleSidedMinor;
-  const unitPriceMinor = isDuplex ? doubleSidedRate : singleSidedRate;
-
-  let costPerCopyMinor: number;
-  if (!isDuplex) {
-    costPerCopyMinor = selectedPagesCount * singleSidedRate;
-  } else {
-    const fullSheets = Math.floor(selectedPagesCount / 2);
-    const hasOddPage = selectedPagesCount % 2 === 1;
-    costPerCopyMinor = fullSheets * doubleSidedRate + (hasOddPage ? singleSidedRate : 0);
-  }
+  const colorRates = resolveEffectiveSheetRates(rates, config.paperSize, config.colorMode);
+  const unitPriceMinor = isDuplex ? colorRates.doubleSidedMinor : colorRates.singleSidedMinor;
+  const costPerCopyMinor = calculatePrintCostPerCopyMinor(
+    selectedPagesCount,
+    isDuplex,
+    colorRates.singleSidedMinor,
+    colorRates.doubleSidedMinor
+  );
   const subtotalMinor = costPerCopyMinor * copies;
 
   return {
@@ -122,17 +119,22 @@ export function calculateItemQuote({
   };
 }
 
+export function calculateItemQuote(params: CalculateItemQuoteParams): QuoteItemBreakdown {
+  const breakdown = calculateBaseItemQuote(params);
+  return applyFirstPrintPricingToQuoteItems([{ breakdown, rates: params.rates }]).items[0]!;
+}
+
 export interface CalculateOrderQuoteParams {
   items: Array<{
     config: DocumentPrintConfig;
     filename: string;
     documentPageCount: number;
-    rates?: PricingMatrix;
+    rates?: FlexiblePricingMatrix;
     printerId?: string;
     printerName?: string;
     paperSizeLabel?: string;
   }>;
-  rates?: PricingMatrix;
+  rates?: FlexiblePricingMatrix;
 }
 
 export function calculateOrderQuote({
@@ -143,12 +145,8 @@ export function calculateOrderQuote({
     throw new Error('Order must contain at least one document item.');
   }
 
-  const itemBreakdowns: QuoteItemBreakdown[] = [];
-  let totalSheets = 0;
-  let totalAmountMinor = 0;
-
-  for (const item of items) {
-    const breakdown = calculateItemQuote({
+  const pricingEntries = items.map((item) => {
+    const breakdown = calculateBaseItemQuote({
       config: item.config,
       filename: item.filename,
       documentPageCount: item.documentPageCount,
@@ -157,15 +155,16 @@ export function calculateOrderQuote({
     if (item.printerId) breakdown.printerId = item.printerId;
     if (item.printerName) breakdown.printerName = item.printerName;
     if (item.paperSizeLabel) breakdown.paperSizeLabel = item.paperSizeLabel;
-    itemBreakdowns.push(breakdown);
-    totalSheets += breakdown.sheetsCount * breakdown.copies;
-    totalAmountMinor += breakdown.subtotalMinor;
-  }
+    return { breakdown, rates: item.rates ?? rates };
+  });
+
+  const finalized = applyFirstPrintPricingToQuoteItems(pricingEntries);
 
   return {
-    items: itemBreakdowns,
-    totalSheets,
-    totalAmountMinor,
+    items: finalized.items,
+    totalSheets: finalized.totalSheets,
+    totalAmountMinor: finalized.totalAmountMinor,
+    ...(finalized.pricingBreakdown ? { pricingBreakdown: finalized.pricingBreakdown } : {}),
     currency: 'INR',
     calculatedAt: new Date().toISOString(),
   };

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { PrintableMarginsMmSchema, PrintScalingSchema } from './print-options.js';
+import {
+  ColorModeSchema,
+  PaperSizeSchema,
+  PrintableMarginsMmSchema,
+  PrintScalingSchema,
+  PrintSidesSchema,
+} from './print-options.js';
 
 export const StudioIdSchema = z
   .string()
@@ -22,11 +28,45 @@ export const StudioStatusSchema = z.enum([
 
 export type StudioStatus = z.infer<typeof StudioStatusSchema>;
 
-export const SheetPricingRateSchema = z.object({
-  singleSidedMinor: z.number().int().nonnegative(),
-  doubleSidedMinor: z.number().int().nonnegative(),
-});
+export const SheetPricingRateSchema = z
+  .object({
+    singleSidedMinor: z.number().int().nonnegative(),
+    doubleSidedMinor: z.number().int().nonnegative(),
+    firstPrintSingleSidedMinor: z.number().int().nonnegative().optional(),
+    firstPrintDoubleSidedMinor: z.number().int().nonnegative().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      val.firstPrintSingleSidedMinor !== undefined &&
+      val.firstPrintSingleSidedMinor < val.singleSidedMinor
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['firstPrintSingleSidedMinor'],
+        message:
+          'First print single-sided price must be greater than or equal to the regular single-sided price.',
+      });
+    }
+    if (
+      val.firstPrintDoubleSidedMinor !== undefined &&
+      val.firstPrintDoubleSidedMinor < val.doubleSidedMinor
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['firstPrintDoubleSidedMinor'],
+        message:
+          'First print double-sided price must be greater than or equal to the regular double-sided price.',
+      });
+    }
+  });
 export type SheetPricingRateContract = z.infer<typeof SheetPricingRateSchema>;
+
+export const FirstPrintClearTargetSchema = z.object({
+  paperSize: PaperSizeSchema,
+  colorMode: ColorModeSchema,
+  side: PrintSidesSchema,
+});
+export type FirstPrintClearTarget = z.infer<typeof FirstPrintClearTargetSchema>;
 
 export const StudioPrintRatesSchema = z.record(
   z.string(),
@@ -55,6 +95,11 @@ export const StudioSettingsSchema = z.object({
 });
 
 export type StudioSettings = z.infer<typeof StudioSettingsSchema>;
+
+export const UpdateStudioSettingsRequestSchema = StudioSettingsSchema.partial().extend({
+  clearFirstPrintPrices: z.array(FirstPrintClearTargetSchema).max(200).optional(),
+});
+export type UpdateStudioSettingsRequest = z.infer<typeof UpdateStudioSettingsRequestSchema>;
 
 export const StudioSlugSchema = z
   .string()

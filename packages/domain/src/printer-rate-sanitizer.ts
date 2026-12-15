@@ -1,5 +1,7 @@
 import {
   PaperSizeSchema,
+  StudioPrintRatesSchema,
+  type FirstPrintClearTarget,
   type PrinterPrintMode,
   type SheetPricingRateContract,
   type StudioPrintRatesContract,
@@ -22,6 +24,124 @@ export function validatePrinterPrintRatesKeys(printRates: StudioPrintRatesContra
 }
 
 /**
+ * Normalizes legacy null/undefined optional first-print rate fields in persisted
+ * printRates documents without discarding valid 0 values.
+ */
+export function normalizeStudioPrintRates(raw: unknown): StudioPrintRatesContract | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const normalized: StudioPrintRatesContract = {};
+  for (const [size, modes] of Object.entries(raw as Record<string, unknown>)) {
+    if (!modes || typeof modes !== 'object' || Array.isArray(modes)) continue;
+    const modeMap: Record<string, SheetPricingRateContract> = {};
+    for (const [mode, rateRaw] of Object.entries(modes as Record<string, unknown>)) {
+      if (!rateRaw || typeof rateRaw !== 'object' || Array.isArray(rateRaw)) continue;
+      const r = rateRaw as Record<string, unknown>;
+      if (typeof r.singleSidedMinor !== 'number' || typeof r.doubleSidedMinor !== 'number') {
+        continue;
+      }
+      const entry: SheetPricingRateContract = {
+        singleSidedMinor: r.singleSidedMinor,
+        doubleSidedMinor: r.doubleSidedMinor,
+      };
+      if (typeof r.firstPrintSingleSidedMinor === 'number') {
+        entry.firstPrintSingleSidedMinor = r.firstPrintSingleSidedMinor;
+      }
+      if (typeof r.firstPrintDoubleSidedMinor === 'number') {
+        entry.firstPrintDoubleSidedMinor = r.firstPrintDoubleSidedMinor;
+      }
+      modeMap[mode] = entry;
+    }
+    if (Object.keys(modeMap).length > 0) {
+      normalized[size] = modeMap;
+    }
+  }
+  return normalized;
+}
+
+export function mergeAndValidatePrintRatesPatch(params: {
+  existingRates?: StudioPrintRatesContract;
+  incomingRates?: StudioPrintRatesContract;
+  clearFirstPrintPrices?: readonly FirstPrintClearTarget[];
+}):
+  | {
+      ok: true;
+      rates: StudioPrintRatesContract | undefined;
+      clearedTargets: FirstPrintClearTarget[];
+    }
+  | { ok: false; message: string; issues: unknown[] } {
+  const existing = normalizeStudioPrintRates(params.existingRates);
+  const clearList = [...(params.clearFirstPrintPrices ?? [])];
+  if (params.incomingRates === undefined && clearList.length === 0) {
+    return { ok: true, rates: existing, clearedTargets: [] };
+  }
+
+  const clearSet = new Set(clearList.map((c) => `${c.paperSize}\0${c.colorMode}\0${c.side}`));
+  const base = params.incomingRates ?? existing ?? {};
+  const merged: StudioPrintRatesContract = {};
+
+  for (const [size, modes] of Object.entries(base)) {
+    if (!modes) continue;
+    const modeMap: Record<string, SheetPricingRateContract> = {};
+    for (const [mode, incomingRate] of Object.entries(modes)) {
+      if (!incomingRate) continue;
+      const prevRate = existing?.[size]?.[mode];
+      const nextRate: SheetPricingRateContract = {
+        singleSidedMinor: incomingRate.singleSidedMinor,
+        doubleSidedMinor: incomingRate.doubleSidedMinor,
+      };
+      if (!clearSet.has(`${size}\0${mode}\0single_sided`)) {
+        const firstSingle =
+          incomingRate.firstPrintSingleSidedMinor ?? prevRate?.firstPrintSingleSidedMinor;
+        if (firstSingle !== undefined) {
+          nextRate.firstPrintSingleSidedMinor = firstSingle;
+        }
+      }
+      if (!clearSet.has(`${size}\0${mode}\0double_sided`)) {
+        const firstDouble =
+          incomingRate.firstPrintDoubleSidedMinor ?? prevRate?.firstPrintDoubleSidedMinor;
+        if (firstDouble !== undefined) {
+          nextRate.firstPrintDoubleSidedMinor = firstDouble;
+        }
+      }
+      modeMap[mode] = nextRate;
+    }
+    if (Object.keys(modeMap).length > 0) {
+      merged[size] = modeMap;
+    }
+  }
+
+  const parsed = StudioPrintRatesSchema.safeParse(merged);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message || 'Invalid print rate configuration.',
+      issues: parsed.error.issues,
+    };
+  }
+  return { ok: true, rates: parsed.data, clearedTargets: clearList };
+}
+
+function buildSanitizedColorRate(
+  raw: SheetPricingRateContract | undefined,
+  defaultSingle: number,
+  defaultDouble: number,
+  isDuplexSupported: boolean
+): SheetPricingRateContract {
+  const single = raw?.singleSidedMinor ?? defaultSingle;
+  const double = isDuplexSupported ? (raw?.doubleSidedMinor ?? defaultDouble) : single * 2;
+  return {
+    singleSidedMinor: single,
+    doubleSidedMinor: double,
+    ...(raw?.firstPrintSingleSidedMinor !== undefined
+      ? { firstPrintSingleSidedMinor: raw.firstPrintSingleSidedMinor }
+      : {}),
+    ...(isDuplexSupported && raw?.firstPrintDoubleSidedMinor !== undefined
+      ? { firstPrintDoubleSidedMinor: raw.firstPrintDoubleSidedMinor }
+      : {}),
+  };
+}
+
+/**
  * Normalizes and bounds printer rate matrices to match hardware color/duplex
  * capabilities and the active printMode (SSOT across frontend and backend).
  */
@@ -41,20 +161,15 @@ export function sanitizePrinterRates(
     if (!rates) continue;
     const rateEntry: Record<string, SheetPricingRateContract> = {};
     if (allowBw && (rates.black_and_white || !allowColor)) {
-      const single = rates.black_and_white?.singleSidedMinor ?? 200;
-      rateEntry.black_and_white = {
-        singleSidedMinor: single,
-        doubleSidedMinor: isDuplexSupported
-          ? (rates.black_and_white?.doubleSidedMinor ?? 300)
-          : single * 2,
-      };
+      rateEntry.black_and_white = buildSanitizedColorRate(
+        rates.black_and_white,
+        200,
+        300,
+        isDuplexSupported
+      );
     }
     if (allowColor && rates.color) {
-      const single = rates.color.singleSidedMinor ?? 1000;
-      rateEntry.color = {
-        singleSidedMinor: single,
-        doubleSidedMinor: isDuplexSupported ? (rates.color.doubleSidedMinor ?? 1800) : single * 2,
-      };
+      rateEntry.color = buildSanitizedColorRate(rates.color, 1000, 1800, isDuplexSupported);
     }
     if (rateEntry.black_and_white || rateEntry.color) {
       sanitizedRates[size] = rateEntry;
