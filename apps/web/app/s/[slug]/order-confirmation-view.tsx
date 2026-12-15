@@ -114,6 +114,7 @@ export function OrderConfirmationView({
         <OrderPrintDetailsSection
           items={order.items}
           totalAmountMinor={order.totalAmountMinor}
+          pricingBreakdown={order.pricingBreakdown}
           customPaperSizes={customPaperSizes}
         />
 
