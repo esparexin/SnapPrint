@@ -132,11 +132,23 @@ describe('Shop Onboarding Schemas (@snapprint/contracts)', () => {
   });
 
   describe('UpdateShopProfileRequestSchema', () => {
-    it('permits partial profile updates', () => {
+    it('permits partial profile updates without injecting creation defaults into omitted fields', () => {
       const parsed = UpdateShopProfileRequestSchema.parse({
         tagline: 'New updated tagline',
       });
       expect(parsed.tagline).toBe('New updated tagline');
+      expect(parsed.workingHours).toBeUndefined();
+      expect(parsed.capabilities).toBeUndefined();
+      expect(parsed.payment).toBeUndefined();
+
+      const capParsed = UpdateShopProfileRequestSchema.parse({
+        capabilities: { supportedPaperSizes: ['A4', 'A3'] },
+      });
+      expect(capParsed.capabilities).toEqual({ supportedPaperSizes: ['A4', 'A3'] });
+      expect(capParsed.capabilities?.autoPrintMaxPages).toBeUndefined();
+      expect(capParsed.capabilities?.isAutoPrintEnabled).toBeUndefined();
+      expect(capParsed.payment).toBeUndefined();
+      expect(capParsed.workingHours).toBeUndefined();
     });
   });
 });

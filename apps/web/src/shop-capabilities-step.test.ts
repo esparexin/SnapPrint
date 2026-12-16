@@ -26,7 +26,7 @@ describe('Operator custom auto-print page limit', () => {
   it('shows a numeric input instead of fixed legacy options', () => {
     const html = render(40);
     expect(html).toContain('id="auto-print-threshold"');
-    expect(html).toContain('type="number"');
+    expect(html).toContain('inputMode="numeric"');
     expect(html).toContain('value="40"');
     expect(html).not.toContain('<select');
     expect(html).not.toContain('30 Pages (Recommended)');

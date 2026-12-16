@@ -74,22 +74,22 @@ export const ReservedSlugs = [
 export const ReservedSlugSchema = z.enum(ReservedSlugs);
 export type ReservedSlug = z.infer<typeof ReservedSlugSchema>;
 
+const ShopWorkingHoursFields = {
+  openTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, {
+    message: 'Open time must be in HH:MM 24-hour format (e.g. 09:00)',
+  }),
+  closeTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, {
+    message: 'Close time must be in HH:MM 24-hour format (e.g. 21:00)',
+  }),
+  closedDays: z.array(
+    z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
+  ),
+};
+
 export const ShopWorkingHoursSchema = z.object({
-  openTime: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, {
-      message: 'Open time must be in HH:MM 24-hour format (e.g. 09:00)',
-    })
-    .default('09:00'),
-  closeTime: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, {
-      message: 'Close time must be in HH:MM 24-hour format (e.g. 21:00)',
-    })
-    .default('21:00'),
-  closedDays: z
-    .array(z.enum(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']))
-    .default(['sunday']),
+  openTime: ShopWorkingHoursFields.openTime.default('09:00'),
+  closeTime: ShopWorkingHoursFields.closeTime.default('21:00'),
+  closedDays: ShopWorkingHoursFields.closedDays.default(['sunday']),
 });
 export type ShopWorkingHours = z.infer<typeof ShopWorkingHoursSchema>;
 
@@ -104,12 +104,20 @@ export const ShopLocationSchema = z.object({
 });
 export type ShopLocation = z.infer<typeof ShopLocationSchema>;
 
+const ShopCapabilitiesFields = {
+  autoPrintMaxPages: z.number().int().min(1).max(500),
+  isAutoPrintEnabled: z.boolean(),
+  supportsColor: z.boolean(),
+  supportsBlackAndWhite: z.boolean(),
+  supportedPaperSizes: z.array(PaperSizeSchema).min(1),
+};
+
 export const ShopCapabilitiesConfigSchema = z.object({
-  autoPrintMaxPages: z.number().int().min(1).max(500).default(30),
-  isAutoPrintEnabled: z.boolean().default(true),
-  supportsColor: z.boolean().default(true),
-  supportsBlackAndWhite: z.boolean().default(true),
-  supportedPaperSizes: z.array(PaperSizeSchema).min(1).default(['A4']),
+  autoPrintMaxPages: ShopCapabilitiesFields.autoPrintMaxPages.default(30),
+  isAutoPrintEnabled: ShopCapabilitiesFields.isAutoPrintEnabled.default(true),
+  supportsColor: ShopCapabilitiesFields.supportsColor.default(true),
+  supportsBlackAndWhite: ShopCapabilitiesFields.supportsBlackAndWhite.default(true),
+  supportedPaperSizes: ShopCapabilitiesFields.supportedPaperSizes.default(['A4']),
 });
 export type ShopCapabilitiesConfig = z.infer<typeof ShopCapabilitiesConfigSchema>;
 
@@ -146,7 +154,17 @@ export const CreateShopRequestSchema = z.object({
 export type CreateShopRequest = z.infer<typeof CreateShopRequestSchema>;
 export type CreateShopInput = z.input<typeof CreateShopRequestSchema>;
 
-export const UpdateShopProfileRequestSchema = CreateShopRequestSchema.partial();
+export const UpdateShopProfileRequestSchema = z.object({
+  name: StudioNameSchema.optional(),
+  slug: StudioSlugSchema.optional(),
+  tagline: z.string().trim().max(160).optional(),
+  contactPhone: CreateShopRequestSchema.shape.contactPhone,
+  contactEmail: z.string().email().optional(),
+  location: ShopLocationSchema.partial().optional(),
+  workingHours: z.object(ShopWorkingHoursFields).partial().optional(),
+  capabilities: z.object(ShopCapabilitiesFields).partial().optional(),
+  payment: ShopPaymentSettingsSchema.optional(),
+});
 export type UpdateShopProfileRequest = z.infer<typeof UpdateShopProfileRequestSchema>;
 export type UpdateShopProfileInput = z.input<typeof UpdateShopProfileRequestSchema>;
 

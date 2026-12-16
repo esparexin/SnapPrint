@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ShopCapabilitiesConfigSchema } from '@snapprint/contracts';
+import { ControlledNumericInput } from './controlled-numeric-input';
 
 export const DEFAULT_PRINTS_ALLOWED = ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages;
 
@@ -79,17 +80,15 @@ export function PrintsAllowedField({
           >
             Max Sheets per Order:
           </label>
-          <input
+          <ControlledNumericInput
             id={inputId}
-            type="number"
-            inputMode="numeric"
+            allowDecimals={false}
             min={1}
             max={500}
-            step={1}
             required
             disabled={disabled}
             value={value}
-            onChange={(e) => onValueChange(e.target.value)}
+            onChange={(nextVal) => onValueChange(String(nextVal))}
             style={{
               padding: '8px 10px',
               borderRadius: '6px',

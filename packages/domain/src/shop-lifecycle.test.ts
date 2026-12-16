@@ -6,7 +6,6 @@ import {
   evaluateOrderPrintLimit,
   formatOrderPrintLimitMessage,
   generateAutoSlug,
-  isAutoPrintEligible,
   resolveCustomerPaymentMethods,
   resolveEffectiveOrderPrintLimit,
   validateSlugSanity,
@@ -62,30 +61,6 @@ describe('Shop Lifecycle & Capability Domain Rules (@snapprint/domain)', () => {
       expect(validateSlugSanity('police').valid).toBe(false);
       expect(validateSlugSanity('api').valid).toBe(false);
       expect(validateSlugSanity('snapprint').valid).toBe(false);
-    });
-  });
-
-  describe('isAutoPrintEligible', () => {
-    const defaultCaps = { isAutoPrintEnabled: true, autoPrintMaxPages: 30 };
-
-    it('returns true when totalSheets is within the autoPrintMaxPages threshold', () => {
-      expect(isAutoPrintEligible(1, defaultCaps)).toBe(true);
-      expect(isAutoPrintEligible(15, defaultCaps)).toBe(true);
-      expect(isAutoPrintEligible(30, defaultCaps)).toBe(true);
-    });
-
-    it('returns false when totalSheets exceeds the threshold', () => {
-      expect(isAutoPrintEligible(31, defaultCaps)).toBe(false);
-      expect(isAutoPrintEligible(100, defaultCaps)).toBe(false);
-    });
-
-    it('returns false when auto-print is disabled or sheets <= 0', () => {
-      expect(isAutoPrintEligible(5, { isAutoPrintEnabled: false, autoPrintMaxPages: 30 })).toBe(
-        false
-      );
-      expect(isAutoPrintEligible(0, defaultCaps)).toBe(false);
-      expect(isAutoPrintEligible(-5, defaultCaps)).toBe(false);
-      expect(isAutoPrintEligible(10, undefined)).toBe(false);
     });
   });
 

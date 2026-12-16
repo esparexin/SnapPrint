@@ -2,7 +2,6 @@ import {
   AdminPrinterConfigItem,
   AdminStudioPrintReportSummary,
   AdminStudioPrintReportSummarySchema,
-  AdminStudioPrintSettingsRequest,
   AdminStudioPrintersResponse,
   AdminStudioPrintersResponseSchema,
   AdminUpdatePrinterRequest,
@@ -14,7 +13,6 @@ import {
   AdminStudioJobsReportQuery,
   AdminStudioJobsReportResponse,
   AdminStudioJobsReportResponseSchema,
-  StudioSettings,
   UpdateCustomPaperSizeRequest,
 } from '@snapprint/contracts';
 import { adminRequestJson } from './platform-admin-client.js';
@@ -86,20 +84,6 @@ export async function adminDeleteCustomPaperSize(
   return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(sizeId)}`,
     { method: 'DELETE' },
-    customFetch,
-    undefined,
-    [adminRequestKey('printers', studioId), adminRequestKey('reports', studioId, 'summary')]
-  );
-}
-
-export async function adminUpdateStudioPrintSettings(
-  studioId: string,
-  payload: AdminStudioPrintSettingsRequest,
-  customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; settings: StudioSettings }> {
-  return adminRequestJson(
-    `/admin/studios/${encodeURIComponent(studioId)}/print-settings`,
-    { method: 'PATCH', body: JSON.stringify(payload) },
     customFetch,
     undefined,
     [adminRequestKey('printers', studioId), adminRequestKey('reports', studioId, 'summary')]
