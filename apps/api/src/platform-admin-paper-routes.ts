@@ -5,6 +5,7 @@ import {
   CreateCustomPaperSizeRequestSchema,
   PrinterIdSchema,
   StudioIdSchema,
+  StudioSettingsSchema,
   UpdateCustomPaperSizeRequestSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
@@ -153,7 +154,10 @@ export const platformAdminPaperRoutes: FastifyPluginAsync<PlatformAdminPaperRout
             .status(404)
             .send({ statusCode: 404, code: 'STUDIO_NOT_FOUND', message: 'Studio not found.' });
         }
-        return reply.status(200).send({ success: true, settings: updated.settings });
+        return reply.status(200).send({
+          success: true,
+          settings: StudioSettingsSchema.parse(updated.settings),
+        });
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {
           return reply.status(400).send({

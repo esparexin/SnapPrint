@@ -1,6 +1,11 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { CreateShopRequestSchema, ShopActivationRequestSchema } from '@snapprint/contracts';
+import {
+  CreateShopRequestSchema,
+  MyStudiosResponseSchema,
+  ShopActivationRequestSchema,
+  StudioOnboardingProfileSchema,
+} from '@snapprint/contracts';
 import { canActivateShop, canTransitionShopStatus, validateSlugSanity } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { requireOperatorAuth, requireStudioPermission } from './plugins/authorization.js';
@@ -59,7 +64,7 @@ export const studioOnboardingRoutes: FastifyPluginAsync<StudioOnboardingRouteOpt
       }
 
       const studio = await createStudioWithOnboarding(db, input, operator.user.id);
-      return reply.status(201).send(studio);
+      return reply.status(201).send(StudioOnboardingProfileSchema.parse(studio));
     }
   );
 
@@ -81,7 +86,7 @@ export const studioOnboardingRoutes: FastifyPluginAsync<StudioOnboardingRouteOpt
         }),
       }));
 
-      return reply.status(200).send({ studios: items });
+      return reply.status(200).send(MyStudiosResponseSchema.parse({ studios: items }));
     }
   );
 

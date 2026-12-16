@@ -1,5 +1,12 @@
 import { Db } from 'mongodb';
-import { DuplexSupport, PaperSize, PrinterRole } from '@snapprint/contracts';
+import {
+  DuplexSupport,
+  PaperSize,
+  PrinterRole,
+  StudioFleetAllowance,
+  StudioPrintersResponse,
+  StudioPrintersResponseSchema,
+} from '@snapprint/contracts';
 import {
   normalizePrinterDocument,
   PRINTERS_COLLECTION,
@@ -103,6 +110,59 @@ export async function confirmPrinterCapability(
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .updateOne({ studioId, id: printerId }, { $set: updateData });
   return res.matchedCount > 0;
+}
+
+export function toOperatorPrinterListResponse(
+  allowance: StudioFleetAllowance,
+  printers: readonly StudioPrinterDocument[]
+): StudioPrintersResponse {
+  const hasLegacyFlatRates = (rates: unknown): boolean =>
+    Boolean(
+      rates &&
+        typeof rates === 'object' &&
+        !Array.isArray(rates) &&
+        Object.values(rates as Record<string, unknown>).some((v) => typeof v === 'number')
+    );
+  const parsed = StudioPrintersResponseSchema.parse({
+    allowance,
+    printers: printers.map((p) => ({
+      id: p.id,
+      studioId: p.studioId,
+      name: p.name,
+      driverName: p.driverName,
+      role: p.role,
+      printMode: p.printMode,
+      isColorSupported: p.isColorSupported,
+      supportedPaperSizes: p.supportedPaperSizes,
+      duplexSupport: p.duplexSupport || 'unknown',
+      supportedDuplexSizes: p.supportedDuplexSizes || [],
+      capabilityProvenance: p.capabilityProvenance || 'unverified',
+      status: p.status,
+      isDefaultOsPrinter: p.isDefaultOsPrinter,
+      isOsInstalled: p.isOsInstalled !== false,
+      isEnabled: p.isEnabled !== false,
+      portName: p.portName,
+      manufacturer: p.manufacturer,
+      model: p.model,
+      telemetry: p.telemetry,
+      assignmentType: p.assignmentType || 'agent_discovered',
+      deviceId: p.deviceId,
+      deviceHostname: p.deviceHostname,
+      lastSeenAt: p.lastSeenAt.toISOString(),
+      ...(p.printRates !== undefined && !hasLegacyFlatRates(p.printRates)
+        ? { printRates: p.printRates }
+        : {}),
+    })),
+  });
+  return {
+    ...parsed,
+    printers: parsed.printers.map((parsedPrinter, idx) => {
+      const rawRates = printers[idx]?.printRates;
+      return rawRates !== undefined && hasLegacyFlatRates(rawRates)
+        ? ({ ...parsedPrinter, printRates: rawRates } as (typeof parsed.printers)[number])
+        : parsedPrinter;
+    }),
+  };
 }
 
 export * from './agent-device.repository.js';

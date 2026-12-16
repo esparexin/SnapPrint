@@ -3,6 +3,7 @@ import {
   ShopPaymentSettings,
   ShopPaymentSettingsSchema,
   StudioNameSchema,
+  StudioSchema,
   StudioSlugSchema,
   StudioStatusSchema,
 } from './tenant.js';
@@ -169,3 +170,25 @@ export const VerifyRazorpayConfigRequestSchema = z.object({
   keySecret: z.string().trim().min(1),
 });
 export type VerifyRazorpayConfigRequest = z.infer<typeof VerifyRazorpayConfigRequestSchema>;
+
+export const StudioReadinessSchema = z.object({
+  canActivate: z.boolean(),
+  errors: z.array(z.string()),
+});
+export type StudioReadiness = z.infer<typeof StudioReadinessSchema>;
+
+export const StudioOnboardingProfileSchema = StudioSchema.extend({
+  contactPhone: z.string().trim().min(1).max(20).optional(),
+  contactEmail: z.string().email().optional(),
+  location: ShopLocationSchema.optional(),
+  workingHours: ShopWorkingHoursSchema.optional(),
+  capabilities: ShopCapabilitiesConfigSchema.optional(),
+  payment: ShopPaymentSettingsSchema.optional(),
+  readiness: StudioReadinessSchema.optional(),
+});
+export type StudioOnboardingProfile = z.infer<typeof StudioOnboardingProfileSchema>;
+
+export const MyStudiosResponseSchema = z.object({
+  studios: z.array(StudioOnboardingProfileSchema.extend({ readiness: StudioReadinessSchema })),
+});
+export type MyStudiosResponse = z.infer<typeof MyStudiosResponseSchema>;

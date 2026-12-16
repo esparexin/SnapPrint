@@ -68,7 +68,10 @@ export async function getAdminStudioPrintersView(
 ): Promise<AdminStudioPrintersResponse | null> {
   const studio = (await db
     .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId }, { projection: { _id: 0 } })) as StudioDocument | null;
+    .findOne(
+      { id: studioId },
+      { projection: { _id: 0, razorpayKeySecret: 0 } }
+    )) as StudioDocument | null;
   if (!studio) return null;
 
   const [printers, allowance, customSizes, devices] = await Promise.all([

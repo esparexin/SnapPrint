@@ -1,5 +1,8 @@
 import { Db } from 'mongodb';
-import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
+import {
+  PlatformStudioDetailsResponse,
+  PlatformStudioDetailsResponseSchema,
+} from '@snapprint/contracts';
 import { listCustomPaperSizes } from './custom-paper-size.repository.js';
 import { computeStudioFleetAllowance } from './printer-allowance.repository.js';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
@@ -31,7 +34,10 @@ export async function getPlatformStudioDetails(
 ): Promise<PlatformStudioDetailsResponse | null> {
   const doc = (await db
     .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId }, { projection: { _id: 0 } })) as unknown as StudioDocument | null;
+    .findOne(
+      { id: studioId },
+      { projection: { _id: 0, razorpayKeySecret: 0 } }
+    )) as unknown as StudioDocument | null;
 
   if (!doc) {
     return null;
@@ -128,7 +134,7 @@ export async function getPlatformStudioDetails(
   const tagline = normalizeOptionalString(doc.tagline);
   const location = normalizeStudioLocation(doc.location);
 
-  return {
+  return PlatformStudioDetailsResponseSchema.parse({
     studio: {
       ...studioItem,
       tagline,
@@ -175,5 +181,5 @@ export async function getPlatformStudioDetails(
       lastHeartbeatAt: toIsoString(d.lastHeartbeatAt),
       createdAt: toIsoString(d.createdAt),
     })),
-  };
+  });
 }

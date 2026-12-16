@@ -1,15 +1,55 @@
 import { Db } from 'mongodb';
-import { CreateShopRequest, ShopPaymentSettings } from '@snapprint/contracts';
+import {
+  CreateShopRequest,
+  ShopPaymentSettings,
+  StudioOnboardingProfile,
+  StudioOnboardingProfileSchema,
+} from '@snapprint/contracts';
 import { resolveStudioPaymentFlags } from '@snapprint/domain';
 import { createUserMembership } from './membership.repository.js';
 import { buildSyncedPaymentAndSettingsForProfile } from './studio-payment-sync.js';
-import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
+import { STUDIOS_COLLECTION, StudioDocument, toStudioContract } from './studio.repository.js';
+
+function cleanOpt(val: unknown): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function toStudioOnboardingProfile(
+  doc: StudioDocument,
+  readiness?: { canActivate: boolean; errors: string[] }
+): StudioOnboardingProfile {
+  const base = toStudioContract(doc);
+  const contactPhone = cleanOpt(doc.contactPhone) ?? base.settings.contactPhone;
+  const contactEmail = cleanOpt(doc.contactEmail) ?? base.settings.contactEmail;
+  const location = doc.location
+    ? {
+        city: doc.location.city,
+        ...(cleanOpt(doc.location.state) ? { state: cleanOpt(doc.location.state) } : {}),
+        ...(cleanOpt(doc.location.pincode) ? { pincode: cleanOpt(doc.location.pincode) } : {}),
+        ...(cleanOpt(doc.location.addressLine)
+          ? { addressLine: cleanOpt(doc.location.addressLine) }
+          : {}),
+      }
+    : undefined;
+
+  return StudioOnboardingProfileSchema.parse({
+    ...base,
+    ...(contactPhone ? { contactPhone } : {}),
+    ...(contactEmail ? { contactEmail } : {}),
+    ...(location ? { location } : {}),
+    ...(doc.workingHours ? { workingHours: doc.workingHours } : {}),
+    ...(doc.capabilities ? { capabilities: doc.capabilities } : {}),
+    ...(readiness ? { readiness } : {}),
+  });
+}
 
 export async function createStudioWithOnboarding(
   db: Db,
   input: CreateShopRequest,
   ownerUserId: string
-): Promise<StudioDocument> {
+): Promise<StudioOnboardingProfile> {
   const now = new Date();
   const id = `studio_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
@@ -46,7 +86,7 @@ export async function createStudioWithOnboarding(
     status: 'active',
   });
 
-  return doc;
+  return toStudioOnboardingProfile(doc);
 }
 
 export async function findStudioDocumentById(db: Db, id: string): Promise<StudioDocument | null> {
@@ -58,18 +98,19 @@ export async function findStudioDocumentById(db: Db, id: string): Promise<Studio
 export async function findStudiosByOwnerUserId(
   db: Db,
   ownerUserId: string
-): Promise<StudioDocument[]> {
-  return db
+): Promise<StudioOnboardingProfile[]> {
+  const docs = await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)
-    .find({ ownerUserId }, { projection: { _id: 0 } })
+    .find({ ownerUserId }, { projection: { _id: 0, razorpayKeySecret: 0 } })
     .toArray();
+  return docs.map((d) => toStudioOnboardingProfile(d));
 }
 
 export async function updateStudioOnboardingProfile(
   db: Db,
   id: string,
   updates: Partial<CreateShopRequest>
-): Promise<StudioDocument | null> {
+): Promise<StudioOnboardingProfile | null> {
   const current = await findStudioDocumentById(db, id);
   if (!current) return null;
 
@@ -108,7 +149,10 @@ export async function updateStudioOnboardingProfile(
 
   await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: setPayload });
 
-  return findStudioDocumentById(db, id);
+  const updated = await db
+    .collection<StudioDocument>(STUDIOS_COLLECTION)
+    .findOne({ id }, { projection: { _id: 0, razorpayKeySecret: 0 } });
+  return updated ? toStudioOnboardingProfile(updated) : null;
 }
 
 export async function updateStudioRazorpayVerification(

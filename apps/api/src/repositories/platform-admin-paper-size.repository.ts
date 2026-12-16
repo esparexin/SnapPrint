@@ -6,7 +6,7 @@ import {
   CustomPaperSize,
   UpdateCustomPaperSizeRequest,
 } from '@snapprint/contracts';
-import { mergeAndValidatePrintRatesPatch } from '@snapprint/domain';
+import { mergeAndValidatePrintRatesPatch, normalizeStudioPrintRates } from '@snapprint/domain';
 import {
   createCustomPaperSize,
   deleteCustomPaperSize,
@@ -96,7 +96,10 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
 ): Promise<StudioDocument | null> {
   const current = (await db
     .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId }, { projection: { _id: 0 } })) as StudioDocument | null;
+    .findOne(
+      { id: studioId },
+      { projection: { _id: 0, razorpayKeySecret: 0 } }
+    )) as StudioDocument | null;
   if (!current) return null;
 
   const hasEffectiveUpdate =
@@ -105,9 +108,15 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
     patch.printRates !== undefined;
 
   if (!hasEffectiveUpdate) {
+    const clean = omitLegacyQuotaSetting(current.settings);
     return {
       ...current,
-      settings: omitLegacyQuotaSetting(current.settings),
+      settings: {
+        ...clean,
+        ...(clean?.printRates !== undefined
+          ? { printRates: normalizeStudioPrintRates(clean.printRates) }
+          : {}),
+      },
     };
   }
 
@@ -135,10 +144,19 @@ export async function adminUpdateStudioPrintSettingsWithAudit(
 
   const updated = (await db
     .collection(STUDIOS_COLLECTION)
-    .findOne({ id: studioId }, { projection: { _id: 0 } })) as StudioDocument | null;
+    .findOne(
+      { id: studioId },
+      { projection: { _id: 0, razorpayKeySecret: 0 } }
+    )) as StudioDocument | null;
   if (!updated) return null;
+  const clean = omitLegacyQuotaSetting(updated.settings);
   return {
     ...updated,
-    settings: omitLegacyQuotaSetting(updated.settings),
+    settings: {
+      ...clean,
+      ...(clean?.printRates !== undefined
+        ? { printRates: normalizeStudioPrintRates(clean.printRates) }
+        : {}),
+    },
   };
 }

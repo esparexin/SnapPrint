@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  AdminPrinterConfigItemSchema,
   AdminUpdatePrinterRequestSchema,
   PrinterIdSchema,
   StudioIdSchema,
@@ -102,7 +103,10 @@ export const platformAdminPrinterRoutes: FastifyPluginAsync<
           body.data,
           req.operator?.user.id || 'system'
         );
-        return reply.status(200).send({ success: true, printer: updated });
+        return reply.status(200).send({
+          success: true,
+          printer: AdminPrinterConfigItemSchema.parse(updated),
+        });
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {
           return reply.status(400).send({

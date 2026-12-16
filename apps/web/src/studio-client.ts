@@ -1,24 +1,11 @@
 import {
   CreateShopInput,
   ShopActivationRequest,
-  ShopCapabilitiesConfig,
-  ShopLocation,
-  ShopPaymentSettings,
-  ShopWorkingHours,
-  Studio,
+  StudioOnboardingProfile,
   UpdateShopProfileInput,
 } from '@snapprint/contracts';
 
-export interface StudioOnboardingProfile extends Studio {
-  tagline?: string;
-  contactPhone?: string;
-  contactEmail?: string;
-  location?: ShopLocation;
-  workingHours?: ShopWorkingHours;
-  capabilities?: ShopCapabilitiesConfig;
-  payment?: ShopPaymentSettings;
-  readiness?: { canActivate: boolean; errors: string[] };
-}
+export type { StudioOnboardingProfile } from '@snapprint/contracts';
 
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 
