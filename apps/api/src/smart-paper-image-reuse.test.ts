@@ -63,7 +63,7 @@ describe('Smart Paper image reuse', () => {
     const pdf = await PDFDocument.load(
       await composeSmartPaperPdf(layout(placements), sources(data))
     );
-    expect(encode).toHaveBeenCalledTimes(2); // Existing orientation and PNG passes, once.
+    expect(encode).toHaveBeenCalledTimes(1); // Single-pass autoOrient and PNG normalization, once.
     expect(embed).toHaveBeenCalledTimes(1);
     expect(draw).toHaveBeenCalledTimes(4);
     expect(new Set(draw.mock.calls.map(([image]) => image)).size).toBe(1);
@@ -115,7 +115,7 @@ describe('Smart Paper image reuse', () => {
       .withMetadata({ orientation: 6 })
       .jpeg()
       .toBuffer();
-    const oriented = await sharp(data).rotate().toBuffer();
+    const oriented = await sharp(data).autoOrient().png().toBuffer();
     const expected = await sharp(oriented)
       .extract({ left: 0, top: 20, width: 20, height: 40 })
       .png()
@@ -130,7 +130,11 @@ describe('Smart Paper image reuse', () => {
       new Map([[placement.assetId, { mimeType: 'image/jpeg', data }]])
     );
     expect(embed).toHaveBeenCalledTimes(1);
-    expect(embed.mock.calls[0]![0]).toEqual(expected);
+    expect(
+      await sharp(embed.mock.calls[0]![0] as Uint8Array)
+        .raw()
+        .toBuffer()
+    ).toEqual(await sharp(expected).raw().toBuffer());
     expect(await sharp(expected).metadata()).toMatchObject({ width: 20, height: 40 });
   });
 

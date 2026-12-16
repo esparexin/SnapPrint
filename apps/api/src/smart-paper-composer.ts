@@ -1,3 +1,4 @@
+import { degrees, PDFDocument, type PDFImage } from 'pdf-lib';
 import { SmartPaperLayout, SmartPaperPlacement, UploadLimits } from '@snapprint/contracts';
 import { embedSmartPaperImage } from './smart-paper-image.js';
 
@@ -87,7 +88,7 @@ async function drawPlacement(
   placement: SmartPaperPlacement,
   source: SmartPaperSourceBinary,
   pdfSources: Map<string, Promise<PDFDocument>>,
-   
+  embeddedImages: Map<string, PDFImage>
 ): Promise<void> {
   const frame = getTargetFrame(placement);
   const frameBottom = layout.paperHeightMm * POINTS_PER_MM - frame.y - frame.height;
@@ -121,7 +122,20 @@ async function drawPlacement(
         rotate: degrees(toPdfClockwiseDegrees(effectiveRotation)),
       });
   } else if (source.mimeType.startsWith('image/')) {
-
+    const crop = placement.crop;
+    const imageKey = JSON.stringify([
+      placement.assetId,
+      crop?.xRatio,
+      crop?.yRatio,
+      crop?.widthRatio,
+      crop?.heightRatio,
+    ]);
+    let embedded = embeddedImages.get(imageKey);
+    if (!embedded) {
+      embedded = await embedSmartPaperImage(output, source, layout.colorMode, crop);
+      embeddedImages.set(imageKey, embedded);
+    }
+    const image = embedded;
     drawable = { width: embedded.width, height: embedded.height };
     draw = (x, y, width, height) =>
       page.drawImage(image, {
@@ -153,6 +167,7 @@ export async function composeSmartPaperPdf(
 ): Promise<Uint8Array> {
   const output = await PDFDocument.create();
   const pdfSources = new Map<string, Promise<PDFDocument>>();
+  const embeddedImages = new Map<string, PDFImage>();
   const maxSheetNumber = Math.max(...layout.placements.map((placement) => placement.sheetNumber));
   const pointWidth = layout.paperWidthMm * POINTS_PER_MM;
   const pointHeight = layout.paperHeightMm * POINTS_PER_MM;
@@ -169,6 +184,7 @@ export async function composeSmartPaperPdf(
       for (const placement of placements) {
         const source = sources.get(placement.assetId);
         if (!source) throw new Error('A source asset is unavailable for composition.');
+        await drawPlacement(output, page, layout, placement, source, pdfSources, embeddedImages);
       }
     }
   }
