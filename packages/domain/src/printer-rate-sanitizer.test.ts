@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DOCUMENT_PRINT_RATES } from './print-pricing.js';
+import { parseRupeesToMinorUnits } from './payment-calculator.js';
 import {
   mergeAndValidatePrintRatesPatch,
   normalizeStudioPrintRates,
   sanitizePrinterRates,
+  updateStudioRateField,
   validatePrinterPrintRatesKeys,
 } from './printer-rate-sanitizer.js';
 
@@ -151,5 +153,31 @@ describe('sanitizePrinterRates & validatePrinterPrintRatesKeys (SSOT)', () => {
         A4: { sepia: { singleSidedMinor: 200, doubleSidedMinor: 300 } },
       })
     ).toBe('Print rate modes must be black_and_white or color.');
+  });
+
+  it('parses decimal rupee rates to exact integer paise without floating-point drift', () => {
+    expect(parseRupeesToMinorUnits('2.50')).toEqual({ ok: true, minor: 250, normalized: '2.50' });
+    expect(parseRupeesToMinorUnits('1.20')).toEqual({ ok: true, minor: 120, normalized: '1.20' });
+    expect(parseRupeesToMinorUnits('0.50')).toEqual({ ok: true, minor: 50, normalized: '0.50' });
+    expect(parseRupeesToMinorUnits('02.50')).toEqual({ ok: true, minor: 250, normalized: '2.50' });
+    expect(parseRupeesToMinorUnits('10')).toEqual({ ok: true, minor: 1000, normalized: '10' });
+    expect(parseRupeesToMinorUnits('0')).toEqual({ ok: true, minor: 0, normalized: '0' });
+    expect(parseRupeesToMinorUnits(19.99)).toEqual({ ok: true, minor: 1999, normalized: '19.99' });
+    expect(parseRupeesToMinorUnits('-1')).toEqual({ ok: false, reason: 'invalid' });
+    expect(parseRupeesToMinorUnits('2.555')).toEqual({ ok: false, reason: 'too_many_decimals' });
+    expect(parseRupeesToMinorUnits('')).toEqual({ ok: false, reason: 'empty' });
+    expect(parseRupeesToMinorUnits('abc')).toEqual({ ok: false, reason: 'invalid' });
+
+    const updated = updateStudioRateField({
+      printRates: {},
+      paperSize: 'A4',
+      mode: 'black_and_white',
+      field: 'singleSidedMinor',
+      rupees: 2.5,
+      supportsBw: true,
+      supportsColor: false,
+    });
+    expect(updated.A4?.black_and_white?.singleSidedMinor).toBe(250);
+    expect(updated.A4?.color).toBeUndefined();
   });
 });

@@ -2,10 +2,59 @@ import {
   PaperSizeSchema,
   StudioPrintRatesSchema,
   type FirstPrintClearTarget,
+  type PaperSize,
   type PrinterPrintMode,
   type SheetPricingRateContract,
   type StudioPrintRatesContract,
 } from '@snapprint/contracts';
+import { DEFAULT_DOCUMENT_PRINT_RATES } from './print-pricing.js';
+import { parseRupeesToMinorUnits } from './payment-calculator.js';
+
+export type PrintRateSideField =
+  | 'singleSidedMinor'
+  | 'doubleSidedMinor'
+  | 'firstPrintSingleSidedMinor'
+  | 'firstPrintDoubleSidedMinor';
+
+/**
+ * Updates a single rate field in a StudioPrintRatesContract matrix using exact minor-unit conversion.
+ */
+export function updateStudioRateField(params: {
+  printRates: StudioPrintRatesContract;
+  paperSize: PaperSize;
+  mode: 'black_and_white' | 'color';
+  field: PrintRateSideField;
+  rupees: number | undefined;
+  supportsBw?: boolean;
+  supportsColor?: boolean;
+}): StudioPrintRatesContract {
+  const {
+    printRates,
+    paperSize,
+    mode,
+    field,
+    rupees,
+    supportsBw = true,
+    supportsColor = true,
+  } = params;
+  const defaults = DEFAULT_DOCUMENT_PRINT_RATES[paperSize] || DEFAULT_DOCUMENT_PRINT_RATES.A4;
+  const existingSize = printRates[paperSize];
+  const baseSize: Record<string, SheetPricingRateContract> = existingSize
+    ? { ...existingSize }
+    : {
+        ...(supportsBw ? { black_and_white: { ...defaults.black_and_white } } : {}),
+        ...(supportsColor ? { color: { ...defaults.color } } : {}),
+      };
+  const modeRates = { ...(baseSize[mode] || defaults[mode]) };
+  if (rupees === undefined) {
+    delete modeRates[field];
+  } else {
+    const parsed = parseRupeesToMinorUnits(rupees);
+    if (!parsed.ok) return printRates;
+    modeRates[field] = parsed.minor;
+  }
+  return { ...printRates, [paperSize]: { ...baseSize, [mode]: modeRates } };
+}
 
 /**
  * Validates that a printRates map only contains valid PaperSize keys and
@@ -95,34 +144,23 @@ export function mergeAndValidatePrintRatesPatch(params: {
         singleSidedMinor: incomingRate.singleSidedMinor,
         doubleSidedMinor: incomingRate.doubleSidedMinor,
       };
-      if (!clearSet.has(`${size}\0${mode}\0single_sided`)) {
-        const firstSingle =
-          incomingRate.firstPrintSingleSidedMinor ?? prevRate?.firstPrintSingleSidedMinor;
-        if (firstSingle !== undefined) {
-          nextRate.firstPrintSingleSidedMinor = firstSingle;
-        }
-      }
-      if (!clearSet.has(`${size}\0${mode}\0double_sided`)) {
-        const firstDouble =
-          incomingRate.firstPrintDoubleSidedMinor ?? prevRate?.firstPrintDoubleSidedMinor;
-        if (firstDouble !== undefined) {
-          nextRate.firstPrintDoubleSidedMinor = firstDouble;
-        }
-      }
+      const firstSingle = clearSet.has(`${size}\0${mode}\0single_sided`)
+        ? undefined
+        : (incomingRate.firstPrintSingleSidedMinor ?? prevRate?.firstPrintSingleSidedMinor);
+      if (firstSingle !== undefined) nextRate.firstPrintSingleSidedMinor = firstSingle;
+      const firstDouble = clearSet.has(`${size}\0${mode}\0double_sided`)
+        ? undefined
+        : (incomingRate.firstPrintDoubleSidedMinor ?? prevRate?.firstPrintDoubleSidedMinor);
+      if (firstDouble !== undefined) nextRate.firstPrintDoubleSidedMinor = firstDouble;
       modeMap[mode] = nextRate;
     }
-    if (Object.keys(modeMap).length > 0) {
-      merged[size] = modeMap;
-    }
+    if (Object.keys(modeMap).length > 0) merged[size] = modeMap;
   }
 
   const parsed = StudioPrintRatesSchema.safeParse(merged);
   if (!parsed.success) {
-    return {
-      ok: false,
-      message: parsed.error.issues[0]?.message || 'Invalid print rate configuration.',
-      issues: parsed.error.issues,
-    };
+    const message = parsed.error.issues[0]?.message || 'Invalid print rate configuration.';
+    return { ok: false, message, issues: parsed.error.issues };
   }
   return { ok: true, rates: parsed.data, clearedTargets: clearList };
 }
@@ -138,12 +176,13 @@ function buildSanitizedColorRate(
   return {
     singleSidedMinor: single,
     doubleSidedMinor: double,
-    ...(raw?.firstPrintSingleSidedMinor !== undefined
-      ? { firstPrintSingleSidedMinor: raw.firstPrintSingleSidedMinor }
-      : {}),
-    ...(isDuplexSupported && raw?.firstPrintDoubleSidedMinor !== undefined
-      ? { firstPrintDoubleSidedMinor: raw.firstPrintDoubleSidedMinor }
-      : {}),
+    ...(raw?.firstPrintSingleSidedMinor !== undefined && {
+      firstPrintSingleSidedMinor: raw.firstPrintSingleSidedMinor,
+    }),
+    ...(isDuplexSupported &&
+      raw?.firstPrintDoubleSidedMinor !== undefined && {
+        firstPrintDoubleSidedMinor: raw.firstPrintDoubleSidedMinor,
+      }),
   };
 }
 
@@ -177,9 +216,7 @@ export function sanitizePrinterRates(
     if (allowColor && rates.color) {
       rateEntry.color = buildSanitizedColorRate(rates.color, 1000, 1800, isDuplexSupported);
     }
-    if (rateEntry.black_and_white || rateEntry.color) {
-      sanitizedRates[size] = rateEntry;
-    }
+    if (rateEntry.black_and_white || rateEntry.color) sanitizedRates[size] = rateEntry;
   }
   return sanitizedRates;
 }

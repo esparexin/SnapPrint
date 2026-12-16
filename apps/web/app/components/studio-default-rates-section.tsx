@@ -82,6 +82,8 @@ export function StudioDefaultRatesSection({
         supportsColor
         supportsBlackAndWhite
         supportsDuplex={false}
+        resetKey={form.rateResetKey}
+        onRateValidationChange={form.setRateInputError}
         onChange={form.setRates}
       />
 

@@ -14,8 +14,9 @@ interface ShopRateInputsGridProps {
   supportsBw?: boolean;
   supportsDuplex?: boolean;
   showFirstPrintPricing?: boolean;
-  onUpdateBwRate: (side: RegularSide, rupees: number) => void;
-  onUpdateColorRate: (side: RegularSide, rupees: number) => void;
+  emptyFieldKeys?: ReadonlySet<string>;
+  onUpdateBwRate: (side: RegularSide, rupees: number | undefined) => void;
+  onUpdateColorRate: (side: RegularSide, rupees: number | undefined) => void;
   onUpdateBwFirstPrintRate?: (side: FirstPrintSide, rupees: number | undefined) => void;
   onUpdateColorFirstPrintRate?: (side: FirstPrintSide, rupees: number | undefined) => void;
 }
@@ -27,6 +28,7 @@ export function ShopRateInputsGrid({
   supportsBw = true,
   supportsDuplex = true,
   showFirstPrintPricing = false,
+  emptyFieldKeys,
   onUpdateBwRate,
   onUpdateColorRate,
   onUpdateBwFirstPrintRate,
@@ -96,20 +98,24 @@ export function ShopRateInputsGrid({
         marginTop: '8px',
       }}
     >
-      {fields.map((f) => (
-        <ShopRateFieldCard
-          key={f.id}
-          id={f.id}
-          label={f.label}
-          ariaLabel={f.aria}
-          regularMinor={f.rates?.[f.side] ?? f.def}
-          firstPrintMinor={f.rates?.[f.firstSide]}
-          showFirstPrint={showFirstPrintPricing}
-          isColor={f.isColor}
-          onChangeRegular={(rs) => f.onRegular(f.side, rs)}
-          onChangeFirstPrint={f.onFirst ? (rs) => f.onFirst!(f.firstSide, rs) : undefined}
-        />
-      ))}
+      {fields.map((f) => {
+        const modeKey = f.isColor ? 'color' : 'black_and_white';
+        const isEmpty = emptyFieldKeys?.has(`${modeKey}:${f.side}`) ?? false;
+        return (
+          <ShopRateFieldCard
+            key={f.id}
+            id={f.id}
+            label={f.label}
+            ariaLabel={f.aria}
+            regularMinor={isEmpty ? undefined : (f.rates?.[f.side] ?? f.def)}
+            firstPrintMinor={f.rates?.[f.firstSide]}
+            showFirstPrint={showFirstPrintPricing}
+            isColor={f.isColor}
+            onChangeRegular={(rs) => f.onRegular(f.side, rs)}
+            onChangeFirstPrint={f.onFirst ? (rs) => f.onFirst!(f.firstSide, rs) : undefined}
+          />
+        );
+      })}
     </div>
   );
 }

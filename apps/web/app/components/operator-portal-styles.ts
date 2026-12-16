@@ -126,3 +126,16 @@ export const counterCashCardStyle: CSSProperties = {
   border: '1px solid #bbf7d0',
   borderRadius: '0.5rem',
 };
+
+export const rateSectionWrapStyle: CSSProperties = {
+  borderTop: '1px solid #e2e8f0',
+  paddingTop: '16px',
+  marginTop: '8px',
+};
+
+export const rateTabListStyle: CSSProperties = {
+  display: 'flex',
+  gap: '6px',
+  flexWrap: 'wrap',
+  marginBottom: '10px',
+};

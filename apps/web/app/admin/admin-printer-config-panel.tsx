@@ -108,6 +108,8 @@ export function AdminPrinterConfigPanel({
         supportsBlackAndWhite={acceptsBw}
         supportsDuplex={form.caps.duplexSupport === 'supported'}
         showFirstPrintPricing={false}
+        resetKey={form.rateResetKey}
+        onRateValidationChange={form.setRateInputError}
         onChange={form.setRates}
       />
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

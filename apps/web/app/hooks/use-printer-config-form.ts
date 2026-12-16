@@ -17,17 +17,9 @@ import { useAutoDismiss } from './use-auto-dismiss';
 
 const MIN_SIZE_ERR = 'At least one paper size must remain enabled for this printer.';
 
-export function usePrinterConfigForm({
-  studioId,
-  printer,
-  customSizes = [],
-  studioRates,
-  draftPrintMode,
-  onConfigSaved,
-  onDirtyChange,
-  onCloseAfterSave,
-  saveTriggerRef,
-}: UsePrinterConfigFormArgs) {
+export function usePrinterConfigForm(args: UsePrinterConfigFormArgs) {
+  const { studioId, printer, customSizes = [], studioRates, draftPrintMode } = args;
+  const { onConfigSaved, onDirtyChange, onCloseAfterSave, saveTriggerRef } = args;
   const initial = useMemo(
     () => buildInitialPrinterFormState(printer, studioRates),
     [printer, studioRates]
@@ -37,14 +29,16 @@ export function usePrinterConfigForm({
     sizes: initial.initialSizes,
     customSizes,
   }));
+  const [rateInputError, setRateInputError] = useState<string | null>(null);
+  const [rateResetKey, setRateResetKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<PrinterConfigNotice>(null);
   useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
 
   const printMode = draftPrintMode ?? initial.initialPrintMode;
   const hasUnsavedChanges = useMemo(
-    () => hasPrinterFormChanges(draft, initial, customSizes, printMode),
-    [draft, customSizes, printMode, initial]
+    () => Boolean(rateInputError) || hasPrinterFormChanges(draft, initial, customSizes, printMode),
+    [rateInputError, draft, customSizes, printMode, initial]
   );
   const isDirtyRef = useRef(false);
   isDirtyRef.current = hasUnsavedChanges;
@@ -52,6 +46,7 @@ export function usePrinterConfigForm({
   useEffect(() => {
     if (!isDirtyRef.current) {
       setDraft({ rates: initial.initialRates, sizes: initial.initialSizes, customSizes });
+      setRateResetKey((k) => k + 1);
     }
   }, [initial, customSizes]);
 
@@ -87,6 +82,10 @@ export function usePrinterConfigForm({
   };
 
   const persistConfiguration = async (closeOnSuccess: boolean): Promise<boolean> => {
+    if (rateInputError) {
+      setNotice({ kind: 'error', text: rateInputError });
+      return false;
+    }
     setSaving(true);
     setNotice(null);
     let customSizesSynced = false;
@@ -129,11 +128,13 @@ export function usePrinterConfigForm({
   return {
     printMode,
     rates: draft.rates,
-    setRates: (rates: StudioPrintRatesContract) => setDraft((d) => ({ ...d, rates })),
     sizes: draft.sizes,
     draftCustomSizes: draft.customSizes,
+    setRates: (rates: StudioPrintRatesContract) => setDraft((d) => ({ ...d, rates })),
     saving,
     notice,
+    rateResetKey,
+    setRateInputError,
     hasUnsavedChanges,
     handleToggleSize,
     handleSaveCustomSize,
