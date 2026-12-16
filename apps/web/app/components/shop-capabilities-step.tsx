@@ -23,11 +23,7 @@ import {
   wizardBoxStyle,
   wizardNextBtnStyle,
 } from './operator-portal-styles';
-import {
-  DEFAULT_PRINTS_ALLOWED,
-  PrintsAllowedField,
-  validatePrintsAllowedInput,
-} from './prints-allowed-field';
+import { PrintsAllowedField, validatePrintsAllowedInput } from './prints-allowed-field';
 import { UnsavedChangesModal } from './unsaved-changes-modal';
 
 interface ShopCapabilitiesStepProps {
@@ -93,8 +89,7 @@ export function ShopCapabilitiesStep({
           supportsBlackAndWhite: supportsBw,
           supportedPaperSizes: paperSizes,
           isAutoPrintEnabled: limitEnabled,
-          autoPrintMaxPages:
-            limitCheck.limit ?? initialCapabilities?.autoPrintMaxPages ?? DEFAULT_PRINTS_ALLOWED,
+          ...(limitCheck.limit !== undefined ? { autoPrintMaxPages: limitCheck.limit } : {}),
         },
       });
       if (advanceOnSave) onSuccess(updated);

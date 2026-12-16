@@ -4,6 +4,7 @@ import {
   ShopPaymentSettings,
   StudioOnboardingProfile,
   StudioOnboardingProfileSchema,
+  UpdateShopProfileRequest,
 } from '@snapprint/contracts';
 import { resolveStudioPaymentFlags } from '@snapprint/domain';
 import { createUserMembership } from './membership.repository.js';
@@ -109,7 +110,7 @@ export async function findStudiosByOwnerUserId(
 export async function updateStudioOnboardingProfile(
   db: Db,
   id: string,
-  updates: Partial<CreateShopRequest>
+  updates: UpdateShopProfileRequest
 ): Promise<StudioOnboardingProfile | null> {
   const current = await findStudioDocumentById(db, id);
   if (!current) return null;

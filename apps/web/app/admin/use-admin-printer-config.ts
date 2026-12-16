@@ -1,11 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  AdminStudioPrintSettingsRequest,
-  AdminUpdatePrinterRequest,
-  CreateCustomPaperSizeRequest,
-} from '@snapprint/contracts';
+import { AdminUpdatePrinterRequest, CreateCustomPaperSizeRequest } from '@snapprint/contracts';
 import { adminRequestKey, ADMIN_STALE_MS } from '../../src/admin-requests';
 import { browserRequests } from '../../src/request-store';
 import { useServerRequest } from '../hooks/use-server-request';
@@ -79,11 +75,6 @@ export function useAdminPrinterConfig(studioId: string | null) {
       runMutation(
         () => api.adminDeleteCustomPaperSize(studioId!, sizeId).then(() => {}),
         'Custom paper size deleted.'
-      ).then(() => {}),
-    updatePrintSettings: (patch: AdminStudioPrintSettingsRequest) =>
-      runMutation(
-        () => api.adminUpdateStudioPrintSettings(studioId!, patch).then(() => {}),
-        'Studio print settings updated.'
       ).then(() => {}),
   };
 }

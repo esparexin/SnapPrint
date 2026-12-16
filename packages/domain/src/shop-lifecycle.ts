@@ -46,21 +46,6 @@ export function validateSlugSanity(slug: string): SlugValidationResult {
   return { valid: true };
 }
 
-export interface AutoPrintCheckParams {
-  isAutoPrintEnabled: boolean;
-  autoPrintMaxPages: number;
-}
-
-export function isAutoPrintEligible(
-  totalSheets: number,
-  capabilities?: AutoPrintCheckParams
-): boolean {
-  if (!capabilities) return false;
-  if (!capabilities.isAutoPrintEnabled) return false;
-  if (totalSheets <= 0) return false;
-  return totalSheets <= capabilities.autoPrintMaxPages;
-}
-
 export interface OrderPrintLimitCapabilities {
   isAutoPrintEnabled?: boolean;
   autoPrintMaxPages?: number | null;
