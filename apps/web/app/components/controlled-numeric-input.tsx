@@ -7,6 +7,7 @@ export interface ControlledNumericInputProps {
   value: number | string | undefined;
   onChange: (value: number | string) => void;
   allowDecimals?: boolean;
+  maxDecimalPlaces?: number;
   min?: number;
   max?: number;
   placeholder?: string;
@@ -16,6 +17,52 @@ export interface ControlledNumericInputProps {
   className?: string;
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
+}
+
+export function normalizeLeadingNumericZeros(raw: string, allowDecimals: boolean): string {
+  if (!raw) return '';
+  if (!allowDecimals) return raw.replace(/^0+(?=\d)/, '');
+  const dotIdx = raw.indexOf('.');
+  if (dotIdx === -1) return raw.replace(/^0+(?=\d)/, '');
+  const intPart = raw.slice(0, dotIdx);
+  const decPart = raw.slice(dotIdx + 1);
+  if (intPart.length <= 1) return raw;
+  return `${intPart.replace(/^0+(?=\d)/, '')}.${decPart}`;
+}
+
+export function parseNumericInputChange(
+  rawInput: string,
+  allowDecimals: boolean,
+  maxDecimalPlaces?: number
+): { accepted: false } | { accepted: true; text: string; emitted?: number | '' } {
+  const raw = rawInput.trim();
+  if (raw === '') return { accepted: true, text: '', emitted: '' };
+  const regex = allowDecimals ? /^[0-9]*\.?[0-9]*$/ : /^[0-9]*$/;
+  if (!regex.test(raw)) return { accepted: false };
+  if (allowDecimals && maxDecimalPlaces !== undefined) {
+    const dotIdx = raw.indexOf('.');
+    if (dotIdx !== -1 && raw.length - dotIdx - 1 > maxDecimalPlaces) return { accepted: false };
+  }
+  const text = normalizeLeadingNumericZeros(raw, allowDecimals);
+  if (text === '.') return { accepted: true, text };
+  const parsed = allowDecimals ? parseFloat(text) : parseInt(text, 10);
+  return { accepted: true, text, ...(isNaN(parsed) ? {} : { emitted: parsed }) };
+}
+
+export function finalizeNumericInputBlur(
+  text: string,
+  allowDecimals: boolean,
+  min?: number,
+  max?: number
+): { text: string; emitted: number | '' } {
+  const trimmed = text.trim();
+  if (trimmed === '' || trimmed === '.') return { text: '', emitted: '' };
+  let parsed = allowDecimals ? parseFloat(trimmed) : parseInt(trimmed, 10);
+  if (isNaN(parsed)) return { text: '', emitted: '' };
+  if (min !== undefined && parsed < min) parsed = min;
+  if (max !== undefined && parsed > max) parsed = max;
+  return { text: String(parsed), emitted: parsed };
 }
 
 export function ControlledNumericInput({
@@ -23,6 +70,7 @@ export function ControlledNumericInput({
   value,
   onChange,
   allowDecimals = false,
+  maxDecimalPlaces,
   min,
   max,
   placeholder,
@@ -32,6 +80,7 @@ export function ControlledNumericInput({
   className,
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedby,
+  'aria-invalid': ariaInvalid,
 }: ControlledNumericInputProps) {
   const [text, setText] = useState<string>(() => {
     if (value === undefined || value === null || value === '') return '';
@@ -41,7 +90,8 @@ export function ControlledNumericInput({
   useEffect(() => {
     const stringVal = value === undefined || value === null || value === '' ? '' : String(value);
     setText((prev) => {
-      if (prev !== '' && stringVal !== '' && parseFloat(prev) === parseFloat(stringVal)) {
+      if (stringVal === '') return prev === '.' ? prev : '';
+      if (prev !== '' && parseFloat(prev) === parseFloat(stringVal)) {
         return prev;
       }
       return stringVal;
@@ -49,37 +99,16 @@ export function ControlledNumericInput({
   }, [value]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
-    if (raw === '') {
-      setText('');
-      onChange('');
-      return;
-    }
-
-    const regex = allowDecimals ? /^[0-9]*\.?[0-9]*$/ : /^[0-9]*$/;
-    if (!regex.test(raw)) return;
-
-    setText(raw);
-    const parsed = allowDecimals ? parseFloat(raw) : parseInt(raw, 10);
-    if (!isNaN(parsed)) {
-      onChange(parsed);
-    }
+    const res = parseNumericInputChange(e.target.value, allowDecimals, maxDecimalPlaces);
+    if (!res.accepted) return;
+    setText(res.text);
+    if (res.emitted !== undefined) onChange(res.emitted);
   };
 
   const handleBlur = () => {
-    if (text.trim() === '') {
-      if (required && min !== undefined) {
-        setText(String(min));
-        onChange(min);
-      }
-      return;
-    }
-    let parsed = allowDecimals ? parseFloat(text) : parseInt(text, 10);
-    if (isNaN(parsed)) return;
-    if (min !== undefined && parsed < min) parsed = min;
-    if (max !== undefined && parsed > max) parsed = max;
-    setText(String(parsed));
-    onChange(parsed);
+    const res = finalizeNumericInputBlur(text, allowDecimals, min, max);
+    setText(res.text);
+    onChange(res.emitted);
   };
 
   return (
@@ -99,6 +128,7 @@ export function ControlledNumericInput({
       className={className}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedby}
+      aria-invalid={ariaInvalid}
     />
   );
 }

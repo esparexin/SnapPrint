@@ -7,11 +7,11 @@ interface ShopRateFieldCardProps {
   id: string;
   label: string;
   ariaLabel: string;
-  regularMinor: number;
+  regularMinor: number | undefined;
   firstPrintMinor?: number;
   showFirstPrint?: boolean;
   isColor?: boolean;
-  onChangeRegular: (rupees: number) => void;
+  onChangeRegular: (rupees: number | undefined) => void;
   onChangeFirstPrint?: (rupees: number | undefined) => void;
 }
 
@@ -37,8 +37,12 @@ export function ShopRateFieldCard({
   onChangeFirstPrint,
 }: ShopRateFieldCardProps) {
   const firstId = `${id}-first`;
+  const isRegularEmpty = regularMinor === undefined;
   const hasFloorError =
-    showFirstPrint && firstPrintMinor !== undefined && firstPrintMinor < regularMinor;
+    showFirstPrint &&
+    regularMinor !== undefined &&
+    firstPrintMinor !== undefined &&
+    firstPrintMinor < regularMinor;
   const labelColor = isColor ? '#86198f' : '#334155';
 
   return (
@@ -59,12 +63,22 @@ export function ShopRateFieldCard({
       <ControlledNumericInput
         id={id}
         allowDecimals
+        maxDecimalPlaces={2}
         min={0}
-        style={inputStyle}
-        value={regularMinor / 100}
-        onChange={(val) => onChangeRegular(typeof val === 'number' ? val : 0)}
+        style={{
+          ...inputStyle,
+          borderColor: isRegularEmpty ? '#dc2626' : '#cbd5e1',
+        }}
+        value={regularMinor !== undefined ? regularMinor / 100 : ''}
+        onChange={(val) => onChangeRegular(typeof val === 'number' ? val : undefined)}
         aria-label={ariaLabel}
+        aria-invalid={isRegularEmpty || undefined}
       />
+      {isRegularEmpty && (
+        <div role="alert" style={{ fontSize: '11px', color: '#dc2626', marginTop: '4px' }}>
+          Enter a price (0 or more).
+        </div>
+      )}
 
       {showFirstPrint && onChangeFirstPrint && (
         <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1' }}>
@@ -77,6 +91,7 @@ export function ShopRateFieldCard({
           <ControlledNumericInput
             id={firstId}
             allowDecimals
+            maxDecimalPlaces={2}
             min={0}
             placeholder="Regular price"
             style={{

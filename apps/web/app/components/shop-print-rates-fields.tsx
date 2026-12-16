@@ -1,14 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CustomPaperSize, PaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
+import React, { useEffect, useState } from 'react';
+import {
+  CustomPaperSize,
+  PaperSize,
+  PaperSizeSchema,
+  StudioPrintRatesContract,
+} from '@snapprint/contracts';
 import {
   DEFAULT_DOCUMENT_PRINT_RATES,
-  PAPER_DIMENSIONS,
+  PrintRateSideField,
+  filterSizeEmptyKeys,
+  getEmptyRateValidationError,
+  nextEmptyRateKeys,
   resolveFormatLabel,
+  resolvePaperDimensionText,
+  updateStudioRateField,
 } from '@snapprint/domain';
-import { getTabBtnStyle } from './operator-portal-styles';
-import { ShopPricingPreviewCard } from './shop-pricing-preview-card';
+import { getTabBtnStyle, rateSectionWrapStyle, rateTabListStyle } from './operator-portal-styles';
+import { ShopPricingPreviewCard, ShopPrintRatesHeader } from './shop-pricing-preview-card';
 import { ShopRateInputsGrid } from './shop-rate-inputs-grid';
 
 export interface ShopPrintRatesFieldsProps {
@@ -21,129 +31,111 @@ export interface ShopPrintRatesFieldsProps {
   supportsBlackAndWhite?: boolean;
   supportsDuplex?: boolean;
   showFirstPrintPricing?: boolean;
+  resetKey?: number;
+  onRateValidationChange?: (error: string | null) => void;
   onChange: (rates: StudioPrintRatesContract) => void;
 }
 
-const ALL_SIZES: PaperSize[] = ['A4', 'A3', 'A5', 'A6', 'legal', 'letter', '4x6', '5x7'];
-const activeHeaderStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'baseline',
-  padding: '6px 0',
-  borderBottom: '1px dashed #e2e8f0',
-};
+export function ShopPrintRatesFields(p: ShopPrintRatesFieldsProps) {
+  const { printRates, supportedPaperSizes, activeSize, hideSizeSelector = false, customSizes } = p;
+  const { supportsColor = true, supportsBlackAndWhite = true, supportsDuplex = true } = p;
+  const { showFirstPrintPricing = true, resetKey = 0, onRateValidationChange, onChange } = p;
 
-export function ShopPrintRatesFields({
-  printRates,
-  supportedPaperSizes,
-  activeSize,
-  hideSizeSelector = false,
-  customSizes,
-  supportsColor = true,
-  supportsBlackAndWhite = true,
-  supportsDuplex = true,
-  showFirstPrintPricing = true,
-  onChange,
-}: ShopPrintRatesFieldsProps) {
-  const configured = Object.keys(printRates).filter((k): k is PaperSize =>
-    ALL_SIZES.includes(k as PaperSize)
-  );
-  const activeSizes = supportedPaperSizes?.length ? supportedPaperSizes : configured;
+  const activeSizes = supportedPaperSizes?.length
+    ? supportedPaperSizes
+    : Object.keys(printRates).filter((k): k is PaperSize => PaperSizeSchema.safeParse(k).success);
   const [selectedSize, setSelectedSize] = useState<PaperSize>(activeSizes[0] ?? 'A4');
-  const candidate = activeSize ?? selectedSize;
-  const currentSize = activeSizes.includes(candidate) ? candidate : (activeSizes[0] ?? 'A4');
+  const [emptyKeys, setEmptyKeys] = useState<Set<string>>(() => new Set());
+  const curSize = activeSizes.includes(activeSize ?? selectedSize)
+    ? (activeSize ?? selectedSize)
+    : (activeSizes[0] ?? 'A4');
 
-  const defaultRates = DEFAULT_DOCUMENT_PRINT_RATES[currentSize] || DEFAULT_DOCUMENT_PRINT_RATES.A4;
-  const currentSizeRates = printRates[currentSize] || defaultRates;
+  useEffect(() => setEmptyKeys(new Set()), [resetKey]);
+  const emptyErr = getEmptyRateValidationError(
+    emptyKeys,
+    activeSizes,
+    supportsBlackAndWhite,
+    supportsColor,
+    supportsDuplex
+  );
+  useEffect(() => {
+    onRateValidationChange?.(emptyErr);
+  }, [emptyErr, onRateValidationChange]);
 
+  const currentRates =
+    printRates[curSize] || DEFAULT_DOCUMENT_PRINT_RATES[curSize] || DEFAULT_DOCUMENT_PRINT_RATES.A4;
   const updateRateField = (
     mode: 'black_and_white' | 'color',
-    field:
-      | 'singleSidedMinor'
-      | 'doubleSidedMinor'
-      | 'firstPrintSingleSidedMinor'
-      | 'firstPrintDoubleSidedMinor',
+    field: PrintRateSideField,
     rupees: number | undefined
   ) => {
-    const modeRates = { ...(currentSizeRates[mode] || defaultRates[mode]) };
-    if (rupees === undefined) delete modeRates[field];
-    else modeRates[field] = Math.max(0, Math.round(rupees * 100));
-    onChange({ ...printRates, [currentSize]: { ...currentSizeRates, [mode]: modeRates } });
+    if (field === 'singleSidedMinor' || field === 'doubleSidedMinor') {
+      setEmptyKeys((prev) =>
+        nextEmptyRateKeys(prev, `${curSize}:${mode}:${field}`, rupees === undefined)
+      );
+      if (rupees === undefined) return;
+    }
+    onChange(
+      updateStudioRateField({
+        printRates,
+        paperSize: curSize,
+        mode,
+        field,
+        rupees,
+        supportsBw: supportsBlackAndWhite,
+        supportsColor,
+      })
+    );
   };
 
-  const dim = PAPER_DIMENSIONS[currentSize];
-  const curCustom = customSizes?.find((c) => c.id === currentSize);
-  const curDimText = curCustom
-    ? `${curCustom.width} × ${curCustom.height} ${curCustom.unit}`
-    : dim
-      ? `${dim.widthMm} × ${dim.heightMm} mm`
-      : undefined;
+  const curDimText = resolvePaperDimensionText(curSize, customSizes, true);
+  const onBw = (s: PrintRateSideField, rs: number | undefined) =>
+    updateRateField('black_and_white', s, rs);
+  const onColor = (s: PrintRateSideField, rs: number | undefined) =>
+    updateRateField('color', s, rs);
 
   return (
-    <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px', marginTop: '8px' }}>
-      <div style={{ marginBottom: '10px' }}>
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0f172a', display: 'block' }}>
-          Paper Sizes &amp; Print Rates
-        </span>
-        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-          Configure rates for each supported paper size. Rates apply to live customer quotes.
-        </span>
-      </div>
-
+    <div style={rateSectionWrapStyle}>
       {!hideSizeSelector && (
-        <div
-          role="tablist"
-          aria-label="Supported Paper Sizes"
-          style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}
-        >
-          {activeSizes.map((size) => {
-            const cust = customSizes?.find((c) => c.id === size);
-            const dText = cust
-              ? `${cust.width}×${cust.height}${cust.unit}`
-              : PAPER_DIMENSIONS[size]
-                ? `${PAPER_DIMENSIONS[size].widthMm}×${PAPER_DIMENSIONS[size].heightMm}mm`
-                : undefined;
-            return (
-              <button
-                key={size}
-                type="button"
-                role="tab"
-                aria-selected={size === currentSize}
-                onClick={() => setSelectedSize(size)}
-                style={getTabBtnStyle(size === currentSize)}
-              >
-                <span>{cust ? cust.name : resolveFormatLabel(size)}</span>
-                {dText && <span style={{ fontSize: '10px', color: '#64748b' }}>{dText}</span>}
-              </button>
-            );
-          })}
+        <div role="tablist" aria-label="Supported Paper Sizes" style={rateTabListStyle}>
+          {activeSizes.map((sz) => (
+            <button
+              key={sz}
+              type="button"
+              role="tab"
+              aria-selected={sz === curSize}
+              onClick={() => setSelectedSize(sz)}
+              style={getTabBtnStyle(sz === curSize)}
+            >
+              <span>{resolveFormatLabel(sz, customSizes)}</span>
+              {resolvePaperDimensionText(sz, customSizes) && (
+                <span style={{ fontSize: '10px', color: '#64748b' }}>
+                  {resolvePaperDimensionText(sz, customSizes)}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       )}
-
-      <div style={activeHeaderStyle}>
-        <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-          {curCustom ? curCustom.name : resolveFormatLabel(currentSize, customSizes)} Rates
-        </span>
-        {curDimText && (
-          <span style={{ fontSize: '11px', color: '#64748b' }}>Dimensions: {curDimText}</span>
-        )}
-      </div>
-
+      <ShopPrintRatesHeader label={resolveFormatLabel(curSize, customSizes)} dimText={curDimText} />
       <ShopRateInputsGrid
-        key={currentSize}
-        bwRates={currentSizeRates.black_and_white}
-        colorRates={currentSizeRates.color}
+        key={`${curSize}-${resetKey}`}
+        bwRates={currentRates.black_and_white}
+        colorRates={currentRates.color}
         supportsColor={supportsColor}
         supportsBw={supportsBlackAndWhite}
         supportsDuplex={supportsDuplex}
         showFirstPrintPricing={showFirstPrintPricing}
-        onUpdateBwRate={(side, rs) => updateRateField('black_and_white', side, rs)}
-        onUpdateColorRate={(side, rs) => updateRateField('color', side, rs)}
-        onUpdateBwFirstPrintRate={(side, rs) => updateRateField('black_and_white', side, rs)}
-        onUpdateColorFirstPrintRate={(side, rs) => updateRateField('color', side, rs)}
+        emptyFieldKeys={filterSizeEmptyKeys(emptyKeys, curSize)}
+        onUpdateBwRate={onBw}
+        onUpdateColorRate={onColor}
+        onUpdateBwFirstPrintRate={onBw}
+        onUpdateColorFirstPrintRate={onColor}
       />
-
-      <ShopPricingPreviewCard paperSize={currentSize} sizeLabel={curCustom?.name} />
+      <ShopPricingPreviewCard
+        paperSize={curSize}
+        sizeLabel={customSizes?.find((c) => c.id === curSize)?.name}
+      />
     </div>
   );
 }

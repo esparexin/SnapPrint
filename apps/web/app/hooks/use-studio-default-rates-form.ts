@@ -43,11 +43,15 @@ export function useStudioDefaultRatesForm({
     ? selectedRateSize
     : (fallbackSizes[0] ?? 'A4');
   const [saving, setSaving] = useState(false);
+  const [rateInputError, setRateInputError] = useState<string | null>(null);
+  const [rateResetKey, setRateResetKey] = useState(0);
   const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
 
   const hasUnsavedChanges = useMemo(
-    () => isPrinterFormDirty(fallbackSizes, initialSizes, rates, initialRates, [], []),
-    [fallbackSizes, initialSizes, rates, initialRates]
+    () =>
+      Boolean(rateInputError) ||
+      isPrinterFormDirty(fallbackSizes, initialSizes, rates, initialRates, [], []),
+    [rateInputError, fallbackSizes, initialSizes, rates, initialRates]
   );
   const isDirtyRef = useRef(false);
   isDirtyRef.current = hasUnsavedChanges;
@@ -58,6 +62,7 @@ export function useStudioDefaultRatesForm({
     if (!isDirtyRef.current) {
       setRates(initialRates);
       setFallbackSizes(initialSizes);
+      setRateResetKey((k) => k + 1);
     }
   }, [initialRates, initialSizes]);
 
@@ -75,11 +80,13 @@ export function useStudioDefaultRatesForm({
   const resetDraft = () => {
     setRates(initialRates);
     setFallbackSizes(initialSizes);
+    setRateInputError(null);
+    setRateResetKey((k) => k + 1);
     setNotice(null);
   };
 
   const persistFallback = async (): Promise<boolean> => {
-    const validationErr = validatePrintRatesBeforeSave(rates);
+    const validationErr = rateInputError || validatePrintRatesBeforeSave(rates);
     if (validationErr) {
       setNotice({ kind: 'error', text: validationErr });
       return false;
@@ -121,6 +128,8 @@ export function useStudioDefaultRatesForm({
     setSelectedRateSize,
     saving,
     notice,
+    rateResetKey,
+    setRateInputError,
     hasUnsavedChanges,
     handleToggleSize,
     resetDraft,

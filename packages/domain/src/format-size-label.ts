@@ -1,4 +1,5 @@
 import { CustomPaperSizeSummary, PaperSize } from '@snapprint/contracts';
+import { PAPER_DIMENSIONS } from './print-geometry.js';
 
 export const PAPER_SIZE_DISPLAY_NAMES: Record<string, [string, string]> = {
   A4: ['A4 (Standard)', 'A4'],
@@ -92,4 +93,30 @@ export function resolveStudioContextLabel(
   const trimmed = studioName?.trim();
   if (trimmed) return trimmed;
   return options?.missingNameLabel ?? 'Unknown Shop';
+}
+
+/**
+ * Formats dimensions for a standard or custom paper size (e.g. "210 × 297 mm" or "210×297mm").
+ */
+export function resolvePaperDimensionText(
+  size: PaperSize,
+  customSizes?: readonly (CustomPaperSizeSummary & {
+    width?: number;
+    height?: number;
+    unit?: string;
+  })[],
+  spaced = false
+): string | undefined {
+  const custom = customSizes?.find((c) => c.id === size);
+  const sep = spaced ? ' × ' : '×';
+  if (
+    custom &&
+    typeof custom.width === 'number' &&
+    typeof custom.height === 'number' &&
+    custom.unit
+  ) {
+    return `${custom.width}${sep}${custom.height}${spaced ? ' ' : ''}${custom.unit}`;
+  }
+  const dim = PAPER_DIMENSIONS[size];
+  return dim ? `${dim.widthMm}${sep}${dim.heightMm}${spaced ? ' ' : ''}mm` : undefined;
 }

@@ -5,13 +5,11 @@ import {
   ColorMode,
   PaperSize,
   PrintSides,
-  SheetPricingRateContract,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { resolvePaperSizeCapabilityFlags } from '@snapprint/domain';
+import { resolveEffectiveSheetRates, resolvePaperSizeCapabilityFlags } from '@snapprint/domain';
 import { DocumentRateOptionButton, ModeHeader, RatePriceSublabel } from './document-rate-button';
-import { DEFAULT_RATES } from './print-rate-card';
 
 interface DocumentRateSelectorProps {
   colorMode: ColorMode;
@@ -32,10 +30,8 @@ export function DocumentRateSelector({
   isSinglePage,
   onSelect,
 }: DocumentRateSelectorProps) {
-  const paperRates = printRates?.[paperSize] || printRates?.A4 || DEFAULT_RATES.A4;
-  const bw: SheetPricingRateContract =
-    paperRates?.black_and_white || DEFAULT_RATES.A4.black_and_white;
-  const color: SheetPricingRateContract = paperRates?.color || DEFAULT_RATES.A4.color;
+  const bw = resolveEffectiveSheetRates(printRates, paperSize, 'black_and_white');
+  const color = resolveEffectiveSheetRates(printRates, paperSize, 'color');
 
   const { isBwSupported, isColorSupported, isBwDuplexSupported, isColorDuplexSupported } =
     resolvePaperSizeCapabilityFlags(paperSize, capabilities, printRates);

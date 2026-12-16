@@ -7,17 +7,18 @@ import {
   PaperSize,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
-import { isPrinterFormDirty } from '../../src/printer-config-form-helpers';
+import {
+  isPrinterFormDirty,
+  validatePrintRatesBeforeSave,
+} from '../../src/printer-config-form-helpers';
 import {
   AdminPrinterCapsState,
   buildAdminUpdatePayload,
   buildInitialAdminRates,
   buildInitialPrinterCaps,
+  isAdminCapsDirty,
+  sameSortedSizes,
 } from './admin-printer-selects';
-
-function sameSortedSizes(a: readonly PaperSize[], b: readonly PaperSize[]): boolean {
-  return [...a].sort().join(',') === [...b].sort().join(',');
-}
 
 export function useAdminPrinterConfigForm({
   printer,
@@ -47,20 +48,27 @@ export function useAdminPrinterConfigForm({
   const [duplexSizes, setDuplexSizes] = useState<PaperSize[]>(initialDuplex);
   const [rates, setRates] = useState<StudioPrintRatesContract>(initialRates);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [rateInputError, setRateInputError] = useState<string | null>(null);
+  const [rateResetKey, setRateResetKey] = useState(0);
 
-  const hasUnsavedChanges = useMemo(() => {
-    const capsDirty =
-      caps.isEnabled !== initialCaps.isEnabled ||
-      caps.role !== initialCaps.role ||
-      caps.isColor !== initialCaps.isColor ||
-      caps.printMode !== initialCaps.printMode ||
-      caps.duplexSupport !== initialCaps.duplexSupport;
-    return (
-      capsDirty ||
+  const hasUnsavedChanges = useMemo(
+    () =>
+      Boolean(rateInputError) ||
+      isAdminCapsDirty(caps, initialCaps) ||
       !sameSortedSizes(duplexSizes, initialDuplex) ||
-      isPrinterFormDirty(sizes, initialSizes, rates, initialRates, [], [])
-    );
-  }, [caps, initialCaps, duplexSizes, initialDuplex, sizes, initialSizes, rates, initialRates]);
+      isPrinterFormDirty(sizes, initialSizes, rates, initialRates, [], []),
+    [
+      caps,
+      initialCaps,
+      rateInputError,
+      duplexSizes,
+      initialDuplex,
+      sizes,
+      initialSizes,
+      rates,
+      initialRates,
+    ]
+  );
 
   const isDirtyRef = useRef(false);
   isDirtyRef.current = hasUnsavedChanges;
@@ -71,6 +79,7 @@ export function useAdminPrinterConfigForm({
       setSizes(initialSizes);
       setDuplexSizes(initialDuplex);
       setRates(initialRates);
+      setRateResetKey((k) => k + 1);
     } else {
       const validCustomIds = new Set(printer.customPaperSizes.map((c) => c.id));
       const prune = (list: PaperSize[]) =>
@@ -88,6 +97,8 @@ export function useAdminPrinterConfigForm({
     setSizes(initialSizes);
     setDuplexSizes(initialDuplex);
     setRates(initialRates);
+    setRateInputError(null);
+    setRateResetKey((k) => k + 1);
     setLocalError(null);
   };
 
@@ -104,12 +115,16 @@ export function useAdminPrinterConfigForm({
 
   const persist = async (): Promise<boolean> => {
     setLocalError(null);
-    if (sizes.length === 0) {
-      setLocalError('At least one paper size must remain enabled.');
+    const patch = buildAdminUpdatePayload(caps, sizes, duplexSizes, rates);
+    const err =
+      sizes.length === 0
+        ? 'At least one paper size must remain enabled.'
+        : rateInputError || validatePrintRatesBeforeSave(patch.printRates ?? rates);
+    if (err) {
+      setLocalError(err);
       return false;
     }
-    const res = await onSave(printer.id, buildAdminUpdatePayload(caps, sizes, duplexSizes, rates));
-    return res !== false;
+    return (await onSave(printer.id, patch)) !== false;
   };
 
   return {
@@ -119,6 +134,8 @@ export function useAdminPrinterConfigForm({
     duplexSizes,
     rates,
     setRates,
+    rateResetKey,
+    setRateInputError,
     localError,
     hasUnsavedChanges,
     resetDraft,

@@ -134,3 +134,17 @@ export function buildAdminPrinterSelects(
     },
   ];
 }
+
+export function sameSortedSizes(a: readonly PaperSize[], b: readonly PaperSize[]): boolean {
+  return [...a].sort().join(',') === [...b].sort().join(',');
+}
+
+export function isAdminCapsDirty(a: AdminPrinterCapsState, b: AdminPrinterCapsState): boolean {
+  return (
+    a.isEnabled !== b.isEnabled ||
+    a.role !== b.role ||
+    a.isColor !== b.isColor ||
+    a.printMode !== b.printMode ||
+    a.duplexSupport !== b.duplexSupport
+  );
+}

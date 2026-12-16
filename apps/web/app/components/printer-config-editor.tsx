@@ -51,6 +51,8 @@ export function PrinterConfigEditor({
     draftCustomSizes,
     saving,
     notice,
+    rateResetKey,
+    setRateInputError,
     handleToggleSize,
     handleSaveCustomSize,
     handleDeleteCustomSize,
@@ -131,6 +133,8 @@ export function PrinterConfigEditor({
         supportsColor={acceptsColor}
         supportsBlackAndWhite={acceptsBw}
         supportsDuplex={isDuplex}
+        resetKey={rateResetKey}
+        onRateValidationChange={setRateInputError}
         onChange={setRates}
       />
 
