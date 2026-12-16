@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  StudioOnboardingProfileSchema,
   UpdateShopProfileRequestSchema,
   VerifyRazorpayConfigRequestSchema,
 } from '@snapprint/contracts';
@@ -94,7 +95,7 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
         });
       }
 
-      return reply.status(200).send(updated);
+      return reply.status(200).send(StudioOnboardingProfileSchema.parse(updated));
     }
   );
 

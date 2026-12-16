@@ -6,6 +6,7 @@ import {
   InviteStaffResponseSchema,
   RevokeStaffResponseSchema,
   StudioMetricsResponseSchema,
+  StudioSchema,
   UpdateStudioProfileRequestSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
@@ -177,7 +178,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         });
       }
 
-      return reply.status(200).send({ studio: updated });
+      return reply.status(200).send({ studio: StudioSchema.parse(updated) });
     }
   );
 };

@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  StudioPrinterSchema,
   UpdateCustomPaperSizeRequestSchema,
   UpdatePrinterConfigurationRequestSchema,
 } from '@snapprint/contracts';
@@ -114,7 +115,7 @@ export async function registerPrinterConfigRoutes(
 
         return reply.send({
           success: true,
-          printer: toOperatorPrinterResponse(updated!),
+          printer: StudioPrinterSchema.parse(toOperatorPrinterResponse(updated!)),
         });
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {

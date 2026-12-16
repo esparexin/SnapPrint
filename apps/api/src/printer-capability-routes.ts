@@ -4,6 +4,7 @@ import {
   ConfirmPrinterCapabilityRequestSchema,
   CreateCustomPaperSizeRequestSchema,
   STANDARD_PAPER_CATALOGUE,
+  StudioPaperSizesResponseSchema,
   ToggleCustomPaperSizeRequestSchema,
   UnbindDeviceRequestSchema,
 } from '@snapprint/contracts';
@@ -113,11 +114,13 @@ export async function registerPrinterCapabilityRoutes(
       const enabledSizes = studioDoc?.capabilities?.supportedPaperSizes?.length
         ? studioDoc.capabilities.supportedPaperSizes
         : ['A4'];
-      return reply.send({
-        standard: STANDARD_PAPER_CATALOGUE,
-        custom: customSizes,
-        enabledSizes,
-      });
+      return reply.send(
+        StudioPaperSizesResponseSchema.parse({
+          standard: STANDARD_PAPER_CATALOGUE,
+          custom: customSizes,
+          enabledSizes,
+        })
+      );
     }
   );
 

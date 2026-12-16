@@ -19,6 +19,7 @@ import {
   deleteStudioPrinter,
   findStudioPrinterById,
   listStudioPrintersWithLiveness,
+  toOperatorPrinterListResponse,
   updateStudioPrinterConfiguration,
 } from './repositories/printer.repository.js';
 import { StorageService } from './storage/storage-service.js';
@@ -76,35 +77,7 @@ export async function printerRoutes(
       const db = getEffectiveDb();
       const printers = await listStudioPrintersWithLiveness(db, request.params.studioId);
       const allowance = computeStudioFleetAllowance(printers);
-      return reply.send({
-        allowance,
-        printers: printers.map((p) => ({
-          id: p.id,
-          studioId: p.studioId,
-          name: p.name,
-          driverName: p.driverName,
-          role: p.role,
-          printMode: p.printMode,
-          isColorSupported: p.isColorSupported,
-          supportedPaperSizes: p.supportedPaperSizes,
-          duplexSupport: p.duplexSupport || 'unknown',
-          supportedDuplexSizes: p.supportedDuplexSizes || [],
-          capabilityProvenance: p.capabilityProvenance || 'unverified',
-          status: p.status,
-          isDefaultOsPrinter: p.isDefaultOsPrinter,
-          isOsInstalled: p.isOsInstalled !== false,
-          isEnabled: p.isEnabled !== false,
-          portName: p.portName,
-          manufacturer: p.manufacturer,
-          model: p.model,
-          telemetry: p.telemetry,
-          assignmentType: p.assignmentType || 'agent_discovered',
-          deviceId: p.deviceId,
-          deviceHostname: p.deviceHostname,
-          lastSeenAt: p.lastSeenAt.toISOString(),
-          printRates: p.printRates,
-        })),
-      });
+      return reply.send(toOperatorPrinterListResponse(allowance, printers));
     }
   );
 

@@ -78,8 +78,8 @@ export function toStudioContract(doc: StudioDocument): Studio {
     slug: doc.slug,
     name: doc.name,
     status: doc.status,
-    tagline: doc.tagline || undefined,
-    address: doc.location?.addressLine || undefined,
+    tagline: doc.tagline?.trim() || undefined,
+    address: doc.location?.addressLine?.trim() || undefined,
     settings: doc.settings
       ? {
           ...omitLegacyQuotaSetting(doc.settings),
@@ -90,7 +90,16 @@ export function toStudioContract(doc: StudioDocument): Studio {
         }
       : doc.settings,
     ...(capabilities && Object.keys(capabilities).length > 0 ? { capabilities } : {}),
-    payment: doc.payment,
+    payment: doc.payment
+      ? {
+          enableCounterPayment: Boolean(doc.payment.enableCounterPayment),
+          enableOnlinePayment: Boolean(doc.payment.enableOnlinePayment),
+          isRazorpayConfirmed: Boolean(doc.payment.isRazorpayConfirmed),
+          ...(doc.payment.razorpayKeyId?.trim()
+            ? { razorpayKeyId: doc.payment.razorpayKeyId.trim() }
+            : {}),
+        }
+      : undefined,
     createdAt: new Date(doc.createdAt).toISOString(),
     updatedAt: new Date(doc.updatedAt).toISOString(),
   });
