@@ -53,12 +53,6 @@ export const ChevronDownIcon = ({ size = 15 }: IconProps) => (
   </Svg>
 );
 
-export const ChevronUpIcon = ({ size = 15 }: IconProps) => (
-  <Svg size={size}>
-    <polyline points="18 15 12 9 6 15" />
-  </Svg>
-);
-
 export const EyeIcon = ({ size = 13 }: IconProps) => (
   <Svg size={size}>
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />

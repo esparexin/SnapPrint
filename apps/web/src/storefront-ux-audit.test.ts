@@ -6,7 +6,9 @@ import {
   CustomerOfflineBanner,
   CustomerStudioInactive,
 } from '../app/s/[slug]/customer-status-views.js';
-import { DocumentConfigForm } from '../app/s/[slug]/document-config-form.js';
+import { StorefrontConfigureCard } from '../app/s/[slug]/storefront-configure-card.js';
+import { StorefrontFileSummary } from '../app/s/[slug]/storefront-file-summary.js';
+import { deriveItemState } from '../app/s/[slug]/storefront-item-state.js';
 import { createDefaultConfig } from '../app/s/[slug]/document-print-workflow-helpers.js';
 import { getOrderStatusLabel } from '../app/s/[slug]/order-confirmation-styles.js';
 import { PhotoItemCard } from '../app/s/[slug]/photo-item-card.js';
@@ -22,26 +24,38 @@ describe('Storefront UX Audit & Accessibility Fixes', () => {
       supportedDuplexSizes: [],
       supportsColor: false,
     };
+    const docA = {
+      assetId: 'asset_a',
+      filename: 'a.pdf',
+      mimeType: 'application/pdf',
+      pageCount: 5,
+    };
+    const docB = {
+      assetId: 'asset_b',
+      filename: 'b.pdf',
+      mimeType: 'application/pdf',
+      pageCount: 5,
+    };
+    const cfgA = { ...createDefaultConfig('asset_a'), pageSelection: '1-99' };
+    const cfgB = createDefaultConfig('asset_b');
     const html = renderToStaticMarkup(
       React.createElement(
         'div',
         null,
-        React.createElement(DocumentConfigForm, {
-          config: { ...createDefaultConfig('asset_a'), pageSelection: '1-99' },
-          filename: 'a.pdf',
-          pageCount: 5,
+        React.createElement(StorefrontConfigureCard, {
+          doc: docA,
+          config: cfgA,
+          itemState: deriveItemState({ doc: docA, config: cfgA, pageCount: 5, capabilities: caps }),
           capabilities: caps,
           onUpdate: vi.fn(),
-          onPreview: vi.fn(),
           onRemove: vi.fn(),
         }),
-        React.createElement(DocumentConfigForm, {
-          config: createDefaultConfig('asset_b'),
-          filename: 'b.pdf',
-          pageCount: 5,
+        React.createElement(StorefrontConfigureCard, {
+          doc: docB,
+          config: cfgB,
+          itemState: deriveItemState({ doc: docB, config: cfgB, pageCount: 5, capabilities: caps }),
           capabilities: caps,
           onUpdate: vi.fn(),
-          onPreview: vi.fn(),
           onRemove: vi.fn(),
         })
       )
@@ -154,47 +168,65 @@ describe('Storefront UX Audit & Accessibility Fixes', () => {
     expect(withFileHtml).not.toContain('Add PDF or Photos');
   });
 
-  it('renders compact collapsed row with chevron and preserves settings toggle', () => {
-    const collapsedHtml = renderToStaticMarkup(
-      React.createElement(DocumentConfigForm, {
-        config: createDefaultConfig('asset_1'),
-        filename: 'filename.pdf',
-        pageCount: 3,
-        isExpanded: false,
-        onToggleExpand: vi.fn(),
-        onUpdate: vi.fn(),
-        onPreview: vi.fn(),
-        onRemove: vi.fn(),
+  it('renders file summary chips and full adaptive configuration card settings', () => {
+    const pdfDoc = {
+      assetId: 'asset_1',
+      filename: 'filename.pdf',
+      mimeType: 'application/pdf',
+      pageCount: 3,
+    };
+    const pdfCfg = createDefaultConfig('asset_1');
+    const pdfState = deriveItemState({ doc: pdfDoc, config: pdfCfg, pageCount: 3 });
+    const summaryHtml = renderToStaticMarkup(
+      React.createElement(StorefrontFileSummary, {
+        docs: [pdfDoc],
+        itemStates: [pdfState],
+        activeAssetId: null,
+        pendingItems: [],
+        removingKeys: [],
+        onSelectItem: vi.fn(),
+        onRemoveAsset: vi.fn(),
+        onRetryUpload: vi.fn(),
+        onCancelUpload: vi.fn(),
+        onDeletePendingItem: vi.fn(),
       })
     );
-    expect(collapsedHtml).toContain('filename.pdf');
-    expect(collapsedHtml).toContain('(3 Pages)');
-    expect(collapsedHtml).toContain('aria-expanded="false"');
-    expect(collapsedHtml).not.toContain('Paper Size');
+    expect(summaryHtml).toContain('filename.pdf');
+    expect(summaryHtml).toContain('3 pages');
+    expect(summaryHtml).not.toContain('Paper Size');
 
-    const expandedHtml = renderToStaticMarkup(
-      React.createElement(DocumentConfigForm, {
-        config: createDefaultConfig('asset_1'),
-        filename: 'image.jpg',
-        pageCount: 1,
-        capabilities: {
-          supportedPaperSizes: ['A4'],
-          supportsDuplex: false,
-          supportedDuplexSizes: [],
-          supportsColor: true,
-        },
-        isExpanded: true,
-        onToggleExpand: vi.fn(),
+    const caps = {
+      supportedPaperSizes: ['A4' as const, 'A3' as const],
+      supportsDuplex: false,
+      supportedDuplexSizes: [],
+      supportsColor: true,
+    };
+    const imgDoc = {
+      assetId: 'asset_1',
+      filename: 'image.jpg',
+      mimeType: 'image/jpeg',
+      pageCount: 1,
+    };
+    const imgCfg = createDefaultConfig('asset_1', caps, imgDoc);
+    const configuredHtml = renderToStaticMarkup(
+      React.createElement(StorefrontConfigureCard, {
+        doc: imgDoc,
+        config: imgCfg,
+        itemState: deriveItemState({
+          doc: imgDoc,
+          config: imgCfg,
+          pageCount: 1,
+          capabilities: caps,
+        }),
+        capabilities: caps,
         onUpdate: vi.fn(),
-        onPreview: vi.fn(),
         onRemove: vi.fn(),
       })
     );
-    expect(expandedHtml).toContain('(1 Page)');
-    expect(expandedHtml).toContain('aria-expanded="true"');
-    expect(expandedHtml).toContain('Paper Size');
-    expect(expandedHtml).toContain('Print Type');
-    expect(expandedHtml).toContain('Colour');
-    expect(expandedHtml).toContain('Copies');
+    expect(configuredHtml).toContain('Image file');
+    expect(configuredHtml).toContain('Paper Size');
+    expect(configuredHtml).toContain('Print Type');
+    expect(configuredHtml).toContain('Colour');
+    expect(configuredHtml).toContain('Copies');
   });
 });

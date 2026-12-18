@@ -8,7 +8,8 @@ import {
   validateSmartPaperLayout,
 } from '@snapprint/domain';
 import { describe, expect, it, vi } from 'vitest';
-import { StorefrontDocumentList } from '../app/s/[slug]/storefront-document-list';
+import { StorefrontConfigureCard } from '../app/s/[slug]/storefront-configure-card';
+import { deriveItemState } from '../app/s/[slug]/storefront-item-state';
 import { DocumentPreviewModal } from '../app/s/[slug]/document-preview-modal';
 import { createDefaultConfig } from '../app/s/[slug]/document-print-workflow-helpers';
 import { SmartPaperAdjustmentEditor } from '../app/s/[slug]/smart-paper-adjustment-editor';
@@ -90,23 +91,27 @@ describe('Photo print orientation', () => {
     'uses confirmed layout membership for orientation settings and preview of $name',
     ({ asset, confirmed, savedLayout }) => {
       const savedConfig = { ...config, assetId: asset.assetId, orientation: 'landscape' as const };
+      const capabilities = {
+        supportedPaperSizes: ['A4' as const, 'A3' as const],
+        supportsDuplex: false,
+        supportsColor: false,
+        supportedDuplexSizes: [],
+      };
+      const itemState = deriveItemState({
+        doc: asset,
+        config: savedConfig,
+        pageCount: asset.pageCount,
+        capabilities,
+        smartPaperLayout: savedLayout,
+      });
       const settings = render(
-        React.createElement(StorefrontDocumentList, {
-          docs: [asset],
-          activeConfigs: [savedConfig],
-          capabilities: {
-            supportedPaperSizes: ['A4'],
-            supportsDuplex: false,
-            supportsColor: false,
-            supportedDuplexSizes: [],
-          },
-          removingKeys: [],
-          expandedIds: [asset.assetId],
-          smartPaperLayout: savedLayout,
-          onToggleExpand: vi.fn(),
-          onUpdateConfig: vi.fn(),
-          onPreview: vi.fn(),
-          onRemoveAsset: vi.fn(),
+        React.createElement(StorefrontConfigureCard, {
+          doc: asset,
+          config: savedConfig,
+          itemState,
+          capabilities,
+          onUpdate: vi.fn(),
+          onRemove: vi.fn(),
         })
       );
       expect(settings).toContain('Paper Size');

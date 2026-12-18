@@ -503,71 +503,6 @@ html:has(.sf-fab) {
   overflow: hidden;
 }
 
-.sf-doc-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #f1f5f9;
-  min-width: 0;
-}
-
-.sf-doc-header--collapsed {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.sf-doc-toggle {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  padding: 4px 0;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sf-doc-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 8px;
-  min-height: 28px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  position: relative;
-  white-space: nowrap;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
-  color: #334155;
-}
-
-.sf-doc-action-btn--danger {
-  background-color: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
-}
-
-.sf-doc-pages-badge {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  background-color: #f1f5f9;
-  color: #475569;
-  border-radius: 4px;
-  font-size: 10.5px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 .sf-field-label {
   display: block;
   font-size: 11px;
@@ -2612,8 +2547,6 @@ html:has(.sf-fab) {
     .sf-brand-link,
     .sf-upload-btn,
     .sf-fab,
-    .sf-doc-toggle,
-    .sf-doc-action-btn,
     .sf-seg-btn,
     .sf-option-card,
     .dialog-close-btn,
@@ -2817,12 +2750,6 @@ html:has(.sf-fab) {
   .sf-customer-input {
     min-height: 44px;
     height: 44px;
-  }
-
-  .sf-doc-action-btn::after {
-    content: '';
-    position: absolute;
-    inset: -8px -2px;
   }
 
   .sf-seg-btn::after {

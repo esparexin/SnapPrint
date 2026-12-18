@@ -3,7 +3,9 @@ import React from 'react';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrderRecord } from '@snapprint/contracts';
-import { DocumentConfigForm } from '../app/s/[slug]/document-config-form.js';
+import { StorefrontConfigureCard } from '../app/s/[slug]/storefront-configure-card.js';
+import { StorefrontFileSummary } from '../app/s/[slug]/storefront-file-summary.js';
+import { deriveItemState } from '../app/s/[slug]/storefront-item-state.js';
 import { DocumentPreviewHeader } from '../app/s/[slug]/document-preview-header.js';
 import { OrderConfirmationView } from '../app/s/[slug]/order-confirmation-view.js';
 import { OrderItemsBreakdown } from '../app/s/[slug]/order-items-breakdown.js';
@@ -63,22 +65,43 @@ describe('Storefront Lengthy Filename Overflow Protection', () => {
     expect(html).toContain('min-width:0');
   });
 
-  it('truncates lengthy filenames and sets accessible title in DocumentConfigForm', () => {
-    const html = renderToStaticMarkup(
-      React.createElement(DocumentConfigForm, {
-        config: createDefaultConfig('asset_123'),
-        filename: lengthyFilename,
-        pageCount: 3,
+  it('truncates lengthy filenames and sets accessible title in StorefrontConfigureCard and StorefrontFileSummary', () => {
+    const doc = {
+      assetId: 'asset_123',
+      filename: lengthyFilename,
+      mimeType: 'application/pdf',
+      pageCount: 3,
+    };
+    const config = createDefaultConfig('asset_123');
+    const itemState = deriveItemState({ doc, config, pageCount: 3 });
+    const cardHtml = renderToStaticMarkup(
+      React.createElement(StorefrontConfigureCard, {
+        doc,
+        config,
+        itemState,
         onUpdate: vi.fn(),
-        onPreview: vi.fn(),
         onRemove: vi.fn(),
       })
     );
+    expect(cardHtml).toContain(`title="${lengthyFilename}"`);
+    expect(cardHtml).toContain('sf-configure-filename');
 
-    expect(html).toContain(`title="${lengthyFilename}"`);
-    expect(html).toContain('text-overflow:ellipsis');
-    expect(html).toContain('white-space:nowrap');
-    expect(html).toContain('overflow:hidden');
+    const summaryHtml = renderToStaticMarkup(
+      React.createElement(StorefrontFileSummary, {
+        docs: [doc],
+        itemStates: [itemState],
+        activeAssetId: 'asset_123',
+        pendingItems: [],
+        removingKeys: [],
+        onSelectItem: vi.fn(),
+        onRemoveAsset: vi.fn(),
+        onRetryUpload: vi.fn(),
+        onCancelUpload: vi.fn(),
+        onDeletePendingItem: vi.fn(),
+      })
+    );
+    expect(summaryHtml).toContain(`title="${lengthyFilename}"`);
+    expect(summaryHtml).toContain('sf-file-chip-name');
   });
 
   it('truncates lengthy filenames in PhotoItemCard and wraps lengthy error text', () => {

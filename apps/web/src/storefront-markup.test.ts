@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 import { CustomerStudioHeader } from '../app/s/[slug]/customer-status-views.js';
-import { DocumentConfigForm } from '../app/s/[slug]/document-config-form.js';
+import { DocumentCopiesStepper } from '../app/s/[slug]/document-copies-stepper.js';
+import { StorefrontConfigureCard } from '../app/s/[slug]/storefront-configure-card.js';
+import { deriveItemState } from '../app/s/[slug]/storefront-item-state.js';
 import { OrderCustomerForm } from '../app/s/[slug]/order-customer-form.js';
 import { OrderItemsBreakdown } from '../app/s/[slug]/order-items-breakdown.js';
 import { OrderStickyCtaBar } from '../app/s/[slug]/order-sticky-cta-bar.js';
@@ -20,15 +22,18 @@ import {
 
 describe('Storefront Markup, Accessibility & Helper Logic', () => {
   it('renders accessible polite upload/delete success and assertive error banners in PhotoUploader', () => {
+    const cbs = {
+      onDismissFeedback: vi.fn(),
+      onFilesSelected: vi.fn(),
+      onRetry: vi.fn(),
+      onCancel: vi.fn(),
+      onDelete: vi.fn(),
+    };
     const successHtml = renderToStaticMarkup(
       React.createElement(PhotoUploader, {
+        ...cbs,
         items: [],
         feedback: { kind: 'success', message: 'Uploaded "syllabus.pdf" successfully.' },
-        onDismissFeedback: vi.fn(),
-        onFilesSelected: vi.fn(),
-        onRetry: vi.fn(),
-        onCancel: vi.fn(),
-        onDelete: vi.fn(),
       })
     );
     expect(successHtml).toContain('role="status"');
@@ -38,13 +43,9 @@ describe('Storefront Markup, Accessibility & Helper Logic', () => {
 
     const errorHtml = renderToStaticMarkup(
       React.createElement(PhotoUploader, {
+        ...cbs,
         items: [],
         feedback: { kind: 'error', message: 'Failed to delete "photo.png".' },
-        onDismissFeedback: vi.fn(),
-        onFilesSelected: vi.fn(),
-        onRetry: vi.fn(),
-        onCancel: vi.fn(),
-        onDelete: vi.fn(),
       })
     );
     expect(errorHtml).toContain('role="alert"');
@@ -52,58 +53,57 @@ describe('Storefront Markup, Accessibility & Helper Logic', () => {
     expect(errorHtml).toContain('Failed to delete &quot;photo.png&quot;.');
   });
 
-  it('renders accessible Delete state and disables button while removing in DocumentConfigForm', () => {
-    const idleHtml = renderToStaticMarkup(
-      React.createElement(DocumentConfigForm, {
-        config: createDefaultConfig('asset_1234567890abcdef'),
-        filename: 'report.pdf',
-        pageCount: 4,
-        printRates: {
-          A4: {
-            black_and_white: { singleSidedMinor: 200, doubleSidedMinor: 300 },
-            color: { singleSidedMinor: 1000, doubleSidedMinor: 1800 },
+  it('renders accessible Remove state and disables button while removing in StorefrontConfigureCard', () => {
+    const doc = {
+      assetId: 'asset_1234567890abcdef',
+      filename: 'report.pdf',
+      mimeType: 'application/pdf',
+      pageCount: 4,
+    };
+    const config = createDefaultConfig('asset_1234567890abcdef');
+    const caps = {
+      supportedPaperSizes: ['A4' as const, 'A3' as const],
+      supportsDuplex: false,
+      supportedDuplexSizes: [],
+      supportsColor: false,
+    };
+    const itemState = deriveItemState({ doc, config, pageCount: 4, capabilities: caps });
+    const renderCard = (isRemoving: boolean) =>
+      renderToStaticMarkup(
+        React.createElement(StorefrontConfigureCard, {
+          doc,
+          config,
+          itemState,
+          capabilities: caps,
+          isRemoving,
+          onUpdate: vi.fn(),
+          onPreviewModal: vi.fn(),
+          onRemove: vi.fn(),
+          printRates: {
+            A4: {
+              black_and_white: { singleSidedMinor: 200, doubleSidedMinor: 300 },
+              color: { singleSidedMinor: 1000, doubleSidedMinor: 1800 },
+            },
           },
-        },
-        capabilities: {
-          supportedPaperSizes: ['A4'],
-          supportsDuplex: false,
-          supportedDuplexSizes: [],
-          supportsColor: false,
-        },
-        isRemoving: false,
-        onUpdate: vi.fn(),
-        onPreview: vi.fn(),
-        onRemove: vi.fn(),
-      })
-    );
-    expect(idleHtml).toContain('aria-label="Delete report.pdf"');
-    expect(idleHtml).toContain('aria-label="Preview report.pdf"');
-    expect(idleHtml).toContain('Delete');
+        })
+      );
+    const idleHtml = renderCard(false);
+    expect(idleHtml).toContain('aria-label="Remove report.pdf"');
+    expect(idleHtml).toContain('aria-label="Quick preview report.pdf"');
     expect(idleHtml).toContain('role="radiogroup"');
     expect(idleHtml).toContain('aria-label="Paper Size"');
     expect(idleHtml).toContain('aria-label="Orientation"');
     expect(idleHtml).not.toContain('▯');
-    const idleDeleteBtn = idleHtml.match(/<button[^>]*aria-label="Delete report\.pdf"[^>]*>/)?.[0];
-    expect(idleDeleteBtn).toBeTruthy();
-    expect(idleDeleteBtn).not.toContain('disabled=""');
+    expect(idleHtml.match(/<button[^>]*aria-label="Remove report\.pdf"[^>]*>/)?.[0]).not.toContain(
+      'disabled=""'
+    );
     expect(idleHtml).toContain('aria-label="Decrease copies" disabled=""');
 
-    const removingHtml = renderToStaticMarkup(
-      React.createElement(DocumentConfigForm, {
-        config: createDefaultConfig('asset_1234567890abcdef'),
-        filename: 'report.pdf',
-        pageCount: 4,
-        isRemoving: true,
-        onUpdate: vi.fn(),
-        onPreview: vi.fn(),
-        onRemove: vi.fn(),
-      })
+    const removingHtml = renderCard(true);
+    expect(removingHtml).toContain('title="Removing..."');
+    expect(removingHtml.match(/<button[^>]*aria-label="Remove report\.pdf"[^>]*>/)?.[0]).toContain(
+      'disabled=""'
     );
-    expect(removingHtml).toContain('Deleting...');
-    const removingDeleteBtn = removingHtml.match(
-      /<button[^>]*aria-label="Delete report\.pdf"[^>]*>/
-    )?.[0];
-    expect(removingDeleteBtn).toContain('disabled=""');
   });
 
   it('renders left-aligned storefront header lockup without tagline, showing address when set', () => {
@@ -124,19 +124,35 @@ describe('Storefront Markup, Accessibility & Helper Logic', () => {
     expect(headerHtml).not.toContain('sf-studio-tagline');
     expect(headerHtml).not.toContain('Xerox &amp; Digital Document Printing');
 
+    const singlePageImg = {
+      assetId: 'asset_1234567890abcdef',
+      filename: '2.png',
+      mimeType: 'image/png',
+      pageCount: 1,
+    };
+    const singlePageCfg = createDefaultConfig('asset_1234567890abcdef');
     const singlePageConfigHtml = renderToStaticMarkup(
-      React.createElement(DocumentConfigForm, {
-        config: createDefaultConfig('asset_1234567890abcdef'),
-        filename: '2.png',
-        pageCount: 1,
+      React.createElement(StorefrontConfigureCard, {
+        doc: singlePageImg,
+        config: singlePageCfg,
+        itemState: deriveItemState({ doc: singlePageImg, config: singlePageCfg, pageCount: 1 }),
         onUpdate: vi.fn(),
-        onPreview: vi.fn(),
         onRemove: vi.fn(),
       })
     );
-    expect(singlePageConfigHtml).toContain('1 (Single page)');
+    expect(singlePageConfigHtml).toContain('Image file');
     expect(singlePageConfigHtml).toContain('aria-label="Decrease copies"');
     expect(singlePageConfigHtml).toContain('aria-label="Increase copies"');
+    expect(
+      renderToStaticMarkup(
+        React.createElement(DocumentCopiesStepper, {
+          config: singlePageCfg,
+          isSinglePage: true,
+          pageCount: 1,
+          onUpdate: vi.fn(),
+        })
+      )
+    ).toContain('1 (Single page)');
 
     const breakdownHtml = renderToStaticMarkup(
       React.createElement(OrderItemsBreakdown, {
@@ -209,38 +225,18 @@ describe('Storefront Markup, Accessibility & Helper Logic', () => {
   });
 
   it('validates mobile number input inline and only displays errors when incomplete', () => {
-    const emptyHtml = renderToStaticMarkup(
-      React.createElement(OrderCustomerForm, {
-        customerName: '',
-        customerPhone: '',
-        onChangeName: vi.fn(),
-        onChangePhone: vi.fn(),
-      })
-    );
-    expect(emptyHtml).not.toContain('role="alert"');
-    expect(emptyHtml).not.toContain('Please enter a 10-digit mobile number');
-
-    const incompleteHtml = renderToStaticMarkup(
-      React.createElement(OrderCustomerForm, {
-        customerName: 'Ravi',
-        customerPhone: '98765',
-        onChangeName: vi.fn(),
-        onChangePhone: vi.fn(),
-      })
-    );
+    const cbs = { onChangeName: vi.fn(), onChangePhone: vi.fn() };
+    const phoneHtml = (n: string, p: string) =>
+      renderToStaticMarkup(
+        React.createElement(OrderCustomerForm, { ...cbs, customerName: n, customerPhone: p })
+      );
+    for (const html of [phoneHtml('', ''), phoneHtml('Ravi', '9876543210')]) {
+      expect(html).not.toContain('role="alert"');
+      expect(html).not.toContain('Please enter a 10-digit mobile number');
+    }
+    const incompleteHtml = phoneHtml('Ravi', '98765');
     expect(incompleteHtml).toContain('role="alert"');
     expect(incompleteHtml).toContain('Please enter a 10-digit mobile number (5/10)');
     expect(incompleteHtml).toContain('aria-invalid="true"');
-
-    const completeHtml = renderToStaticMarkup(
-      React.createElement(OrderCustomerForm, {
-        customerName: 'Ravi',
-        customerPhone: '9876543210',
-        onChangeName: vi.fn(),
-        onChangePhone: vi.fn(),
-      })
-    );
-    expect(completeHtml).not.toContain('role="alert"');
-    expect(completeHtml).not.toContain('Please enter a 10-digit mobile number');
   });
 });
