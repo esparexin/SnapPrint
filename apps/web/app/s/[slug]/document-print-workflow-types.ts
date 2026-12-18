@@ -32,7 +32,6 @@ export interface StorefrontStageActions {
   onEditItemInConfigure: (assetId: string) => void;
   onCollapseConfigure?: () => void;
   onContinue: () => void;
-  onBack: () => void;
   onRemoveAsset: (assetId: string) => void;
   onRetryUpload: (id: string) => void;
   onCancelUpload: (id: string) => void;
@@ -68,7 +67,6 @@ export function buildStorefrontStageActions(p: {
     editItemInConfigure: (assetId: string) => void;
     collapseConfigure?: () => void;
     handleContinue: () => void;
-    handleBack: () => void;
   };
   docState: {
     handleRemoveAsset: (assetId: string) => void;
@@ -85,7 +83,6 @@ export function buildStorefrontStageActions(p: {
     onEditItemInConfigure: p.nav.editItemInConfigure,
     onCollapseConfigure: p.nav.collapseConfigure,
     onContinue: p.nav.handleContinue,
-    onBack: p.nav.handleBack,
     onRemoveAsset: p.docState.handleRemoveAsset,
     onRetryUpload: p.docState.handleRetryUpload,
     onCancelUpload: p.docState.handleCancelUpload,

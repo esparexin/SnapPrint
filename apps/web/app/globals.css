@@ -271,8 +271,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
     calc(136px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
 }
 
-.sf-shell:has(.sf-configure--fullscreen)
-  :is(.sf-header, .sf-session-banner, .sf-offline-banner, .sf-footer) {
+.sf-shell:has(.sf-configure--fullscreen) :is(.sf-header, .sf-session-banner, .sf-footer) {
   display: none;
 }
 
@@ -715,21 +714,6 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   font-size: 12px;
   font-weight: 600;
   color: #64748b;
-}
-
-.sf-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background-color: #ffffff;
-  color: #0f172a;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .sf-file-summary {
@@ -2507,7 +2491,6 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
     .sf-doc-action-btn,
     .sf-seg-btn,
     .sf-option-card,
-    .sf-back-btn,
     .dialog-close-btn,
     .sf-secondary-btn,
     .sf-file-chip-btn,

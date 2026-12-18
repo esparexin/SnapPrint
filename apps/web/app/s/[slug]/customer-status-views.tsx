@@ -114,7 +114,6 @@ export function CustomerOfflineBanner() {
   return (
     <div
       role="status"
-      className="sf-offline-banner"
       style={{
         padding: '10px 12px',
         marginBottom: '12px',

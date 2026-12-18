@@ -72,7 +72,6 @@ const noopActions = {
   onEditItemInConfigure: vi.fn(),
   onCollapseConfigure: vi.fn(),
   onContinue: vi.fn(),
-  onBack: vi.fn(),
   onRemoveAsset: vi.fn(),
   onRetryUpload: vi.fn(),
   onCancelUpload: vi.fn(),

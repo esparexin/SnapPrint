@@ -33,11 +33,6 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
   const actionBar = (
     <div className="sf-sticky-bar">
       <div className="sf-sticky-inner sf-stage-actions">
-        {workflow.canGoBack && (
-          <button type="button" onClick={actions.onBack} className="sf-adjust-btn">
-            Back
-          </button>
-        )}
         <button
           type="button"
           disabled={!workflow.canContinueFromStage}

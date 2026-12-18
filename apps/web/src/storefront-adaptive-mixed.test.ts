@@ -53,7 +53,6 @@ const mockStageActions = () => ({
   onEditItemInConfigure: vi.fn(),
   onCollapseConfigure: vi.fn(),
   onContinue: vi.fn(),
-  onBack: vi.fn(),
   onRemoveAsset: vi.fn(),
   onRetryUpload: vi.fn(),
   onCancelUpload: vi.fn(),
@@ -199,11 +198,11 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     expect(previewHtml).toContain('portrait.jpg');
     expect(previewHtml).toContain('notes.pdf');
     expect(previewHtml).toContain('sf-sticky-bar');
-    expect(previewHtml).toContain('Back');
+    expect(previewHtml).not.toContain('>Back<');
     expect(previewHtml).toContain('Continue');
   });
 
-  it('renders compact step progress without step boxes and shows header Back only on Order', () => {
+  it('renders compact step progress without step boxes and shows Close button on Print Preview and Order', () => {
     const workflow = deriveStorefrontWorkflowState({
       items: [makeItem(imgDoc)],
       docs: [imgDoc],
@@ -217,13 +216,15 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
       React.createElement(StorefrontStepHeader, {
         currentStage: workflow.stage,
         stages: workflow.stages,
-        showBack: workflow.stage === 'order',
-        onBack: vi.fn(),
+        showClose: workflow.canGoBack,
+        onClose: vi.fn(),
       })
     );
     expect(headerHtml).toContain('Step 4 of 4 · Order');
     expect(headerHtml).toContain('aria-current="step"');
-    expect(headerHtml).toContain('Back');
+    expect(headerHtml).toContain('aria-label="Close"');
+    expect(headerHtml).toContain('✕');
+    expect(headerHtml).not.toContain('Back');
     expect(headerHtml).not.toContain('sf-stage-list');
     expect(headerHtml).not.toContain('sf-stage-pill');
   });

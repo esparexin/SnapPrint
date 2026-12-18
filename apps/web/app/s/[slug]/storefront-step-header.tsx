@@ -6,15 +6,15 @@ import type { DerivedStageStep, StorefrontStage } from './storefront-workflow-st
 interface StorefrontStepHeaderProps {
   currentStage: StorefrontStage;
   stages: readonly DerivedStageStep[];
-  showBack?: boolean;
-  onBack: () => void;
+  showClose?: boolean;
+  onClose: () => void;
 }
 
 export function StorefrontStepHeader({
   currentStage,
   stages,
-  showBack = false,
-  onBack,
+  showClose = false,
+  onClose,
 }: StorefrontStepHeaderProps) {
   const stepIndex = Math.max(1, stages.findIndex((step) => step.id === currentStage) + 1);
   const currentLabel = stages.find((step) => step.id === currentStage)?.label;
@@ -25,14 +25,14 @@ export function StorefrontStepHeader({
   return (
     <nav className="sf-stepper-nav" aria-label="Print workflow progress">
       <div className="sf-stepper-top">
-        {showBack && (
-          <button type="button" onClick={onBack} className="sf-back-btn">
-            <span aria-hidden="true">←</span> Back
-          </button>
-        )}
         <span className="sf-stepper-kicker" aria-current="step">
           {stepText}
         </span>
+        {showClose && (
+          <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
+            ✕
+          </button>
+        )}
       </div>
     </nav>
   );

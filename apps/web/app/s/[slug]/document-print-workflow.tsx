@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { CustomerOfflineBanner } from './customer-status-views';
 import { DocumentPrintWorkflowProps } from './document-print-workflow-types';
 import { PhotoUploader } from './photo-uploader';
 import { OrderConfirmationView } from './storefront-lazy-views';
@@ -33,12 +32,11 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
 
   return (
     <div className={hasStickyFooter ? 'sf-workflow--has-sticky' : undefined}>
-      {props.isAcceptingOrders === false && <CustomerOfflineBanner />}
       <StorefrontStepHeader
         currentStage={nav.workflow.stage}
         stages={nav.workflow.stages}
-        showBack={nav.workflow.stage === 'order'}
-        onBack={nav.handleBack}
+        showClose={nav.workflow.canGoBack}
+        onClose={nav.handleBack}
       />
       <section className="sf-section">
         <PhotoUploader
