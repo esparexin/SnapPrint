@@ -1031,12 +1031,6 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   color: #b91c1c;
 }
 
-.sf-configure-close-btn {
-  font-size: 18px;
-  line-height: 1;
-  color: #64748b;
-}
-
 .sf-more-options-btn {
   width: 100%;
   min-height: 44px;

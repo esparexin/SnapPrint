@@ -30,7 +30,6 @@ export interface DocumentPrintWorkflowProps {
 export interface StorefrontStageActions {
   onSelectItem: (assetId: string) => void;
   onEditItemInConfigure: (assetId: string) => void;
-  onCollapseConfigure?: () => void;
   onContinue: () => void;
   onRemoveAsset: (assetId: string) => void;
   onRetryUpload: (id: string) => void;
@@ -65,7 +64,6 @@ export function buildStorefrontStageActions(p: {
   nav: {
     selectItem: (assetId: string) => void;
     editItemInConfigure: (assetId: string) => void;
-    collapseConfigure?: () => void;
     handleContinue: () => void;
   };
   docState: {
@@ -81,7 +79,6 @@ export function buildStorefrontStageActions(p: {
   return {
     onSelectItem: p.nav.selectItem,
     onEditItemInConfigure: p.nav.editItemInConfigure,
-    onCollapseConfigure: p.nav.collapseConfigure,
     onContinue: p.nav.handleContinue,
     onRemoveAsset: p.docState.handleRemoveAsset,
     onRetryUpload: p.docState.handleRetryUpload,

@@ -51,7 +51,6 @@ const pdfMultiDoc: UploadedDocInfo = {
 const mockStageActions = () => ({
   onSelectItem: vi.fn(),
   onEditItemInConfigure: vi.fn(),
-  onCollapseConfigure: vi.fn(),
   onContinue: vi.fn(),
   onRemoveAsset: vi.fn(),
   onRetryUpload: vi.fn(),
@@ -127,14 +126,22 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     expect(smartPaperConfigureHtml).toContain('Custom Smart Paper layout');
     expect(smartPaperConfigureHtml).toContain(`aria-label="Edit Image ${imgDoc.filename}"`);
     expect(smartPaperConfigureHtml).toContain(`aria-label="Remove ${imgDoc.filename}"`);
-    expect(smartPaperConfigureHtml).toContain(`Close ${imgDoc.filename}`);
-    expect(smartPaperConfigureHtml).toContain('✕');
+    expect(smartPaperConfigureHtml).not.toContain(`Close ${imgDoc.filename}`);
     expect(smartPaperConfigureHtml).not.toContain('>Edit Image<');
     expect(smartPaperConfigureHtml).not.toContain('>Remove<');
-    expect(smartPaperConfigureHtml.indexOf(`Remove ${imgDoc.filename}`)).toBeLessThan(
-      smartPaperConfigureHtml.indexOf(`Close ${imgDoc.filename}`)
-    );
     expect(smartPaperConfigureHtml).not.toContain('>Back<');
+
+    const configureStepHeaderHtml = render(
+      React.createElement(StorefrontStepHeader, {
+        currentStage: mixed.stage,
+        stages: mixed.stages,
+        showClose: true,
+        onClose: vi.fn(),
+      })
+    );
+    expect(configureStepHeaderHtml).toContain('Step 2 of 4 · Configure');
+    expect(configureStepHeaderHtml).toContain('aria-label="Close"');
+    expect(configureStepHeaderHtml).toContain('✕');
     expect(smartPaperConfigureHtml).not.toContain('sf-file-chip-list');
     expect(smartPaperConfigureHtml).not.toContain('placeholder="all, 1, 1-5, 1,3,5"');
 

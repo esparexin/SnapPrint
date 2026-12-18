@@ -22,7 +22,6 @@ interface StorefrontConfigureCardProps {
   onUpdate: (updated: DocumentPrintConfig) => void;
   onEditImage?: () => void;
   onPreviewModal?: () => void;
-  onClose?: () => void;
   onRemove: () => void;
 }
 
@@ -36,7 +35,6 @@ export function StorefrontConfigureCard({
   onUpdate,
   onEditImage,
   onPreviewModal,
-  onClose,
   onRemove,
 }: StorefrontConfigureCardProps) {
   const isImage = itemState.kind === 'image';
@@ -99,17 +97,6 @@ export function StorefrontConfigureCard({
           >
             <TrashIcon size={16} />
           </button>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={`Close ${doc.filename}`}
-              title="Close"
-              className="sf-configure-icon-btn sf-configure-close-btn"
-            >
-              ✕
-            </button>
-          )}
         </div>
       </div>
 

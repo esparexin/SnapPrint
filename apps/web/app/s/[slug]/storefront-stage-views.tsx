@@ -73,7 +73,6 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
                 ? () => actions.onEditImage(activeDoc.assetId)
                 : undefined
             }
-            onClose={docs.length > 1 ? actions.onCollapseConfigure : undefined}
             onRemove={() => actions.onRemoveAsset(activeDoc.assetId)}
           />
         )}

@@ -29,14 +29,18 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   }
 
   const hasStickyFooter = nav.workflow.stage !== 'upload' || summaryFields.docs.length > 0;
+  const isConfigureExpandedMulti =
+    nav.workflow.stage === 'configure' &&
+    summaryFields.docs.length > 1 &&
+    nav.workflow.isConfigureExpanded;
 
   return (
     <div className={hasStickyFooter ? 'sf-workflow--has-sticky' : undefined}>
       <StorefrontStepHeader
         currentStage={nav.workflow.stage}
         stages={nav.workflow.stages}
-        showClose={nav.workflow.canGoBack}
-        onClose={nav.handleBack}
+        showClose={nav.workflow.canGoBack || isConfigureExpandedMulti}
+        onClose={isConfigureExpandedMulti ? nav.collapseConfigure : nav.handleBack}
       />
       <section className="sf-section">
         <PhotoUploader

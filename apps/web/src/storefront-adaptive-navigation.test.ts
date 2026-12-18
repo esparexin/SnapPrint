@@ -70,7 +70,6 @@ const pdfMultiDoc: UploadedDocInfo = {
 const noopActions = {
   onSelectItem: vi.fn(),
   onEditItemInConfigure: vi.fn(),
-  onCollapseConfigure: vi.fn(),
   onContinue: vi.fn(),
   onRemoveAsset: vi.fn(),
   onRetryUpload: vi.fn(),
