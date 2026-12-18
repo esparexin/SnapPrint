@@ -31,20 +31,22 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
     />
   );
   const actionBar = (
-    <div className="sf-stage-actions">
-      {workflow.backStage && (
-        <button type="button" onClick={actions.onBack} className="sf-adjust-btn">
-          Back
+    <div className="sf-sticky-bar">
+      <div className="sf-sticky-inner sf-stage-actions">
+        {workflow.canGoBack && (
+          <button type="button" onClick={actions.onBack} className="sf-adjust-btn">
+            Back
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={!workflow.canContinueFromStage}
+          onClick={actions.onContinue}
+          className="sf-primary-cta"
+        >
+          {workflow.nextActionLabel}
         </button>
-      )}
-      <button
-        type="button"
-        disabled={!workflow.canContinueFromStage}
-        onClick={actions.onContinue}
-        className="sf-primary-cta"
-      >
-        {workflow.nextActionLabel}
-      </button>
+      </div>
     </div>
   );
   if (workflow.stage === 'upload') {

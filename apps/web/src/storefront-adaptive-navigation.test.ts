@@ -137,7 +137,9 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     const html = renderStage([imgDoc], [cfg], fullCaps, workflow);
     expect(html).toContain('Edit Image');
     expect(html).toContain('More Print Options');
+    expect(html).toContain('sf-sticky-bar');
     expect(html).toContain('Preview');
+    expect(html).not.toContain('>Back<');
     expect(html).not.toContain('Files (1)');
     expect(html).not.toContain('Add Files');
     expect(html).not.toContain('1 (Single page)');

@@ -155,6 +155,7 @@ describe('Phase 3: Navigation Hook & Upload Modal Suppression', () => {
     expect(nav.workflow.stage).toBe('upload');
     nav = runNav([makeItem(img, 'completed')], [img], [imgCfg]);
     expect(nav.workflow.stage).toBe('configure');
+    expect(nav.workflow.canGoBack).toBe(false);
     expect(nav.workflow.activeAssetId).toBe(img.assetId);
 
     // 2. Continue to Preview, Continue to Order, Back to Preview

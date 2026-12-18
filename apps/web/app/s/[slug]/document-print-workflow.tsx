@@ -29,16 +29,15 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
     );
   }
 
-  const hasStickyOrderBar =
-    nav.workflow.stage === 'order' && summaryFields.activeConfigs.length > 0;
+  const hasStickyFooter = nav.workflow.stage !== 'upload' || summaryFields.docs.length > 0;
 
   return (
-    <div className={hasStickyOrderBar ? 'sf-workflow--has-sticky' : undefined}>
+    <div className={hasStickyFooter ? 'sf-workflow--has-sticky' : undefined}>
       {props.isAcceptingOrders === false && <CustomerOfflineBanner />}
       <StorefrontStepHeader
         currentStage={nav.workflow.stage}
         stages={nav.workflow.stages}
-        backStage={nav.workflow.backStage}
+        showBack={nav.workflow.stage === 'order'}
         onBack={nav.handleBack}
       />
       <section className="sf-section">

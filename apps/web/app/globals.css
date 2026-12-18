@@ -1049,7 +1049,6 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .sf-primary-cta {
@@ -1218,6 +1217,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   margin: 0 auto;
   display: flex;
   align-items: center;
+  gap: 8px;
 }
 
 .sf-inline-error {

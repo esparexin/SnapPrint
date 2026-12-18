@@ -195,29 +195,30 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     expect(previewHtml).toContain('role="tablist"');
     expect(previewHtml).toContain('portrait.jpg');
     expect(previewHtml).toContain('notes.pdf');
+    expect(previewHtml).toContain('sf-sticky-bar');
     expect(previewHtml).toContain('Back');
     expect(previewHtml).toContain('Continue');
   });
 
-  it('renders compact step progress and Back button without step boxes', () => {
+  it('renders compact step progress without step boxes and shows header Back only on Order', () => {
     const workflow = deriveStorefrontWorkflowState({
       items: [makeItem(imgDoc)],
       docs: [imgDoc],
       activeConfigs: [createDefaultConfig(imgDoc.assetId, fullCaps, imgDoc)],
       pageCounts: { [imgDoc.assetId]: 1 },
       capabilities: fullCaps,
-      requestedStage: 'preview',
+      requestedStage: 'order',
       requestedAssetId: null,
     });
     const headerHtml = render(
       React.createElement(StorefrontStepHeader, {
         currentStage: workflow.stage,
         stages: workflow.stages,
-        backStage: workflow.backStage,
+        showBack: workflow.stage === 'order',
         onBack: vi.fn(),
       })
     );
-    expect(headerHtml).toContain('Step 3 of 4 · Preview');
+    expect(headerHtml).toContain('Step 4 of 4 · Order');
     expect(headerHtml).toContain('aria-current="step"');
     expect(headerHtml).toContain('Back');
     expect(headerHtml).not.toContain('sf-stage-list');
