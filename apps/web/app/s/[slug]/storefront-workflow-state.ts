@@ -117,6 +117,7 @@ export function deriveStorefrontWorkflowState(params: {
     }
   } else if (stage === 'preview') {
     canContinueFromStage = canOpenOrder;
+    nextActionLabel = 'Order Details';
   }
 
   const backStage: StorefrontStage | null =

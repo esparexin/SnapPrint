@@ -120,3 +120,19 @@ export function resolvePaperDimensionText(
   const dim = PAPER_DIMENSIONS[size];
   return dim ? `${dim.widthMm}${sep}${dim.heightMm}${spaced ? ' ' : ''}mm` : undefined;
 }
+
+/**
+ * Formats long upload filenames into a compact tab label (max stem chars + extension)
+ * while keeping full names accessible via title/aria-label attributes.
+ */
+export function formatCompactFilename(filename: string, maxStemChars = 6): string {
+  const trimmed = filename.trim();
+  if (!trimmed) return 'File';
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx > 0 && dotIdx < trimmed.length - 1) {
+    const stem = trimmed.slice(0, dotIdx);
+    const ext = trimmed.slice(dotIdx);
+    return stem.length <= maxStemChars ? trimmed : `${stem.slice(0, maxStemChars)}…${ext}`;
+  }
+  return trimmed.length <= maxStemChars ? trimmed : `${trimmed.slice(0, maxStemChars)}…`;
+}

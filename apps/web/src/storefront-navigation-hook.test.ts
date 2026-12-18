@@ -158,7 +158,7 @@ describe('Phase 3: Navigation Hook & Upload Modal Suppression', () => {
     expect(nav.workflow.canGoBack).toBe(false);
     expect(nav.workflow.activeAssetId).toBe(img.assetId);
 
-    // 2. Continue to Preview, Continue to Order, Back to Preview
+    // 2. Continue to Preview, Continue to Order, Close returns Order -> Preview -> Configure
     nav = runNav([makeItem(img)], [img], [imgCfg], (n) => n.handleContinue());
     expect(nav.workflow.stage).toBe('preview');
     nav = runNav([makeItem(img)], [img], [imgCfg], (n) => n.handleContinue());
@@ -166,7 +166,7 @@ describe('Phase 3: Navigation Hook & Upload Modal Suppression', () => {
     nav = runNav([makeItem(img)], [img], [imgCfg], (n) => n.handleBack());
     expect(nav.workflow.stage).toBe('preview');
 
-    // 3. Adding a PDF while in preview switches to configure focusing the new PDF; Close collapses to file list
+    // 3. Adding a PDF while in preview switches to configure focusing the new PDF; Close returns to file list
     nav = runNav([makeItem(img), makeItem(pdf)], [img, pdf], [imgCfg, pdfCfg]);
     expect(nav.workflow.stage).toBe('configure');
     expect(nav.workflow.activeAssetId).toBe(pdf.assetId);
@@ -174,7 +174,11 @@ describe('Phase 3: Navigation Hook & Upload Modal Suppression', () => {
     expect(nav.workflow.canGoBack).toBe(false);
 
     nav = runNav([makeItem(img), makeItem(pdf)], [img, pdf], [imgCfg, pdfCfg], (n) =>
-      n.collapseConfigure()
+      n.handleContinue()
+    );
+    expect(nav.workflow.stage).toBe('preview');
+    nav = runNav([makeItem(img), makeItem(pdf)], [img, pdf], [imgCfg, pdfCfg], (n) =>
+      n.handleBack()
     );
     expect(nav.workflow.stage).toBe('configure');
     expect(nav.workflow.isConfigureExpanded).toBe(false);

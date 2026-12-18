@@ -3,6 +3,7 @@
 import React from 'react';
 import { createDefaultConfig } from './document-print-workflow-helpers';
 import type { StorefrontStageViewsProps } from './document-print-workflow-types';
+import { formatCompactFilename } from './format-size-label';
 import { OrderSummaryCard } from './order-summary-card';
 import { StorefrontConfigureCard } from './storefront-configure-card';
 import { StorefrontFileSummary } from './storefront-file-summary';
@@ -91,12 +92,14 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
                 type="button"
                 role="tab"
                 aria-selected={doc.assetId === activeDoc.assetId}
+                aria-label={doc.filename}
+                title={doc.filename}
                 onClick={() => actions.onSelectItem(doc.assetId)}
                 className={
                   doc.assetId === activeDoc.assetId ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'
                 }
               >
-                {doc.filename}
+                {formatCompactFilename(doc.filename)}
               </button>
             ))}
           </div>

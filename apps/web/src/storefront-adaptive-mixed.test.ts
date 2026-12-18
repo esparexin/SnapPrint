@@ -176,7 +176,7 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     });
     expect(ready.stage).toBe('preview');
     expect(ready.backStage).toBe('configure');
-    expect(ready.nextActionLabel).toBe('Continue');
+    expect(ready.nextActionLabel).toBe('Order Details');
 
     const previewHtml = render(
       React.createElement(StorefrontStageViews, {
@@ -195,11 +195,11 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
       })
     );
     expect(previewHtml).toContain('role="tablist"');
-    expect(previewHtml).toContain('portrait.jpg');
+    expect(previewHtml).toContain('portra….jpg');
     expect(previewHtml).toContain('notes.pdf');
     expect(previewHtml).toContain('sf-sticky-bar');
     expect(previewHtml).not.toContain('>Back<');
-    expect(previewHtml).toContain('Continue');
+    expect(previewHtml).toContain('Order Details');
   });
 
   it('renders compact step progress without step boxes and shows Close button on Print Preview and Order', () => {
