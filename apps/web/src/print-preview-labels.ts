@@ -17,16 +17,13 @@ export function formatScalingLabel(scaling: PrintScaling): string {
   return 'Fit to Page';
 }
 
-export function formatPreviewCaption(geometry: PreviewSheetGeometry): string {
-  const modeLabel = geometry.isGrayscale ? 'Black & White' : 'Colour';
-  const scalingLabel = formatScalingLabel(geometry.scaling);
+export function formatPreviewCaption(geometry: PreviewSheetGeometry): string | null {
   if (!geometry.scalingReliable) {
+    const modeLabel = geometry.isGrayscale ? 'Black & White' : 'Colour';
+    const scalingLabel = formatScalingLabel(geometry.scaling);
     return `Physical size unavailable; preview approximates ${scalingLabel}, paper framing, and ${modeLabel} output.`;
   }
-  if (geometry.hasReportedMargins) {
-    return `Visual Print Preview approximates ${scalingLabel}, configured printer margins, and ${modeLabel} output.`;
-  }
-  return `Visual Print Preview approximates ${scalingLabel}, paper framing, and ${modeLabel} output. Actual printer margins may vary slightly.`;
+  return null;
 }
 
 export function resolvePreviewNotice(

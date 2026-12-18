@@ -106,6 +106,7 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
   );
   const scrollCls =
     pages.length <= 1 ? 'sf-preview-scroll sf-preview-scroll--single' : 'sf-preview-scroll';
+  const caption = previewHelpers.formatPreviewCaption(activeGeom);
 
   return (
     <div className="sf-preview-surface">
@@ -140,7 +141,7 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
           />
         )}
       </div>
-      <div className="sf-preview-caption">{previewHelpers.formatPreviewCaption(activeGeom)}</div>
+      {caption && <div className="sf-preview-caption">{caption}</div>}
     </div>
   );
 }
