@@ -86,12 +86,17 @@ function findScrollableAncestor(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function revealElementInVisualViewport(el: HTMLElement | null): boolean {
+export function revealElementInVisualViewport(
+  el: HTMLElement | null,
+  ignoreStickyOverlay = false
+): boolean {
   if (!el || typeof window === 'undefined') return false;
   const vv = window.visualViewport;
   const vvTop = vv?.offsetTop ?? 0;
   const vvBottom = vvTop + (vv?.height ?? window.innerHeight);
-  const stickyEl = document.querySelector<HTMLElement>('.sf-sticky-bar');
+  const stickyEl = ignoreStickyOverlay
+    ? null
+    : document.querySelector<HTMLElement>('.sf-sticky-bar');
   const stickyRect =
     stickyEl && getComputedStyle(stickyEl).display !== 'none'
       ? stickyEl.getBoundingClientRect()

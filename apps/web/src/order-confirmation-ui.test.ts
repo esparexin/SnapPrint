@@ -108,21 +108,33 @@ describe('OrderConfirmationView Mobile-First Compact Layout', () => {
     expect(html).toContain('₹8.00');
   });
 
-  it('keeps mobile sticky footer hidden on desktop and anchors page footer to bottom without session banner', () => {
+  it('keeps fixed bottom CTA clearance, compact footer spacing, and content-driven Storefront height without forced 100dvh', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf-8');
     const studioView = fs.readFileSync(
       path.resolve(__dirname, '../app/s/[slug]/customer-studio-view.tsx'),
       'utf-8'
     );
+    const workflow = fs.readFileSync(
+      path.resolve(__dirname, '../app/s/[slug]/document-print-workflow.tsx'),
+      'utf-8'
+    );
 
     expect(css).toContain('.sf-sticky-bar--mobile-only');
-    expect(css).toContain('.sf-shell:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only))');
-    expect(css).toContain('padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));');
+    expect(css).toMatch(/\.sf-sticky-bar\s*\{[\s\S]*?position:\s*fixed;/);
+    expect(css).toMatch(/\.sf-fab-wrap\s*\{[\s\S]*?position:\s*fixed;/);
+    expect(css).toContain(
+      ".sf-shell:not([data-keyboard-open='true']):has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only))"
+    );
+    expect(css).toContain('--sf-cta-clearance: calc(72px + env(safe-area-inset-bottom, 0px));');
+    expect(css).toContain('--sf-fab-clearance: calc(124px + env(safe-area-inset-bottom, 0px));');
     expect(css).toContain('.sf-confirm-cta-desktop');
-    expect(css).toContain('min-height: 100dvh;');
-    expect(css).toContain('margin-top: auto;');
+    expect(css).toContain('html:has(.sf-main)');
+    expect(css).toContain('min-height: 0;');
+    expect(css).not.toContain('min-height: 100dvh;');
+    expect(css).not.toContain('margin-top: auto;');
     expect(css).not.toContain('.sf-session-banner');
     expect(studioView).not.toContain('Private Session Active');
+    expect(workflow).toContain('hasUploadFlowContent');
   });
 
   it('aligns Pages and Copies from the top with contained focus rings and keyboard-aware CTA/FAB rules', () => {
@@ -137,7 +149,7 @@ describe('OrderConfirmationView Mobile-First Compact Layout', () => {
     expect(css).toContain('.sf-stepper-btn:focus-visible');
     expect(css).toContain('outline-offset: -2px;');
     expect(css).toContain(".sf-shell[data-keyboard-open='true'] :is(.sf-sticky-bar, .sf-fab-wrap)");
-    expect(css).toContain(".sf-main:has(.sf-shell[data-keyboard-open='true'])");
+    expect(css).toContain("html:has(.sf-main):has(.sf-shell[data-keyboard-open='true'])");
     expect(studioView).toContain('data-keyboard-open={isKeyboardOpen');
   });
 });
