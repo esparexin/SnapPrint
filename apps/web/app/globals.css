@@ -159,6 +159,42 @@ button {
   display: none;
 }
 
+.sf-confirm-body {
+  padding: 16px 20px 20px;
+}
+
+.sf-confirm-message {
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.5;
+  margin: 0 0 18px;
+}
+
+.sf-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.sf-confirm-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sf-confirm-btn--cancel {
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+}
+
+.sf-confirm-btn--primary {
+  border: none;
+  color: #ffffff;
+}
+
 .dialog-close-btn {
   background: none;
   border: none;
@@ -221,6 +257,29 @@ button {
     border-radius: 16px 16px 0 0;
     max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 1.5rem);
     padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .dialog-content:has(.sf-confirm-body) {
+    padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .sf-confirm-body {
+    padding: 14px 16px 4px;
+  }
+
+  .sf-confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .sf-confirm-actions--single {
+    grid-template-columns: 1fr;
+  }
+
+  .sf-confirm-btn {
+    width: 100%;
+    min-height: 46px;
   }
 
   .dialog-drag-handle {

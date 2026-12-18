@@ -9,6 +9,7 @@ import {
 } from '@snapprint/contracts';
 import { ConfirmModal } from '../../components/confirm-modal';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
+import { formatCompactFilename } from './format-size-label';
 import { collectSmartPaperEditorDocs } from './smart-paper-workflow-actions';
 
 import type { useSmartPaperWorkflow } from './use-smart-paper-workflow';
@@ -89,9 +90,10 @@ export function StorefrontPreviewModals(p: Props) {
     return (
       <ConfirmModal
         title="Remove file?"
-        message={`Are you sure you want to remove "${removeConfirmation.filename}" from your print order?`}
+        message={`Remove "${formatCompactFilename(removeConfirmation.filename, 18)}" from this print order?`}
         confirmLabel={removeConfirmation.isPending ? 'Removing...' : 'Remove'}
         variant="danger"
+        hideCloseButton
         isPending={removeConfirmation.isPending}
         onClose={removeConfirmation.onClose}
         onConfirm={removeConfirmation.onConfirm}

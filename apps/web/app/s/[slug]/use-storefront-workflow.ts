@@ -92,9 +92,10 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
     ? {
         filename: pendingRemoveDoc.filename,
         isPending: removingKeys.includes(pendingRemoveDoc.assetId),
-        onConfirm: async () => {
-          await docState.handleRemoveAsset(pendingRemoveDoc.assetId);
+        onConfirm: () => {
+          const targetId = pendingRemoveDoc.assetId;
           setPendingRemoveId(null);
+          void docState.handleRemoveAsset(targetId);
         },
         onClose: () => setPendingRemoveId(null),
       }
