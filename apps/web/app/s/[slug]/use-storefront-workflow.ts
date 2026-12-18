@@ -20,7 +20,6 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
   const { slug, sessionId = '', token = '', isNewSession = false, capabilities } = props;
   const customPaperSizes = capabilities?.customPaperSizes;
   const session = { slug, sessionId, token };
-  const uploadTriggerRef = useRef<((imageOnly?: boolean) => void) | null>(null);
   const uploadedCbRef =
     useRef<(assetId: string, isImage: boolean, upload?: LayoutUpload) => void>(null);
 
@@ -97,10 +96,7 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
     resetConfirmation,
     onUpdateConfig,
     handleResetOrder,
-    registerUploadTrigger: (fn: (imageOnly?: boolean) => void) => {
-      uploadTriggerRef.current = fn;
-      sp.registerUploadTrigger(fn);
-    },
+    registerUploadTrigger: sp.registerUploadTrigger,
     onFilesSelected: (files: File[], imgOnly?: boolean) => {
       const count = docState.handleFilesSelected(
         files,
@@ -112,7 +108,6 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
     stageActions: buildStorefrontStageActions({
       nav,
       docState,
-      onAddFiles: () => uploadTriggerRef.current?.(false),
       onUpdateConfig,
       onEditImage: sp.openEditor,
       onOrderSubmitted: handleOrderSubmitted,

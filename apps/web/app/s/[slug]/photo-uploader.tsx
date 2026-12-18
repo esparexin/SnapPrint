@@ -19,6 +19,7 @@ interface PhotoUploaderProps {
   feedback?: WorkflowFeedback | null;
   browseLabel?: string;
   hideDropzoneAndFab?: boolean;
+  hideRetentionHint?: boolean;
   onDismissFeedback?: () => void;
   onFilesSelected: (files: File[], imageOnly?: boolean) => void;
   onPickerCancelled?: () => void;
@@ -28,10 +29,9 @@ interface PhotoUploaderProps {
   registerUploadTrigger?: (trigger: (imageOnly?: boolean) => void) => void;
 }
 
-export function PhotoUploader(props: PhotoUploaderProps) {
-  const { items, feedback, browseLabel, hideDropzoneAndFab = false, onDismissFeedback } = props;
-  const { onFilesSelected, onPickerCancelled, onRetry, onCancel, onDelete, registerUploadTrigger } =
-    props;
+export function PhotoUploader(p: PhotoUploaderProps) {
+  const { items, feedback, browseLabel, hideDropzoneAndFab = false, hideRetentionHint = false } = p;
+  const { onDismissFeedback, onFilesSelected, onPickerCancelled, onRetry, onCancel, onDelete } = p;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pickerOpenRef = useRef(false);
   const pickerImageOnlyRef = useRef(false);
@@ -61,12 +61,13 @@ export function PhotoUploader(props: PhotoUploaderProps) {
   );
 
   React.useEffect(
-    () => () => {
-      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
-    },
+    () => () => void (focusTimerRef.current && clearTimeout(focusTimerRef.current)),
     []
   );
-  React.useEffect(() => registerUploadTrigger?.(openPicker), [registerUploadTrigger, openPicker]);
+  React.useEffect(
+    () => p.registerUploadTrigger?.(openPicker),
+    [p.registerUploadTrigger, openPicker]
+  );
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     pickerOpenRef.current = false;
@@ -133,9 +134,13 @@ export function PhotoUploader(props: PhotoUploaderProps) {
               ))}
             </div>
           )}
-          <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569', textAlign: 'center' }}>
-            Uploaded documents are automatically deleted after 24 hours.
-          </p>
+          {!hideRetentionHint && (
+            <p
+              style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569', textAlign: 'center' }}
+            >
+              Uploaded documents are automatically deleted after 24 hours.
+            </p>
+          )}
         </>
       )}
     </div>

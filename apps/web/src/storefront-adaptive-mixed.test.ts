@@ -48,6 +48,21 @@ const pdfMultiDoc: UploadedDocInfo = {
   pageCount: 5,
 };
 
+const mockStageActions = () => ({
+  onSelectItem: vi.fn(),
+  onEditItemInConfigure: vi.fn(),
+  onCollapseConfigure: vi.fn(),
+  onContinue: vi.fn(),
+  onBack: vi.fn(),
+  onRemoveAsset: vi.fn(),
+  onRetryUpload: vi.fn(),
+  onCancelUpload: vi.fn(),
+  onDeletePendingItem: vi.fn(),
+  onUpdateConfig: vi.fn(),
+  onEditImage: vi.fn(),
+  onOrderSubmitted: vi.fn(),
+});
+
 describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
   it('handles mixed image + multi-page PDF orders and Smart Paper membership cleanly', () => {
     const imgCfg = createDefaultConfig(imgDoc.assetId, fullCaps, imgDoc);
@@ -107,24 +122,44 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
         capabilities: fullCaps,
         smartPaperLayout: layout,
         workflow: mixed,
-        actions: {
-          onSelectItem: vi.fn(),
-          onEditItemInConfigure: vi.fn(),
-          onContinue: vi.fn(),
-          onBack: vi.fn(),
-          onAddFiles: vi.fn(),
-          onRemoveAsset: vi.fn(),
-          onRetryUpload: vi.fn(),
-          onCancelUpload: vi.fn(),
-          onDeletePendingItem: vi.fn(),
-          onUpdateConfig: vi.fn(),
-          onEditImage: vi.fn(),
-          onOrderSubmitted: vi.fn(),
-        },
+        actions: mockStageActions(),
       })
     );
     expect(smartPaperConfigureHtml).toContain('Custom Smart Paper layout');
+    expect(smartPaperConfigureHtml).toContain('and show all files');
+    expect(smartPaperConfigureHtml).not.toContain('sf-file-chip-list');
     expect(smartPaperConfigureHtml).not.toContain('placeholder="all, 1, 1-5, 1,3,5"');
+
+    const collapsedList = deriveStorefrontWorkflowState({
+      items: docs.map(makeItem),
+      docs,
+      activeConfigs: [imgCfg, pdfCfg],
+      pageCounts,
+      capabilities: fullCaps,
+      smartPaperLayout: layout,
+      requestedStage: 'configure',
+      requestedAssetId: imgDoc.assetId,
+      configureExpanded: false,
+    });
+    const listOnlyHtml = render(
+      React.createElement(StorefrontStageViews, {
+        slug: 'demo',
+        sessionId: 'sess_1',
+        token: 'tok_1',
+        docs,
+        items: docs.map(makeItem),
+        activeConfigs: [imgCfg, pdfCfg],
+        pageCounts,
+        removingKeys: [],
+        capabilities: fullCaps,
+        smartPaperLayout: layout,
+        workflow: collapsedList,
+        actions: mockStageActions(),
+      })
+    );
+    expect(listOnlyHtml).toContain('Files (2)');
+    expect(listOnlyHtml).toContain('sf-file-chip-list');
+    expect(listOnlyHtml).not.toContain('Print Type');
 
     const readyConfigs = [imgCfg, { ...pdfCfg, pageSelection: '1,3,5' }];
     const ready = deriveStorefrontWorkflowState({
@@ -154,20 +189,7 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
         capabilities: fullCaps,
         smartPaperLayout: layout,
         workflow: ready,
-        actions: {
-          onSelectItem: vi.fn(),
-          onEditItemInConfigure: vi.fn(),
-          onContinue: vi.fn(),
-          onBack: vi.fn(),
-          onAddFiles: vi.fn(),
-          onRemoveAsset: vi.fn(),
-          onRetryUpload: vi.fn(),
-          onCancelUpload: vi.fn(),
-          onDeletePendingItem: vi.fn(),
-          onUpdateConfig: vi.fn(),
-          onEditImage: vi.fn(),
-          onOrderSubmitted: vi.fn(),
-        },
+        actions: mockStageActions(),
       })
     );
     expect(previewHtml).toContain('role="tablist"');

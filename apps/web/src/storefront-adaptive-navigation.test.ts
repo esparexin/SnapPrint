@@ -69,9 +69,9 @@ const pdfMultiDoc: UploadedDocInfo = {
 const noopActions = {
   onSelectItem: vi.fn(),
   onEditItemInConfigure: vi.fn(),
+  onCollapseConfigure: vi.fn(),
   onContinue: vi.fn(),
   onBack: vi.fn(),
-  onAddFiles: vi.fn(),
   onRemoveAsset: vi.fn(),
   onRetryUpload: vi.fn(),
   onCancelUpload: vi.fn(),
@@ -138,7 +138,8 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     expect(html).toContain('Edit Image');
     expect(html).toContain('More Print Options');
     expect(html).toContain('Preview');
-    expect(html).toContain('Add Files');
+    expect(html).not.toContain('Files (1)');
+    expect(html).not.toContain('Add Files');
     expect(html).not.toContain('1 (Single page)');
   });
 

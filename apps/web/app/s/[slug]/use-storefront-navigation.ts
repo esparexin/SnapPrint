@@ -33,22 +33,24 @@ export function useStorefrontNavigation(params: {
   } = params;
   const [requestedStage, setRequestedStage] = useState<StorefrontStage | null>(null);
   const [requestedAssetId, setRequestedAssetId] = useState<string | null>(null);
+  const [configureExpanded, setConfigureExpanded] = useState(true);
   const prevDocIdsRef = useRef<string[]>([]);
   const pendingAdvanceRef = useRef(false);
 
+  const wfInput = {
+    items,
+    docs,
+    activeConfigs,
+    pageCounts,
+    capabilities,
+    printRates,
+    smartPaperLayout,
+    requestedStage,
+    requestedAssetId,
+    configureExpanded,
+  };
   const workflow = useMemo(
-    () =>
-      deriveStorefrontWorkflowState({
-        items,
-        docs,
-        activeConfigs,
-        pageCounts,
-        capabilities,
-        printRates,
-        smartPaperLayout,
-        requestedStage,
-        requestedAssetId,
-      }),
+    () => deriveStorefrontWorkflowState(wfInput),
     [
       items,
       docs,
@@ -59,6 +61,7 @@ export function useStorefrontNavigation(params: {
       smartPaperLayout,
       requestedStage,
       requestedAssetId,
+      configureExpanded,
     ]
   );
 
@@ -72,50 +75,70 @@ export function useStorefrontNavigation(params: {
       pendingAdvanceRef.current = workflow.hasUploading;
       setRequestedStage('upload');
       setRequestedAssetId(null);
+      setConfigureExpanded(true);
       return;
     }
     if (addedIds.length > 0 && !isEditorOpen) {
       setRequestedAssetId(addedIds[0]!);
+      setConfigureExpanded(true);
       if (requestedStage !== 'configure') pendingAdvanceRef.current = true;
     }
     if (pendingAdvanceRef.current && !workflow.hasUploading) {
       pendingAdvanceRef.current = false;
       setRequestedStage('configure');
+      setConfigureExpanded(true);
     }
   }, [docs, isEditorOpen, requestedStage, workflow.hasUploading]);
 
-  const selectItem = useCallback((assetId: string) => setRequestedAssetId(assetId), []);
+  const selectItem = useCallback((assetId: string) => {
+    setRequestedAssetId(assetId);
+    setConfigureExpanded(true);
+  }, []);
   const editItemInConfigure = useCallback((assetId: string) => {
     setRequestedAssetId(assetId);
     setRequestedStage('configure');
+    setConfigureExpanded(true);
   }, []);
+  const collapseConfigure = useCallback(() => setConfigureExpanded(false), []);
 
   const handleContinue = useCallback(() => {
     if (!workflow.canContinueFromStage) return;
-    if (workflow.stage === 'upload') setRequestedStage('configure');
-    else if (workflow.stage === 'configure') {
-      if (workflow.nextIncompleteAssetId) setRequestedAssetId(workflow.nextIncompleteAssetId);
+    if (workflow.stage === 'upload') {
+      setRequestedStage('configure');
+      setConfigureExpanded(true);
+    } else if (workflow.stage === 'configure') {
+      if (!workflow.isConfigureExpanded && docs.length > 1) {
+        if (workflow.incompleteAssetIds[0]) {
+          setRequestedAssetId(workflow.incompleteAssetIds[0]);
+          setConfigureExpanded(true);
+        } else if (workflow.canOpenPreview) setRequestedStage('preview');
+      } else if (workflow.nextIncompleteAssetId)
+        setRequestedAssetId(workflow.nextIncompleteAssetId);
       else if (workflow.canOpenPreview) setRequestedStage('preview');
-    } else if (workflow.stage === 'preview' && workflow.canOpenOrder) {
-      setRequestedStage('order');
-    }
-  }, [workflow]);
+    } else if (workflow.stage === 'preview' && workflow.canOpenOrder) setRequestedStage('order');
+  }, [docs.length, workflow]);
 
   const handleBack = useCallback(() => {
+    if (workflow.stage === 'configure' && docs.length > 1 && workflow.isConfigureExpanded) {
+      setConfigureExpanded(false);
+      return;
+    }
     if (workflow.backStage) setRequestedStage(workflow.backStage);
-  }, [workflow.backStage]);
+  }, [docs.length, workflow.backStage, workflow.isConfigureExpanded, workflow.stage]);
 
   const resetNavigation = useCallback(() => {
     prevDocIdsRef.current = [];
     pendingAdvanceRef.current = false;
     setRequestedStage('upload');
     setRequestedAssetId(null);
+    setConfigureExpanded(true);
   }, []);
 
   return {
     workflow,
     selectItem,
     editItemInConfigure,
+    collapseConfigure,
     handleContinue,
     handleBack,
     resetNavigation,

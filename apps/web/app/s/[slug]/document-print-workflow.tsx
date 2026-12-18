@@ -46,7 +46,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
           items={summaryFields.items}
           feedback={docState.feedback}
           browseLabel="Choose Files"
-          hideDropzoneAndFab={nav.workflow.stage !== 'upload'}
+          hideDropzoneAndFab={nav.workflow.stage !== 'upload' && nav.workflow.stage !== 'configure'}
+          hideRetentionHint={nav.workflow.stage !== 'upload'}
           onDismissFeedback={() => docState.setFeedback(null)}
           onFilesSelected={wf.onFilesSelected}
           onPickerCancelled={() => sp.finishPicker(false)}

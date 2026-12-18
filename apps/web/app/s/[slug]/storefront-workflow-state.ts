@@ -3,41 +3,19 @@ import {
   SmartPaperLayout,
   StudioPrintRatesContract,
   StudioPublicCapabilities,
-  UploadWorkflowKind,
 } from '@snapprint/contracts';
-import {
-  classifyUploadWorkflow,
-  resolvePaperSizeCapabilityFlags,
-  validateExplicitPageRange,
-} from '@snapprint/domain';
-import { resolveAvailablePaperSizes } from './document-options-helpers';
 import { createDefaultConfig, UploadedDocInfo } from './document-print-workflow-helpers';
 import type { UploadItem } from './photo-item-card';
+import { deriveItemState, type DerivedItemState } from './storefront-item-state';
+
+export {
+  deriveItemState,
+  resolveDocWorkflowKind,
+  type DerivedApplicableSettings,
+  type DerivedItemState,
+} from './storefront-item-state';
 
 export type StorefrontStage = 'upload' | 'configure' | 'preview' | 'order';
-
-export interface DerivedApplicableSettings {
-  showPageSelection: boolean;
-  showColor: boolean;
-  showPaperSize: boolean;
-  showOrientation: boolean;
-  showScaling: boolean;
-  showSides: boolean;
-  hasMoreOptions: boolean;
-}
-
-export interface DerivedItemState {
-  assetId: string;
-  kind: UploadWorkflowKind;
-  isMultiPage: boolean;
-  isSmartPaperMember: boolean;
-  pageSelectionValid: boolean;
-  pageSelectionError: string | null;
-  hasSupportedPaperSize: boolean;
-  isComplete: boolean;
-  statusLabel: string;
-  applicableSettings: DerivedApplicableSettings;
-}
 
 export interface DerivedStageStep {
   id: StorefrontStage;
@@ -54,6 +32,7 @@ export interface DerivedWorkflowState {
   activeItemState: DerivedItemState | null;
   incompleteAssetIds: readonly string[];
   nextIncompleteAssetId: string | null;
+  isConfigureExpanded: boolean;
   allItemsComplete: boolean;
   hasUploading: boolean;
   hasPendingOrFailed: boolean;
@@ -62,74 +41,6 @@ export interface DerivedWorkflowState {
   canContinueFromStage: boolean;
   nextActionLabel: string;
   backStage: StorefrontStage | null;
-}
-
-export function resolveDocWorkflowKind(
-  doc: Pick<UploadedDocInfo, 'filename' | 'mimeType'>
-): UploadWorkflowKind {
-  return classifyUploadWorkflow(doc.filename, doc.mimeType) ?? 'document';
-}
-
-export function deriveItemState(params: {
-  doc: UploadedDocInfo;
-  config: DocumentPrintConfig;
-  pageCount: number;
-  capabilities?: StudioPublicCapabilities;
-  printRates?: StudioPrintRatesContract;
-  smartPaperLayout?: SmartPaperLayout;
-}): DerivedItemState {
-  const { doc, config, pageCount, capabilities, printRates, smartPaperLayout } = params;
-  const kind = resolveDocWorkflowKind(doc);
-  const isMultiPage = kind === 'document' && pageCount > 1;
-  const isSmartPaperMember = Boolean(
-    smartPaperLayout?.sources.some((source) => source.assetId === doc.assetId)
-  );
-  const availableSizes = resolveAvailablePaperSizes(capabilities, printRates);
-  const hasSupportedPaperSize = availableSizes.length > 0;
-  const effectiveSize = availableSizes.includes(config.paperSize)
-    ? config.paperSize
-    : availableSizes[0];
-  const flags = resolvePaperSizeCapabilityFlags(effectiveSize, capabilities, printRates);
-  const isSinglePage = !isMultiPage && !isSmartPaperMember;
-  const activeModeDuplex =
-    config.colorMode === 'color' ? flags.isColorDuplexSupported : flags.isBwDuplexSupported;
-  const pageCheck = isMultiPage ? validateExplicitPageRange(config.pageSelection, pageCount) : null;
-  const pageSelectionValid = pageCheck ? pageCheck.valid : true;
-  const pageSelectionError =
-    pageCheck && !pageCheck.valid
-      ? (pageCheck.error ?? 'Select the pages you want to print.')
-      : null;
-  const showScaling = Boolean(capabilities?.supportsAdvancedScaling && !isSmartPaperMember);
-  const showSides = !isSinglePage && activeModeDuplex;
-  const isComplete = pageSelectionValid && hasSupportedPaperSize;
-  const statusLabel = !hasSupportedPaperSize
-    ? 'Unavailable'
-    : !pageSelectionValid
-      ? 'Select pages'
-      : isSmartPaperMember
-        ? 'Custom layout'
-        : 'Ready';
-
-  return {
-    assetId: doc.assetId,
-    kind,
-    isMultiPage,
-    isSmartPaperMember,
-    pageSelectionValid,
-    pageSelectionError,
-    hasSupportedPaperSize,
-    isComplete,
-    statusLabel,
-    applicableSettings: {
-      showPageSelection: isMultiPage,
-      showColor: flags.isBwSupported && flags.isColorSupported,
-      showPaperSize: availableSizes.length > 1,
-      showOrientation: !isSmartPaperMember,
-      showScaling,
-      showSides,
-      hasMoreOptions: showScaling,
-    },
-  };
 }
 
 function resolveStageTransition(
@@ -154,6 +65,7 @@ export function deriveStorefrontWorkflowState(params: {
   smartPaperLayout?: SmartPaperLayout;
   requestedStage: StorefrontStage | null;
   requestedAssetId: string | null;
+  configureExpanded?: boolean;
 }): DerivedWorkflowState {
   const { items, docs, activeConfigs, pageCounts, capabilities, printRates, smartPaperLayout } =
     params;
@@ -186,6 +98,7 @@ export function deriveStorefrontWorkflowState(params: {
   const activeItemState = itemStates.find((s) => s.assetId === activeAssetId) ?? null;
   const nextIncompleteAssetId =
     incompleteAssetIds.find((id) => id !== activeAssetId) ?? incompleteAssetIds[0] ?? null;
+  const isConfigureExpanded = docs.length <= 1 ? true : (params.configureExpanded ?? true);
 
   let canContinueFromStage = false;
   let nextActionLabel = 'Continue';
@@ -193,9 +106,14 @@ export function deriveStorefrontWorkflowState(params: {
     nextActionLabel = docs.length > 0 ? 'Continue' : 'Choose Files';
     canContinueFromStage = docs.length > 0 && !hasUploading;
   } else if (stage === 'configure') {
-    canContinueFromStage = Boolean(activeItemState?.isComplete) && !hasUploading;
-    nextActionLabel =
-      activeItemState?.isComplete && !nextIncompleteAssetId ? 'Preview' : 'Continue';
+    if (!isConfigureExpanded && docs.length > 1) {
+      canContinueFromStage = !hasUploading && (incompleteAssetIds.length > 0 || canOpenPreview);
+      nextActionLabel = incompleteAssetIds.length > 0 ? 'Continue' : 'Preview';
+    } else {
+      canContinueFromStage = Boolean(activeItemState?.isComplete) && !hasUploading;
+      nextActionLabel =
+        activeItemState?.isComplete && !nextIncompleteAssetId ? 'Preview' : 'Continue';
+    }
   } else if (stage === 'preview') {
     canContinueFromStage = canOpenOrder;
   }
@@ -233,6 +151,7 @@ export function deriveStorefrontWorkflowState(params: {
     activeItemState,
     incompleteAssetIds,
     nextIncompleteAssetId,
+    isConfigureExpanded,
     allItemsComplete,
     hasUploading,
     hasPendingOrFailed,

@@ -1,11 +1,10 @@
 'use client';
 
 import React from 'react';
-import { UploadLimits } from '@snapprint/contracts';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { PhotoItemCard, UploadItem } from './photo-item-card';
 import type { DerivedItemState } from './storefront-workflow-state';
-import { FileTextIcon, PlusIcon, TrashIcon } from './storefront-icons';
+import { ChevronDownIcon, FileTextIcon, TrashIcon } from './storefront-icons';
 
 interface StorefrontFileSummaryProps {
   docs: readonly UploadedDocInfo[];
@@ -13,9 +12,7 @@ interface StorefrontFileSummaryProps {
   activeAssetId: string | null;
   pendingItems: readonly UploadItem[];
   removingKeys: readonly string[];
-  totalItemsCount: number;
   onSelectItem: (assetId: string) => void;
-  onAddFiles: () => void;
   onRemoveAsset: (assetId: string) => void;
   onRetryUpload: (id: string) => void;
   onCancelUpload: (id: string) => void;
@@ -28,30 +25,18 @@ export function StorefrontFileSummary({
   activeAssetId,
   pendingItems,
   removingKeys,
-  totalItemsCount,
   onSelectItem,
-  onAddFiles,
   onRemoveAsset,
   onRetryUpload,
   onCancelUpload,
   onDeletePendingItem,
 }: StorefrontFileSummaryProps) {
-  const isAtLimit = totalItemsCount >= UploadLimits.maxFilesPerSession;
   const stateById = new Map(itemStates.map((s) => [s.assetId, s]));
 
   return (
     <div className="sf-file-summary">
       <div className="sf-file-summary-hdr">
         <span className="sf-file-summary-title">Files ({docs.length})</span>
-        <button
-          type="button"
-          onClick={onAddFiles}
-          disabled={isAtLimit}
-          className="sf-secondary-btn"
-        >
-          <PlusIcon size={14} />
-          Add Files
-        </button>
       </div>
 
       <div className="sf-file-chip-list" role="list" aria-label="Uploaded files">
@@ -97,6 +82,9 @@ export function StorefrontFileSummary({
                     {doc.filename}
                   </span>
                   <span className="sf-file-chip-sub">{subtext}</span>
+                </span>
+                <span className="sf-file-chip-chevron" aria-hidden="true">
+                  <ChevronDownIcon size={15} />
                 </span>
               </button>
               <button

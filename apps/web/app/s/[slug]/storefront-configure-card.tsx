@@ -9,7 +9,7 @@ import {
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
-import { FileTextIcon, TrashIcon } from './storefront-icons';
+import { ChevronUpIcon, FileTextIcon, TrashIcon } from './storefront-icons';
 import type { DerivedItemState } from './storefront-workflow-state';
 
 interface StorefrontConfigureCardProps {
@@ -22,6 +22,7 @@ interface StorefrontConfigureCardProps {
   onUpdate: (updated: DocumentPrintConfig) => void;
   onEditImage?: () => void;
   onPreviewModal?: () => void;
+  onClose?: () => void;
   onRemove: () => void;
 }
 
@@ -35,6 +36,7 @@ export function StorefrontConfigureCard({
   onUpdate,
   onEditImage,
   onPreviewModal,
+  onClose,
   onRemove,
 }: StorefrontConfigureCardProps) {
   const isImage = itemState.kind === 'image';
@@ -45,24 +47,45 @@ export function StorefrontConfigureCard({
       : 'Image file'
     : `${doc.pageCount} ${doc.pageCount === 1 ? 'Page' : 'Pages'}`;
 
+  const identityBody = (
+    <>
+      {isImage && doc.previewUrl ? (
+        <img src={doc.previewUrl} alt={doc.filename} className="sf-configure-thumb" />
+      ) : (
+        <div className="sf-configure-pdf-icon" aria-hidden="true">
+          <FileTextIcon size={20} />
+        </div>
+      )}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div className="sf-configure-filename" title={doc.filename}>
+          {doc.filename}
+        </div>
+        <div className="sf-configure-sub">{metaText}</div>
+      </div>
+      {onClose && (
+        <span className="sf-configure-chevron" aria-hidden="true">
+          <ChevronUpIcon size={16} />
+        </span>
+      )}
+    </>
+  );
+
   return (
     <div className="sf-doc-card">
       <div className="sf-configure-hdr">
-        <div className="sf-configure-identity">
-          {isImage && doc.previewUrl ? (
-            <img src={doc.previewUrl} alt={doc.filename} className="sf-configure-thumb" />
-          ) : (
-            <div className="sf-configure-pdf-icon" aria-hidden="true">
-              <FileTextIcon size={20} />
-            </div>
-          )}
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="sf-configure-filename" title={doc.filename}>
-              {doc.filename}
-            </div>
-            <div className="sf-configure-sub">{metaText}</div>
-          </div>
-        </div>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={`Collapse ${doc.filename} and show all files`}
+            aria-expanded="true"
+            className="sf-configure-identity sf-configure-identity-btn"
+          >
+            {identityBody}
+          </button>
+        ) : (
+          <div className="sf-configure-identity">{identityBody}</div>
+        )}
 
         <div className="sf-configure-actions">
           {isImage && onEditImage && (

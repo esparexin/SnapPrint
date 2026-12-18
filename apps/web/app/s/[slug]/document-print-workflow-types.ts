@@ -30,9 +30,9 @@ export interface DocumentPrintWorkflowProps {
 export interface StorefrontStageActions {
   onSelectItem: (assetId: string) => void;
   onEditItemInConfigure: (assetId: string) => void;
+  onCollapseConfigure?: () => void;
   onContinue: () => void;
   onBack: () => void;
-  onAddFiles: () => void;
   onRemoveAsset: (assetId: string) => void;
   onRetryUpload: (id: string) => void;
   onCancelUpload: (id: string) => void;
@@ -66,6 +66,7 @@ export function buildStorefrontStageActions(p: {
   nav: {
     selectItem: (assetId: string) => void;
     editItemInConfigure: (assetId: string) => void;
+    collapseConfigure?: () => void;
     handleContinue: () => void;
     handleBack: () => void;
   };
@@ -75,7 +76,6 @@ export function buildStorefrontStageActions(p: {
     handleCancelUpload: (id: string) => void;
     handleDeleteItem: (id: string) => void;
   };
-  onAddFiles: () => void;
   onUpdateConfig: (assetId: string, updated: DocumentPrintConfig) => void;
   onEditImage: (assetId: string) => void;
   onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
@@ -83,9 +83,9 @@ export function buildStorefrontStageActions(p: {
   return {
     onSelectItem: p.nav.selectItem,
     onEditItemInConfigure: p.nav.editItemInConfigure,
+    onCollapseConfigure: p.nav.collapseConfigure,
     onContinue: p.nav.handleContinue,
     onBack: p.nav.handleBack,
-    onAddFiles: p.onAddFiles,
     onRemoveAsset: p.docState.handleRemoveAsset,
     onRetryUpload: p.docState.handleRetryUpload,
     onCancelUpload: p.docState.handleCancelUpload,

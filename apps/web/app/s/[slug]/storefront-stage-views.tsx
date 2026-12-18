@@ -16,16 +16,14 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
     (activeDoc && activeConfigs[activeIdx]) ||
     (activeDoc && createDefaultConfig(activeDoc.assetId, p.capabilities, activeDoc));
   const activeState = workflow.activeItemState ?? workflow.itemStates[0];
-  const summary = (onSelectItem: (id: string) => void) => (
+  const summary = (onSelectItem: (id: string) => void, includePending: boolean) => (
     <StorefrontFileSummary
       docs={docs}
       itemStates={workflow.itemStates}
       activeAssetId={workflow.activeAssetId}
-      pendingItems={p.items.filter((i) => i.status !== 'completed')}
+      pendingItems={includePending ? p.items.filter((i) => i.status !== 'completed') : []}
       removingKeys={p.removingKeys}
-      totalItemsCount={p.items.length}
       onSelectItem={onSelectItem}
-      onAddFiles={actions.onAddFiles}
       onRemoveAsset={actions.onRemoveAsset}
       onRetryUpload={actions.onRetryUpload}
       onCancelUpload={actions.onCancelUpload}
@@ -52,28 +50,35 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
   if (workflow.stage === 'upload') {
     return docs.length === 0 ? null : (
       <section className="sf-section">
-        {summary(actions.onEditItemInConfigure)}
+        {summary(actions.onEditItemInConfigure, false)}
         {actionBar}
       </section>
     );
   }
   if (workflow.stage === 'configure' && activeDoc && activeConfig && activeState) {
+    const showListOnly = docs.length > 1 && !workflow.isConfigureExpanded;
     return (
       <section className="sf-section">
-        {summary(actions.onSelectItem)}
-        <StorefrontConfigureCard
-          doc={activeDoc}
-          config={activeConfig}
-          itemState={activeState}
-          printRates={p.printRates}
-          capabilities={p.capabilities}
-          isRemoving={p.removingKeys.includes(activeDoc.assetId)}
-          onUpdate={(updated) => actions.onUpdateConfig(activeDoc.assetId, updated)}
-          onEditImage={
-            activeState.kind === 'image' ? () => actions.onEditImage(activeDoc.assetId) : undefined
-          }
-          onRemove={() => actions.onRemoveAsset(activeDoc.assetId)}
-        />
+        {showListOnly ? (
+          summary(actions.onSelectItem, false)
+        ) : (
+          <StorefrontConfigureCard
+            doc={activeDoc}
+            config={activeConfig}
+            itemState={activeState}
+            printRates={p.printRates}
+            capabilities={p.capabilities}
+            isRemoving={p.removingKeys.includes(activeDoc.assetId)}
+            onUpdate={(updated) => actions.onUpdateConfig(activeDoc.assetId, updated)}
+            onEditImage={
+              activeState.kind === 'image'
+                ? () => actions.onEditImage(activeDoc.assetId)
+                : undefined
+            }
+            onClose={docs.length > 1 ? actions.onCollapseConfigure : undefined}
+            onRemove={() => actions.onRemoveAsset(activeDoc.assetId)}
+          />
+        )}
         {actionBar}
       </section>
     );
@@ -119,7 +124,7 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
   }
   return (
     <>
-      <section className="sf-section">{summary(actions.onEditItemInConfigure)}</section>
+      <section className="sf-section">{summary(actions.onEditItemInConfigure, true)}</section>
       <section className="sf-section">
         <OrderSummaryCard
           slug={p.slug}

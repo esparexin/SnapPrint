@@ -165,9 +165,22 @@ describe('Phase 3: Navigation Hook & Upload Modal Suppression', () => {
     nav = runNav([makeItem(img)], [img], [imgCfg], (n) => n.handleBack());
     expect(nav.workflow.stage).toBe('preview');
 
-    // 3. Adding a PDF while in preview switches to configure focusing the new PDF
+    // 3. Adding a PDF while in preview switches to configure focusing the new PDF; Back collapses to list then upload
     nav = runNav([makeItem(img), makeItem(pdf)], [img, pdf], [imgCfg, pdfCfg]);
     expect(nav.workflow.stage).toBe('configure');
     expect(nav.workflow.activeAssetId).toBe(pdf.assetId);
+    expect(nav.workflow.isConfigureExpanded).toBe(true);
+
+    nav = runNav([makeItem(img), makeItem(pdf)], [img, pdf], [imgCfg, pdfCfg], (n) =>
+      n.handleBack()
+    );
+    expect(nav.workflow.stage).toBe('configure');
+    expect(nav.workflow.isConfigureExpanded).toBe(false);
+
+    nav = runNav([makeItem(img), makeItem(pdf)], [img, pdf], [imgCfg, pdfCfg], (n) =>
+      n.selectItem(img.assetId)
+    );
+    expect(nav.workflow.isConfigureExpanded).toBe(true);
+    expect(nav.workflow.activeAssetId).toBe(img.assetId);
   });
 });
