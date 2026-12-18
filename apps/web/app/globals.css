@@ -13,17 +13,8 @@
   --control-touch-size: 44px;
   --z-modal-base: 100;
   --z-modal-nested: 110;
-  --font-family: var(
-    --font-family,
-    'Plus Jakarta Sans',
-    -apple-system,
-    BlinkMacSystemFont,
-    'SF Pro Display',
-    'Inter',
-    'Segoe UI',
-    Roboto,
-    sans-serif
-  );
+  --font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont,
+    'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
 }
 
 *,
@@ -317,8 +308,8 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 }
 
 .sf-studio-name {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 21px;
+  font-weight: 600;
   color: #0f172a;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -734,7 +725,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 
 .sf-file-summary-title {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: #0f172a;
 }
 
@@ -840,7 +831,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 
 .sf-file-chip-name {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: #0f172a;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -933,7 +924,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 
 .sf-configure-filename {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: #0f172a;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1001,7 +992,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 
 .sf-inline-preview-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: #0f172a;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1046,7 +1037,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   background-color: #0284c7;
   color: #ffffff;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;

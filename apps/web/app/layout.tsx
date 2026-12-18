@@ -4,6 +4,8 @@ import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plus-jakarta',
   display: 'swap',
 });
 
@@ -53,7 +55,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={plusJakartaSans.className} data-scroll-behavior="smooth">
+    <html
+      lang="en"
+      className={`${plusJakartaSans.className} ${plusJakartaSans.variable}`}
+      data-scroll-behavior="smooth"
+    >
       <head>
         <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
