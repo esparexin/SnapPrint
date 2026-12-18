@@ -64,8 +64,8 @@ export function getCustomPaperNameMap(
 export const GRID_STYLE: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: '8px',
-  marginBottom: '8px',
+  gap: '12px',
+  marginBottom: '12px',
 };
 
 export function resolveRadioGroupKeyIndex(

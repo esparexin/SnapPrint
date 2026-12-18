@@ -124,4 +124,14 @@ describe('OrderConfirmationView Mobile-First Compact Layout', () => {
     expect(css).not.toContain('.sf-session-banner');
     expect(studioView).not.toContain('Private Session Active');
   });
+
+  it('aligns Pages and Copies from the top with contained focus rings and keyboard-safe FAB rules', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf-8');
+
+    expect(css).toContain('align-items: start;');
+    expect(css).not.toContain('.sf-configure--fullscreen .sf-doc-card');
+    expect(css).toContain('.sf-stepper-btn:focus-visible');
+    expect(css).toContain('outline-offset: -2px;');
+    expect(css).toContain('.sf-shell:has(.sf-pages-input:focus) .sf-fab-wrap');
+  });
 });

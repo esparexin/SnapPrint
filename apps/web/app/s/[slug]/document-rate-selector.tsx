@@ -111,7 +111,7 @@ export function DocumentRateSelector({
   };
 
   return (
-    <div style={{ marginBottom: '6px' }}>
+    <div style={{ marginBottom: '12px' }}>
       <div className="sf-field-label">Print Type</div>
       <div
         style={{
