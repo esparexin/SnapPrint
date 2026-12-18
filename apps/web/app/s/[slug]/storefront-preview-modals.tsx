@@ -49,24 +49,19 @@ interface Props {
   uploadStatus?: { uploadingCount: number; activeFilename?: string; error: string | null };
   onUpdateConfig?: (assetId: string, updated: DocumentPrintConfig) => void;
   resetConfirmation?: { reason: string; onConfirm: () => void; onClose: () => void } | null;
+  removeConfirmation?: {
+    filename: string;
+    isPending: boolean;
+    onConfirm: () => void | Promise<void>;
+    onClose: () => void;
+  } | null;
   sp: SmartPaperModalBindings;
 }
 
-export function StorefrontPreviewModals({
-  slug,
-  sessionId,
-  token,
-  docs,
-  configs,
-  pageCounts,
-  customPaperSizes,
-  capabilities,
-  previewTarget,
-  uploadStatus,
-  onUpdateConfig,
-  resetConfirmation,
-  sp,
-}: Props) {
+export function StorefrontPreviewModals(p: Props) {
+  const { slug, sessionId, token, docs, configs, pageCounts, customPaperSizes } = p;
+  const { capabilities, previewTarget, uploadStatus, onUpdateConfig } = p;
+  const { resetConfirmation, removeConfirmation, sp } = p;
   const edit =
     sp.editor &&
     collectSmartPaperEditorDocs(
@@ -87,6 +82,19 @@ export function StorefrontPreviewModals({
         variant="danger"
         onClose={resetConfirmation.onClose}
         onConfirm={resetConfirmation.onConfirm}
+      />
+    );
+  }
+  if (removeConfirmation) {
+    return (
+      <ConfirmModal
+        title="Remove file?"
+        message={`Are you sure you want to remove "${removeConfirmation.filename}" from your print order?`}
+        confirmLabel={removeConfirmation.isPending ? 'Removing...' : 'Remove'}
+        variant="danger"
+        isPending={removeConfirmation.isPending}
+        onClose={removeConfirmation.onClose}
+        onConfirm={removeConfirmation.onConfirm}
       />
     );
   }

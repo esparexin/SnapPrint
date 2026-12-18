@@ -76,6 +76,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         previewTarget={wf.previewTarget}
         sp={sp}
         resetConfirmation={wf.resetConfirmation}
+        removeConfirmation={wf.removeConfirmation}
         configs={summaryFields.activeConfigs}
         onUpdateConfig={wf.onUpdateConfig}
         uploadStatus={wf.uploadStatus}

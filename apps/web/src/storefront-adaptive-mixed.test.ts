@@ -159,6 +159,7 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     );
     expect(listOnlyHtml).toContain('Files (2)');
     expect(listOnlyHtml).toContain('sf-file-chip-list');
+    expect(listOnlyHtml).not.toContain('sf-configure--fullscreen');
     expect(listOnlyHtml).not.toContain('Print Type');
 
     const readyConfigs = [imgCfg, { ...pdfCfg, pageSelection: '1,3,5' }];

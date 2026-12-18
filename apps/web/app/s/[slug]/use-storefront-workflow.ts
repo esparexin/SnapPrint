@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { OrderRecord } from '@snapprint/contracts';
 import * as customerStore from '../../../src/customer-client';
 import { primeSubmittedOrder } from '../../../src/customer-requests';
@@ -22,6 +22,7 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
   const session = { slug, sessionId, token };
   const uploadedCbRef =
     useRef<(assetId: string, isImage: boolean, upload?: LayoutUpload) => void>(null);
+  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
 
   const { submittedOrder, setSubmittedOrder, submittedMethod, setSubmittedMethod } =
     useActiveCustomerOrder({ ...session, isNewSession, onRotateSession: props.onRotateSession });
@@ -84,6 +85,21 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
     setSubmittedOrder(order);
   };
 
+  const pendingRemoveDoc = pendingRemoveId
+    ? (docs.find((d) => d.assetId === pendingRemoveId) ?? null)
+    : null;
+  const removeConfirmation = pendingRemoveDoc
+    ? {
+        filename: pendingRemoveDoc.filename,
+        isPending: removingKeys.includes(pendingRemoveDoc.assetId),
+        onConfirm: async () => {
+          await docState.handleRemoveAsset(pendingRemoveDoc.assetId);
+          setPendingRemoveId(null);
+        },
+        onClose: () => setPendingRemoveId(null),
+      }
+    : null;
+
   return {
     shared: { ...session, capabilities, customPaperSizes, pageCounts },
     docState,
@@ -94,6 +110,7 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
     previewTarget: resolvePreviewTarget(docs, activeConfigs, sp.previewAssetId),
     uploadStatus: summarizeUploadStatus(items, feedback),
     resetConfirmation,
+    removeConfirmation,
     onUpdateConfig,
     handleResetOrder,
     registerUploadTrigger: sp.registerUploadTrigger,
@@ -107,7 +124,7 @@ export function useStorefrontWorkflow(props: DocumentPrintWorkflowProps) {
     },
     stageActions: buildStorefrontStageActions({
       nav,
-      docState,
+      docState: { ...docState, handleRemoveAsset: (assetId) => setPendingRemoveId(assetId) },
       onUpdateConfig,
       onEditImage: sp.openEditor,
       onOrderSubmitted: handleOrderSubmitted,

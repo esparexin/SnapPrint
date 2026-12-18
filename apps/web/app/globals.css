@@ -265,6 +265,21 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
 }
 
+.sf-shell:has(.sf-configure--fullscreen) {
+  min-height: 100dvh;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+    calc(136px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+
+.sf-shell:has(.sf-configure--fullscreen)
+  :is(.sf-header, .sf-session-banner, .sf-offline-banner, .sf-footer) {
+  display: none;
+}
+
+.sf-configure--fullscreen .sf-doc-card {
+  min-height: calc(100dvh - 180px);
+}
+
 .sf-workflow--has-sticky > .sf-section:last-of-type {
   margin-bottom: 0;
 }

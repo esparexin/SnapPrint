@@ -60,7 +60,7 @@ export function StorefrontStageViews(p: StorefrontStageViewsProps) {
   if (workflow.stage === 'configure' && activeDoc && activeConfig && activeState) {
     const showListOnly = docs.length > 1 && !workflow.isConfigureExpanded;
     return (
-      <section className="sf-section">
+      <section className={showListOnly ? 'sf-section' : 'sf-section sf-configure--fullscreen'}>
         {showListOnly ? (
           summary(actions.onSelectItem, false)
         ) : (

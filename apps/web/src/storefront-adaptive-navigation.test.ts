@@ -8,6 +8,7 @@ import {
   UploadedDocInfo,
 } from '../app/s/[slug]/document-print-workflow-helpers.js';
 import type { UploadItem } from '../app/s/[slug]/photo-item-card.js';
+import { StorefrontPreviewModals } from '../app/s/[slug]/storefront-preview-modals.js';
 import { StorefrontStageViews } from '../app/s/[slug]/storefront-stage-views.js';
 import {
   deriveStorefrontWorkflowState,
@@ -135,6 +136,7 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
       hasMoreOptions: true,
     });
     const html = renderStage([imgDoc], [cfg], fullCaps, workflow);
+    expect(html).toContain('sf-configure--fullscreen');
     expect(html).toContain('Edit Image');
     expect(html).toContain('More Print Options');
     expect(html).toContain('sf-sticky-bar');
@@ -182,5 +184,50 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     expect(ready.canOpenPreview).toBe(true);
     expect(ready.canContinueFromStage).toBe(true);
     expect(ready.nextActionLabel).toBe('Preview');
+  });
+
+  it('renders a confirmation dialog before removing an uploaded file', () => {
+    const onConfirm = vi.fn();
+    const onClose = vi.fn();
+    const el = StorefrontPreviewModals({
+      slug: 'demo',
+      sessionId: 'sess_1',
+      token: 'tok_1',
+      docs: [imgDoc],
+      configs: [],
+      pageCounts: { [imgDoc.assetId]: 1 },
+      previewTarget: null,
+      removeConfirmation: {
+        filename: imgDoc.filename,
+        isPending: false,
+        onConfirm,
+        onClose,
+      },
+      sp: {
+        editor: null,
+        editorInitialLayout: undefined,
+        smartPaperLayout: undefined,
+        additions: [],
+        openEditor: vi.fn(),
+        closeEditor: vi.fn(),
+        uploadPhoto: vi.fn(),
+        addPhoto: vi.fn(),
+        setPreviewAssetId: vi.fn(),
+        applyLayout: vi.fn(),
+      },
+    }) as React.ReactElement<{
+      title: string;
+      message: string;
+      variant: string;
+      confirmLabel: string;
+      onConfirm: () => void;
+      onClose: () => void;
+    }>;
+    expect(el.props.title).toBe('Remove file?');
+    expect(el.props.message).toContain(imgDoc.filename);
+    expect(el.props.variant).toBe('danger');
+    expect(el.props.confirmLabel).toBe('Remove');
+    expect(el.props.onConfirm).toBe(onConfirm);
+    expect(el.props.onClose).toBe(onClose);
   });
 });
