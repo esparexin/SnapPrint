@@ -84,16 +84,6 @@ export function useStorefrontNavigation(params: {
     }
   }, [docs, isEditorOpen, requestedStage, workflow.hasUploading]);
 
-  const selectStage = useCallback(
-    (next: StorefrontStage) => {
-      if (next === 'preview' && !workflow.canOpenPreview) return;
-      if (next === 'order' && !workflow.canOpenOrder) return;
-      if (next !== 'upload' && docs.length === 0) return;
-      setRequestedStage(next);
-    },
-    [docs.length, workflow.canOpenOrder, workflow.canOpenPreview]
-  );
-
   const selectItem = useCallback((assetId: string) => setRequestedAssetId(assetId), []);
   const editItemInConfigure = useCallback((assetId: string) => {
     setRequestedAssetId(assetId);
@@ -124,7 +114,6 @@ export function useStorefrontNavigation(params: {
 
   return {
     workflow,
-    selectStage,
     selectItem,
     editItemInConfigure,
     handleContinue,

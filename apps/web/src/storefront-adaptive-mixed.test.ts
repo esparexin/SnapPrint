@@ -177,7 +177,7 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     expect(previewHtml).toContain('Continue');
   });
 
-  it('renders 4-stage stepper header with accessible current step and Back button', () => {
+  it('renders compact step progress and Back button without step boxes', () => {
     const workflow = deriveStorefrontWorkflowState({
       items: [makeItem(imgDoc)],
       docs: [imgDoc],
@@ -192,15 +192,13 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
         currentStage: workflow.stage,
         stages: workflow.stages,
         backStage: workflow.backStage,
-        onSelectStage: vi.fn(),
         onBack: vi.fn(),
       })
     );
-    expect(headerHtml).toContain('Upload');
-    expect(headerHtml).toContain('Configure');
-    expect(headerHtml).toContain('Preview');
-    expect(headerHtml).toContain('Order');
+    expect(headerHtml).toContain('Step 3 of 4 · Preview');
     expect(headerHtml).toContain('aria-current="step"');
     expect(headerHtml).toContain('Back');
+    expect(headerHtml).not.toContain('sf-stage-list');
+    expect(headerHtml).not.toContain('sf-stage-pill');
   });
 });

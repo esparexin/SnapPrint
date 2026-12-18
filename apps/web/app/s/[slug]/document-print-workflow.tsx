@@ -39,7 +39,6 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
         currentStage={nav.workflow.stage}
         stages={nav.workflow.stages}
         backStage={nav.workflow.backStage}
-        onSelectStage={nav.selectStage}
         onBack={nav.handleBack}
       />
       <section className="sf-section">
