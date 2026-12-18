@@ -144,7 +144,7 @@ describe('Print Preview Helpers & Controlled Surface', () => {
     expect(bwHtml).toContain('grayscale(100%)');
     expect(bwHtml).not.toContain('sf-preview-toolbar');
     expect(bwHtml).not.toContain('Page 1 of 1');
-    expect(bwHtml).toContain('Black &amp; White output');
+    expect(bwHtml).not.toContain('Visual Print Preview approximates');
     expect(bwHtml).not.toContain('<iframe');
     expect(bwHtml).not.toContain('Open PDF in new tab');
 
@@ -163,7 +163,7 @@ describe('Print Preview Helpers & Controlled Surface', () => {
     );
     expect(colorHtml).toContain('filter:none');
     expect(colorHtml).toContain('aspect-ratio:297 / 210');
-    expect(colorHtml).toContain('Colour output');
+    expect(colorHtml).not.toContain('Visual Print Preview approximates');
   });
 
   it('offers Edit Image only for supported image previews', () => {

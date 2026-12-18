@@ -91,14 +91,16 @@ export function hasConflictingOrderPayload(
   if (existing.items.length !== payload.items.length) return true;
   return existing.items.some((item, i) => {
     const req = payload.items[i]!;
+    const isPrecomposedNUp = Boolean(item.outputHashSha256 && (item.pagesPerSheet ?? 1) > 1);
     return (
-      item.assetId !== req.assetId ||
+      (!isPrecomposedNUp && item.assetId !== req.assetId) ||
       item.paperSize !== req.paperSize ||
       item.colorMode !== req.colorMode ||
       item.sides !== req.sides ||
-      item.orientation !== req.orientation ||
-      item.scaling !== req.scaling ||
+      (!isPrecomposedNUp && item.orientation !== req.orientation) ||
+      (!isPrecomposedNUp && item.scaling !== req.scaling) ||
       item.pageSelection !== req.pageSelection ||
+      (item.pagesPerSheet ?? 1) !== (req.pagesPerSheet ?? 1) ||
       item.copies !== req.copies
     );
   });

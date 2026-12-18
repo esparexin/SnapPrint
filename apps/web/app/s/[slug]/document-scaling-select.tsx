@@ -1,40 +1,88 @@
 'use client';
 
-import React, { useId } from 'react';
-import { PrintOrientation, PrintScaling } from '@snapprint/contracts';
-import { SELECT_STYLE } from './document-options-helpers';
+import React from 'react';
+import { CustomPaperSizeSummary, PaperSize, PrintScaling } from '@snapprint/contracts';
+import { getPaperSizeButtonLabel } from './format-size-label';
+import { VisualOptionGroup, VisualOptionItem } from './visual-option-group';
 
-export function DocumentOrientationSelect({
-  value,
-  onChange,
-  photoEditor = false,
-  disabled,
+export function PaperSizeOptionGroup({
+  availableSizes,
+  selectedSize,
+  customMap,
+  onSelect,
 }: {
-  value: PrintOrientation;
-  photoEditor?: boolean;
-  disabled?: boolean;
-  onChange: (orientation: PrintOrientation) => void;
+  availableSizes: readonly PaperSize[];
+  selectedSize: PaperSize;
+  customMap: Map<string, string>;
+  onSelect: (size: PaperSize) => void;
+  customPaperSizes?: readonly CustomPaperSizeSummary[];
 }) {
-  const orientationId = useId();
-  const label = photoEditor ? 'Print orientation' : 'Orientation';
   return (
     <div>
-      <label htmlFor={orientationId} className="sf-field-label">
-        {label}
-      </label>
-      <select
-        id={orientationId}
-        aria-label={label}
-        disabled={disabled}
-        className="sf-select-control"
-        value={value}
-        onChange={(e) => onChange(e.target.value as PrintOrientation)}
-        style={SELECT_STYLE}
+      <div className="sf-field-label">Paper Size</div>
+      <div role="radiogroup" aria-label="Paper Size" className="sf-segmented-group">
+        {availableSizes.map((size) => {
+          const active = selectedSize === size;
+          const label = getPaperSizeButtonLabel(size, availableSizes.length === 1, customMap);
+          return (
+            <button
+              key={size}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onSelect(size)}
+              className={active ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function MorePrintOptionsSection({
+  scaling,
+  allowExactScaling,
+  adaptiveMode,
+  onChange,
+}: {
+  scaling: PrintScaling;
+  allowExactScaling: boolean;
+  adaptiveMode: boolean;
+  onChange: (scaling: PrintScaling) => void;
+}) {
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  if (!adaptiveMode) {
+    return (
+      <DocumentScalingSelect
+        value={scaling}
+        allowExactScaling={allowExactScaling}
+        onChange={onChange}
+      />
+    );
+  }
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={moreOpen}
+        onClick={() => setMoreOpen((prev) => !prev)}
+        className="sf-more-options-btn"
       >
-        <option value="portrait">Portrait</option>
-        <option value="landscape">Landscape</option>
-        {!photoEditor && <option value="auto">Auto</option>}
-      </select>
+        <span>More Print Options</span>
+        <span aria-hidden="true">{moreOpen ? '−' : '+'}</span>
+      </button>
+      {moreOpen && (
+        <div className="sf-more-options-body">
+          <DocumentScalingSelect
+            value={scaling}
+            allowExactScaling={allowExactScaling}
+            onChange={onChange}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -48,29 +96,20 @@ export function DocumentScalingSelect({
   allowExactScaling: boolean;
   onChange: (scaling: PrintScaling) => void;
 }) {
-  const scalingId = useId();
   const effectiveValue = allowExactScaling ? value : 'fit_to_page';
+  const options: VisualOptionItem<PrintScaling>[] = [
+    { value: 'fit_to_page', label: 'Fit to Page' },
+    { value: 'shrink_to_fit', label: 'Shrink to Fit', disabled: !allowExactScaling },
+    { value: 'actual_size', label: 'Actual Size', disabled: !allowExactScaling },
+  ];
+
   return (
-    <div>
-      <label htmlFor={scalingId} className="sf-field-label">
-        Scaling
-      </label>
-      <select
-        id={scalingId}
-        aria-label="Scaling"
-        className="sf-select-control"
-        value={effectiveValue}
-        onChange={(e) => onChange(e.target.value as PrintScaling)}
-        style={SELECT_STYLE}
-      >
-        <option value="fit_to_page">Fit to Page</option>
-        <option value="shrink_to_fit" disabled={!allowExactScaling}>
-          Shrink to Fit
-        </option>
-        <option value="actual_size" disabled={!allowExactScaling}>
-          Actual Size
-        </option>
-      </select>
-    </div>
+    <VisualOptionGroup
+      label="Scaling"
+      value={effectiveValue}
+      options={options}
+      onChange={onChange}
+      columns="auto"
+    />
   );
 }

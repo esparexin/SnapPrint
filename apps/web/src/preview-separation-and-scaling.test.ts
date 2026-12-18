@@ -148,5 +148,11 @@ describe('Print Preview Scaling & Margin Parity', () => {
     expect(html).toContain('Exact physical dimensions are unavailable');
     expect(html).toContain('Physical size unavailable');
     expect(html).not.toContain('<iframe');
+
+    const reliable = resolvePreviewSheetGeometry(1200, 900, basePdfConfig, undefined, {
+      hasReliablePhysicalSize: true,
+      capabilities: capsWithMargins,
+    });
+    expect(formatPreviewCaption(reliable)).toBeNull();
   });
 });

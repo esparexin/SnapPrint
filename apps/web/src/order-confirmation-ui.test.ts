@@ -108,12 +108,30 @@ describe('OrderConfirmationView Mobile-First Compact Layout', () => {
     expect(html).toContain('₹8.00');
   });
 
-  it('keeps mobile sticky footer hidden on desktop and reserves safe-area bottom spacing on mobile', () => {
+  it('keeps mobile sticky footer hidden on desktop and anchors page footer to bottom without session banner', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf-8');
+    const studioView = fs.readFileSync(
+      path.resolve(__dirname, '../app/s/[slug]/customer-studio-view.tsx'),
+      'utf-8'
+    );
 
     expect(css).toContain('.sf-sticky-bar--mobile-only');
     expect(css).toContain('.sf-shell:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only))');
     expect(css).toContain('padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));');
     expect(css).toContain('.sf-confirm-cta-desktop');
+    expect(css).toContain('min-height: 100dvh;');
+    expect(css).toContain('margin-top: auto;');
+    expect(css).not.toContain('.sf-session-banner');
+    expect(studioView).not.toContain('Private Session Active');
+  });
+
+  it('aligns Pages and Copies from the top with contained focus rings and keyboard-safe FAB rules', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf-8');
+
+    expect(css).toContain('align-items: start;');
+    expect(css).not.toContain('.sf-configure--fullscreen .sf-doc-card');
+    expect(css).toContain('.sf-stepper-btn:focus-visible');
+    expect(css).toContain('outline-offset: -2px;');
+    expect(css).toContain('.sf-shell:has(.sf-pages-input:focus) .sf-fab-wrap');
   });
 });

@@ -8,7 +8,8 @@ import {
   validateSmartPaperLayout,
 } from '@snapprint/domain';
 import { describe, expect, it, vi } from 'vitest';
-import { StorefrontDocumentList } from '../app/s/[slug]/storefront-document-list';
+import { StorefrontConfigureCard } from '../app/s/[slug]/storefront-configure-card';
+import { deriveItemState } from '../app/s/[slug]/storefront-item-state';
 import { DocumentPreviewModal } from '../app/s/[slug]/document-preview-modal';
 import { createDefaultConfig } from '../app/s/[slug]/document-print-workflow-helpers';
 import { SmartPaperAdjustmentEditor } from '../app/s/[slug]/smart-paper-adjustment-editor';
@@ -58,9 +59,12 @@ describe('Photo print orientation', () => {
       })
     );
     expect(editor).toContain('aria-label="Print orientation"');
-    expect(editor).toContain('>Portrait</option>');
-    expect(editor).toContain('>Landscape</option>');
-    expect(editor).not.toContain('>Auto</option>');
+    expect(editor).toContain('data-orientation-symbol="portrait"');
+    expect(editor).toContain('data-orientation-symbol="landscape"');
+    expect(editor).toContain('Portrait');
+    expect(editor).toContain('Landscape');
+    expect(editor).not.toContain('Auto');
+    expect(editor).not.toContain('<select');
   });
 
   it.each([
@@ -87,28 +91,37 @@ describe('Photo print orientation', () => {
     'uses confirmed layout membership for orientation settings and preview of $name',
     ({ asset, confirmed, savedLayout }) => {
       const savedConfig = { ...config, assetId: asset.assetId, orientation: 'landscape' as const };
+      const capabilities = {
+        supportedPaperSizes: ['A4' as const, 'A3' as const],
+        supportsDuplex: false,
+        supportsColor: false,
+        supportedDuplexSizes: [],
+      };
+      const itemState = deriveItemState({
+        doc: asset,
+        config: savedConfig,
+        pageCount: asset.pageCount,
+        capabilities,
+        smartPaperLayout: savedLayout,
+      });
       const settings = render(
-        React.createElement(StorefrontDocumentList, {
-          docs: [asset],
-          activeConfigs: [savedConfig],
-          capabilities: {
-            supportedPaperSizes: ['A4'],
-            supportsDuplex: false,
-            supportsColor: false,
-            supportedDuplexSizes: [],
-          },
-          removingKeys: [],
-          expandedIds: [asset.assetId],
-          smartPaperLayout: savedLayout,
-          onToggleExpand: vi.fn(),
-          onUpdateConfig: vi.fn(),
-          onPreview: vi.fn(),
-          onRemoveAsset: vi.fn(),
+        React.createElement(StorefrontConfigureCard, {
+          doc: asset,
+          config: savedConfig,
+          itemState,
+          capabilities,
+          onUpdate: vi.fn(),
+          onRemove: vi.fn(),
         })
       );
       expect(settings).toContain('Paper Size');
+      expect(settings).not.toContain('<select');
       expect(settings.includes('aria-label="Orientation"')).toBe(!confirmed);
-      expect(settings.includes('value="landscape" selected=""')).toBe(!confirmed);
+      const orientationSection =
+        settings.match(/aria-label="Orientation"[\s\S]*?<\/div><\/div>/)?.[0] ?? '';
+      expect(/role="radio" aria-checked="true"[^>]*>.*?Landscape/.test(orientationSection)).toBe(
+        !confirmed
+      );
 
       const preview = render(
         React.createElement(DocumentPreviewModal, {

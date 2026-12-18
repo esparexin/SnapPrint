@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useId, useState } from 'react';
-import { SELECT_STYLE } from './document-options-helpers';
+import React, { useState } from 'react';
+import { VisualOptionGroup } from './visual-option-group';
 import type { UploadedDocInfo } from './document-print-workflow-helpers';
 import { ModalSheetShell } from '../../components/modal-sheet-shell';
 
@@ -28,7 +28,6 @@ export function SmartPaperAddPrompt({
 }: Props) {
   const [selected, setSelected] = useState<AddToLayoutMode | null>(initialMode ?? null);
   const [assetId, setAssetId] = useState('');
-  const sourceId = useId();
 
   return (
     <ModalSheetShell
@@ -40,25 +39,17 @@ export function SmartPaperAddPrompt({
     >
       <div className="sf-add-prompt-body">
         {availablePhotos && availablePhotos.length > 0 && (
-          <div>
-            <label htmlFor={sourceId} className="sf-field-label">
-              Photo
-            </label>
-            <select
-              id={sourceId}
-              value={assetId}
-              onChange={(event) => setAssetId(event.target.value)}
-              style={SELECT_STYLE}
-              className="sf-select-control"
-            >
-              <option value="">Upload a new photo</option>
-              {availablePhotos.map((doc) => (
-                <option key={doc.assetId} value={doc.assetId}>
-                  {doc.filename}
-                </option>
-              ))}
-            </select>
-          </div>
+          <VisualOptionGroup
+            label="Photo"
+            value={assetId}
+            onChange={setAssetId}
+            columns="stack"
+            className="sf-add-photo-picker"
+            options={[
+              { value: '', label: 'Upload a new photo' },
+              ...availablePhotos.map((doc) => ({ value: doc.assetId, label: doc.filename })),
+            ]}
+          />
         )}
         <p className="sf-add-prompt-desc">
           Choose where to place the file you are adding to this layout:

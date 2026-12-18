@@ -17,6 +17,9 @@ export type { UploadedDocInfo };
 interface PhotoUploaderProps {
   items: UploadItem[];
   feedback?: WorkflowFeedback | null;
+  browseLabel?: string;
+  hideDropzoneAndFab?: boolean;
+  hideRetentionHint?: boolean;
   onDismissFeedback?: () => void;
   onFilesSelected: (files: File[], imageOnly?: boolean) => void;
   onPickerCancelled?: () => void;
@@ -26,9 +29,9 @@ interface PhotoUploaderProps {
   registerUploadTrigger?: (trigger: (imageOnly?: boolean) => void) => void;
 }
 
-export function PhotoUploader(props: PhotoUploaderProps) {
-  const { items, feedback, onDismissFeedback, onFilesSelected, onPickerCancelled } = props;
-  const { onRetry, onCancel, onDelete, registerUploadTrigger } = props;
+export function PhotoUploader(p: PhotoUploaderProps) {
+  const { items, feedback, browseLabel, hideDropzoneAndFab = false, hideRetentionHint = false } = p;
+  const { onDismissFeedback, onFilesSelected, onPickerCancelled, onRetry, onCancel, onDelete } = p;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pickerOpenRef = useRef(false);
   const pickerImageOnlyRef = useRef(false);
@@ -58,12 +61,13 @@ export function PhotoUploader(props: PhotoUploaderProps) {
   );
 
   React.useEffect(
-    () => () => {
-      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
-    },
+    () => () => void (focusTimerRef.current && clearTimeout(focusTimerRef.current)),
     []
   );
-  React.useEffect(() => registerUploadTrigger?.(openPicker), [registerUploadTrigger, openPicker]);
+  React.useEffect(
+    () => p.registerUploadTrigger?.(openPicker),
+    [p.registerUploadTrigger, openPicker]
+  );
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     pickerOpenRef.current = false;
@@ -92,45 +96,53 @@ export function PhotoUploader(props: PhotoUploaderProps) {
         style={{ display: 'none' }}
       />
       {feedback && <UploadFeedbackBanner feedback={feedback} onDismiss={onDismissFeedback} />}
-      {items.length === 0 ? (
-        <PhotoDropzone
-          onBrowse={() => openPicker(false)}
-          onFilesSelected={(f) => onFilesSelected(f, false)}
-          disabled={isAtLimit}
-        />
-      ) : (
-        <div className="sf-fab-wrap">
-          <div className="sf-fab-inner">
-            <button
-              type="button"
-              onClick={() => openPicker(false)}
+      {!hideDropzoneAndFab && (
+        <>
+          {items.length === 0 ? (
+            <PhotoDropzone
+              onBrowse={() => openPicker(false)}
+              onFilesSelected={(f) => onFilesSelected(f, false)}
               disabled={isAtLimit}
-              className="sf-fab"
-              aria-label="Upload additional documents or photos"
-              title={addTitle}
-            >
-              <PlusIcon size={22} />
-            </button>
-          </div>
-        </div>
-      )}
-      {pendingItems.length > 0 && (
-        <div style={{ marginTop: '6px' }}>
-          {pendingItems.map((item) => (
-            <PhotoItemCard
-              key={item.id}
-              item={item}
-              onRetry={onRetry}
-              onCancel={onCancel}
-              onDelete={onDelete}
+              browseLabel={browseLabel}
             />
-          ))}
-        </div>
+          ) : (
+            <div className="sf-fab-wrap">
+              <div className="sf-fab-inner">
+                <button
+                  type="button"
+                  onClick={() => openPicker(false)}
+                  disabled={isAtLimit}
+                  className="sf-fab"
+                  aria-label="Upload additional documents or photos"
+                  title={addTitle}
+                >
+                  <PlusIcon size={22} />
+                </button>
+              </div>
+            </div>
+          )}
+          {pendingItems.length > 0 && (
+            <div style={{ marginTop: '6px' }}>
+              {pendingItems.map((item) => (
+                <PhotoItemCard
+                  key={item.id}
+                  item={item}
+                  onRetry={onRetry}
+                  onCancel={onCancel}
+                  onDelete={onDelete}
+                />
+              ))}
+            </div>
+          )}
+          {!hideRetentionHint && (
+            <p
+              style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569', textAlign: 'center' }}
+            >
+              Uploaded documents are automatically deleted after 24 hours.
+            </p>
+          )}
+        </>
       )}
-
-      <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569', textAlign: 'center' }}>
-        Uploaded documents are automatically deleted after 24 hours.
-      </p>
     </div>
   );
 }

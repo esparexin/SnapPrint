@@ -80,6 +80,15 @@ export const PrintScalings = ['fit_to_page', 'shrink_to_fit', 'actual_size'] as 
 export const PrintScalingSchema = z.enum(PrintScalings);
 export type PrintScaling = z.infer<typeof PrintScalingSchema>;
 
+export const PagesPerSheetOptions = [1, 2, 3, 4] as const;
+export const PagesPerSheetSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+]);
+export type PagesPerSheet = z.infer<typeof PagesPerSheetSchema>;
+
 export const PrintableMarginsMmSchema = z.object({
   topMm: z.number().min(0).max(100),
   rightMm: z.number().min(0).max(100),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CustomPaperSizeSummary } from '@snapprint/contracts';
 import {
+  formatCompactFilename,
   getPaperSizeButtonLabel,
   resolveFormatLabel,
   resolveStudioContextLabel,
@@ -50,5 +51,14 @@ describe('Format Size Label Resolver (@snapprint/domain)', () => {
     expect(getPaperSizeButtonLabel('A4', false)).toBe('A4');
     const customMap = new Map([['cps_custom', 'Custom Glossy']]);
     expect(getPaperSizeButtonLabel('cps_custom', false, customMap)).toBe('Custom Glossy');
+  });
+
+  it('trims long filenames to compact stem characters while keeping extension', () => {
+    expect(formatCompactFilename('sd.jpeg')).toBe('sd.jpeg');
+    expect(formatCompactFilename('Untitled - December 15, 2026 at 09.13.38-3.pdf')).toBe(
+      'Untitl….pdf'
+    );
+    expect(formatCompactFilename('Esparex-App-Icon-1024x1024.png')).toBe('Espare….png');
+    expect(formatCompactFilename('longfilenamewithoutext')).toBe('longfi…');
   });
 });

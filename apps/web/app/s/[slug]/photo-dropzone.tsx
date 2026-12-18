@@ -43,9 +43,15 @@ interface PhotoDropzoneProps {
   onBrowse: () => void;
   onFilesSelected: (files: File[]) => void;
   disabled?: boolean;
+  browseLabel?: string;
 }
 
-export function PhotoDropzone({ onBrowse, onFilesSelected, disabled }: PhotoDropzoneProps) {
+export function PhotoDropzone({
+  onBrowse,
+  onFilesSelected,
+  disabled,
+  browseLabel = 'Add PDF or Photos',
+}: PhotoDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false);
 
   function handleDrop(e: React.DragEvent<HTMLDivElement>) {
@@ -78,7 +84,7 @@ export function PhotoDropzone({ onBrowse, onFilesSelected, disabled }: PhotoDrop
         }}
       >
         <UploadCloudIcon size={16} />
-        {disabled ? `Max ${UploadLimits.maxFilesPerSession} Files Reached` : 'Add PDF or Photos'}
+        {disabled ? `Max ${UploadLimits.maxFilesPerSession} Files Reached` : browseLabel}
       </button>
     </div>
   );

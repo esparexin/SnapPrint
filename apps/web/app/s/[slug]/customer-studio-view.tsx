@@ -10,7 +10,6 @@ import {
   CustomerStudioLoading,
 } from './customer-status-views';
 import { DocumentPrintWorkflow } from './document-print-workflow';
-import { LockIcon } from './storefront-icons';
 import { useCustomerStudioSession } from './use-customer-studio-session';
 
 interface CustomerStudioViewProps {
@@ -44,18 +43,6 @@ export function CustomerStudioView({
   return (
     <div className="sf-shell">
       <CustomerStudioHeader studio={studio} />
-
-      {session && (
-        <div className="sf-session-banner">
-          <span
-            style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-          >
-            <LockIcon size={13} />
-            Private Session Active
-          </span>
-          <span style={{ fontWeight: 500 }}>Auto-expires after 2h</span>
-        </div>
-      )}
 
       <DocumentPrintWorkflow
         slug={slug}

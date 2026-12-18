@@ -7,12 +7,15 @@ import {
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import {
+  chunkPagesForNUp,
   computeScaledDrawBoxMm,
   getPrintableAreaMm,
   isPdfDocument,
+  normalizePagesPerSheet,
   PAPER_DIMENSIONS,
   parsePageRange,
   PhysicalDimensions,
+  planNUpFaceLayout,
   resolveEffectiveOrientation,
   validateExplicitPageRange,
   ZERO_PRINTABLE_MARGINS_MM,
@@ -201,4 +204,43 @@ export function resolvePreviewSheetGeometry(
     exceedsPrintableBounds: hasReliablePhysical ? box.exceedsPrintableBounds : false,
     scalingReliable: scaling === 'fit_to_page' || hasReliablePhysical,
   };
+}
+
+export function resolvePreviewNUpFacePlan(
+  pageSizesPt: ReadonlyArray<{ w: number; h: number }>,
+  config: DocumentPrintConfig,
+  customPaperSizes?: readonly CustomPaperSizeSummary[],
+  capabilities?: StudioPublicCapabilities
+) {
+  const paperDims = resolvePaperPhysicalDimensions(config.paperSize, customPaperSizes);
+  const { margins, hasReportedMargins } = resolvePreviewPortraitMargins(
+    config.paperSize,
+    capabilities
+  );
+  return planNUpFaceLayout({
+    pagesPerSheet: normalizePagesPerSheet(config.pagesPerSheet),
+    requestedOrientation: config.orientation,
+    pageSizesMm: pageSizesPt.map((pt) => ({
+      widthMm: pdfPointsToMm(pt.w),
+      heightMm: pdfPointsToMm(pt.h),
+    })),
+    basePaperWidthMm: paperDims.widthMm,
+    basePaperHeightMm: paperDims.heightMm,
+    portraitMargins: margins,
+    hasReportedMargins,
+  });
+}
+
+export function resolvePreviewSheetGroups(
+  isPdf: boolean,
+  config: DocumentPrintConfig,
+  totalPages: number
+) {
+  const pageInfo = isPdf
+    ? resolveSelectedPageNumbers(config.pageSelection, totalPages)
+    : { pages: [1], isValid: true };
+  const pages = pageInfo.pages;
+  const pagesPerSheet = isPdf ? normalizePagesPerSheet(config.pagesPerSheet) : 1;
+  const sheetGroups = chunkPagesForNUp(pages, pagesPerSheet);
+  return { pageInfo, pages, pagesPerSheet, sheetGroups, faceCount: sheetGroups.length };
 }

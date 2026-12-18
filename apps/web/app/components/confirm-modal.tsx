@@ -14,6 +14,7 @@ export interface ConfirmModalProps {
   isNested?: boolean;
   maxWidth?: string;
   hideCancel?: boolean;
+  hideCloseButton?: boolean;
   inShell?: boolean;
   onConfirm: () => void | Promise<void>;
   onClose: () => void;
@@ -28,8 +29,9 @@ export function ConfirmModal({
   variant = 'primary',
   isPending = false,
   isNested = false,
-  maxWidth = '460px',
+  maxWidth = '420px',
   hideCancel = false,
+  hideCloseButton = false,
   inShell = false,
   onConfirm,
   onClose,
@@ -45,67 +47,44 @@ export function ConfirmModal({
       titleId="confirm-modal-title"
       title={<span style={{ color: variant === 'danger' ? '#b91c1c' : '#0f172a' }}>{title}</span>}
       maxWidth={maxWidth}
-      contentStyle={{ padding: '20px' }}
+      hideCloseButton={hideCloseButton}
+      contentStyle={{ padding: 0 }}
     >
-      <div
-        style={{
-          fontSize: '0.875rem',
-          color: '#475569',
-          margin: '0 0 20px',
-          lineHeight: 1.5,
-        }}
-      >
-        {message}
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          gap: '10px',
-          marginTop: '6px',
-        }}
-      >
-        {!hideCancel && (
+      <div className="sf-confirm-body">
+        <div className="sf-confirm-message">{message}</div>
+        <div
+          className={
+            hideCancel ? 'sf-confirm-actions sf-confirm-actions--single' : 'sf-confirm-actions'
+          }
+        >
+          {!hideCancel && (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="sf-confirm-btn sf-confirm-btn--cancel"
+              style={{
+                cursor: isPending ? 'not-allowed' : 'pointer',
+                opacity: isPending ? 0.6 : 1,
+              }}
+            >
+              {cancelLabel}
+            </button>
+          )}
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onConfirm()}
             disabled={isPending}
+            className="sf-confirm-btn sf-confirm-btn--primary"
             style={{
-              minHeight: '44px',
-              padding: '0 16px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#ffffff',
-              color: '#334155',
-              fontSize: '0.875rem',
-              fontWeight: 600,
+              backgroundColor: confirmBtnBg,
               cursor: isPending ? 'not-allowed' : 'pointer',
-              opacity: isPending ? 0.6 : 1,
+              opacity: isPending ? 0.7 : 1,
             }}
           >
-            {cancelLabel}
+            {isPending ? 'Please wait...' : confirmLabel}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => onConfirm()}
-          disabled={isPending}
-          style={{
-            minHeight: '44px',
-            padding: '0 20px',
-            borderRadius: '6px',
-            backgroundColor: confirmBtnBg,
-            color: '#ffffff',
-            border: 'none',
-            fontSize: '0.875rem',
-            fontWeight: 600,
-            cursor: isPending ? 'not-allowed' : 'pointer',
-            opacity: isPending ? 0.7 : 1,
-          }}
-        >
-          {isPending ? 'Please wait...' : confirmLabel}
-        </button>
+        </div>
       </div>
     </ModalSheetShell>
   );

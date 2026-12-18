@@ -2,14 +2,19 @@ import {
   CustomPaperSize,
   isImageMimeType,
   MIN_PRINT_SCALING_AGENT_VERSION,
+  PagesPerSheet,
   PrintableMarginsMm,
   PrintOrientation,
   PrintScaling,
   STANDARD_PAPER_CATALOGUE,
 } from '@snapprint/contracts';
 import {
+  calculateNUpPrintedFaceCount,
   convertLengthToMillimetres,
   fitsWithinPrintableBoundsMm,
+  isPdfDocument,
+  normalizePagesPerSheet,
+  parsePageRange,
   resolveFormatLabel,
 } from '@snapprint/domain';
 
@@ -87,3 +92,110 @@ export function validateItemScalingAdmission(input: {
 }
 
 export const AGENT_UPDATE_REQUIRED_MESSAGE = `The connected Windows Print Service must be updated to v${MIN_PRINT_SCALING_AGENT_VERSION}+ for exact scaling and landscape output.`;
+
+export function validateItemNUpAdmission(input: {
+  config: {
+    sides?: string;
+    scaling?: PrintScaling;
+    pageSelection?: string;
+    pagesPerSheet?: PagesPerSheet;
+  };
+  filename: string;
+  mimeType?: string;
+  documentPageCount: number;
+}): { status: number; code: string; message: string } | null {
+  const perSheet = normalizePagesPerSheet(input.config.pagesPerSheet);
+  if (perSheet <= 1) return null;
+  if (!isPdfDocument(input.filename, input.mimeType)) {
+    return {
+      status: 422,
+      code: 'PAGES_PER_SHEET_PDF_ONLY',
+      message: 'Pages per sheet is supported for multi-page PDF documents only.',
+    };
+  }
+  if (input.config.scaling === 'actual_size') {
+    return {
+      status: 422,
+      code: 'INVALID_NUP_SCALING',
+      message: 'Actual Size is not compatible with multiple pages per sheet. Select Fit to Page.',
+    };
+  }
+  const range = parsePageRange(input.config.pageSelection ?? 'all', input.documentPageCount);
+  const selectedCount = range.valid ? range.pages.length : input.documentPageCount;
+  if (selectedCount < 2) {
+    return {
+      status: 422,
+      code: 'PAGES_PER_SHEET_REQUIRES_MULTIPLE_PAGES',
+      message: 'Select at least 2 PDF pages to print multiple pages per sheet.',
+    };
+  }
+  const faces = calculateNUpPrintedFaceCount(selectedCount, perSheet);
+  if (input.config.sides === 'double_sided' && faces <= 1) {
+    return {
+      status: 422,
+      code: 'NO_DUPLEX_SUPPORT',
+      message: 'Back-to-back printing requires at least 2 printed sheet sides.',
+    };
+  }
+  return null;
+}
+
+export function validateScalingAndNUpAdmission(input: {
+  config: {
+    paperSize: string;
+    sides?: string;
+    orientation?: PrintOrientation;
+    scaling?: PrintScaling;
+    pageSelection?: string;
+    pagesPerSheet?: PagesPerSheet;
+  };
+  filename: string;
+  mimeType?: string;
+  documentPageCount: number;
+  hasReliablePhysicalSize?: boolean;
+  physicalWidthMm?: number;
+  physicalHeightMm?: number;
+  margins?: PrintableMarginsMm;
+  customSizes: readonly CustomPaperSize[];
+}) {
+  return (
+    validateItemScalingAdmission(input) ??
+    validateItemNUpAdmission({
+      config: input.config,
+      filename: input.filename,
+      mimeType: input.mimeType,
+      documentPageCount: input.documentPageCount,
+    })
+  );
+}
+
+export function formatRoutingFailureMessage(
+  code: string,
+  label: string,
+  colorMode: string
+): string {
+  if (code === 'AGENT_UPDATE_REQUIRED') return AGENT_UPDATE_REQUIRED_MESSAGE;
+  if (code === 'NO_DUPLEX_SUPPORT')
+    return `Double-sided (duplex) printing is not supported for ${label} (${colorMode}).`;
+  if (code === 'NO_COLOR_SUPPORT') return `Color printing is not supported for ${label}.`;
+  if (code === 'NO_BW_SUPPORT') return `Black & White printing is not supported for ${label}.`;
+  return `Paper size ${label} is currently disabled or unsupported by active printers.`;
+}
+
+export function mergeRatesForPrinter(
+  studioRates: import('@snapprint/contracts').StudioPrintRatesContract | undefined,
+  printer: import('./printer.repository.js').StudioPrinterDocument | undefined
+): import('@snapprint/contracts').StudioPrintRatesContract | undefined {
+  if (!printer?.printRates) return studioRates;
+  return { ...(studioRates || {}), ...printer.printRates };
+}
+
+export function buildCustomSummaryList(customSizes: readonly CustomPaperSize[]) {
+  return customSizes.map((c) => ({
+    id: c.id,
+    name: c.name,
+    width: c.width,
+    height: c.height,
+    unit: c.unit,
+  }));
+}

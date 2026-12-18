@@ -168,4 +168,22 @@ describe('CloudinaryStorageService', () => {
     const body = init.body as FormData;
     expect(body.get('public_id')).toBe('Snapprint/studios/s1/sessions/sess1/asset1/photo');
   });
+
+  it('targets raw destroy with full public_id in a single request when deleting a PDF', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ result: 'ok' }),
+    });
+
+    const storage = new CloudinaryStorageService(config, mockFetch as unknown as typeof fetch);
+    const deleted = await storage.delete('studios/s1/sessions/sess1/asset1/document.pdf');
+
+    expect(deleted).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(url).toContain('/raw/destroy');
+    const body = init.body as FormData;
+    expect(body.get('public_id')).toBe('Snapprint/studios/s1/sessions/sess1/asset1/document.pdf');
+  });
 });

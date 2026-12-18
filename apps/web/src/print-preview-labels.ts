@@ -1,5 +1,18 @@
-import type { PrintScaling } from '@snapprint/contracts';
-import type { BoxPercent, PreviewSheetGeometry } from './print-preview-helpers.js';
+import type {
+  CustomPaperSizeSummary,
+  DocumentPrintConfig,
+  PrintScaling,
+} from '@snapprint/contracts';
+import {
+  calculateNUpPrintedFaceCount,
+  isPdfDocument,
+  normalizePagesPerSheet,
+} from '@snapprint/domain';
+import {
+  resolveSelectedPageNumbers,
+  type BoxPercent,
+  type PreviewSheetGeometry,
+} from './print-preview-helpers.js';
 
 export function boxPctToStyle(box: BoxPercent): Record<string, string> {
   return {
@@ -17,16 +30,13 @@ export function formatScalingLabel(scaling: PrintScaling): string {
   return 'Fit to Page';
 }
 
-export function formatPreviewCaption(geometry: PreviewSheetGeometry): string {
-  const modeLabel = geometry.isGrayscale ? 'Black & White' : 'Colour';
-  const scalingLabel = formatScalingLabel(geometry.scaling);
+export function formatPreviewCaption(geometry: PreviewSheetGeometry): string | null {
   if (!geometry.scalingReliable) {
+    const modeLabel = geometry.isGrayscale ? 'Black & White' : 'Colour';
+    const scalingLabel = formatScalingLabel(geometry.scaling);
     return `Physical size unavailable; preview approximates ${scalingLabel}, paper framing, and ${modeLabel} output.`;
   }
-  if (geometry.hasReportedMargins) {
-    return `Visual Print Preview approximates ${scalingLabel}, configured printer margins, and ${modeLabel} output.`;
-  }
-  return `Visual Print Preview approximates ${scalingLabel}, paper framing, and ${modeLabel} output. Actual printer margins may vary slightly.`;
+  return null;
 }
 
 export function resolvePreviewNotice(
@@ -78,4 +88,53 @@ export function findClosestVisiblePageIndex(
     }
   }
   return closestIdx;
+}
+
+export function formatPreviewPanelMeta(p: {
+  sizeLabel: string;
+  config: DocumentPrintConfig;
+  isPdf: boolean;
+  docPageCount: number;
+  perSheet: number;
+}): string {
+  const colorLabel = p.config.colorMode === 'color' ? 'Colour' : 'Black & White';
+  const sidesLabel = p.config.sides === 'double_sided' ? 'Double-sided' : 'Single-sided';
+  const copiesLabel = `${p.config.copies} ${p.config.copies === 1 ? 'copy' : 'copies'}`;
+  const pagesBadge = p.isPdf && p.docPageCount > 1 ? ` · Pages: ${p.config.pageSelection}` : '';
+  const nupBadge = p.isPdf && p.perSheet > 1 ? ` · ${p.perSheet} per sheet` : '';
+  return `${p.sizeLabel} · ${colorLabel} · ${sidesLabel} · ${copiesLabel}${pagesBadge}${nupBadge}`;
+}
+
+export function deriveStorefrontPreviewPanelMeta(p: {
+  filename: string;
+  resolvedMime?: string | null;
+  docPageCount: number;
+  config: DocumentPrintConfig;
+  sizeLabel: string;
+  pageMeta: {
+    activeIndex: number;
+    selectedPages: readonly number[];
+    sheetCount?: number;
+    pagesPerSheet?: number;
+    isPdf: boolean;
+  } | null;
+  customPaperSizes?: readonly CustomPaperSizeSummary[];
+}) {
+  const safeCount = Math.max(1, p.docPageCount);
+  const pages =
+    p.pageMeta?.selectedPages ??
+    resolveSelectedPageNumbers(p.config.pageSelection, safeCount).pages;
+  const isPdf = p.pageMeta?.isPdf ?? isPdfDocument(p.filename, p.resolvedMime ?? undefined);
+  const perSheet =
+    p.pageMeta?.pagesPerSheet ?? (isPdf ? normalizePagesPerSheet(p.config.pagesPerSheet) : 1);
+  const total = p.pageMeta?.sheetCount ?? calculateNUpPrintedFaceCount(pages.length, perSheet);
+  const safeIdx = Math.max(0, Math.min(total - 1, p.pageMeta?.activeIndex ?? 0));
+  const metaSummary = formatPreviewPanelMeta({
+    sizeLabel: p.sizeLabel,
+    config: p.config,
+    isPdf,
+    docPageCount: p.docPageCount,
+    perSheet,
+  });
+  return { pages, isPdf, perSheet, total, safeIdx, metaSummary };
 }

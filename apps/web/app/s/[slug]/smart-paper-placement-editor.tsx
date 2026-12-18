@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef } from 'react';
-import { DocumentOrientationSelect } from './document-scaling-select';
+import { DocumentOrientationSelect } from './document-orientation-select';
 import { SmartPaperLayout } from '@snapprint/contracts';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { getEffectivePlacementDimensions } from '@snapprint/domain';

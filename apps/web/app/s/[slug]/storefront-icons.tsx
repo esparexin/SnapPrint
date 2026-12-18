@@ -53,12 +53,6 @@ export const ChevronDownIcon = ({ size = 15 }: IconProps) => (
   </Svg>
 );
 
-export const ChevronUpIcon = ({ size = 15 }: IconProps) => (
-  <Svg size={size}>
-    <polyline points="18 15 12 9 6 15" />
-  </Svg>
-);
-
 export const EyeIcon = ({ size = 13 }: IconProps) => (
   <Svg size={size}>
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -86,13 +80,6 @@ export const CheckCircleIcon = ({ size = 22 }: IconProps) => (
   <Svg size={size} strokeWidth="2.5">
     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
     <polyline points="22 4 12 14.01 9 11.01" />
-  </Svg>
-);
-
-export const LockIcon = ({ size = 13 }: IconProps) => (
-  <Svg size={size}>
-    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
   </Svg>
 );
 
@@ -130,5 +117,19 @@ export const RefreshIcon = ({ size = 14 }: IconProps) => (
   <Svg size={size}>
     <polyline points="23 4 23 10 17 10" />
     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+  </Svg>
+);
+
+export const EditIcon = ({ size = 16 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+  </Svg>
+);
+
+export const ArrowLeftIcon = ({ size = 14 }: IconProps) => (
+  <Svg size={size}>
+    <line x1="19" y1="12" x2="5" y2="12" />
+    <polyline points="12 19 5 12 12 5" />
   </Svg>
 );

@@ -78,7 +78,10 @@ export async function executeCustomerOrderSubmission(params: {
     );
   const existing = await findExisting();
   if (existing) return resolveIdempotentReplay(db, studio.id, sessionId, existing, payload);
-  const lease = payload.smartPaperLayout
+  const needsCompositionLease =
+    Boolean(payload.smartPaperLayout) ||
+    payload.items.some((item) => (item.pagesPerSheet ?? 1) > 1);
+  const lease = needsCompositionLease
     ? await claimSmartPaperSubmission({
         db,
         studioId: studio.id,

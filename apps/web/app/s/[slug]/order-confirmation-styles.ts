@@ -9,7 +9,8 @@ export function formatPrintSettingsSummary(
   const size = resolveFormatLabel(item.paperSize, customSizes, item.paperSizeLabel);
   const color = item.colorMode === 'color' ? 'Color' : 'B&W';
   const sides = item.sides === 'double_sided' ? 'Duplex' : 'Single-sided';
-  return `${size} · ${color} · ${sides}`;
+  const nup = (item.pagesPerSheet ?? 1) > 1 ? ` · ${item.pagesPerSheet}/sheet` : '';
+  return `${size} · ${color} · ${sides}${nup}`;
 }
 
 export function formatQuantitySummary(item: OrderRecord['items'][number]): string {

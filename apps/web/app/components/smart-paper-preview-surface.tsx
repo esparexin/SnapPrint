@@ -67,7 +67,6 @@ export function SmartPaperPreviewSurface({
     };
   }
   const isGrayscale = group.colorMode === 'black_and_white';
-  const modeLabel = isGrayscale ? 'Black & White' : 'Colour';
   const sheetStyle: React.CSSProperties = {
     ...previewHelpers.getPreviewSheetFrameStyle(group.paperWidthMm, group.paperHeightMm),
     padding: 0,
@@ -132,10 +131,6 @@ export function SmartPaperPreviewSurface({
             })}
           </div>
         ))}
-      </div>
-      <div className="sf-preview-caption">
-        Visual Print Preview approximates paper framing and {modeLabel} output. Actual printer
-        margins may vary slightly.
       </div>
     </div>
   );
