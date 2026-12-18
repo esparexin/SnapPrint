@@ -70,8 +70,6 @@ export function useSmartPaperWorkflow(
     (assetId: string, isImage = true, upload?: h.LayoutUpload) => {
       if (isImage && upload && upload.target === refs.current.editor) {
         addPhoto(assetId, upload.spec);
-      } else if (!refs.current.editor) {
-        setPreviewAssetId((current) => current ?? assetId);
       }
     },
     [addPhoto]

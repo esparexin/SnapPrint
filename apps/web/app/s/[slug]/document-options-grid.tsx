@@ -10,8 +10,7 @@ import {
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
 import { DocumentOrientationSelect } from './document-orientation-select';
-import { DocumentScalingSelect } from './document-scaling-select';
-import { getPaperSizeButtonLabel } from './format-size-label';
+import { MorePrintOptionsSection, PaperSizeOptionGroup } from './document-scaling-select';
 import {
   GRID_STYLE,
   applyPaperSizeSelection,
@@ -19,6 +18,7 @@ import {
   reconcileConfigWithScaling,
   resolveAvailablePaperSizes,
 } from './document-options-helpers';
+
 interface DocumentOptionsGridProps {
   config: DocumentPrintConfig;
   pageCount?: number;
@@ -26,6 +26,7 @@ interface DocumentOptionsGridProps {
   printRates?: StudioPrintRatesContract;
   capabilities?: StudioPublicCapabilities;
   smartPaperActive?: boolean;
+  adaptiveMode?: boolean;
   onUpdate: (updated: DocumentPrintConfig) => void;
 }
 
@@ -36,20 +37,18 @@ export function DocumentOptionsGrid({
   printRates,
   capabilities,
   smartPaperActive = false,
+  adaptiveMode = false,
   onUpdate,
 }: DocumentOptionsGridProps) {
   const isSinglePage = pageCount === 1 && !smartPaperActive;
-
   const availableSizes = useMemo(
     () => resolveAvailablePaperSizes(capabilities, printRates),
     [printRates, capabilities]
   );
-
   const customMap = useMemo(
     () => getCustomPaperNameMap(capabilities),
     [capabilities?.customPaperSizes]
   );
-
   const effectivePaperSize = availableSizes.includes(config.paperSize)
     ? config.paperSize
     : availableSizes[0];
@@ -75,6 +74,13 @@ export function DocumentOptionsGrid({
     config,
   ]);
 
+  if (availableSizes.length === 0) {
+    return (
+      <div className="sf-field-label" style={{ color: '#94a3b8', padding: '8px 0' }}>
+        No print sizes configured. Contact the shop for assistance.
+      </div>
+    );
+  }
   const handleRateSelect = (colorMode: ColorMode, sides: PrintSides) => {
     if (!effectivePaperSize) return;
     onUpdate({
@@ -84,14 +90,9 @@ export function DocumentOptionsGrid({
       sides: isSinglePage ? 'single_sided' : sides,
     });
   };
-
-  if (availableSizes.length === 0) {
-    return (
-      <div className="sf-field-label" style={{ color: '#94a3b8', padding: '8px 0' }}>
-        No print sizes configured. Contact the shop for assistance.
-      </div>
-    );
-  }
+  const showPaperSize = !adaptiveMode || availableSizes.length > 1;
+  const showScaling =
+    capabilities?.supportsAdvancedScaling === true && (!adaptiveMode || !smartPaperActive);
   return (
     <div>
       <DocumentRateSelector
@@ -104,41 +105,29 @@ export function DocumentOptionsGrid({
         onSelect={handleRateSelect}
       />
       <div style={GRID_STYLE}>
-        <div>
-          <div className="sf-field-label">Paper Size</div>
-          <div role="radiogroup" aria-label="Paper Size" className="sf-segmented-group">
-            {availableSizes.map((size) => {
-              const active = effectivePaperSize === size;
-              const label = getPaperSizeButtonLabel(size, availableSizes.length === 1, customMap);
-              return (
-                <button
-                  key={size}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() =>
-                    onUpdate(
-                      applyPaperSizeSelection(config, size, isSinglePage, capabilities, printRates)
-                    )
-                  }
-                  className={active ? 'sf-seg-btn sf-seg-btn--active' : 'sf-seg-btn'}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {showPaperSize && (
+          <PaperSizeOptionGroup
+            availableSizes={availableSizes}
+            selectedSize={effectivePaperSize!}
+            customMap={customMap}
+            onSelect={(size) =>
+              onUpdate(
+                applyPaperSizeSelection(config, size, isSinglePage, capabilities, printRates)
+              )
+            }
+          />
+        )}
         {!smartPaperActive && (
           <DocumentOrientationSelect
             value={config.orientation}
             onChange={(orientation) => onUpdate({ ...config, orientation })}
           />
         )}
-        {capabilities?.supportsAdvancedScaling === true && (
-          <DocumentScalingSelect
-            value={config.scaling}
+        {showScaling && (
+          <MorePrintOptionsSection
+            scaling={config.scaling}
             allowExactScaling={hasReliablePhysicalSize}
+            adaptiveMode={adaptiveMode}
             onChange={(scaling) => onUpdate({ ...config, scaling })}
           />
         )}

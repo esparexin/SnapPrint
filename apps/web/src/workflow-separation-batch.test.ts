@@ -219,7 +219,7 @@ describe('Storefront mixed batch & placement isolation', () => {
     sp.handleAssetUploaded(c);
     docs = [...docs, { assetId: c, filename: 'new.png', pageCount: 1 }];
     configs = reconcileDocumentConfigs(docs, configs);
-    expect(step().previewAssetId).toBe(c);
+    expect(step().previewAssetId).toBeNull();
     resetHooks();
     expect(step().smartPaperLayout).toEqual(onlyA);
     step().openEditor(b);

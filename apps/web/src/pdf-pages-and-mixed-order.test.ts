@@ -157,7 +157,7 @@ describe('Mixed image and PDF Smart Paper workflow isolation', () => {
     step((s) => s.handleAssetUploaded('asset_pdf_new_12345', false));
     step();
     expect(sp.editor).toBeNull();
-    expect(sp.previewAssetId).toBe('asset_pdf_new_12345');
+    expect(sp.previewAssetId).toBeNull();
 
     const rejected = validateAndQueueFiles(
       [new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' })],
