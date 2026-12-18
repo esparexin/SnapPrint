@@ -4,6 +4,8 @@ import type {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { parsePageRange } from './page-range.js';
+import { calculateNUpPrintedFaceCount, normalizePagesPerSheet } from './print-nup-layout.js';
 
 export interface ResolvedPaperSizeCapabilityFlags {
   isBwSupported: boolean;
@@ -65,7 +67,8 @@ export function reconcileDocumentOptionModes(
   effectivePaperSize: PaperSize | undefined,
   isSinglePage: boolean,
   capabilities?: StudioPublicCapabilities,
-  printRates?: StudioPrintRatesContract
+  printRates?: StudioPrintRatesContract,
+  documentPageCount?: number
 ): DocumentPrintConfig | null {
   if (!effectivePaperSize) return null;
   const base =
@@ -81,16 +84,35 @@ export function reconcileDocumentOptionModes(
   ) {
     nextColorMode = 'color';
   }
+  const safeDocPages = Math.max(1, documentPageCount ?? (isSinglePage ? 1 : 2));
+  const parsedRange = isSinglePage ? null : parsePageRange(base.pageSelection, safeDocPages);
+  const selectedPagesCount = isSinglePage
+    ? 1
+    : parsedRange?.valid
+      ? parsedRange.pages.length
+      : safeDocPages;
+  const curPerSheet = normalizePagesPerSheet(base.pagesPerSheet);
+  const nextPerSheet = selectedPagesCount <= 1 ? 1 : curPerSheet;
+  const printedFaces = calculateNUpPrintedFaceCount(selectedPagesCount, nextPerSheet);
   const duplexOk =
     !isSinglePage &&
+    printedFaces > 1 &&
     (nextColorMode === 'color' ? flags.isColorDuplexSupported : flags.isBwDuplexSupported);
   const nextSides = base.sides === 'double_sided' && !duplexOk ? 'single_sided' : base.sides;
+  const perSheetChanged =
+    nextPerSheet === 1 ? base.pagesPerSheet !== undefined && base.pagesPerSheet !== 1 : false;
   if (
     effectivePaperSize !== config.paperSize ||
     nextColorMode !== config.colorMode ||
-    nextSides !== config.sides
+    nextSides !== config.sides ||
+    perSheetChanged
   ) {
-    return { ...base, colorMode: nextColorMode, sides: nextSides };
+    return {
+      ...base,
+      colorMode: nextColorMode,
+      sides: nextSides,
+      ...(nextPerSheet === 1 && base.pagesPerSheet !== undefined ? { pagesPerSheet: 1 } : {}),
+    };
   }
   return null;
 }

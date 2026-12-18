@@ -11,6 +11,7 @@ import {
   FlexiblePricingMatrix,
   SheetPricingRate,
 } from './print-pricing.js';
+import { calculateNUpPrintedFaceCount } from './print-nup-layout.js';
 
 export function resolveEffectiveSheetRates(
   rates: FlexiblePricingMatrix | undefined,
@@ -98,8 +99,12 @@ export function applyFirstPrintPricingToQuoteItems(
     const { breakdown, rates } = entry;
     const sheetRates = resolveEffectiveSheetRates(rates, breakdown.paperSize, breakdown.colorMode);
     const isDuplex = breakdown.sides === 'double_sided';
-    const baseCostPerCopy = calculatePrintCostPerCopyMinor(
+    const printedFacesCount = calculateNUpPrintedFaceCount(
       breakdown.selectedPagesCount,
+      breakdown.pagesPerSheet
+    );
+    const baseCostPerCopy = calculatePrintCostPerCopyMinor(
+      printedFacesCount,
       isDuplex,
       sheetRates.singleSidedMinor,
       sheetRates.doubleSidedMinor
@@ -114,7 +119,7 @@ export function applyFirstPrintPricingToQuoteItems(
     totalSheets += itemCopy.sheetsCount * itemCopy.copies;
 
     const { singleSidedUnits, doubleSidedUnits } = calculateBillableUnitsBySide(
-      itemCopy.selectedPagesCount,
+      printedFacesCount,
       itemCopy.sides,
       itemCopy.copies
     );

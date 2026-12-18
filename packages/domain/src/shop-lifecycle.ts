@@ -84,7 +84,7 @@ export function evaluateOrderPrintLimit(
 
 export function calculateOrderTotalSheets(
   items: ReadonlyArray<{
-    config: Pick<DocumentPrintConfig, 'pageSelection' | 'sides' | 'copies'>;
+    config: Pick<DocumentPrintConfig, 'pageSelection' | 'sides' | 'copies' | 'pagesPerSheet'>;
     documentPageCount: number;
   }>
 ): number | null {
@@ -97,7 +97,8 @@ export function calculateOrderTotalSheets(
         item.config.pageSelection,
         item.documentPageCount,
         item.config.sides,
-        item.config.copies
+        item.config.copies,
+        item.config.pagesPerSheet
       );
       total += sheetsCount * copies;
     } catch {

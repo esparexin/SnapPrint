@@ -33,12 +33,14 @@ describe('Document Print & Xerox Contracts', () => {
       orientation: 'landscape',
       scaling: 'actual_size',
       pageSelection: '1-5, 8',
+      pagesPerSheet: 4,
       copies: 5,
     });
     expect(valid.success).toBe(true);
+    if (valid.success) expect(valid.data.pagesPerSheet).toBe(4);
   });
 
-  it('rejects invalid copies count or paper size', () => {
+  it('rejects invalid copies count, paper size, or pagesPerSheet', () => {
     const invalidCopies = DocumentPrintConfigSchema.safeParse({
       assetId: 'asset_1234567890abcdef',
       copies: 0,
@@ -50,6 +52,19 @@ describe('Document Print & Xerox Contracts', () => {
       paperSize: 'unsupported_poster',
     });
     expect(invalidPaper.success).toBe(false);
+
+    expect(
+      DocumentPrintConfigSchema.safeParse({
+        assetId: 'asset_1234567890abcdef',
+        pagesPerSheet: 6,
+      }).success
+    ).toBe(false);
+    expect(
+      DocumentPrintConfigSchema.safeParse({
+        assetId: 'asset_1234567890abcdef',
+        pagesPerSheet: 0,
+      }).success
+    ).toBe(false);
   });
 
   it('validates quote request and response schemas', () => {

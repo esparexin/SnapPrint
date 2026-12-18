@@ -1,12 +1,14 @@
 import {
   ColorMode,
   DocumentPrintConfig,
+  PagesPerSheet,
   PaperSize,
   QuoteItemBreakdown,
   QuoteResponse,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
 import { parsePageRange, validateExplicitPageRange } from './page-range.js';
+import { calculateNUpPrintedFaceCount, normalizePagesPerSheet } from './print-nup-layout.js';
 import {
   applyFirstPrintPricingToQuoteItems,
   resolveEffectiveSheetRates,
@@ -61,21 +63,20 @@ export function calculateItemSheetsCount(
   pageSelection: string,
   documentPageCount: number,
   sides: DocumentPrintConfig['sides'],
-  rawCopies: number
-): { selectedPagesCount: number; sheetsCount: number; copies: number; isDuplex: boolean } {
+  rawCopies: number,
+  rawPagesPerSheet?: PagesPerSheet | null
+) {
   const explicitCheck = validateExplicitPageRange(pageSelection, documentPageCount);
-  if (!explicitCheck.valid) {
-    throw new Error(explicitCheck.error || 'Invalid page selection range.');
-  }
+  if (!explicitCheck.valid) throw new Error(explicitCheck.error || 'Invalid page selection range.');
   const rangeResult = parsePageRange(pageSelection, documentPageCount);
-  if (!rangeResult.valid) {
-    throw new Error(rangeResult.error || 'Invalid page selection range.');
-  }
+  if (!rangeResult.valid) throw new Error(rangeResult.error || 'Invalid page selection range.');
   const selectedPagesCount = rangeResult.pages.length;
+  const pagesPerSheet = normalizePagesPerSheet(rawPagesPerSheet);
+  const printedFacesCount = calculateNUpPrintedFaceCount(selectedPagesCount, pagesPerSheet);
   const isDuplex = sides === 'double_sided';
-  const sheetsCount = isDuplex ? Math.ceil(selectedPagesCount / 2) : selectedPagesCount;
+  const sheetsCount = isDuplex ? Math.ceil(printedFacesCount / 2) : printedFacesCount;
   const copies = Math.max(1, Math.min(100, rawCopies));
-  return { selectedPagesCount, sheetsCount, copies, isDuplex };
+  return { selectedPagesCount, printedFacesCount, pagesPerSheet, sheetsCount, copies, isDuplex };
 }
 
 function calculateBaseItemQuote({
@@ -84,17 +85,18 @@ function calculateBaseItemQuote({
   documentPageCount,
   rates = DEFAULT_DOCUMENT_PRINT_RATES,
 }: CalculateItemQuoteParams): QuoteItemBreakdown {
-  const { selectedPagesCount, sheetsCount, copies, isDuplex } = calculateItemSheetsCount(
-    config.pageSelection,
-    documentPageCount,
-    config.sides,
-    config.copies
-  );
-
+  const { selectedPagesCount, printedFacesCount, pagesPerSheet, sheetsCount, copies, isDuplex } =
+    calculateItemSheetsCount(
+      config.pageSelection,
+      documentPageCount,
+      config.sides,
+      config.copies,
+      config.pagesPerSheet
+    );
   const colorRates = resolveEffectiveSheetRates(rates, config.paperSize, config.colorMode);
   const unitPriceMinor = isDuplex ? colorRates.doubleSidedMinor : colorRates.singleSidedMinor;
   const costPerCopyMinor = calculatePrintCostPerCopyMinor(
-    selectedPagesCount,
+    printedFacesCount,
     isDuplex,
     colorRates.singleSidedMinor,
     colorRates.doubleSidedMinor
@@ -110,6 +112,7 @@ function calculateBaseItemQuote({
     orientation: config.orientation,
     scaling: config.scaling,
     pageSelection: config.pageSelection,
+    ...(pagesPerSheet > 1 ? { pagesPerSheet } : {}),
     copies,
     documentPageCount,
     selectedPagesCount,
