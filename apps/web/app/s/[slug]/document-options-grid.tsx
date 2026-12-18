@@ -9,7 +9,8 @@ import {
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { DocumentRateSelector } from './document-rate-selector';
-import { DocumentOrientationSelect, DocumentScalingSelect } from './document-scaling-select';
+import { DocumentOrientationSelect } from './document-orientation-select';
+import { DocumentScalingSelect } from './document-scaling-select';
 import { getPaperSizeButtonLabel } from './format-size-label';
 import {
   GRID_STYLE,

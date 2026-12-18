@@ -516,10 +516,131 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   gap: 6px;
 }
 
-.sf-orientation-group {
+.sf-option-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+}
+
+.sf-option-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sf-option-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sf-option-grid--auto {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.sf-option-grid--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sf-option-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: var(--control-touch-size, 44px);
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.sf-option-card--tile {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 8px 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.sf-option-card:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.sf-option-card--active {
+  border: 1.5px solid #0284c7;
+  background-color: #f0f9ff;
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.sf-option-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: #f8fafc;
+}
+
+.sf-option-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.sf-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sf-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-option-desc {
+  font-size: 11px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.sf-option-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background-color: #0284c7;
+  color: #ffffff;
+  margin-left: auto;
+}
+
+.sf-option-card--tile .sf-option-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 14px;
+  height: 14px;
+  margin-left: 0;
+}
+
+.sf-add-photo-picker {
+  margin-bottom: 12px;
 }
 
 .sf-seg-btn {
@@ -1979,12 +2100,12 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
     .sf-doc-toggle,
     .sf-doc-action-btn,
     .sf-seg-btn,
+    .sf-option-card,
     .sf-stepper-btn,
     .sf-sticky-btn,
     .sf-slider-handle,
     .sf-pages-input,
     .sf-customer-input,
-    .sf-select-control,
     .sf-confirm-refresh-btn,
     .sf-confirm-cta-desktop,
     .sf-confirm-cta-mobile
@@ -2166,7 +2287,6 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   .sf-pages-input,
   .sf-customer-input,
   .sf-pages-readonly,
-  .sf-select-control,
   .sf-stepper {
     min-height: 44px;
     height: 44px;

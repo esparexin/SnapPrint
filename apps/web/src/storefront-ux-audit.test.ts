@@ -48,9 +48,13 @@ describe('Storefront UX Audit & Accessibility Fixes', () => {
     );
 
     expect(html).not.toContain('id="orientation-select"');
-    const selectIds = Array.from(html.matchAll(/<select id="([^"]+)"/g), (m) => m[1]);
-    expect(selectIds).toHaveLength(2);
-    expect(selectIds[0]).not.toBe(selectIds[1]);
+    expect(html).not.toContain('<select');
+    const radioLabelIds = Array.from(html.matchAll(/aria-labelledby="([^"]+)"/g), (m) => m[1]);
+    expect(radioLabelIds).toHaveLength(2);
+    expect(radioLabelIds[0]).not.toBe(radioLabelIds[1]);
+    const pageInputIds = Array.from(html.matchAll(/<input id="([^"]+)"/g), (m) => m[1]);
+    expect(pageInputIds).toHaveLength(2);
+    expect(pageInputIds[0]).not.toBe(pageInputIds[1]);
     expect(html).toContain('Page 99 exceeds total document page count of 5.');
     expect(html).toContain('aria-invalid="true"');
   });

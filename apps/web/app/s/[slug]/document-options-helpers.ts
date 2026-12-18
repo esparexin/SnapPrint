@@ -63,19 +63,35 @@ export function getCustomPaperNameMap(
 
 export const GRID_STYLE: React.CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-  gap: '6px',
-  marginBottom: '6px',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  gap: '8px',
+  marginBottom: '8px',
 };
 
-export const SELECT_STYLE: React.CSSProperties = {
-  width: '100%',
-  padding: '6px 10px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  backgroundColor: '#ffffff',
-  fontSize: '13px',
-  color: '#1e293b',
-  cursor: 'pointer',
-  height: '34px',
-};
+export function resolveRadioGroupKeyIndex(
+  key: string,
+  currentIndex: number,
+  disabledFlags: readonly boolean[]
+): number {
+  const len = disabledFlags.length;
+  const step =
+    key === 'ArrowRight' || key === 'ArrowDown'
+      ? 1
+      : key === 'ArrowLeft' || key === 'ArrowUp'
+        ? -1
+        : 0;
+  if (step !== 0) {
+    for (let offset = 1; offset <= len; offset++) {
+      const idx = (currentIndex + offset * step + len) % len;
+      if (!disabledFlags[idx]) return idx;
+    }
+    return -1;
+  }
+  if (key === 'Home') return disabledFlags.findIndex((d) => !d);
+  if (key === 'End') {
+    for (let i = len - 1; i >= 0; i--) {
+      if (!disabledFlags[i]) return i;
+    }
+  }
+  return -1;
+}
