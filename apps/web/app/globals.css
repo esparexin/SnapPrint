@@ -295,12 +295,25 @@ button {
 }
 
 /* Storefront Mobile-First Compact Layout */
+.sf-main {
+  min-height: 100dvh;
+  background-color: #f8fafc;
+}
+
+.sf-main:has(.sf-shell[data-keyboard-open='true']) {
+  min-height: 0;
+}
+
 html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
 html:has(.sf-fab) {
-  scroll-padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+}
+
+html:has(.sf-shell[data-keyboard-open='true']) {
+  scroll-padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
 
 .sf-shell {
@@ -323,16 +336,32 @@ html:has(.sf-fab) {
 }
 
 .sf-shell:has(.sf-fab) {
-  padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
 }
 
 .sf-shell:has(.sf-configure--fullscreen) {
   min-height: 100dvh;
   padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
-    calc(136px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    calc(88px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+
+.sf-shell:has(.sf-configure--fullscreen):has(.sf-fab) {
+  padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
 }
 
 .sf-shell:has(.sf-configure--fullscreen) :is(.sf-header, .sf-footer) {
+  display: none;
+}
+
+.sf-shell[data-keyboard-open='true'],
+.sf-shell[data-keyboard-open='true']:has(.sf-configure--fullscreen),
+.sf-shell[data-keyboard-open='true']:has(.sf-fab),
+.sf-shell[data-keyboard-open='true']:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
+  min-height: 0;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+}
+
+.sf-shell[data-keyboard-open='true'] :is(.sf-sticky-bar, .sf-fab-wrap) {
   display: none;
 }
 
@@ -455,12 +484,6 @@ html:has(.sf-fab) {
   transition:
     opacity 0.15s ease,
     transform 0.15s ease;
-}
-
-.sf-shell:has(.sf-pages-input:focus) .sf-fab-wrap {
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.9);
 }
 
 .sf-fab-inner {
@@ -2569,12 +2592,12 @@ html:has(.sf-fab) {
 }
 
 @media (max-width: 640px) {
-  html:has(.sf-sticky-bar) {
+  html:has(.sf-sticky-bar):not(:has(.sf-shell[data-keyboard-open='true'])) {
     scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has(.sf-fab) {
-    scroll-padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+  html:has(.sf-fab):not(:has(.sf-shell[data-keyboard-open='true'])) {
+    scroll-padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
   }
 
   .sf-shell {
@@ -2582,12 +2605,12 @@ html:has(.sf-fab) {
       24px max(12px, env(safe-area-inset-left, 0px));
   }
 
-  .sf-shell:has(.sf-sticky-bar) {
+  .sf-shell:not([data-keyboard-open='true']):has(.sf-sticky-bar) {
     padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 
-  .sf-shell:has(.sf-fab) {
-    padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+  .sf-shell:not([data-keyboard-open='true']):has(.sf-fab) {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px));
   }
 
   .sf-confirm-card {

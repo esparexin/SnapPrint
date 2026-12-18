@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef } from 'react';
+import { revealElementInVisualViewport } from '../../../src/viewport-keyboard';
 
 interface OrderCustomerFormProps {
   customerName: string;
@@ -24,7 +25,7 @@ export function OrderCustomerForm({
   useEffect(() => {
     if (focusPhoneSignal > 0 && phoneInputRef.current) {
       phoneInputRef.current.focus();
-      phoneInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      revealElementInVisualViewport(phoneInputRef.current);
     }
   }, [focusPhoneSignal]);
 

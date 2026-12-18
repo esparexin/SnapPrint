@@ -36,7 +36,7 @@ export default async function StudioLandingPage({ params }: StudioLandingPagePro
   }
 
   return (
-    <main style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
+    <main className="sf-main">
       <CustomerStudioView
         slug={slug}
         initialStudio={initialStudio}
