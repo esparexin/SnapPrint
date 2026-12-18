@@ -6,7 +6,11 @@ import {
   UploadWorkflowKind,
 } from '@snapprint/contracts';
 import {
+  calculateNUpPrintedFaceCount,
   classifyUploadWorkflow,
+  isPdfDocument,
+  normalizePagesPerSheet,
+  parsePageRange,
   resolvePaperSizeCapabilityFlags,
   validateExplicitPageRange,
 } from '@snapprint/domain';
@@ -15,6 +19,7 @@ import type { UploadedDocInfo } from './document-print-workflow-helpers';
 
 export interface DerivedApplicableSettings {
   showPageSelection: boolean;
+  showPagesPerSheet: boolean;
   showColor: boolean;
   showPaperSize: boolean;
   showOrientation: boolean;
@@ -72,7 +77,18 @@ export function deriveItemState(params: {
       ? (pageCheck.error ?? 'Select the pages you want to print.')
       : null;
   const showScaling = Boolean(capabilities?.supportsAdvancedScaling && !isSmartPaperMember);
-  const showSides = !isSinglePage && activeModeDuplex;
+  const parsedRange = isMultiPage ? parsePageRange(config.pageSelection, pageCount) : null;
+  const effectiveSelectedPages = !isMultiPage
+    ? 1
+    : parsedRange?.valid
+      ? parsedRange.pages.length
+      : pageCount;
+  const pagesPerSheet = normalizePagesPerSheet(config.pagesPerSheet);
+  const printedFaces = calculateNUpPrintedFaceCount(effectiveSelectedPages, pagesPerSheet);
+  const isPdf = isPdfDocument(doc.filename, doc.mimeType);
+  const showPagesPerSheet =
+    isPdf && pageCount > 1 && effectiveSelectedPages >= 2 && !isSmartPaperMember;
+  const showSides = !isSinglePage && printedFaces > 1 && activeModeDuplex;
   const isComplete = pageSelectionValid && hasSupportedPaperSize;
   const statusLabel = !hasSupportedPaperSize
     ? 'Unavailable'
@@ -94,6 +110,7 @@ export function deriveItemState(params: {
     statusLabel,
     applicableSettings: {
       showPageSelection: isMultiPage,
+      showPagesPerSheet,
       showColor: flags.isBwSupported && flags.isColorSupported,
       showPaperSize: availableSizes.length > 1,
       showOrientation: !isSmartPaperMember,

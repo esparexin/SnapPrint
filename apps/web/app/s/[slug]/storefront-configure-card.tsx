@@ -6,6 +6,7 @@ import {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
+import { isPdfDocument } from '@snapprint/domain';
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
@@ -103,6 +104,7 @@ export function StorefrontConfigureCard({
       <DocumentOptionsGrid
         config={config}
         pageCount={doc.pageCount}
+        allowPagesPerSheet={isPdfDocument(doc.filename, doc.mimeType)}
         hasReliablePhysicalSize={doc.hasReliablePhysicalSize ?? !isImage}
         printRates={printRates}
         capabilities={capabilities}

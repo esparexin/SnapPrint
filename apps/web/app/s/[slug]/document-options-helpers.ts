@@ -6,7 +6,35 @@ import {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { reconcileDocumentOptionModes } from '@snapprint/domain';
+import {
+  calculateNUpPrintedFaceCount,
+  normalizePagesPerSheet,
+  parsePageRange,
+  reconcileDocumentOptionModes,
+} from '@snapprint/domain';
+
+export function resolveOptionsGridContext(
+  config: DocumentPrintConfig,
+  pageCount: number | undefined,
+  smartPaperActive: boolean
+) {
+  const isSinglePage = pageCount === 1 && !smartPaperActive;
+  const safePages = Math.max(1, pageCount ?? 1);
+  const parsedRange = isSinglePage ? null : parsePageRange(config.pageSelection, safePages);
+  const effectiveSelectedPages = isSinglePage
+    ? 1
+    : parsedRange?.valid
+      ? parsedRange.pages.length
+      : safePages;
+  const perSheet = normalizePagesPerSheet(config.pagesPerSheet);
+  const printedFaces = calculateNUpPrintedFaceCount(effectiveSelectedPages, perSheet);
+  return {
+    isSinglePage,
+    effectiveSelectedPages,
+    perSheet,
+    isSinglePrintedFace: isSinglePage || printedFaces <= 1,
+  };
+}
 
 export const parseSizes = (s: string[]) =>
   s.filter((k) => PaperSizeSchema.safeParse(k).success) as PaperSize[];
@@ -19,18 +47,23 @@ export function reconcileConfigWithScaling(
   isSinglePage: boolean,
   hasReliablePhysicalSize: boolean,
   capabilities?: StudioPublicCapabilities,
-  printRates?: StudioPrintRatesContract
+  printRates?: StudioPrintRatesContract,
+  documentPageCount?: number
 ): DocumentPrintConfig | null {
   const patched = reconcileDocumentOptionModes(
     config,
     effectivePaperSize,
     isSinglePage,
     capabilities,
-    printRates
+    printRates,
+    documentPageCount
   );
   const base = patched ?? config;
+  const nupActive = normalizePagesPerSheet(base.pagesPerSheet) > 1;
   const resetScaling =
-    (!capabilities?.supportsAdvancedScaling || !hasReliablePhysicalSize) &&
+    (!capabilities?.supportsAdvancedScaling ||
+      !hasReliablePhysicalSize ||
+      (nupActive && base.scaling === 'actual_size')) &&
     base.scaling !== 'fit_to_page';
   if (!patched && !resetScaling) return null;
   return resetScaling ? { ...base, scaling: 'fit_to_page' } : base;
@@ -41,10 +74,14 @@ export function applyPaperSizeSelection(
   size: PaperSize,
   isSinglePage: boolean,
   capabilities?: StudioPublicCapabilities,
-  printRates?: StudioPrintRatesContract
+  printRates?: StudioPrintRatesContract,
+  documentPageCount?: number
 ): DocumentPrintConfig {
   const next = { ...config, paperSize: size };
-  return reconcileOptionModes(next, size, isSinglePage, capabilities, printRates) ?? next;
+  return (
+    reconcileOptionModes(next, size, isSinglePage, capabilities, printRates, documentPageCount) ??
+    next
+  );
 }
 
 export function resolveAvailablePaperSizes(
@@ -59,6 +96,30 @@ export function getCustomPaperNameMap(
   capabilities?: StudioPublicCapabilities
 ): Map<string, string> {
   return new Map(capabilities?.customPaperSizes?.map((c) => [c.id, c.name]));
+}
+
+export function applyGridReconciliation(p: {
+  config: DocumentPrintConfig;
+  effectivePaperSize: PaperSize | undefined;
+  isSinglePage: boolean;
+  hasReliablePhysicalSize: boolean;
+  capabilities?: StudioPublicCapabilities;
+  printRates?: StudioPrintRatesContract;
+  pageCount?: number;
+  smartPaperActive: boolean;
+  onUpdate: (updated: DocumentPrintConfig) => void;
+}) {
+  if (p.smartPaperActive) return;
+  const patched = reconcileConfigWithScaling(
+    p.config,
+    p.effectivePaperSize,
+    p.isSinglePage,
+    p.hasReliablePhysicalSize,
+    p.capabilities,
+    p.printRates,
+    p.pageCount
+  );
+  if (patched) p.onUpdate(patched);
 }
 
 export const GRID_STYLE: React.CSSProperties = {

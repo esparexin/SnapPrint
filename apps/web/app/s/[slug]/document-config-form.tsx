@@ -6,7 +6,7 @@ import {
   StudioPrintRatesContract,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isSupportedPrintDocument } from '@snapprint/domain';
+import { isPdfDocument, isSupportedPrintDocument } from '@snapprint/domain';
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
 import { ChevronDownIcon, ChevronUpIcon, EyeIcon, TrashIcon } from './storefront-icons';
@@ -127,6 +127,7 @@ export function DocumentConfigForm({
           <DocumentOptionsGrid
             config={config}
             pageCount={pageCount}
+            allowPagesPerSheet={isPdfDocument(filename, mimeType)}
             hasReliablePhysicalSize={hasReliablePhysicalSize ?? isDoc}
             printRates={printRates}
             capabilities={capabilities}

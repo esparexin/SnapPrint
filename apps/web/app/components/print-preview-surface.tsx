@@ -8,12 +8,14 @@ import {
 } from '@snapprint/contracts';
 import * as previewHelpers from '../../src/print-preview-helpers';
 import { usePdfDocument } from '../hooks/use-pdf-document';
-import { PdfPageSheet } from './pdf-page-sheet';
+import { PdfPreviewSheetList } from './pdf-nup-sheet';
 import { PrintPreviewImageSheet, PrintPreviewStatusView } from './print-preview-status';
 
 export type PreviewPageMeta = {
   activeIndex: number;
   selectedPages: readonly number[];
+  sheetCount?: number;
+  pagesPerSheet?: number;
   isPdf: boolean;
 };
 
@@ -43,44 +45,45 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
   const sheetRefs = useRef<Array<HTMLDivElement | null>>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const totalPages = isPdf ? pdf.numPages || Math.max(1, p.pageCount) : 1;
-  const pageInfo = useMemo(
-    () =>
-      isPdf
-        ? previewHelpers.resolveSelectedPageNumbers(p.config.pageSelection, totalPages)
-        : { pages: [1], isValid: true },
-    [isPdf, p.config.pageSelection, totalPages]
+  const { pageInfo, pages, pagesPerSheet, sheetGroups, faceCount } = useMemo(
+    () => previewHelpers.resolvePreviewSheetGroups(isPdf, p.config, totalPages),
+    [isPdf, p.config.pageSelection, p.config.pagesPerSheet, totalPages]
   );
-  const pages = pageInfo.pages;
-  const safeIndex = Math.min(activeIndex, Math.max(0, pages.length - 1));
+  const safeIndex = Math.min(activeIndex, Math.max(0, faceCount - 1));
   const activeError = p.error || (isPdf ? pdf.error : null);
   const isLoading = p.loading || (isPdf && !p.error && pdf.loading);
+
+  const resetKey = `${p.config.assetId}|${p.config.pageSelection}|${p.config.pagesPerSheet}|${p.config.paperSize}|${p.config.orientation}|${p.config.scaling}`;
+  const metaPayload = useMemo(
+    () => ({
+      activeIndex: safeIndex,
+      selectedPages: pages,
+      sheetCount: faceCount,
+      pagesPerSheet,
+      isPdf,
+    }),
+    [safeIndex, pages, faceCount, pagesPerSheet, isPdf]
+  );
 
   useEffect(() => {
     setActiveIndex(0);
     setPdfGeom(null);
-  }, [
-    p.config.assetId,
-    p.config.pageSelection,
-    p.config.paperSize,
-    p.config.orientation,
-    p.config.scaling,
-  ]);
+  }, [resetKey]);
   useEffect(() => {
-    if (!isLoading && !activeError && p.blobUrl && p.onPageMetaChange)
-      p.onPageMetaChange({ activeIndex: safeIndex, selectedPages: pages, isPdf });
-  }, [isLoading, activeError, p.blobUrl, p.onPageMetaChange, safeIndex, pages, isPdf]);
+    if (!isLoading && !activeError && p.blobUrl) p.onPageMetaChange?.(metaPayload);
+  }, [isLoading, activeError, p.blobUrl, p.onPageMetaChange, metaPayload]);
 
   if (p.jumpToPageRef) {
     p.jumpToPageRef.current = (nextIdx: number) => {
-      const clamped = Math.max(0, Math.min(pages.length - 1, nextIdx));
+      const clamped = Math.max(0, Math.min(faceCount - 1, nextIdx));
       setActiveIndex(clamped);
       sheetRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
   }
   const handleScroll = () => {
     const el = scrollRef.current;
-    if (!el || pages.length <= 1) return;
-    const tops = pages.map((_, i) => sheetRefs.current[i]?.offsetTop ?? null);
+    if (!el || faceCount <= 1) return;
+    const tops = sheetGroups.map((_, i) => sheetRefs.current[i]?.offsetTop ?? null);
     setActiveIndex(
       previewHelpers.findClosestVisiblePageIndex(el.scrollTop, el.clientHeight, el.offsetTop, tops)
     );
@@ -105,7 +108,7 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
     pageInfo.isUnconfirmed
   );
   const scrollCls =
-    pages.length <= 1 ? 'sf-preview-scroll sf-preview-scroll--single' : 'sf-preview-scroll';
+    faceCount <= 1 ? 'sf-preview-scroll sf-preview-scroll--single' : 'sf-preview-scroll';
   const caption = previewHelpers.formatPreviewCaption(activeGeom);
 
   return (
@@ -117,21 +120,18 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
       )}
       <div ref={scrollRef} onScroll={handleScroll} className={scrollCls}>
         {isPdf && pdf.pdfDoc ? (
-          pages.map((pageNum, idx) => (
-            <PdfPageSheet
-              key={`${pageNum}-${p.config.paperSize}-${p.config.orientation}-${p.config.scaling}`}
-              pdfDoc={pdf.pdfDoc!}
-              pageNumber={pageNum}
-              displayIndex={idx}
-              totalSelected={pages.length}
-              config={p.config}
-              customPaperSizes={p.customPaperSizes}
-              capabilities={p.capabilities}
-              isActivePage={idx === safeIndex}
-              onGeometryReady={setPdfGeom}
-              registerRef={(el) => void (sheetRefs.current[idx] = el)}
-            />
-          ))
+          <PdfPreviewSheetList
+            pdfDoc={pdf.pdfDoc}
+            sheetGroups={sheetGroups}
+            totalSelectedPages={pages.length}
+            pagesPerSheet={pagesPerSheet}
+            safeIndex={safeIndex}
+            config={p.config}
+            customPaperSizes={p.customPaperSizes}
+            capabilities={p.capabilities}
+            onGeometryReady={setPdfGeom}
+            registerSheetRef={(idx, el) => void (sheetRefs.current[idx] = el)}
+          />
         ) : (
           <PrintPreviewImageSheet
             blobUrl={p.blobUrl}

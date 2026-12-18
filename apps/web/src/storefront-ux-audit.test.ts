@@ -50,8 +50,8 @@ describe('Storefront UX Audit & Accessibility Fixes', () => {
     expect(html).not.toContain('id="orientation-select"');
     expect(html).not.toContain('<select');
     const radioLabelIds = Array.from(html.matchAll(/aria-labelledby="([^"]+)"/g), (m) => m[1]);
-    expect(radioLabelIds).toHaveLength(2);
-    expect(radioLabelIds[0]).not.toBe(radioLabelIds[1]);
+    expect(radioLabelIds).toHaveLength(4);
+    expect(new Set(radioLabelIds).size).toBe(4);
     const pageInputIds = Array.from(html.matchAll(/<input id="([^"]+)"/g), (m) => m[1]);
     expect(pageInputIds).toHaveLength(2);
     expect(pageInputIds[0]).not.toBe(pageInputIds[1]);

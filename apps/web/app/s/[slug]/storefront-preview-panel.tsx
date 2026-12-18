@@ -7,11 +7,11 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { isPdfDocument, isSupportedSmartPaperImage } from '@snapprint/domain';
+import { isSupportedSmartPaperImage } from '@snapprint/domain';
 import { PreviewPageMeta, PrintPreviewSurface } from '../../components/print-preview-surface';
 import { SmartPaperPreviewSurface } from '../../components/smart-paper-preview-surface';
 import { useCustomerDocumentPreview } from '../../hooks/use-customer-document-preview';
-import { resolveSelectedPageNumbers } from '../../../src/print-preview-helpers';
+import { deriveStorefrontPreviewPanelMeta } from '../../../src/print-preview-labels';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
 import { resolveFormatLabel } from './format-size-label';
 
@@ -56,15 +56,16 @@ export function StorefrontPreviewPanel({
   );
   const [pageMeta, setPageMeta] = useState<PreviewPageMeta | null>(null);
   const jumpToPageRef = useRef<((nextIdx: number) => void) | null>(null);
-  const pages =
-    pageMeta?.selectedPages ??
-    resolveSelectedPageNumbers(config.pageSelection, Math.max(1, doc.pageCount)).pages;
-  const total = pages.length;
-  const safeIdx = Math.max(0, Math.min(total - 1, pageMeta?.activeIndex ?? 0));
-  const isPdf = pageMeta?.isPdf ?? isPdfDocument(doc.filename, resolvedMime);
   const sizeLabel = resolveFormatLabel(config.paperSize, customPaperSizes);
-  const colorLabel = config.colorMode === 'color' ? 'Colour' : 'Black & White';
-  const sidesLabel = config.sides === 'double_sided' ? 'Double-sided' : 'Single-sided';
+  const { perSheet, total, safeIdx, metaSummary } = deriveStorefrontPreviewPanelMeta({
+    filename: doc.filename,
+    resolvedMime,
+    docPageCount: doc.pageCount,
+    config,
+    sizeLabel,
+    pageMeta,
+    customPaperSizes,
+  });
 
   return (
     <div className="sf-inline-preview-card">
@@ -73,10 +74,7 @@ export function StorefrontPreviewPanel({
           <div className="sf-inline-preview-title" title={doc.filename}>
             {doc.filename}
           </div>
-          <div className="sf-inline-preview-meta">
-            {`${sizeLabel} · ${colorLabel} · ${sidesLabel} · ${config.copies} ${config.copies === 1 ? 'copy' : 'copies'}`}
-            {isPdf && doc.pageCount > 1 ? ` · Pages: ${config.pageSelection}` : ''}
-          </div>
+          <div className="sf-inline-preview-meta">{metaSummary}</div>
         </div>
         {isImage && onEditImage && (
           <button type="button" onClick={onEditImage} className="sf-secondary-btn">
@@ -113,7 +111,8 @@ export function StorefrontPreviewPanel({
       </div>
       <div className="sf-inline-preview-ftr">
         <span className="sf-preview-page-indicator" aria-live="polite">
-          Page {safeIdx + 1} of {total} · Copies: {config.copies}
+          {perSheet > 1 ? `Sheet ${safeIdx + 1} of ${total}` : `Page ${safeIdx + 1} of ${total}`} ·
+          Copies: {config.copies}
         </span>
         {total > 1 && (
           <div className="sf-preview-nav-group">

@@ -17,7 +17,7 @@ interface VisualOptionGroupProps<T extends string> {
   options: readonly VisualOptionItem<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
-  columns?: 2 | 3 | 'stack' | 'auto';
+  columns?: 2 | 3 | 4 | 'stack' | 'auto';
   layout?: 'row' | 'tile';
   className?: string;
   hideLabel?: boolean;
@@ -26,6 +26,7 @@ interface VisualOptionGroupProps<T extends string> {
 const GRID_CLASS: Record<NonNullable<VisualOptionGroupProps<string>['columns']>, string> = {
   2: 'sf-option-grid sf-option-grid--2',
   3: 'sf-option-grid sf-option-grid--3',
+  4: 'sf-option-grid sf-option-grid--4',
   stack: 'sf-option-grid sf-option-grid--stack',
   auto: 'sf-option-grid sf-option-grid--auto',
 };
