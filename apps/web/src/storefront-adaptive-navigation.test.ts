@@ -126,7 +126,7 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     const workflow = derive([imgDoc], [cfg], fullCaps, 'configure');
     expect(workflow.stage).toBe('configure');
     expect(workflow.canOpenPreview).toBe(true);
-    expect(workflow.nextActionLabel).toBe('Preview');
+    expect(workflow.nextActionLabel).toBe('Print Preview');
     expect(workflow.activeItemState?.applicableSettings).toMatchObject({
       showPageSelection: false,
       showColor: true,
@@ -140,7 +140,7 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     expect(html).toContain('Edit Image');
     expect(html).toContain('More Print Options');
     expect(html).toContain('sf-sticky-bar');
-    expect(html).toContain('Preview');
+    expect(html).toContain('Print Preview');
     expect(html).not.toContain('>Back<');
     expect(html).not.toContain('Files (1)');
     expect(html).not.toContain('Add Files');
@@ -183,7 +183,7 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     );
     expect(ready.canOpenPreview).toBe(true);
     expect(ready.canContinueFromStage).toBe(true);
-    expect(ready.nextActionLabel).toBe('Preview');
+    expect(ready.nextActionLabel).toBe('Print Preview');
   });
 
   it('renders a confirmation dialog before removing an uploaded file', () => {

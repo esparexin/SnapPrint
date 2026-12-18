@@ -109,11 +109,11 @@ export function deriveStorefrontWorkflowState(params: {
   } else if (stage === 'configure') {
     if (!isConfigureExpanded && docs.length > 1) {
       canContinueFromStage = !hasUploading && (incompleteAssetIds.length > 0 || canOpenPreview);
-      nextActionLabel = incompleteAssetIds.length > 0 ? 'Continue' : 'Preview';
+      nextActionLabel = incompleteAssetIds.length > 0 ? 'Continue' : 'Print Preview';
     } else {
       canContinueFromStage = Boolean(activeItemState?.isComplete) && !hasUploading;
       nextActionLabel =
-        activeItemState?.isComplete && !nextIncompleteAssetId ? 'Preview' : 'Continue';
+        activeItemState?.isComplete && !nextIncompleteAssetId ? 'Print Preview' : 'Continue';
     }
   } else if (stage === 'preview') {
     canContinueFromStage = canOpenOrder;
@@ -134,7 +134,7 @@ export function deriveStorefrontWorkflowState(params: {
     },
     {
       id: 'preview',
-      label: 'Preview',
+      label: 'Print Preview',
       completed: allItemsComplete && currentIdx > 2,
       enabled: canOpenPreview,
     },
