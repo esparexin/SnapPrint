@@ -125,8 +125,15 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
       })
     );
     expect(smartPaperConfigureHtml).toContain('Custom Smart Paper layout');
+    expect(smartPaperConfigureHtml).toContain(`aria-label="Edit Image ${imgDoc.filename}"`);
+    expect(smartPaperConfigureHtml).toContain(`aria-label="Remove ${imgDoc.filename}"`);
     expect(smartPaperConfigureHtml).toContain(`Close ${imgDoc.filename}`);
     expect(smartPaperConfigureHtml).toContain('✕');
+    expect(smartPaperConfigureHtml).not.toContain('>Edit Image<');
+    expect(smartPaperConfigureHtml).not.toContain('>Remove<');
+    expect(smartPaperConfigureHtml.indexOf(`Remove ${imgDoc.filename}`)).toBeLessThan(
+      smartPaperConfigureHtml.indexOf(`Close ${imgDoc.filename}`)
+    );
     expect(smartPaperConfigureHtml).not.toContain('>Back<');
     expect(smartPaperConfigureHtml).not.toContain('sf-file-chip-list');
     expect(smartPaperConfigureHtml).not.toContain('placeholder="all, 1, 1-5, 1,3,5"');

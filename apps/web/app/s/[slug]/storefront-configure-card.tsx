@@ -9,7 +9,7 @@ import {
 import { DocumentCopiesStepper } from './document-copies-stepper';
 import { DocumentOptionsGrid } from './document-options-grid';
 import { UploadedDocInfo } from './document-print-workflow-helpers';
-import { FileTextIcon, TrashIcon } from './storefront-icons';
+import { EditIcon, EyeIcon, FileTextIcon, TrashIcon } from './storefront-icons';
 import type { DerivedItemState } from './storefront-workflow-state';
 
 interface StorefrontConfigureCardProps {
@@ -50,48 +50,43 @@ export function StorefrontConfigureCard({
   return (
     <div className="sf-doc-card">
       <div className="sf-configure-hdr">
-        <div className="sf-configure-top">
-          <div className="sf-configure-identity">
-            {isImage && doc.previewUrl ? (
-              <img src={doc.previewUrl} alt={doc.filename} className="sf-configure-thumb" />
-            ) : (
-              <div className="sf-configure-pdf-icon" aria-hidden="true">
-                <FileTextIcon size={20} />
-              </div>
-            )}
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="sf-configure-filename" title={doc.filename}>
-                {doc.filename}
-              </div>
-              <div className="sf-configure-sub">{metaText}</div>
+        <div className="sf-configure-identity">
+          {isImage && doc.previewUrl ? (
+            <img src={doc.previewUrl} alt={doc.filename} className="sf-configure-thumb" />
+          ) : (
+            <div className="sf-configure-pdf-icon" aria-hidden="true">
+              <FileTextIcon size={18} />
             </div>
-          </div>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={`Close ${doc.filename}`}
-              className="dialog-close-btn"
-            >
-              ✕
-            </button>
           )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="sf-configure-filename" title={doc.filename}>
+              {doc.filename}
+            </div>
+            <div className="sf-configure-sub">{metaText}</div>
+          </div>
         </div>
 
         <div className="sf-configure-actions">
           {isImage && onEditImage && (
-            <button type="button" onClick={onEditImage} className="sf-secondary-btn">
-              Edit Image
+            <button
+              type="button"
+              onClick={onEditImage}
+              aria-label={`Edit Image ${doc.filename}`}
+              title="Edit Image"
+              className="sf-configure-icon-btn"
+            >
+              <EditIcon size={16} />
             </button>
           )}
           {onPreviewModal && (
             <button
               type="button"
               onClick={onPreviewModal}
-              className="sf-secondary-btn"
               aria-label={`Quick preview ${doc.filename}`}
+              title="Preview"
+              className="sf-configure-icon-btn"
             >
-              Preview
+              <EyeIcon size={16} />
             </button>
           )}
           <button
@@ -100,11 +95,21 @@ export function StorefrontConfigureCard({
             disabled={isRemoving}
             aria-label={`Remove ${doc.filename}`}
             title={isRemoving ? 'Removing...' : `Remove ${doc.filename}`}
-            className="sf-secondary-btn sf-secondary-btn--danger"
+            className="sf-configure-icon-btn sf-configure-icon-btn--danger"
           >
-            <TrashIcon size={14} />
-            <span>{isRemoving ? 'Removing...' : 'Remove'}</span>
+            <TrashIcon size={16} />
           </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={`Close ${doc.filename}`}
+              title="Close"
+              className="sf-configure-icon-btn sf-configure-close-btn"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
