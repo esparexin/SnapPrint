@@ -132,3 +132,10 @@ export const EditIcon = ({ size = 16 }: IconProps) => (
     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
   </Svg>
 );
+
+export const ArrowLeftIcon = ({ size = 14 }: IconProps) => (
+  <Svg size={size}>
+    <line x1="19" y1="12" x2="5" y2="12" />
+    <polyline points="12 19 5 12 12 5" />
+  </Svg>
+);

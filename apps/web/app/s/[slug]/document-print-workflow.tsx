@@ -39,8 +39,8 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
       <StorefrontStepHeader
         currentStage={nav.workflow.stage}
         stages={nav.workflow.stages}
-        showClose={nav.workflow.canGoBack || isConfigureExpandedMulti}
-        onClose={isConfigureExpandedMulti ? nav.collapseConfigure : nav.handleBack}
+        showBack={nav.workflow.canGoBack || isConfigureExpandedMulti}
+        onBack={isConfigureExpandedMulti ? nav.collapseConfigure : nav.handleBack}
       />
       <section className="sf-section">
         <PhotoUploader

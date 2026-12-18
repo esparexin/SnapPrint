@@ -135,13 +135,14 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
       React.createElement(StorefrontStepHeader, {
         currentStage: mixed.stage,
         stages: mixed.stages,
-        showClose: true,
-        onClose: vi.fn(),
+        showBack: true,
+        onBack: vi.fn(),
       })
     );
     expect(configureStepHeaderHtml).toContain('Step 2 of 4 · Configure');
-    expect(configureStepHeaderHtml).toContain('aria-label="Close"');
-    expect(configureStepHeaderHtml).toContain('✕');
+    expect(configureStepHeaderHtml).toContain('aria-label="Back"');
+    expect(configureStepHeaderHtml).toContain('>Back<');
+    expect(configureStepHeaderHtml).not.toContain('✕');
     expect(smartPaperConfigureHtml).not.toContain('sf-file-chip-list');
     expect(smartPaperConfigureHtml).not.toContain('placeholder="all, 1, 1-5, 1,3,5"');
 
@@ -216,7 +217,7 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
     expect(previewHtml).toContain('Order Details');
   });
 
-  it('renders compact step progress without step boxes and shows Close button on Print Preview and Order', () => {
+  it('renders compact step progress without step boxes and shows Back button on Print Preview and Order', () => {
     const workflow = deriveStorefrontWorkflowState({
       items: [makeItem(imgDoc)],
       docs: [imgDoc],
@@ -230,15 +231,15 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
       React.createElement(StorefrontStepHeader, {
         currentStage: workflow.stage,
         stages: workflow.stages,
-        showClose: workflow.canGoBack,
-        onClose: vi.fn(),
+        showBack: workflow.canGoBack,
+        onBack: vi.fn(),
       })
     );
     expect(headerHtml).toContain('Step 4 of 4 · Order');
     expect(headerHtml).toContain('aria-current="step"');
-    expect(headerHtml).toContain('aria-label="Close"');
-    expect(headerHtml).toContain('✕');
-    expect(headerHtml).not.toContain('Back');
+    expect(headerHtml).toContain('aria-label="Back"');
+    expect(headerHtml).toContain('>Back<');
+    expect(headerHtml).not.toContain('✕');
     expect(headerHtml).not.toContain('sf-stage-list');
     expect(headerHtml).not.toContain('sf-stage-pill');
   });

@@ -1,20 +1,21 @@
 'use client';
 
 import React from 'react';
+import { ArrowLeftIcon } from './storefront-icons';
 import type { DerivedStageStep, StorefrontStage } from './storefront-workflow-state';
 
 interface StorefrontStepHeaderProps {
   currentStage: StorefrontStage;
   stages: readonly DerivedStageStep[];
-  showClose?: boolean;
-  onClose: () => void;
+  showBack?: boolean;
+  onBack: () => void;
 }
 
 export function StorefrontStepHeader({
   currentStage,
   stages,
-  showClose = false,
-  onClose,
+  showBack = false,
+  onBack,
 }: StorefrontStepHeaderProps) {
   const stepIndex = Math.max(1, stages.findIndex((step) => step.id === currentStage) + 1);
   const currentLabel = stages.find((step) => step.id === currentStage)?.label;
@@ -28,9 +29,10 @@ export function StorefrontStepHeader({
         <span className="sf-stepper-kicker" aria-current="step">
           {stepText}
         </span>
-        {showClose && (
-          <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
-            ✕
+        {showBack && (
+          <button type="button" onClick={onBack} aria-label="Back" className="sf-step-back-btn">
+            <ArrowLeftIcon size={14} />
+            <span>Back</span>
           </button>
         )}
       </div>
