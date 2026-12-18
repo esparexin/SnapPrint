@@ -70,10 +70,13 @@ export const orderRoutes: FastifyPluginAsync<OrderRouteOptions> = async (app, op
           return sendError(reply, 400, 'VALIDATION_ERROR', 'Invalid payload.');
         }
 
+        const needsCompositionStorage =
+          Boolean(bodyResult.data.smartPaperLayout) ||
+          bodyResult.data.items.some((item) => (item.pagesPerSheet ?? 1) > 1);
         const result = await executeCustomerOrderSubmission({
           db,
           fleet: await pendingFleet,
-          storage: bodyResult.data.smartPaperLayout ? getEffectiveStorage() : undefined,
+          storage: needsCompositionStorage ? getEffectiveStorage() : undefined,
           log: request.log,
           studio,
           sessionId: session.sessionId,

@@ -99,6 +99,7 @@ export function hasConflictingOrderPayload(
       item.orientation !== req.orientation ||
       item.scaling !== req.scaling ||
       item.pageSelection !== req.pageSelection ||
+      (item.pagesPerSheet ?? 1) !== (req.pagesPerSheet ?? 1) ||
       item.copies !== req.copies
     );
   });

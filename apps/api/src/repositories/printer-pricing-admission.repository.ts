@@ -1,9 +1,10 @@
 import { Db } from 'mongodb';
 import {
   AllowedMimeType,
-  CustomPaperSize,
+  PagesPerSheet,
   PaperSize,
   PhotoAsset,
+  PrintableMarginsMm,
   PrintOrientation,
   PrintScaling,
   StudioPrintRatesContract,
@@ -19,26 +20,12 @@ import { StudioPrinterDocument } from './printer.repository.js';
 import { getStudioActivePrintersAndCapabilities } from './printer-allowance.repository.js';
 import {
   AGENT_UPDATE_REQUIRED_MESSAGE,
-  validateItemScalingAdmission,
+  buildCustomSummaryList,
+  formatRoutingFailureMessage,
+  mergeRatesForPrinter,
+  resolvePaperDimensionsMm,
+  validateScalingAndNUpAdmission,
 } from './print-scaling-admission.helper.js';
-
-function mergeRatesForPrinter(
-  studioRates: StudioPrintRatesContract | undefined,
-  printer: StudioPrinterDocument | undefined
-): StudioPrintRatesContract | undefined {
-  if (!printer?.printRates) return studioRates;
-  return { ...(studioRates || {}), ...printer.printRates };
-}
-
-function buildCustomSummaryList(customSizes: readonly CustomPaperSize[]) {
-  return customSizes.map((c) => ({
-    id: c.id,
-    name: c.name,
-    width: c.width,
-    height: c.height,
-    unit: c.unit,
-  }));
-}
 
 export async function prepareOrderAdmission<
   T extends {
@@ -48,6 +35,8 @@ export async function prepareOrderAdmission<
     sides?: string;
     orientation?: PrintOrientation;
     scaling?: PrintScaling;
+    pageSelection?: string;
+    pagesPerSheet?: PagesPerSheet;
   },
 >(
   db: Db,
@@ -77,6 +66,8 @@ export async function prepareOrderAdmission<
     printerId?: string;
     printerName?: string;
     paperSizeLabel?: string;
+    paperDimensionsMm?: { widthMm: number; heightMm: number };
+    printableMarginsMm?: PrintableMarginsMm;
   }>;
   rates?: StudioPrintRatesContract;
 }> {
@@ -124,30 +115,28 @@ export async function prepareOrderAdmission<
       if (!route.allowed || !route.selectedPrinter) {
         const code = route.reason || 'NO_PAPER_SIZE_SUPPORT';
         const label = resolveFormatLabel(item.config.paperSize, customSummaries);
-        const message =
-          code === 'AGENT_UPDATE_REQUIRED'
-            ? AGENT_UPDATE_REQUIRED_MESSAGE
-            : code === 'NO_DUPLEX_SUPPORT'
-              ? `Double-sided (duplex) printing is not supported for ${label} (${item.config.colorMode}).`
-              : code === 'NO_COLOR_SUPPORT'
-                ? `Color printing is not supported for ${label}.`
-                : code === 'NO_BW_SUPPORT'
-                  ? `Black & White printing is not supported for ${label}.`
-                  : `Paper size ${label} is currently disabled or unsupported by active printers.`;
-        return { error: { status: 422, code, message } };
+        return {
+          error: {
+            status: 422,
+            code,
+            message: formatRoutingFailureMessage(code, label, item.config.colorMode),
+          },
+        };
       }
 
       const targetPrinter = activePrinters.find((p) => p.id === route.selectedPrinter!.id);
-      const scalingErr = validateItemScalingAdmission({
+      const itemErr = validateScalingAndNUpAdmission({
         config: item.config,
+        filename: item.filename,
         mimeType: item.mimeType,
+        documentPageCount: item.documentPageCount,
         hasReliablePhysicalSize: item.hasReliablePhysicalSize,
         physicalWidthMm: item.physicalWidthMm,
         physicalHeightMm: item.physicalHeightMm,
         margins: targetPrinter?.printableMarginsMm,
         customSizes: printerData.customSizes,
       });
-      if (scalingErr) return { error: scalingErr };
+      if (itemErr) return { error: itemErr };
 
       const itemRates = mergeRatesForPrinter(studioRates, targetPrinter) as
         | PricingMatrix
@@ -158,6 +147,8 @@ export async function prepareOrderAdmission<
         printerId: targetPrinter?.id,
         printerName: targetPrinter?.name,
         paperSizeLabel: resolveFormatLabel(item.config.paperSize, customSummaries),
+        paperDimensionsMm: resolvePaperDimensionsMm(item.config.paperSize, printerData.customSizes),
+        printableMarginsMm: targetPrinter?.printableMarginsMm,
       });
     }
 
@@ -183,15 +174,17 @@ export async function prepareOrderAdmission<
   }
 
   for (const item of itemsWithMeta) {
-    const scalingErr = validateItemScalingAdmission({
+    const itemErr = validateScalingAndNUpAdmission({
       config: item.config,
+      filename: item.filename,
       mimeType: item.mimeType,
+      documentPageCount: item.documentPageCount,
       hasReliablePhysicalSize: item.hasReliablePhysicalSize,
       physicalWidthMm: item.physicalWidthMm,
       physicalHeightMm: item.physicalHeightMm,
       customSizes: printerData.customSizes,
     });
-    if (scalingErr) return { error: scalingErr };
+    if (itemErr) return { error: itemErr };
     if (
       effectiveStudioCaps?.supportsAdvancedScaling === false &&
       (item.config.scaling === 'actual_size' || item.config.scaling === 'shrink_to_fit')
@@ -236,6 +229,7 @@ export async function prepareOrderAdmission<
     items: itemsWithMeta.map((it) => ({
       ...it,
       paperSizeLabel: resolveFormatLabel(it.config.paperSize, customSummaries),
+      paperDimensionsMm: resolvePaperDimensionsMm(it.config.paperSize, printerData.customSizes),
     })),
     rates: resolveEffectiveStorefrontRates(studioRates, activePrinters),
   };

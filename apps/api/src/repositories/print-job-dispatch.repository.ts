@@ -73,6 +73,7 @@ function getMissingRoutingItems(
     const it = items[idx]!;
     const itemId = it.itemId ?? `item_${idx + 1}`;
     if (existingItemIds.has(itemId)) continue;
+    const isPrecomposedNUp = Boolean(it.outputHashSha256 && (it.pagesPerSheet ?? 1) > 1);
     missing.push({
       assetId: it.assetId,
       filename: it.filename,
@@ -82,9 +83,9 @@ function getMissingRoutingItems(
       sides: it.sides,
       orientation: it.orientation,
       scaling: it.scaling,
-      isPrecomposedOutput: Boolean(it.smartPaperLayoutHash),
+      isPrecomposedOutput: Boolean(it.smartPaperLayoutHash || isPrecomposedNUp),
       copies: it.copies,
-      pageSelection: it.pageSelection,
+      pageSelection: isPrecomposedNUp ? 'all' : it.pageSelection,
       itemId,
     });
   }

@@ -4,6 +4,7 @@ import {
   OrderRecord,
   OrderRecordSchema,
   OrderStatus,
+  PagesPerSheetSchema,
   PaperSize,
   PaperSizeSchema,
   PricingTierBreakdown,
@@ -67,6 +68,7 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
   const orientations: PrintOrientation[] = ['portrait', 'landscape', 'auto'];
   const scalings: PrintScaling[] = ['fit_to_page', 'shrink_to_fit', 'actual_size'];
   const parsedSize = PaperSizeSchema.safeParse(item.paperSize);
+  const parsedPagesPerSheet = PagesPerSheetSchema.safeParse(item.pagesPerSheet);
 
   return {
     itemId:
@@ -87,6 +89,7 @@ function sanitizeOrderItem(raw: unknown): QuoteItemBreakdown | null {
       ? (item.scaling as PrintScaling)
       : 'fit_to_page',
     pageSelection: typeof item.pageSelection === 'string' ? item.pageSelection : 'all',
+    pagesPerSheet: parsedPagesPerSheet.success ? parsedPagesPerSheet.data : undefined,
     copies,
     documentPageCount: docPages,
     selectedPagesCount: selPages,

@@ -9,8 +9,10 @@ import {
 } from '@snapprint/domain';
 import {
   createOrderRecord,
+  findOrderById,
   findOrderByStudioAndIdempotency,
 } from './repositories/order.repository.js';
+import { composeNUpQuoteItems, discardComposedNUpAssets } from './pdf-nup-order.js';
 import { persistComposedSmartPaperOrder } from './smart-paper-composition.js';
 import { buildSmartPaperQuote, SmartPaperOrderError } from './smart-paper-order.js';
 import type { StorageService } from './storage/storage-service.js';
@@ -53,13 +55,55 @@ export async function submitCustomerOrderIdempotent(
       calculateOrderQuote({ items: [...items], rates })
     );
     enforceOrderPrintLimit(quote.totalSheets, limitPolicy);
-    return createOrderRecordIdempotent(db, {
-      ...order,
-      items: quote.items,
-      totalSheets: quote.totalSheets,
-      totalAmountMinor: quote.totalAmountMinor,
-      ...(quote.pricingBreakdown ? { pricingBreakdown: quote.pricingBreakdown } : {}),
+    const hasNUp = quote.items.some((item) => (item.pagesPerSheet ?? 1) > 1);
+    if (!hasNUp) {
+      return createOrderRecordIdempotent(db, {
+        ...order,
+        items: quote.items,
+        totalSheets: quote.totalSheets,
+        totalAmountMinor: quote.totalAmountMinor,
+        ...(quote.pricingBreakdown ? { pricingBreakdown: quote.pricingBreakdown } : {}),
+      });
+    }
+    if (!storage || !log) {
+      throw new Error('Storage service is unavailable for N-up PDF composition.');
+    }
+    const nup = await composeNUpQuoteItems({
+      db,
+      storage,
+      log,
+      studioId: order.studioId,
+      sessionId: order.sessionId,
+      quote,
+      admittedItems: items,
+      assertLease: guard?.assertActive,
     });
+    let persisting = false;
+    try {
+      await guard?.fence();
+      persisting = true;
+      const res = await createOrderRecordIdempotent(
+        db,
+        {
+          ...order,
+          items: nup.items,
+          totalSheets: quote.totalSheets,
+          totalAmountMinor: quote.totalAmountMinor,
+          ...(quote.pricingBreakdown ? { pricingBreakdown: quote.pricingBreakdown } : {}),
+        },
+        guard?.fingerprint
+      );
+      if (!res.created) await discardComposedNUpAssets(db, storage, nup.createdAssets, log);
+      return res;
+    } catch (error) {
+      if (
+        !persisting ||
+        !(await findOrderById(db, order.studioId, order.orderId).catch(() => null))
+      ) {
+        await discardComposedNUpAssets(db, storage, nup.createdAssets, log);
+      }
+      throw error;
+    }
   }
 
   const quote = await measureStorefront('pricing.smart_paper', () =>
@@ -69,20 +113,49 @@ export async function submitCustomerOrderIdempotent(
   if (!storage || !log) {
     throw new Error('Storage service is unavailable for Smart Paper order submission.');
   }
-  return persistComposedSmartPaperOrder({
-    db,
-    storage,
-    log,
-    order,
-    quote,
-    layout,
-    assertLease: guard?.assertActive,
-    admittedAssets: items.flatMap((item) => (item.asset ? [item.asset] : [])),
-    persist: async (record) => {
-      await guard?.fence();
-      return createOrderRecordIdempotent(db, record, guard?.fingerprint);
-    },
-  });
+  const hasMixedNUp = quote.items.some(
+    (item) => !item.smartPaperLayoutHash && (item.pagesPerSheet ?? 1) > 1
+  );
+  const nup = hasMixedNUp
+    ? await composeNUpQuoteItems({
+        db,
+        storage,
+        log,
+        studioId: order.studioId,
+        sessionId: order.sessionId,
+        quote,
+        admittedItems: items,
+        assertLease: guard?.assertActive,
+      })
+    : { items: quote.items, createdAssets: [] };
+  try {
+    const res = await persistComposedSmartPaperOrder({
+      db,
+      storage,
+      log,
+      order,
+      quote: { ...quote, items: nup.items },
+      layout,
+      assertLease: guard?.assertActive,
+      admittedAssets: items.flatMap((item) => (item.asset ? [item.asset] : [])),
+      persist: async (record) => {
+        await guard?.fence();
+        return createOrderRecordIdempotent(db, record, guard?.fingerprint);
+      },
+    });
+    if (!res.created && nup.createdAssets.length > 0) {
+      await discardComposedNUpAssets(db, storage, nup.createdAssets, log);
+    }
+    return res;
+  } catch (error) {
+    if (
+      nup.createdAssets.length > 0 &&
+      !(await findOrderById(db, order.studioId, order.orderId).catch(() => null))
+    ) {
+      await discardComposedNUpAssets(db, storage, nup.createdAssets, log);
+    }
+    throw error;
+  }
 }
 
 export async function submitCustomerOrder(
