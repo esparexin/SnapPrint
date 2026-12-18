@@ -119,12 +119,8 @@ export function useStorefrontNavigation(params: {
   }, [docs.length, workflow]);
 
   const handleBack = useCallback(() => {
-    if (workflow.stage === 'configure' && docs.length > 1 && workflow.isConfigureExpanded) {
-      setConfigureExpanded(false);
-      return;
-    }
     if (workflow.backStage) setRequestedStage(workflow.backStage);
-  }, [docs.length, workflow.backStage, workflow.isConfigureExpanded, workflow.stage]);
+  }, [workflow.backStage]);
 
   const resetNavigation = useCallback(() => {
     prevDocIdsRef.current = [];

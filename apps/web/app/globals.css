@@ -909,34 +909,21 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   border-bottom: 1px solid #f1f5f9;
 }
 
+.sf-configure-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
 .sf-configure-identity {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  flex: 1 1 180px;
-}
-
-.sf-configure-identity-btn {
-  padding: 2px 4px;
-  margin: -2px -4px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-  min-height: 44px;
-  cursor: pointer;
-}
-
-.sf-configure-identity-btn:hover {
-  background-color: #f8fafc;
-}
-
-.sf-configure-chevron {
-  color: #64748b;
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
+  flex: 1;
 }
 
 .sf-configure-thumb {
@@ -2521,7 +2508,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
     .sf-seg-btn,
     .sf-option-card,
     .sf-back-btn,
-    .sf-configure-identity-btn,
+    .dialog-close-btn,
     .sf-secondary-btn,
     .sf-file-chip-btn,
     .sf-file-chip-remove,

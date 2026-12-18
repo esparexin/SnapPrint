@@ -121,8 +121,7 @@ export function deriveStorefrontWorkflowState(params: {
 
   const backStage: StorefrontStage | null =
     stage === 'order' ? 'preview' : stage === 'preview' ? 'configure' : null;
-  const canGoBack =
-    Boolean(backStage) || (stage === 'configure' && docs.length > 1 && isConfigureExpanded);
+  const canGoBack = Boolean(backStage);
   const currentIdx = (['upload', 'configure', 'preview', 'order'] as const).indexOf(stage);
   const stages: DerivedStageStep[] = [
     { id: 'upload', label: 'Upload', completed: docs.length > 0 && currentIdx > 0, enabled: true },

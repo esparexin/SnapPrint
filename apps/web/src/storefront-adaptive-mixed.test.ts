@@ -126,7 +126,9 @@ describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
       })
     );
     expect(smartPaperConfigureHtml).toContain('Custom Smart Paper layout');
-    expect(smartPaperConfigureHtml).toContain('and show all files');
+    expect(smartPaperConfigureHtml).toContain(`Close ${imgDoc.filename}`);
+    expect(smartPaperConfigureHtml).toContain('✕');
+    expect(smartPaperConfigureHtml).not.toContain('>Back<');
     expect(smartPaperConfigureHtml).not.toContain('sf-file-chip-list');
     expect(smartPaperConfigureHtml).not.toContain('placeholder="all, 1, 1-5, 1,3,5"');
 
