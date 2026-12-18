@@ -29,20 +29,25 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   }
 
   const hasStickyFooter = nav.workflow.stage !== 'upload' || summaryFields.docs.length > 0;
+  const hasUploadFlowContent =
+    Boolean(docState.feedback) ||
+    nav.workflow.stage === 'upload' ||
+    (nav.workflow.stage === 'configure' &&
+      summaryFields.items.some((item) => item.status !== 'completed'));
   const isConfigureExpandedMulti =
     nav.workflow.stage === 'configure' &&
     summaryFields.docs.length > 1 &&
     nav.workflow.isConfigureExpanded;
 
   return (
-    <div className={hasStickyFooter ? 'sf-workflow--has-sticky' : undefined}>
+    <div className={hasStickyFooter ? 'sf-workflow sf-workflow--has-sticky' : 'sf-workflow'}>
       <StorefrontStepHeader
         currentStage={nav.workflow.stage}
         stages={nav.workflow.stages}
         showBack={nav.workflow.canGoBack || isConfigureExpandedMulti}
         onBack={isConfigureExpandedMulti ? nav.collapseConfigure : nav.handleBack}
       />
-      <section className="sf-section">
+      <div className={hasUploadFlowContent ? 'sf-section' : undefined}>
         <PhotoUploader
           items={summaryFields.items}
           feedback={docState.feedback}
@@ -57,7 +62,7 @@ export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
           onDelete={docState.handleDeleteItem}
           registerUploadTrigger={wf.registerUploadTrigger}
         />
-      </section>
+      </div>
       <StorefrontStageViews
         {...shared}
         docs={summaryFields.docs}

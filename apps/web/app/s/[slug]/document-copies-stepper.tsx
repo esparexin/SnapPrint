@@ -50,9 +50,6 @@ export function DocumentCopiesStepper({
                 type="text"
                 value={config.pageSelection}
                 onChange={(e) => onUpdate({ ...config, pageSelection: e.target.value })}
-                onFocus={(e) =>
-                  e.currentTarget.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-                }
                 placeholder="all, 1, 1-5, 1,3,5"
                 enterKeyHint="done"
                 autoCorrect="off"

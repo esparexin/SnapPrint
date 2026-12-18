@@ -11,6 +11,7 @@ import {
 } from './customer-status-views';
 import { DocumentPrintWorkflow } from './document-print-workflow';
 import { useCustomerStudioSession } from './use-customer-studio-session';
+import { useMobileKeyboard } from '../../hooks/use-mobile-keyboard';
 
 interface CustomerStudioViewProps {
   slug: string;
@@ -36,12 +37,14 @@ export function CustomerStudioView({
       initialErrorCode
     );
 
+  const isKeyboardOpen = useMobileKeyboard();
+
   if (loading) return <CustomerStudioLoading />;
   if (error || !studio) return <CustomerStudioError slug={slug} error={error} />;
   if (studio.status !== 'active') return <CustomerStudioInactive studio={studio} />;
 
   return (
-    <div className="sf-shell">
+    <div className="sf-shell" data-keyboard-open={isKeyboardOpen ? 'true' : undefined}>
       <CustomerStudioHeader studio={studio} />
 
       <DocumentPrintWorkflow
