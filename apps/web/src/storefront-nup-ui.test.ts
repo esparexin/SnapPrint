@@ -4,6 +4,7 @@ import { renderToStaticMarkup as untypedRender } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { DocumentPrintConfig, StudioPublicCapabilities } from '@snapprint/contracts';
 import { DocumentOptionsGrid } from '../app/s/[slug]/document-options-grid';
+import { formatPrintSettingsSummary } from '../app/s/[slug]/order-confirmation-styles';
 import { OrderItemsBreakdown } from '../app/s/[slug]/order-items-breakdown';
 import { deriveItemState } from '../app/s/[slug]/storefront-item-state';
 import { resolvePreviewNUpFacePlan } from './print-preview-helpers';
@@ -144,5 +145,24 @@ describe('Phase 4: PDF Pages per Sheet Storefront UI & Preview Helpers', () => {
     );
     expect(summaryHtml).toContain('2/sheet');
     expect(summaryHtml).toContain('2 sheets');
+    expect(
+      formatPrintSettingsSummary({
+        assetId: 'asset_nup_ui_123456',
+        filename: 'notes.pdf',
+        paperSize: 'A4',
+        colorMode: 'black_and_white',
+        sides: 'single_sided',
+        orientation: 'landscape',
+        scaling: 'fit_to_page',
+        pageSelection: '1-4',
+        pagesPerSheet: 2,
+        copies: 1,
+        documentPageCount: 4,
+        selectedPagesCount: 4,
+        sheetsCount: 2,
+        unitPriceMinor: 200,
+        subtotalMinor: 400,
+      })
+    ).toContain('2/sheet');
   });
 });

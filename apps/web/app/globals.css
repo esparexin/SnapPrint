@@ -846,12 +846,6 @@ html:has(.sf-fab) {
   cursor: not-allowed;
 }
 
-.sf-secondary-btn--danger {
-  border-color: #fecaca;
-  background-color: #fef2f2;
-  color: #b91c1c;
-}
-
 .sf-file-chip-list {
   display: grid;
   gap: 6px;

@@ -29,7 +29,7 @@ interface PdfNUpSheetProps {
   registerRef?: (el: HTMLDivElement | null) => void;
 }
 
-export function PdfNUpSheet(p: PdfNUpSheetProps) {
+function PdfNUpSheet(p: PdfNUpSheetProps) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const canvasRefs = useRef<Array<HTMLCanvasElement | null>>([]);
   const sheetWidth = useContainerWidth(sheetRef, 0);

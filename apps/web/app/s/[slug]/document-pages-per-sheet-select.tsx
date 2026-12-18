@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { PagesPerSheet } from '@snapprint/contracts';
+import { PagesPerSheet, PagesPerSheetOptions } from '@snapprint/contracts';
 import { normalizePagesPerSheet } from '@snapprint/domain';
 import { VisualOptionGroup, VisualOptionItem } from './visual-option-group';
 
@@ -56,8 +56,6 @@ function NUpSymbol({ count }: { count: PagesPerSheet }) {
   );
 }
 
-const NUP_VALUES: readonly PagesPerSheet[] = [1, 2, 3, 4];
-
 interface DocumentPagesPerSheetSelectProps {
   value?: PagesPerSheet;
   disabled?: boolean;
@@ -70,7 +68,7 @@ export function DocumentPagesPerSheetSelect({
   onChange,
 }: DocumentPagesPerSheetSelectProps) {
   const normalized = normalizePagesPerSheet(value);
-  const options: VisualOptionItem<'1' | '2' | '3' | '4'>[] = NUP_VALUES.map((n) => ({
+  const options: VisualOptionItem<'1' | '2' | '3' | '4'>[] = PagesPerSheetOptions.map((n) => ({
     value: String(n) as '1' | '2' | '3' | '4',
     label: String(n),
     icon: <NUpSymbol count={n} />,
