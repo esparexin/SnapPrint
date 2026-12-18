@@ -302,9 +302,16 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 .sf-shell {
   max-width: 640px;
   width: 100%;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 20px 16px max(24px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
   overflow-x: clip;
+}
+
+.sf-shell > :nth-child(2):not(.sf-footer) {
+  margin-bottom: 20px;
 }
 
 .sf-shell:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
@@ -321,7 +328,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
     calc(136px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
 }
 
-.sf-shell:has(.sf-configure--fullscreen) :is(.sf-header, .sf-session-banner, .sf-footer) {
+.sf-shell:has(.sf-configure--fullscreen) :is(.sf-header, .sf-footer) {
   display: none;
 }
 
@@ -399,20 +406,6 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
   color: #64748b;
   font-size: 12px;
   margin-top: 2px;
-}
-
-.sf-session-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  margin-bottom: 14px;
-  background-color: #f0fdf4;
-  border: 1px solid #dcfce7;
-  border-radius: 8px;
-  font-size: 11.5px;
-  color: #166534;
 }
 
 .sf-section {
@@ -1523,7 +1516,7 @@ html:has(.sf-sticky-bar:not(.sf-sticky-bar--mobile-only)) {
 }
 
 .sf-footer {
-  margin-top: 20px;
+  margin-top: auto;
   border-top: 1px solid #e2e8f0;
   padding-top: 12px;
   text-align: center;
