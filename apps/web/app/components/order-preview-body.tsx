@@ -1,7 +1,13 @@
 'use client';
 
 import React from 'react';
+import { AlertIcon, DocumentIcon } from './portal-icons';
 import { OrderDocumentDeletedView } from './order-document-deleted-view';
+import {
+  previewBoxStyle,
+  previewIconWrap,
+  previewImgWrapStyle,
+} from './order-document-preview-label';
 import { ReadOnlyPdfCanvasViewer } from './read-only-pdf-canvas-viewer';
 
 interface OrderPreviewBodyProps {
@@ -18,32 +24,26 @@ interface OrderPreviewBodyProps {
   onRetry: () => void;
 }
 
-const boxStyle = (bg: string, border: string): React.CSSProperties => ({
-  margin: '16px 0',
-  padding: '28px 16px',
-  textAlign: 'center',
-  backgroundColor: bg,
-  border: `1px solid ${border}`,
-  borderRadius: '8px',
-});
-
-export function OrderPreviewBody({
-  isCancelled,
-  isDeleted,
-  isExpired = false,
-  loading,
-  error,
-  blob = null,
-  blobUrl,
-  mimeType,
-  filename,
-  orderNumber,
-  onRetry,
-}: OrderPreviewBodyProps) {
+export function OrderPreviewBody(props: OrderPreviewBodyProps) {
+  const {
+    isCancelled,
+    isDeleted,
+    isExpired = false,
+    loading,
+    error,
+    blob = null,
+    blobUrl,
+    mimeType,
+    filename,
+    orderNumber,
+    onRetry,
+  } = props;
   if (isCancelled) {
     return (
-      <div role="status" style={boxStyle('#f8fafc', '#e2e8f0')}>
-        <span style={{ fontSize: '28px', display: 'block', marginBottom: '8px' }}>🚫</span>
+      <div role="status" style={previewBoxStyle('#f8fafc', '#e2e8f0')}>
+        <div style={previewIconWrap('#64748b')}>
+          <AlertIcon size={28} />
+        </div>
         <strong
           style={{ display: 'block', color: '#334155', marginBottom: '4px', fontSize: '15px' }}
         >
@@ -60,8 +60,10 @@ export function OrderPreviewBody({
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" style={boxStyle('#f8fafc', '#e2e8f0')}>
-        <span style={{ fontSize: '28px', display: 'block', marginBottom: '8px' }}>📄</span>
+      <div role="status" aria-live="polite" style={previewBoxStyle('#f8fafc', '#e2e8f0')}>
+        <div style={previewIconWrap('#475569')}>
+          <DocumentIcon size={28} />
+        </div>
         <strong
           style={{ display: 'block', color: '#334155', fontSize: '14px', marginBottom: '4px' }}
         >
@@ -74,8 +76,10 @@ export function OrderPreviewBody({
 
   if (error) {
     return (
-      <div role="alert" style={boxStyle('#fef2f2', '#fecaca')}>
-        <span style={{ fontSize: '28px', display: 'block', marginBottom: '8px' }}>⚠️</span>
+      <div role="alert" style={previewBoxStyle('#fef2f2', '#fecaca')}>
+        <div style={previewIconWrap('#b91c1c')}>
+          <AlertIcon size={28} />
+        </div>
         <strong
           style={{ display: 'block', color: '#991b1b', fontSize: '14px', marginBottom: '4px' }}
         >
@@ -108,19 +112,7 @@ export function OrderPreviewBody({
   if (blobUrl) {
     const isImage = mimeType?.startsWith('image/') || /\.(png|jpe?g|webp|heic)$/i.test(filename);
     return isImage ? (
-      <div
-        style={{
-          margin: '10px 0',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
-          overflow: 'hidden',
-          backgroundColor: '#f8fafc',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '260px',
-        }}
-      >
+      <div style={previewImgWrapStyle}>
         <img
           src={blobUrl}
           alt={filename}

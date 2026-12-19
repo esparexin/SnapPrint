@@ -27,12 +27,13 @@ export function PrinterBadges({ printer, customSizes, onConfirmDuplex }: Printer
           printer.isColorSupported ? '#92400e' : '#475569'
         )}
       >
-        {printer.isColorSupported ? '🌈 Color' : '⬛ Monochromatic (B&W)'}
+        {printer.isColorSupported ? 'Color' : 'Monochrome (B&W)'}
       </span>
       <span style={printerPill(duplexBadge.bg, duplexBadge.fg)}>{duplexBadge.label}</span>
       {needsDuplexVerify && (
         <button
           type="button"
+          className="portal-touch-btn"
           onClick={() => onConfirmDuplex?.(printer)}
           style={printerPill('#fef3c7', '#92400e', true)}
         >

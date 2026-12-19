@@ -28,7 +28,7 @@ export function PrinterFleetFooter({ loading, onRefresh, onClose }: PrinterFleet
         disabled={loading}
         style={{
           padding: '6px 12px',
-          minHeight: '38px',
+          minHeight: '44px',
           backgroundColor: '#ffffff',
           border: '1px solid #cbd5e1',
           borderRadius: '6px',
@@ -38,7 +38,7 @@ export function PrinterFleetFooter({ loading, onRefresh, onClose }: PrinterFleet
           cursor: loading ? 'not-allowed' : 'pointer',
         }}
       >
-        ↻ Refresh Printers
+        Refresh Printers
       </button>
       {onClose && (
         <button
@@ -46,7 +46,7 @@ export function PrinterFleetFooter({ loading, onRefresh, onClose }: PrinterFleet
           onClick={onClose}
           style={{
             padding: '6px 16px',
-            minHeight: '38px',
+            minHeight: '44px',
             backgroundColor: '#0f172a',
             color: '#ffffff',
             border: 'none',

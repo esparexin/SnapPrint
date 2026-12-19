@@ -29,7 +29,6 @@ export function OrderFulfillmentHeader({
 }: OrderFulfillmentHeaderProps) {
   const pillStyle = (selected: boolean) => ({
     padding: '6px 12px',
-    minHeight: '36px',
     borderRadius: '6px',
     fontSize: '0.8125rem',
     fontWeight: 600,
@@ -39,6 +38,16 @@ export function OrderFulfillmentHeader({
     color: selected ? '#0369a1' : '#334155',
     cursor: 'pointer',
   });
+
+  const liveBadgeStyle = {
+    padding: '2px 8px',
+    borderRadius: '9999px',
+    fontSize: '11px',
+    fontWeight: 700,
+    backgroundColor: isLiveConnected ? '#f0fdf4' : '#f1f5f9',
+    color: isLiveConnected ? '#15803d' : '#64748b',
+    border: `1px solid ${isLiveConnected ? '#bbf7d0' : '#cbd5e1'}`,
+  };
 
   return (
     <div
@@ -60,31 +69,19 @@ export function OrderFulfillmentHeader({
           >
             Orders &amp; Print Queue
           </h2>
-          <span
-            style={{
-              padding: '2px 8px',
-              borderRadius: '9999px',
-              fontSize: '11px',
-              fontWeight: 700,
-              backgroundColor: isLiveConnected ? '#f0fdf4' : '#f1f5f9',
-              color: isLiveConnected ? '#15803d' : '#64748b',
-              border: '1px solid',
-              borderColor: isLiveConnected ? '#bbf7d0' : '#cbd5e1',
-            }}
-          >
-            {isLiveConnected ? 'Live' : 'Polling'}
-          </span>
+          <span style={liveBadgeStyle}>{isLiveConnected ? 'Live' : 'Polling'}</span>
         </div>
         <div style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: '2px' }}>
           {studioName} · {orderCount} Active Orders
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="portal-chip-strip" style={{ minWidth: 0, maxWidth: '100%' }}>
         {onSelectTab && (
           <>
             <button
               type="button"
+              className="portal-chip-btn"
               onClick={() => onSelectTab('orders')}
               style={pillStyle(activeTab === 'orders')}
             >
@@ -92,6 +89,7 @@ export function OrderFulfillmentHeader({
             </button>
             <button
               type="button"
+              className="portal-chip-btn"
               onClick={() => onSelectTab('print_queue')}
               style={pillStyle(activeTab === 'print_queue')}
             >
@@ -102,11 +100,11 @@ export function OrderFulfillmentHeader({
         {onToggleSound && (
           <button
             type="button"
+            className="portal-chip-btn"
             onClick={onToggleSound}
             aria-pressed={!soundMuted}
             style={{
               padding: '6px 12px',
-              minHeight: '36px',
               backgroundColor: soundMuted ? '#f8fafc' : '#f0fdf4',
               border: '1px solid',
               borderColor: soundMuted ? '#cbd5e1' : '#86efac',
@@ -122,11 +120,11 @@ export function OrderFulfillmentHeader({
         )}
         <button
           type="button"
+          className="portal-chip-btn"
           onClick={onRefresh}
           disabled={loading}
           style={{
             padding: '6px 12px',
-            minHeight: '36px',
             backgroundColor: '#f1f5f9',
             border: '1px solid #cbd5e1',
             borderRadius: '6px',

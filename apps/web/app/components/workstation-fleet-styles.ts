@@ -78,8 +78,8 @@ export const S = {
     flexWrap: 'wrap' as const,
   },
   filterBtn: (active: boolean) => ({
-    minHeight: '36px',
-    padding: '0 12px',
+    minHeight: '44px',
+    padding: '0 14px',
     borderRadius: '16px',
     border: '1px solid',
     borderColor: active ? '#0284c7' : '#cbd5e1',

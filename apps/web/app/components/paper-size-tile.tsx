@@ -92,6 +92,7 @@ export function PaperSizeTile({
         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2px' }}>
           <button
             type="button"
+            className="portal-touch-btn"
             aria-label={`Edit ${label}`}
             onClick={() =>
               onEditCustom({
@@ -109,6 +110,7 @@ export function PaperSizeTile({
           {onDeleteCustom && (
             <button
               type="button"
+              className="portal-touch-btn"
               aria-label={`Remove ${label}`}
               onClick={() => onDeleteCustom(custom.id)}
               style={compactTileLinkBtnStyle('#dc2626')}

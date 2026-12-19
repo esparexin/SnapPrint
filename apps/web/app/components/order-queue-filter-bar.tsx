@@ -22,23 +22,20 @@ const filterOptions: { id: OrderQueueFilterTab; label: string }[] = [
 export function OrderQueueFilterBar({ statusFilter, onSelectStatus }: OrderQueueFilterBarProps) {
   return (
     <div
+      className="portal-chip-strip"
       style={{
-        display: 'flex',
-        gap: '8px',
         padding: '10px 16px',
         borderBottom: '1px solid #e2e8f0',
         backgroundColor: '#f8fafc',
-        overflowX: 'auto',
-        flexWrap: 'wrap',
       }}
     >
       {filterOptions.map(({ id, label }) => (
         <button
           key={id}
           type="button"
+          className="portal-chip-btn"
           onClick={() => onSelectStatus(id)}
           style={{
-            minHeight: '32px',
             padding: '5px 12px',
             borderRadius: '16px',
             fontSize: '12px',

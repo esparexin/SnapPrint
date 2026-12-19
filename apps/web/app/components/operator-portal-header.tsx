@@ -64,6 +64,9 @@ export function OperatorPortalHeader({
                 fontSize: '0.8125rem',
                 fontWeight: 600,
                 textDecoration: 'none',
+                minHeight: '44px',
+                display: 'inline-flex',
+                alignItems: 'center',
               }}
             >
               Admin Workspace →
@@ -83,7 +86,7 @@ export function OperatorPortalHeader({
               onClick={onClosePortal}
               aria-label="Close Portal"
               className="dialog-close-btn"
-              style={{ minWidth: '32px', minHeight: '32px', fontSize: '1.1rem' }}
+              style={{ fontSize: '1.1rem' }}
             >
               ✕
             </button>

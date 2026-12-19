@@ -31,7 +31,7 @@ html {
 
 @media (max-width: 767px) {
   html {
-    scroll-padding-top: calc(72px + env(safe-area-inset-top, 0px));
+    scroll-padding-top: calc(88px + env(safe-area-inset-top, 0px));
   }
 }
 
@@ -45,7 +45,7 @@ section[id],
   :target,
   section[id],
   .public-main-content {
-    scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px));
+    scroll-margin-top: calc(88px + env(safe-area-inset-top, 0px));
   }
 }
 
@@ -3570,8 +3570,32 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
 
   .portal-printer-controls select,
   .portal-printer-controls button,
-  .portal-touch-btn {
-    min-height: 44px !important;
+  .portal-touch-btn,
+  .portal-chip-btn,
+  .rzp-input,
+  .rzp-verify-btn {
+    min-height: 44px;
+  }
+
+  .rzp-verify-btn {
+    width: 100%;
+  }
+
+  .portal-chip-strip {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .portal-chip-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .portal-chip-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .portal-troubleshoot-popover {
@@ -3579,6 +3603,17 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
     right: 0;
     width: min(290px, calc(100vw - 24px));
   }
+}
+
+.portal-chip-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.portal-chip-btn {
+  min-height: 36px;
 }
 
 :where(.portal-tab, .portal-menu-action, .portal-signout-btn, .portal-kpi-btn):focus-visible {
@@ -3706,6 +3741,7 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
 }
 
 .portal-printer-help-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3722,6 +3758,12 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   cursor: pointer;
   line-height: 1;
   transition: background-color 0.15s ease;
+}
+
+.portal-printer-help-btn::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
 }
 
 .portal-printer-help-btn:hover,
@@ -4193,9 +4235,15 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   }
 
   .order-queue-table tbody td:last-child button,
+  .order-queue-table [role='menu'] button,
+  .print-queue-table button,
   .portal-orders-card nav[aria-label='Orders pagination'] button,
-  .portal-orders-card button {
-    min-height: 44px;
+  .portal-orders-card button,
+  .portal-printer-controls select,
+  .portal-printer-controls button,
+  .portal-touch-btn,
+  .portal-chip-btn {
+    min-height: 44px !important;
   }
 
   .order-queue-table [role='menu'] {

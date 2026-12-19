@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { InfoIcon, PrinterIcon } from './portal-icons';
 
 interface EmptyPrinterStateProps {
   onPairAgent: () => void;
@@ -18,7 +19,11 @@ export function EmptyPrinterState({ onPairAgent, isBound = false }: EmptyPrinter
         border: '1px dashed #cbd5e1',
       }}
     >
-      <div style={{ fontSize: '2rem', marginBottom: '8px' }}>🖨️</div>
+      <div
+        style={{ marginBottom: '8px', color: '#475569', display: 'flex', justifyContent: 'center' }}
+      >
+        <PrinterIcon size={32} />
+      </div>
       <h3 style={{ margin: '0 0 6px', fontSize: '1rem', color: '#0f172a' }}>
         No Printers Registered
       </h3>
@@ -54,8 +59,8 @@ export function EmptyPrinterState({ onPairAgent, isBound = false }: EmptyPrinter
           lineHeight: 1.45,
         }}
       >
-        <span style={{ fontSize: '1.1rem', lineHeight: 1, flexShrink: 0 }} aria-hidden="true">
-          ℹ️
+        <span style={{ color: '#1d4ed8', display: 'inline-flex', marginTop: '1px' }}>
+          <InfoIcon size={18} />
         </span>
         <div>
           <strong style={{ display: 'block', color: '#1e3a8a', marginBottom: '2px' }}>
@@ -78,6 +83,7 @@ export function EmptyPrinterState({ onPairAgent, isBound = false }: EmptyPrinter
           borderRadius: '6px',
           fontWeight: 600,
           fontSize: '0.875rem',
+          minHeight: '44px',
           cursor: 'pointer',
         }}
       >

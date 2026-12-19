@@ -1,4 +1,5 @@
 import { StandardApiErrorResponseSchema } from '@snapprint/contracts';
+import { parseValidatedResponse } from './api-response-validator.js';
 
 const DISALLOWED_HOST_RE =
   /^(?:localhost|.+\.localhost|\[::1\]|::1|0\.0\.0\.0|127(?:\.\d{1,3}){3})$/;
@@ -220,7 +221,7 @@ export async function requestApiJson<T, E extends Error = ApiClientError>(
   }
   const data = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
   if (!res.ok) throw createErrorFromPayload(res.status, data, spec);
-  return schema ? schema.parse(data) : (data as T);
+  return schema ? parseValidatedResponse(endpoint, data, schema, spec.buildError) : (data as T);
 }
 
 export async function requestApiVoid<E extends Error = ApiClientError>(

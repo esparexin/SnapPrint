@@ -67,9 +67,10 @@ export function PrinterFleetTabContent({
 
   return (
     <div>
-      <div style={fleetTabBarStyle}>
+      <div className="portal-chip-strip" style={fleetTabBarStyle}>
         <button
           type="button"
+          className="portal-chip-btn"
           onClick={() => handleSwitchTab('printers')}
           style={fleetTabBtnStyle(tab === 'printers')}
         >
@@ -77,6 +78,7 @@ export function PrinterFleetTabContent({
         </button>
         <button
           type="button"
+          className="portal-chip-btn"
           onClick={() => handleSwitchTab('workstations')}
           style={fleetTabBtnStyle(tab === 'workstations')}
         >
