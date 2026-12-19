@@ -48,19 +48,29 @@ export function OrderQueueItem({
   return (
     <tr style={orderTableStyles.row}>
       <td style={orderTableStyles.td}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 5px' }}>
           <span style={orderItemStyles.orderNumber}>{order.orderNumber}</span>
           {order.customerName && (
-            <span style={orderItemStyles.customer}>· {order.customerName}</span>
+            <span style={{ ...orderItemStyles.customer, overflowWrap: 'anywhere' }}>
+              · {order.customerName}
+            </span>
           )}
         </div>
         <div
-          style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            flexWrap: 'wrap',
+            gap: '2px 5px',
+            marginTop: '2px',
+          }}
           title={lastEvent ? `Last event: ${lastEvent.toStatus.toUpperCase()}` : undefined}
         >
           <span style={orderItemStyles.date}>{formatOrderDateTime(order.createdAt)}</span>
           {order.customerPhone && (
-            <span style={{ fontSize: '11px', color: '#64748b' }}>({order.customerPhone})</span>
+            <span style={{ fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap' }}>
+              ({order.customerPhone})
+            </span>
           )}
         </div>
       </td>
@@ -81,7 +91,7 @@ export function OrderQueueItem({
         </div>
       </td>
 
-      <td style={{ ...orderTableStyles.td, whiteSpace: 'nowrap' }}>
+      <td style={orderTableStyles.td}>
         <div style={orderItemStyles.total}>₹{(order.totalAmountMinor / 100).toFixed(2)}</div>
         <div style={orderItemStyles.sheets}>
           {order.totalSheets} {order.totalSheets === 1 ? 'sheet' : 'sheets'}

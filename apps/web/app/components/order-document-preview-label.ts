@@ -42,11 +42,11 @@ export function resolveDocumentPreviewStatus(
 export const rowStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
-  alignItems: 'center',
+  alignItems: 'flex-start',
   fontSize: '12px',
   marginBottom: '2px',
   gap: '6px',
-  padding: '2px 0',
+  padding: 0,
 };
 
 export const nameWrapStyle: React.CSSProperties = {

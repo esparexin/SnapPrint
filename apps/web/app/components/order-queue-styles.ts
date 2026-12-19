@@ -35,13 +35,15 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     borderBottom: '1px solid #e2e8f0',
   },
   th: {
-    padding: '8px 10px',
+    padding: '10px 10px',
     color: '#475569',
     fontWeight: 600,
     fontSize: '11px',
     textTransform: 'uppercase',
     letterSpacing: '0.04em',
     whiteSpace: 'nowrap',
+    textAlign: 'left',
+    verticalAlign: 'middle',
   },
   row: {
     borderBottom: '1px solid #f1f5f9',
@@ -54,8 +56,9 @@ export const orderTableStyles: Record<string, CSSProperties> = {
     alignItems: 'center',
   },
   td: {
-    padding: '8px 10px',
-    verticalAlign: 'middle',
+    padding: '10px 10px',
+    verticalAlign: 'top',
+    textAlign: 'left',
   },
   dismissBtn: {
     background: 'none',
@@ -86,8 +89,13 @@ export const orderItemStyles: Record<string, CSSProperties> = {
   date: { fontSize: '11px', color: '#64748b', whiteSpace: 'nowrap' },
   customer: { fontSize: '11px', color: '#334155', fontWeight: 500 },
   lastEvent: { fontSize: '10px', color: '#94a3b8' },
-  total: { fontSize: '12px', fontWeight: 600, color: '#0f172a' },
-  sheets: { fontSize: '11px', color: '#64748b' },
+  total: {
+    fontSize: '12px',
+    fontWeight: 600,
+    color: '#0f172a',
+    fontVariantNumeric: 'tabular-nums',
+  },
+  sheets: { fontSize: '11px', color: '#64748b', marginTop: '2px' },
   paid: { fontSize: '10px', color: '#16a34a', fontWeight: 500 },
   statusStack: {
     display: 'flex',
