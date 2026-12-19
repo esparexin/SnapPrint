@@ -102,11 +102,13 @@ export function OrderFulfillmentList({
           <table className="order-queue-table" style={orderTableStyles.table}>
             <thead>
               <tr style={orderTableStyles.headerRow}>
-                <th style={orderTableStyles.th}>Order & Date</th>
-                <th style={orderTableStyles.th}>Documents & Specs</th>
-                <th style={orderTableStyles.th}>Sheets & Total</th>
-                <th style={orderTableStyles.th}>Status</th>
-                <th style={{ ...orderTableStyles.th, textAlign: 'right' }}>Actions</th>
+                <th style={{ ...orderTableStyles.th, minWidth: '170px' }}>Order &amp; Date</th>
+                <th style={{ ...orderTableStyles.th, minWidth: '220px' }}>Documents &amp; Specs</th>
+                <th style={{ ...orderTableStyles.th, minWidth: '110px' }}>Sheets &amp; Total</th>
+                <th style={{ ...orderTableStyles.th, minWidth: '100px' }}>Status</th>
+                <th style={{ ...orderTableStyles.th, minWidth: '130px', textAlign: 'right' }}>
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>

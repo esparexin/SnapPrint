@@ -81,6 +81,9 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     expect(html).toContain('Sheets &amp; Total');
     expect(html).toContain('Status');
     expect(html).toContain('Actions');
+    expect(html).toContain('vertical-align:top');
+    expect(html).toContain('flex-wrap:wrap');
+    expect(html).toContain('font-variant-numeric:tabular-nums');
   });
 
   it('renders order submission date and time alongside order number', () => {

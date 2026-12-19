@@ -4222,6 +4222,7 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   .print-queue-table td {
     display: block;
     width: 100%;
+    box-sizing: border-box;
   }
 
   .order-queue-table thead,
