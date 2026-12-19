@@ -155,6 +155,52 @@ button {
   font-family: var(--font-family);
 }
 
+.dialog-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dialog-header {
+  flex-shrink: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background-color: #ffffff;
+}
+
+.dialog-header-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dialog-floating-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+}
+
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog-footer {
+  flex-shrink: 0;
+  border-top: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  padding: 12px 20px;
+}
+
 .dialog-drag-handle {
   display: none;
 }
@@ -247,7 +293,7 @@ button {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px), ((max-width: 959px) and (max-height: 500px)) {
   .dialog-overlay {
     align-items: flex-end;
     padding: 0;
@@ -255,16 +301,32 @@ button {
 
   .dialog-content {
     border-radius: 16px 16px 0 0;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 1.5rem);
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 0.75rem);
     padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 
+  .dialog-content.dialog-sheet {
+    padding: 0 !important;
+  }
+
+  .dialog-content.dialog-sheet[data-keyboard-open='true'] {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 0.25rem);
+  }
+
+  .dialog-header {
+    padding: 8px 16px 12px;
+  }
+
+  .dialog-footer {
+    padding: 12px 16px;
+  }
+
   .dialog-content:has(.sf-confirm-body) {
-    padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0 !important;
   }
 
   .sf-confirm-body {
-    padding: 14px 16px 4px;
+    padding: 14px 16px;
   }
 
   .sf-confirm-actions {
@@ -284,11 +346,12 @@ button {
 
   .dialog-drag-handle {
     display: block;
+    flex-shrink: 0;
     width: 36px;
     height: 4px;
     background-color: #cbd5e1;
     border-radius: 2px;
-    margin: 0 auto 12px;
+    margin: 10px auto 4px;
     cursor: grab;
     touch-action: none;
   }
@@ -3862,7 +3925,26 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   }
 }
 
-/* Branded Shop QR Stand Card Preview & Print Isolation */
+/* Branded Shop QR Poster & Stand Card Preview & Print Isolation */
+.qr-poster-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.qr-poster-controls-col,
+.qr-poster-preview-col {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .qr-poster-workspace {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 20px;
+  }
+}
+
 .qr-stand-qr-slot svg {
   width: 100%;
   height: 100%;

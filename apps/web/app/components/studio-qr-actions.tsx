@@ -9,6 +9,7 @@ interface StudioQrActionsProps {
   hasPng: boolean;
   canPrintCard: boolean;
   actionError: string | null;
+  printLabel?: string;
   onCopy: () => void;
   onDownloadSvg: () => void;
   onDownloadPng: () => void;
@@ -49,6 +50,7 @@ export function StudioQrActions({
   hasPng,
   canPrintCard,
   actionError,
+  printLabel = 'Print Stand Card',
   onCopy,
   onDownloadSvg,
   onDownloadPng,
@@ -88,7 +90,7 @@ export function StudioQrActions({
           disabled={!canPrintCard}
           style={primaryBtnStyle('#0f172a', !canPrintCard)}
         >
-          Print Stand Card
+          {printLabel}
         </button>
         <button
           type="button"

@@ -165,6 +165,17 @@ export const POSTER_PAPER_CATALOGUE: readonly PosterPaperDefinition[] = Object.f
   ...QR_STAND_PAPER_DEFINITIONS,
 ]);
 
+export const POSTER_PAPER_CATEGORIES_ORDER: readonly Exclude<PosterPaperCategory, 'custom'>[] = [
+  'iso_a',
+  'iso_b',
+  'jis',
+  'ansi',
+  'north_america',
+  'photo',
+  'sticker_label',
+  'qr_stand',
+];
+
 export const POSTER_PAPER_CATEGORY_LABELS: Readonly<Record<PosterPaperCategory, string>> =
   Object.freeze({
     iso_a: 'ISO A-Series',

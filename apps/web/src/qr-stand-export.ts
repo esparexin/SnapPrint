@@ -94,7 +94,7 @@ export async function generateStudioQrArtwork(canonicalUrl: string) {
   const opts = {
     margin: 4,
     errorCorrectionLevel: 'M' as const,
-    color: { dark: '#0f172a', light: '#ffffff' },
+    color: { dark: '#000000', light: '#ffffff' },
   };
   const [svg, png] = await Promise.all([
     QRCode.toString(canonicalUrl, { ...opts, type: 'svg' }),

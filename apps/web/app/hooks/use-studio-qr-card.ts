@@ -17,6 +17,7 @@ import {
   resolveQrBaseUrl,
   syncPrintPageStyle,
 } from '../../src/qr-stand-export';
+import { useStudioQrPoster } from './use-studio-qr-poster';
 
 export interface StudioQrTarget {
   id: string;
@@ -39,6 +40,7 @@ export function useStudioQrCard(studio: StudioQrTarget) {
   const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const poster = useStudioQrPoster(meta.name);
 
   useEffect(() => setMounted(true), []);
 
@@ -46,7 +48,7 @@ export function useStudioQrCard(studio: StudioQrTarget) {
 
   const canonicalUrl = meta.slug ? buildPermanentStudioUrl(resolveQrBaseUrl(), meta.slug) : '';
   const preset = getQrStandPreset(selectedSize);
-  const canPrintCard = Boolean(canonicalUrl && artwork.svg && meta.name);
+  const canPrintCard = Boolean(canonicalUrl && artwork.svg && meta.name && poster.model.isValid);
 
   useEffect(() => {
     if (!canonicalUrl) return void setArtwork({ svg: '', png: '' });
@@ -65,8 +67,8 @@ export function useStudioQrCard(studio: StudioQrTarget) {
   }, [canonicalUrl]);
 
   useEffect(
-    () => syncPrintPageStyle(canPrintCard, preset.widthMm, preset.heightMm),
-    [canPrintCard, preset.widthMm, preset.heightMm]
+    () => syncPrintPageStyle(canPrintCard, poster.tiling.sheetWidthMm, poster.tiling.sheetHeightMm),
+    [canPrintCard, poster.tiling.sheetWidthMm, poster.tiling.sheetHeightMm]
   );
 
   const runSync = (fn: () => void, fallbackMessage: string) => {
@@ -82,6 +84,7 @@ export function useStudioQrCard(studio: StudioQrTarget) {
     selectedSize,
     setSelectedSize,
     preset,
+    poster,
     resolvedName: meta.name,
     canonicalUrl,
     svgMarkup: artwork.svg,
@@ -97,6 +100,7 @@ export function useStudioQrCard(studio: StudioQrTarget) {
     }),
     copied,
     actionError,
+    setActionError,
     mounted,
     handleCopy: () => {
       if (!canonicalUrl || !navigator.clipboard?.writeText)
