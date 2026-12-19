@@ -100,8 +100,8 @@ describe('subscription-client', () => {
       gatewayPaymentId: 'pay_rzp_sub_456',
       gatewaySignature: 'sig_sub_789',
     });
-    expect(res.subscription.plan).toBe('yearly');
-    expect(res.subscription.status).toBe('active');
+    expect(res.subscription?.plan).toBe('yearly');
+    expect(res.subscription?.status).toBe('active');
   });
 
   it('throws SubscriptionApiError on API failure', async () => {

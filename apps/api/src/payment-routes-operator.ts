@@ -2,9 +2,9 @@ import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   CounterPaymentRequestSchema,
-  OrderRecordSchema,
+  CounterPaymentResponseSchema,
   PaymentHistoryResponseSchema,
-  PaymentRecordSchema,
+  PaymentSyncResponseSchema,
 } from '@snapprint/contracts';
 import { deriveOrderPaymentStatus, isSubscriptionActive } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
@@ -77,10 +77,12 @@ export const operatorPaymentRoutes: FastifyPluginAsync<OperatorPaymentRouteOptio
       const enrichedOrder = result.order
         ? await enrichOrderWithAssetRetention(db, studioId, result.order)
         : null;
-      return reply.status(200).send({
-        payment: PaymentRecordSchema.parse(result.payment),
-        order: enrichedOrder ? OrderRecordSchema.parse(enrichedOrder) : null,
-      });
+      return reply.status(200).send(
+        CounterPaymentResponseSchema.parse({
+          payment: result.payment,
+          order: enrichedOrder,
+        })
+      );
     }
   );
 
@@ -137,10 +139,12 @@ export const operatorPaymentRoutes: FastifyPluginAsync<OperatorPaymentRouteOptio
         order.totalAmountMinor,
         gw
       );
-      return reply.status(200).send({
-        synced: result.synced,
-        order: OrderRecordSchema.parse(result.order ?? order),
-      });
+      return reply.status(200).send(
+        PaymentSyncResponseSchema.parse({
+          synced: result.synced,
+          order: result.order ?? order,
+        })
+      );
     }
   );
 };

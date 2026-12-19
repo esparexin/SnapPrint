@@ -5,9 +5,11 @@ import {
   InviteStaffRequestSchema,
   InviteStaffResponseSchema,
   RevokeStaffResponseSchema,
+  StaffRosterArrayResponseSchema,
   StudioMetricsResponseSchema,
-  StudioSchema,
+  StudioProfileUpdateResponseSchema,
   UpdateStudioProfileRequestSchema,
+  UserMembershipSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -50,7 +52,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
       const db = getEffectiveDb();
       const { studioId } = request.params as { studioId: string };
       const staff = await listStudioStaff(db, studioId);
-      return reply.status(200).send(staff);
+      return reply.status(200).send(StaffRosterArrayResponseSchema.parse(staff));
     }
   );
 
@@ -78,7 +80,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         status: 'active',
       });
 
-      return reply.status(201).send(membership);
+      return reply.status(201).send(UserMembershipSchema.parse(membership));
     }
   );
 
@@ -178,7 +180,7 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         });
       }
 
-      return reply.status(200).send({ studio: StudioSchema.parse(updated) });
+      return reply.status(200).send(StudioProfileUpdateResponseSchema.parse({ studio: updated }));
     }
   );
 };

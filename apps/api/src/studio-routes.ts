@@ -1,7 +1,9 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  OperatorStudiosResponseSchema,
   PaperSizeSchema,
+  StudioDetailsResponseSchema,
   StudioSchema,
   UpdateStudioSettingsRequestSchema,
 } from '@snapprint/contracts';
@@ -47,7 +49,7 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
         };
       });
 
-      return reply.status(200).send(result);
+      return reply.status(200).send(OperatorStudiosResponseSchema.parse(result));
     }
   );
 
@@ -57,11 +59,13 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
     { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
     async (request, reply) => {
       const operator = request.operator!;
-      return reply.status(200).send({
-        studio: operator.studio,
-        role: operator.role,
-        permissions: operator.permissions,
-      });
+      return reply.status(200).send(
+        StudioDetailsResponseSchema.parse({
+          studio: operator.studio,
+          role: operator.role,
+          permissions: operator.permissions,
+        })
+      );
     }
   );
 

@@ -1,11 +1,21 @@
 import {
+  DeletePrinterResponse,
+  DeletePrinterResponseSchema,
+  RevokeDeviceResponse,
+  RevokeDeviceResponseSchema,
   StudioDevicesResponse,
   StudioDevicesResponseSchema,
   StudioPrintersResponse,
   StudioPrintersResponseSchema,
 } from '@snapprint/contracts';
 import { computePrinterStatus } from '@snapprint/domain';
-import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
+import {
+  ApiClientError,
+  ErrorFactory,
+  getApiBaseUrl,
+  requestApiJson,
+  SchemaParser,
+} from './api-client.js';
 import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests';
 import { authenticatedRequestKey, browserRequests } from './request-store';
 import type { AgentPairingKeyResponse } from './printer-fleet-types.js';
@@ -40,7 +50,8 @@ async function mutateStudioJson<T>(
   path: string,
   fallbackMessage: string,
   fetchImpl: typeof fetch,
-  body?: unknown
+  body?: unknown,
+  schema?: SchemaParser<T>
 ): Promise<T> {
   const key = operatorRequestKey(studioId, 'fleet');
   const data = await requestApiJson<T, PrinterApiError>(path, {
@@ -50,6 +61,7 @@ async function mutateStudioJson<T>(
     fetchImpl,
     createError: createPrinterError,
     fallbackMessage,
+    schema,
   });
   browserRequests.invalidate(key);
   return data;
@@ -90,13 +102,15 @@ export async function deleteStudioPrinter(
   studioId: string,
   printerId: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; printerId: string }> {
+): Promise<DeletePrinterResponse> {
   return mutateStudioJson(
     studioId,
     'DELETE',
     `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`,
     'Failed to remove printer',
-    fetchImpl
+    fetchImpl,
+    undefined,
+    DeletePrinterResponseSchema
   );
 }
 
@@ -121,14 +135,15 @@ export async function revokeAgentDevice(
   studioId: string,
   deviceId: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; deviceId: string; status: string }> {
+): Promise<RevokeDeviceResponse> {
   return mutateStudioJson(
     studioId,
     'POST',
     `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/revoke`,
     'Failed to revoke device',
     fetchImpl,
-    {}
+    {},
+    RevokeDeviceResponseSchema
   );
 }
 

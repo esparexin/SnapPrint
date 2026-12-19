@@ -7,6 +7,7 @@ import {
   CapabilityProvenanceSchema,
   DuplexSupportSchema,
   PrinterPrintModeSchema,
+  PrinterRoleSchema,
 } from './printer-core.js';
 
 export const StudioFleetAllowanceSchema = z.object({
@@ -57,3 +58,29 @@ export const StudioPaperSizesResponseSchema = z.object({
   enabledSizes: z.array(PaperSizeSchema).optional(),
 });
 export type StudioPaperSizesResponse = z.infer<typeof StudioPaperSizesResponseSchema>;
+
+export const RevokeDeviceResponseSchema = z.object({
+  success: z.boolean(),
+  deviceId: z.string(),
+  status: z.literal('revoked'),
+});
+export type RevokeDeviceResponse = z.infer<typeof RevokeDeviceResponseSchema>;
+
+export const DeleteDeviceResponseSchema = z.object({
+  success: z.boolean(),
+  deviceId: z.string(),
+});
+export type DeleteDeviceResponse = z.infer<typeof DeleteDeviceResponseSchema>;
+
+export const UpdatePrinterRoleResponseSchema = z.object({
+  success: z.boolean(),
+  printerId: z.string(),
+  role: PrinterRoleSchema,
+});
+export type UpdatePrinterRoleResponse = z.infer<typeof UpdatePrinterRoleResponseSchema>;
+
+export const DeletePrinterResponseSchema = z.object({
+  success: z.boolean(),
+  printerId: z.string(),
+});
+export type DeletePrinterResponse = z.infer<typeof DeletePrinterResponseSchema>;

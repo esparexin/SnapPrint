@@ -1,6 +1,7 @@
 import {
   CounterPaymentRequest,
   CounterPaymentRequestSchema,
+  CounterPaymentResponseSchema,
   OrderRecord,
   OrderRecordSchema,
   PaymentHistoryResponse,
@@ -101,7 +102,7 @@ export async function recordOperatorCounterPayment(
 ): Promise<{ payment: PaymentRecord; order: OrderRecord }> {
   CounterPaymentRequestSchema.parse(payload);
 
-  const data = await requestApiJson<{ payment: unknown; order: unknown }, PaymentApiError>(
+  const data = await requestApiJson(
     `/studios/${encodeURIComponent(studioId)}/orders/${encodeURIComponent(orderId)}/payments/counter`,
     {
       method: 'POST',
@@ -110,11 +111,12 @@ export async function recordOperatorCounterPayment(
       json: payload,
       createError: createPaymentError,
       fallbackMessage: (status) => `Failed to record counter payment with status ${status}`,
+      schema: CounterPaymentResponseSchema,
     }
   );
 
   return {
-    payment: PaymentRecordSchema.parse(data.payment),
+    payment: data.payment,
     order: OrderRecordSchema.parse(data.order),
   };
 }

@@ -185,3 +185,33 @@ export const VerifySubscriptionPaymentRequestSchema = z.object({
 export type VerifySubscriptionPaymentRequest = z.infer<
   typeof VerifySubscriptionPaymentRequestSchema
 >;
+
+export const StudioSubscriptionResponseSchema = z.object({
+  subscription: StudioSubscriptionRecordSchema.nullable(),
+});
+export type StudioSubscriptionResponse = z.infer<typeof StudioSubscriptionResponseSchema>;
+
+export const ActivateStudioTrialResponseSchema = z.object({
+  subscription: StudioSubscriptionRecordSchema,
+});
+export type ActivateStudioTrialResponse = z.infer<typeof ActivateStudioTrialResponseSchema>;
+
+export const CreateSubscriptionOrderResponseSchema = z.object({
+  subscriptionOrderId: z.string().min(1),
+  gatewayOrderId: z.string().min(1),
+  amountMinor: z.number().int().positive(),
+  currency: z.literal('INR'),
+  keyId: z.string().min(1),
+  plan: SubscriptionPlanIdSchema,
+  durationDays: z.number().int().positive(),
+});
+export type CreateSubscriptionOrderResponse = z.infer<typeof CreateSubscriptionOrderResponseSchema>;
+
+export const VerifySubscriptionPaymentResponseSchema = z.object({
+  success: z.boolean().optional(),
+  status: z.literal('PAID').optional(),
+  subscription: StudioSubscriptionRecordSchema.nullable(),
+});
+export type VerifySubscriptionPaymentResponse = z.infer<
+  typeof VerifySubscriptionPaymentResponseSchema
+>;

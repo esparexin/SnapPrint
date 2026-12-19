@@ -9,6 +9,7 @@ export * from './print-options.js';
 export * from './smart-paper.js';
 export * from './order-print-summary.js';
 export * from './payment.js';
+export * from './operator-payments.js';
 export * from './otp.js';
 export * from './email-change.js';
 export * from './shop-onboarding.js';

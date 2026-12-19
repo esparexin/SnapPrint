@@ -1,6 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { UpdatePrinterRoleRequestSchema } from '@snapprint/contracts';
+import {
+  DeletePrinterResponseSchema,
+  UpdatePrinterRoleRequestSchema,
+  UpdatePrinterRoleResponseSchema,
+} from '@snapprint/contracts';
 import { generatePairingCode } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -107,7 +111,11 @@ export async function printerRoutes(
       const updated = await updateStudioPrinterConfiguration(db, studioId, printerId, {
         role: body.data.role,
       });
-      if (updated) return reply.send({ success: true, printerId, role: updated.role });
+      if (updated) {
+        return reply.send(
+          UpdatePrinterRoleResponseSchema.parse({ success: true, printerId, role: updated.role })
+        );
+      }
     }
   );
 
@@ -125,7 +133,7 @@ export async function printerRoutes(
           message: 'Printer not found in this studio.',
         });
       }
-      return reply.send({ success: true, printerId });
+      return reply.send(DeletePrinterResponseSchema.parse({ success: true, printerId }));
     }
   );
 

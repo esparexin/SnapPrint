@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   MyStudiosResponseSchema,
+  OperatorStudiosResponseSchema,
   PlatformStudioDetailsResponseSchema,
+  StaffRosterArrayResponseSchema,
+  StudioDetailsResponseSchema,
   StudioOnboardingProfileSchema,
   StudioPaperSizesResponseSchema,
   StudioPrintersResponseSchema,
+  StudioProfileUpdateResponseSchema,
   StudioSchema,
+  StudioSubscriptionResponseSchema,
+  SubscriptionPlansResponseSchema,
 } from '@snapprint/contracts';
 import { seedPlatformEnvironment, PlatformTestContext } from './platform-admin-test-helper.js';
 
@@ -89,6 +95,7 @@ describe('API Response Security & Outbound Contract Validation', () => {
     expect(opListRes.statusCode).toBe(200);
     expect(opListRes.body).not.toContain(SECRET_SENTINEL);
     expect(opListRes.body).not.toContain('razorpayKeySecret');
+    OperatorStudiosResponseSchema.parse(opListRes.json());
 
     const studioGetRes = await ctx.app.inject({
       method: 'GET',
@@ -97,7 +104,7 @@ describe('API Response Security & Outbound Contract Validation', () => {
     });
     expect(studioGetRes.statusCode).toBe(200);
     expect(studioGetRes.body).not.toContain(SECRET_SENTINEL);
-    StudioSchema.parse(studioGetRes.json().studio);
+    StudioDetailsResponseSchema.parse(studioGetRes.json());
 
     const profRes = await ctx.app.inject({
       method: 'PATCH',
@@ -107,7 +114,31 @@ describe('API Response Security & Outbound Contract Validation', () => {
     });
     expect(profRes.statusCode).toBe(200);
     expect(profRes.body).not.toContain(SECRET_SENTINEL);
-    StudioSchema.parse(profRes.json().studio);
+    StudioProfileUpdateResponseSchema.parse(profRes.json());
+
+    const staffRes = await ctx.app.inject({
+      method: 'GET',
+      url: `/studios/${created.id}/staff`,
+      headers: ownerHeaders,
+    });
+    expect(staffRes.statusCode).toBe(200);
+    StaffRosterArrayResponseSchema.parse(staffRes.json());
+
+    const subRes = await ctx.app.inject({
+      method: 'GET',
+      url: `/studios/${created.id}/subscription`,
+      headers: ownerHeaders,
+    });
+    expect(subRes.statusCode).toBe(200);
+    StudioSubscriptionResponseSchema.parse(subRes.json());
+
+    const plansRes = await ctx.app.inject({
+      method: 'GET',
+      url: `/studios/${created.id}/subscription/plans`,
+      headers: ownerHeaders,
+    });
+    expect(plansRes.statusCode).toBe(200);
+    SubscriptionPlansResponseSchema.parse(plansRes.json());
 
     const setRes = await ctx.app.inject({
       method: 'PATCH',
