@@ -37,14 +37,14 @@ export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="portal-chip-strip" style={{ minWidth: 0, flex: '1 1 auto' }}>
           {FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
+              className="portal-chip-btn"
               onClick={() => setFilter(f.id)}
               style={{
-                minHeight: '32px',
                 padding: '5px 12px',
                 borderRadius: '16px',
                 fontSize: '12px',

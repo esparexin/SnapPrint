@@ -17,36 +17,41 @@ export interface ModalSheetShellProps {
   closeOnBackdropClick?: boolean;
   children: React.ReactNode;
   headerActions?: React.ReactNode;
+  footer?: React.ReactNode;
   contentStyle?: CSSProperties;
+  bodyStyle?: CSSProperties;
   dialogId?: string;
   hideCloseButton?: boolean;
   inShell?: boolean;
 }
 
-export function ModalSheetShell({
-  isOpen = true,
-  onClose,
-  titleId,
-  title,
-  maxWidth = '540px',
-  isNested = false,
-  enableSwipeDown = true,
-  closeOnEscape = true,
-  closeOnBackdropClick = true,
-  children,
-  headerActions,
-  contentStyle,
-  dialogId,
-  hideCloseButton = false,
-  inShell = false,
-}: ModalSheetShellProps) {
+export function ModalSheetShell(props: ModalSheetShellProps) {
+  const {
+    isOpen = true,
+    onClose,
+    titleId,
+    title,
+    maxWidth = '540px',
+    isNested = false,
+    enableSwipeDown = true,
+    closeOnEscape = true,
+    closeOnBackdropClick = true,
+    children,
+    headerActions,
+    footer,
+    contentStyle,
+    bodyStyle,
+    dialogId,
+    hideCloseButton = false,
+    inShell = false,
+  } = props;
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  useMobileKeyboard();
+  const isKeyboardOpen = useMobileKeyboard();
 
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: isOpen && !inShell,
@@ -65,13 +70,31 @@ export function ModalSheetShell({
         style={{ display: 'flex', flexDirection: 'column', ...contentStyle }}
       >
         {children}
+        {footer && <div className="dialog-footer">{footer}</div>}
       </div>
     );
   }
 
-  if (!mounted || !isOpen) return null;
+  if (!isOpen) return null;
 
-  return createPortal(
+  const { padding: bodyPadding, ...shellLayoutStyle } = contentStyle || {};
+  const resolvedBodyStyle: CSSProperties = {
+    ...(bodyPadding !== undefined ? { padding: bodyPadding } : {}),
+    ...bodyStyle,
+  };
+
+  const closeButton = !hideCloseButton && (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close"
+      className={title ? 'dialog-close-btn' : 'dialog-close-btn dialog-floating-close'}
+    >
+      ✕
+    </button>
+  );
+
+  const dialogTree = (
     <div
       role="dialog"
       aria-modal="true"
@@ -80,64 +103,40 @@ export function ModalSheetShell({
       onClick={handleBackdropClick}
     >
       <div
-        className="dialog-content"
-        style={{ maxWidth, ...contentStyle }}
+        className="dialog-content dialog-sheet"
+        data-keyboard-open={isKeyboardOpen ? 'true' : undefined}
+        style={{ maxWidth, ...shellLayoutStyle }}
         onClick={(e) => e.stopPropagation()}
       >
         <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
         {title ? (
-          <div
-            {...swipeHandlers}
-            style={{
-              padding: '16px 20px',
-              borderBottom: '1px solid #e2e8f0',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <div>
+          <div {...swipeHandlers} className="dialog-header">
+            <div style={{ minWidth: 0, flex: '1 1 auto' }}>
               {typeof title === 'string' ? (
-                <h3
-                  id={titleId}
-                  style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}
-                >
+                <h3 id={titleId} className="dialog-header-title">
                   {title}
                 </h3>
               ) : (
                 title
               )}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
               {headerActions}
-              {!hideCloseButton && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close"
-                  className="dialog-close-btn"
-                >
-                  ✕
-                </button>
-              )}
+              {closeButton}
             </div>
           </div>
         ) : (
-          !hideCloseButton && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="dialog-close-btn"
-              style={{ position: 'absolute', top: '1rem', right: '1rem' }}
-            >
-              ✕
-            </button>
-          )
+          closeButton
         )}
-        {children}
+        <div className={footer ? 'dialog-body' : 'dialog-body pb-safe'} style={resolvedBodyStyle}>
+          {children}
+        </div>
+        {footer && <div className="dialog-footer pb-safe">{footer}</div>}
       </div>
-    </div>,
-    document.body
+    </div>
   );
+
+  return mounted && typeof document !== 'undefined'
+    ? createPortal(dialogTree, document.body)
+    : dialogTree;
 }

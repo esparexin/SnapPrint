@@ -12,6 +12,7 @@ import {
   UserWithPasswordHashSchema,
   z,
 } from '@snapprint/contracts';
+import { normalizeOptionalString } from './platform-admin.repository.js';
 
 export const USERS_COLLECTION = 'users';
 
@@ -56,21 +57,34 @@ function toIso(d?: Date | string | null): string | undefined {
   return d instanceof Date ? d.toISOString() : new Date(d).toISOString();
 }
 
+export function mapUserAddress(raw?: UserAddress | null): UserAddress | undefined {
+  if (!raw) return undefined;
+  const addressLine2 = normalizeOptionalString(raw.addressLine2);
+  return {
+    addressLine1: raw.addressLine1,
+    ...(addressLine2 !== undefined ? { addressLine2 } : {}),
+    city: raw.city,
+    state: raw.state,
+    pincode: raw.pincode,
+    country: raw.country,
+  };
+}
+
 function mapUserFields(doc: UserDocument) {
   return {
     id: doc.id,
     email: doc.email,
     name: doc.name,
-    phone: doc.phone ?? undefined,
-    address: doc.address ?? undefined,
+    phone: normalizeOptionalString(doc.phone),
+    address: mapUserAddress(doc.address),
     status: doc.status,
-    termsAcceptedVersion: doc.termsAcceptedVersion ?? undefined,
+    termsAcceptedVersion: normalizeOptionalString(doc.termsAcceptedVersion),
     termsAcceptedAt: toIso(doc.termsAcceptedAt),
-    privacyPolicyAcceptedVersion: doc.privacyPolicyAcceptedVersion ?? undefined,
+    privacyPolicyAcceptedVersion: normalizeOptionalString(doc.privacyPolicyAcceptedVersion),
     privacyPolicyAcceptedAt: toIso(doc.privacyPolicyAcceptedAt),
     deletedAt: toIso(doc.deletedAt),
-    deletedBy: doc.deletedBy ?? undefined,
-    deletionReason: doc.deletionReason ?? undefined,
+    deletedBy: normalizeOptionalString(doc.deletedBy),
+    deletionReason: normalizeOptionalString(doc.deletionReason),
     createdAt: toIso(doc.createdAt)!,
     updatedAt: toIso(doc.updatedAt)!,
   };

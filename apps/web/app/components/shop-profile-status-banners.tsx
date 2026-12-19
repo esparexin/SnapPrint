@@ -22,8 +22,8 @@ const infoBoxStyle: React.CSSProperties = {
 };
 
 const retryBtnStyle: React.CSSProperties = {
-  minHeight: '36px',
-  padding: '4px 12px',
+  minHeight: '44px',
+  padding: '6px 14px',
   borderRadius: '6px',
   border: '1px solid #fecaca',
   backgroundColor: '#ffffff',

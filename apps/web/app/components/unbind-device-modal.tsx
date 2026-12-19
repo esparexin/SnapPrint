@@ -46,6 +46,45 @@ export function UnbindDeviceModal({
       title={<span style={{ color: '#b91c1c' }}>Unbind Workstation Computer</span>}
       maxWidth="480px"
       contentStyle={{ padding: '20px' }}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            style={{
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '6px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="unbind-device-form"
+            disabled={submitting}
+            style={{
+              minHeight: '44px',
+              padding: '0 20px',
+              borderRadius: '6px',
+              backgroundColor: '#dc2626',
+              color: '#ffffff',
+              border: 'none',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {submitting ? 'Unbinding...' : 'Confirm Unbind'}
+          </button>
+        </div>
+      }
     >
       <p style={{ fontSize: '0.875rem', color: '#475569', margin: '0 0 14px', lineHeight: 1.5 }}>
         Are you sure you want to disconnect <strong>{device.hostname}</strong> ({device.osPlatform}
@@ -70,11 +109,13 @@ export function UnbindDeviceModal({
       )}
 
       <form
+        id="unbind-device-form"
         onSubmit={handleUnbind}
         style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
       >
         <div>
           <label
+            htmlFor="unbind-reason-input"
             style={{
               display: 'block',
               fontSize: '12px',
@@ -86,6 +127,7 @@ export function UnbindDeviceModal({
             Reason for Unbinding (Optional)
           </label>
           <input
+            id="unbind-reason-input"
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -96,47 +138,10 @@ export function UnbindDeviceModal({
               padding: '0 12px',
               borderRadius: '6px',
               border: '1px solid #cbd5e1',
-              fontSize: '14px',
+              fontSize: '1rem',
               boxSizing: 'border-box',
             }}
           />
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            style={{
-              minHeight: '44px',
-              padding: '0 16px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#ffffff',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              minHeight: '44px',
-              padding: '0 20px',
-              borderRadius: '6px',
-              backgroundColor: '#dc2626',
-              color: '#ffffff',
-              border: 'none',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: submitting ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {submitting ? 'Unbinding...' : 'Confirm Unbind'}
-          </button>
         </div>
       </form>
     </ModalSheetShell>

@@ -3,6 +3,7 @@
 import React from 'react';
 import { PLATFORM_BRANDING } from '@snapprint/contracts';
 import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
+import { DownloadIcon, PhoneIcon } from './portal-icons';
 
 interface PrinterTroubleshootingPopoverProps {
   id?: string;
@@ -59,8 +60,10 @@ export function PrinterTroubleshootingPopover({
           target="_blank"
           rel="noopener noreferrer"
           className="portal-troubleshoot-download-btn"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
         >
-          📥 Download Print Service (.exe)
+          <DownloadIcon size={14} />
+          <span>Download Print Service (.exe)</span>
         </a>
       </div>
 
@@ -69,8 +72,13 @@ export function PrinterTroubleshootingPopover({
         and paired, but the printer still remains Offline, contact immediate support:
       </p>
 
-      <a href={`tel:${PLATFORM_BRANDING.supportPhones[0]}`} className="portal-troubleshoot-phone">
-        📞 {PLATFORM_BRANDING.supportPhones[0]}
+      <a
+        href={`tel:${PLATFORM_BRANDING.supportPhones[0]}`}
+        className="portal-troubleshoot-phone"
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minHeight: '44px' }}
+      >
+        <PhoneIcon size={14} />
+        <span>{PLATFORM_BRANDING.supportPhones[0]}</span>
       </a>
     </div>
   );

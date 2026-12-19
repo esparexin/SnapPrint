@@ -54,41 +54,41 @@ export function AgentPairingModal({ studioId, studioName, onClose }: AgentPairin
       titleId="agent-pairing-title"
       title="Pair Shop PC Print Agent"
       onClose={onClose}
-      contentStyle={{ padding: 0 }}
-    >
-      <div className="pb-safe" style={{ padding: '16px 20px' }}>
-        <p style={{ margin: '0 0 16px', fontSize: '0.875rem', color: '#475569' }}>
-          Connect the desktop background agent on {studioName || 'your shop computer'} to
-          automatically discover and route print jobs to your local printers.
-        </p>
-        {error && (
-          <div
-            role="alert"
-            style={{
-              padding: '10px 12px',
-              backgroundColor: '#fef2f2',
-              color: '#b91c1c',
-              borderRadius: '6px',
-              fontSize: '0.875rem',
-              marginBottom: '16px',
-            }}
-          >
-            {error}
-          </div>
-        )}
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '24px 0', color: '#64748b' }}>
-            Generating secure pairing key...
-          </div>
-        ) : keyData ? (
-          <AgentPairingCodeCard code={keyData.code} copied={copied} onCopy={handleCopy} />
-        ) : null}
+      bodyStyle={{ padding: '16px 20px' }}
+      footer={
         <AgentPairingModalFooter
           loading={loading}
           onRequestPairingKey={requestPairingKey}
           onClose={onClose}
         />
-      </div>
+      }
+    >
+      <p style={{ margin: '0 0 16px', fontSize: '0.875rem', color: '#475569' }}>
+        Connect the desktop background agent on {studioName || 'your shop computer'} to
+        automatically discover and route print jobs to your local printers.
+      </p>
+      {error && (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 12px',
+            backgroundColor: '#fef2f2',
+            color: '#b91c1c',
+            borderRadius: '6px',
+            fontSize: '0.875rem',
+            marginBottom: '16px',
+          }}
+        >
+          {error}
+        </div>
+      )}
+      {loading ? (
+        <div style={{ textAlign: 'center', padding: '24px 0', color: '#64748b' }}>
+          Generating secure pairing key...
+        </div>
+      ) : keyData ? (
+        <AgentPairingCodeCard code={keyData.code} copied={copied} onCopy={handleCopy} />
+      ) : null}
     </ModalSheetShell>
   );
 }

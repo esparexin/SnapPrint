@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { useDialog } from '../hooks/use-dialog';
 import { StudioQrTarget, useStudioQrCard } from '../hooks/use-studio-qr-card';
+import { ModalSheetShell } from './modal-sheet-shell';
 import { StudioQrActions } from './studio-qr-actions';
 import { StudioQrPosterControls } from './studio-qr-poster-controls';
 import { StudioQrPosterPreview } from './studio-qr-poster-preview';
@@ -17,11 +17,6 @@ interface StudioQrModalProps {
 
 export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModalProps) {
   const qr = useStudioQrCard(studio);
-  const { handleBackdropClick, swipeHandlers } = useDialog({
-    isOpen: !inShell,
-    onClose,
-    enableSwipeDown: true,
-  });
 
   const printPortal =
     qr.mounted && qr.canPrintCard && typeof document !== 'undefined'
@@ -39,18 +34,23 @@ export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModa
         )
       : null;
 
-  const content = (
-    <>
-      <div className="portal-section-header">
-        <h2 id="studio-qr-title" className="portal-section-title">
-          Shop QR Poster &amp; Code
-        </h2>
-        {!inShell && (
-          <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
-            ✕
-          </button>
-        )}
-      </div>
+  return (
+    <ModalSheetShell
+      isOpen={true}
+      onClose={onClose}
+      titleId="studio-qr-title"
+      title="Shop QR Poster & Code"
+      maxWidth="860px"
+      inShell={inShell}
+      contentStyle={inShell ? { padding: '20px' } : undefined}
+    >
+      {inShell && (
+        <div className="portal-section-header">
+          <h2 id="studio-qr-title" className="portal-section-title">
+            Shop QR Poster &amp; Code
+          </h2>
+        </div>
+      )}
       <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 12px', lineHeight: 1.5 }}>
         Customize and print a Telugu QR poster for your shop or download standalone QR artwork.
         Every poster encodes your permanent shop storefront URL.
@@ -105,33 +105,6 @@ export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModa
         </div>
       </div>
       {printPortal}
-    </>
-  );
-
-  if (inShell) {
-    return (
-      <div className="portal-section-card" style={{ padding: 20 }}>
-        {content}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="studio-qr-title"
-      className="dialog-overlay"
-      onClick={handleBackdropClick}
-    >
-      <div
-        className="dialog-content"
-        style={{ maxWidth: '860px', padding: '24px' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        {content}
-      </div>
-    </div>
+    </ModalSheetShell>
   );
 }

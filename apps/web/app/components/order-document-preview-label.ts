@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { CSSProperties } from 'react';
 import { DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
 
 export function resolveDocumentPreviewStatus(
@@ -92,4 +92,32 @@ export const purgeMenuItemStyle: React.CSSProperties = {
   gap: '8px',
   textAlign: 'left',
   whiteSpace: 'nowrap',
+};
+
+export const previewBoxStyle = (bg: string, border: string): CSSProperties => ({
+  margin: '16px 0',
+  padding: '28px 16px',
+  textAlign: 'center',
+  backgroundColor: bg,
+  border: `1px solid ${border}`,
+  borderRadius: '8px',
+});
+
+export const previewIconWrap = (color: string): CSSProperties => ({
+  display: 'flex',
+  justifyContent: 'center',
+  marginBottom: '8px',
+  color,
+});
+
+export const previewImgWrapStyle: CSSProperties = {
+  margin: '10px 0',
+  border: '1px solid #e2e8f0',
+  borderRadius: '8px',
+  overflow: 'hidden',
+  backgroundColor: '#f8fafc',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  minHeight: '260px',
 };

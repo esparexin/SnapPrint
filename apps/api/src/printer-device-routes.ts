@@ -1,6 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
-import { StudioDevicesResponseSchema } from '@snapprint/contracts';
+import {
+  DeleteDeviceResponseSchema,
+  RevokeDeviceResponseSchema,
+  StudioDevicesResponseSchema,
+} from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import {
@@ -63,7 +67,13 @@ export async function registerPrinterDeviceRoutes(
           message: 'Device not found in this studio.',
         });
       }
-      return reply.send({ success: true, deviceId: request.params.deviceId, status: 'revoked' });
+      return reply.send(
+        RevokeDeviceResponseSchema.parse({
+          success: true,
+          deviceId: request.params.deviceId,
+          status: 'revoked',
+        })
+      );
     }
   );
 
@@ -81,7 +91,9 @@ export async function registerPrinterDeviceRoutes(
           message: 'Device not found in this studio.',
         });
       }
-      return reply.send({ success: true, deviceId: request.params.deviceId });
+      return reply.send(
+        DeleteDeviceResponseSchema.parse({ success: true, deviceId: request.params.deviceId })
+      );
     }
   );
 }

@@ -11,8 +11,8 @@ export interface OrderQueuePaginationProps {
 }
 
 const navBtnStyle = (disabled: boolean): React.CSSProperties => ({
-  minHeight: '32px',
-  padding: '4px 12px',
+  minHeight: '44px',
+  padding: '6px 14px',
   borderRadius: '6px',
   border: '1px solid #cbd5e1',
   backgroundColor: '#ffffff',

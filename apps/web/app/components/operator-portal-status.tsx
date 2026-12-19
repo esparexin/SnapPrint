@@ -31,9 +31,9 @@ export function OperatorPortalStatus({
   }
   if (sessionError) {
     return (
-      <div role="alert" style={{ ...portalStyles.loading, maxWidth: '440px', margin: '2rem auto' }}>
+      <div role="alert" className="portal-auth-card" style={{ textAlign: 'center' }}>
         <div style={portalStyles.alert}>{sessionError}</div>
-        <button type="button" onClick={onRetry} className="portal-signout-btn">
+        <button type="button" onClick={onRetry} className="portal-auth-primary-btn">
           Retry Connection
         </button>
       </div>

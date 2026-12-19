@@ -28,18 +28,17 @@ export function OtpInputStep({
   backLabel = 'Edit',
   hideBack = false,
 }: OtpInputStepProps) {
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pastedDigits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
+    if (!pastedDigits) return;
+    e.preventDefault();
+    onOtpCodeChange(pastedDigits);
+  };
+
   return (
     <form onSubmit={onSubmit} noValidate>
-      <div style={{ marginBottom: '1.25rem' }}>
-        <label
-          htmlFor="otp-code-input"
-          style={{
-            display: 'block',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            marginBottom: '0.25rem',
-          }}
-        >
+      <div style={{ marginBottom: '1rem' }}>
+        <label htmlFor="otp-code-input" className="portal-auth-label">
           {OTP_LENGTH}-Digit Verification Code
         </label>
         <input
@@ -47,39 +46,22 @@ export function OtpInputStep({
           type="text"
           maxLength={OTP_LENGTH}
           inputMode="numeric"
+          pattern="[0-9]*"
           autoComplete="one-time-code"
           value={otpCode}
-          onChange={(e) => onOtpCodeChange(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => onOtpCodeChange(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
+          onPaste={handlePaste}
           required
           disabled={isSubmitting}
           autoFocus
           placeholder="123456"
-          style={{
-            width: '100%',
-            padding: '0.625rem',
-            fontSize: '1.25rem',
-            letterSpacing: '0.25rem',
-            textAlign: 'center',
-            border: '1px solid #d1d5db',
-            borderRadius: '0.375rem',
-            boxSizing: 'border-box',
-          }}
+          className="portal-auth-input portal-auth-otp-input"
         />
       </div>
       <button
         type="submit"
         disabled={isSubmitting || otpCode.length !== OTP_LENGTH}
-        style={{
-          width: '100%',
-          padding: '0.625rem',
-          background: '#16a34a',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: '0.375rem',
-          fontWeight: 500,
-          cursor: isSubmitting ? 'not-allowed' : 'pointer',
-          marginBottom: '0.75rem',
-        }}
+        className="portal-auth-primary-btn portal-auth-primary-btn--verify"
       >
         {isSubmitting ? 'Verifying...' : submitLabel}
       </button>
@@ -92,18 +74,7 @@ export function OtpInputStep({
         }}
       >
         {!hideBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#2563eb',
-              cursor: 'pointer',
-              padding: 0,
-              fontWeight: 500,
-            }}
-          >
+          <button type="button" onClick={onBack} className="portal-auth-link-btn">
             {backLabel}
           </button>
         )}
@@ -111,12 +82,10 @@ export function OtpInputStep({
           type="button"
           onClick={onResend}
           disabled={cooldown > 0 || isSubmitting}
+          className="portal-auth-link-btn"
           style={{
-            background: 'none',
-            border: 'none',
             color: cooldown > 0 ? '#9ca3af' : '#2563eb',
             cursor: cooldown > 0 ? 'default' : 'pointer',
-            padding: 0,
           }}
         >
           {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Code'}

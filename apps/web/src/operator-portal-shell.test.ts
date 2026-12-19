@@ -90,7 +90,8 @@ describe('Shop Portal Shell, Menu Persistence, Agent Actions & Sign-Out', () => 
     expect(modalHeaderHtml).toContain('Sign Out');
     expect(modalHeaderHtml).toContain(`/downloads/windows-service/${DEFAULT_SERVICE_BINARY_NAME}`);
     expect(modalHeaderHtml).toContain(`download="${DEFAULT_SERVICE_BINARY_NAME}"`);
-    expect(modalHeaderHtml).toContain('📥');
+    expect(modalHeaderHtml).toContain('<svg');
+    expect(modalHeaderHtml).not.toContain('📥');
     expect(modalHeaderHtml).toContain('Download');
   });
 

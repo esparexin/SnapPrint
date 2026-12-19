@@ -55,7 +55,9 @@ export function PortalPwaBanner({ navGuardRef }: PortalPwaBannerProps) {
             color: '#166534',
           }}
         >
-          <span>Connection restored — syncing latest shop state.</span>
+          <span style={{ flex: '1 1 180px', minWidth: 0 }}>
+            Connection restored — syncing latest shop state.
+          </span>
           <button
             type="button"
             onClick={dismissReconnected}
@@ -70,6 +72,7 @@ export function PortalPwaBanner({ navGuardRef }: PortalPwaBannerProps) {
               minHeight: '44px',
               minWidth: '44px',
               padding: '0 8px',
+              flexShrink: 0,
             }}
           >
             Dismiss
@@ -86,7 +89,9 @@ export function PortalPwaBanner({ navGuardRef }: PortalPwaBannerProps) {
             color: '#1e40af',
           }}
         >
-          <span>A newer version of SnapPrint Portal is ready.</span>
+          <span style={{ flex: '1 1 180px', minWidth: 0 }}>
+            A newer version of SnapPrint Portal is ready.
+          </span>
           <button
             type="button"
             onClick={applyUpdate}
@@ -98,6 +103,7 @@ export function PortalPwaBanner({ navGuardRef }: PortalPwaBannerProps) {
               backgroundColor: '#0284c7',
               color: '#ffffff',
               fontSize: '12px',
+              flexShrink: 0,
               fontWeight: 700,
               cursor: 'pointer',
             }}

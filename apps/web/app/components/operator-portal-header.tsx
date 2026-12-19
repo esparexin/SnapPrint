@@ -38,31 +38,10 @@ export function OperatorPortalHeader({
   const showActions = isPlatformAdmin || !hideSignOut || Boolean(onClosePortal);
 
   return (
-    <header
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        marginBottom: '0.85rem',
-        paddingBottom: '0.65rem',
-        borderBottom: '1px solid #e2e8f0',
-      }}
-    >
-      <div style={{ minWidth: 0, flex: '1 1 220px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <h1
-            style={{
-              fontSize: '1.25rem',
-              fontWeight: 700,
-              margin: 0,
-              color: '#0f172a',
-              textWrap: 'balance',
-            }}
-          >
-            {headingTitle}
-          </h1>
+    <header className="portal-studio-header">
+      <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+        <div className="portal-studio-title-row">
+          <h1 className="portal-studio-title">{headingTitle}</h1>
           {studioId && <PrinterStatusBadge studioId={studioId} />}
         </div>
       </div>
@@ -85,6 +64,9 @@ export function OperatorPortalHeader({
                 fontSize: '0.8125rem',
                 fontWeight: 600,
                 textDecoration: 'none',
+                minHeight: '44px',
+                display: 'inline-flex',
+                alignItems: 'center',
               }}
             >
               Admin Workspace →
@@ -104,7 +86,7 @@ export function OperatorPortalHeader({
               onClick={onClosePortal}
               aria-label="Close Portal"
               className="dialog-close-btn"
-              style={{ minWidth: '32px', minHeight: '32px', fontSize: '1.1rem' }}
+              style={{ fontSize: '1.1rem' }}
             >
               ✕
             </button>

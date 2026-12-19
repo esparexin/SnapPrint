@@ -64,7 +64,7 @@ export function PrinterRowItem({
               type="button"
               onClick={() => onToggleExpand(printer.id)}
               aria-expanded={isExpanded}
-              style={{ minHeight: '28px', ...getPrinterNameBtnStyle(isExpanded) }}
+              style={{ minHeight: '44px', ...getPrinterNameBtnStyle(isExpanded) }}
             >
               <span>{printer.name}</span>
               <svg

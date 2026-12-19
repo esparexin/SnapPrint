@@ -44,10 +44,10 @@ export const portalStyles: Record<string, CSSProperties> = {
 };
 
 export const DUPLEX_BADGES: Record<string, { label: string; bg: string; fg: string }> = {
-  supported: { label: '🔄 Duplex supported', bg: '#dcfce7', fg: '#166534' },
-  unsupported: { label: '⇥ Simplex only', bg: '#f1f5f9', fg: '#475569' },
+  supported: { label: 'Duplex supported', bg: '#dcfce7', fg: '#166534' },
+  unsupported: { label: 'Simplex only', bg: '#f1f5f9', fg: '#475569' },
 };
-export const UNVERIFIED_DUPLEX = { label: '⚠️ Duplex unverified', bg: '#fef3c7', fg: '#92400e' };
+export const UNVERIFIED_DUPLEX = { label: 'Duplex unverified', bg: '#fef3c7', fg: '#92400e' };
 export const ROLE_COLORS: Record<string, { bg: string; color: string }> = {
   primary: { bg: '#f0fdf4', color: '#166534' },
   backup: { bg: '#f8fafc', color: '#475569' },

@@ -1,8 +1,13 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  ActivateStudioTrialResponseSchema,
   CreateSubscriptionOrderRequestSchema,
+  CreateSubscriptionOrderResponseSchema,
+  StudioSubscriptionResponseSchema,
+  SubscriptionPlansResponseSchema,
   VerifySubscriptionPaymentRequestSchema,
+  VerifySubscriptionPaymentResponseSchema,
 } from '@snapprint/contracts';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -35,7 +40,7 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (request, reply) => {
       const sub = await getStudioSubscription(getEffectiveDb(), request.params.studioId);
-      return reply.send({ subscription: sub });
+      return reply.send(StudioSubscriptionResponseSchema.parse({ subscription: sub }));
     }
   );
 
@@ -44,7 +49,7 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
     { preHandler: [requireStudioPermission('manage_studio', getEffectiveDb)] },
     async (_request, reply) => {
       const plans = await listActiveSubscriptionPlans(getEffectiveDb());
-      return reply.send({ plans });
+      return reply.send(SubscriptionPlansResponseSchema.parse({ plans }));
     }
   );
 
@@ -63,7 +68,7 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
           message: result.message,
         });
       }
-      return reply.status(result.status).send(result.data);
+      return reply.status(result.status).send(ActivateStudioTrialResponseSchema.parse(result.data));
     }
   );
 
@@ -93,7 +98,9 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
           message: result.message,
         });
       }
-      return reply.status(result.status).send(result.data);
+      return reply
+        .status(result.status)
+        .send(CreateSubscriptionOrderResponseSchema.parse(result.data));
     }
   );
 
@@ -123,7 +130,9 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRouteOptions> = 
           message: result.message,
         });
       }
-      return reply.status(result.status).send(result.data);
+      return reply
+        .status(result.status)
+        .send(VerifySubscriptionPaymentResponseSchema.parse(result.data));
     }
   );
 };

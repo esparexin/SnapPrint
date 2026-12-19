@@ -80,14 +80,21 @@ vi.mock('../app/components/modal-sheet-shell.js', () => ({
   ModalSheetShell: ({
     isOpen,
     children,
+    footer,
     title,
   }: {
     isOpen: boolean;
     children: React.ReactNode;
+    footer?: React.ReactNode;
     title: string;
   }) =>
     isOpen
-      ? React.createElement('div', { 'data-testid': 'modal', 'aria-label': title }, children)
+      ? React.createElement(
+          'div',
+          { 'data-testid': 'modal', 'aria-label': title },
+          children,
+          footer
+        )
       : null,
 }));
 

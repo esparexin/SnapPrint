@@ -15,12 +15,12 @@ interface DuplexConfirmModalProps {
 const OPTIONS = [
   {
     v: 'unsupported' as const,
-    t: '⇥ Simplex Only',
+    t: 'Simplex Only',
     d: 'Prints on one side only. Customers cannot choose double-sided.',
   },
   {
     v: 'supported' as const,
-    t: '🔄 Automatic Duplex',
+    t: 'Automatic Duplex',
     d: 'Hardware feeds and flips paper automatically.',
   },
 ];
@@ -59,6 +59,45 @@ export function DuplexConfirmModal({
       title="Confirm Duplex Capability"
       maxWidth="480px"
       contentStyle={{ padding: '20px' }}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            style={{
+              minHeight: '44px',
+              padding: '0 16px',
+              borderRadius: '6px',
+              border: '1px solid #cbd5e1',
+              background: '#fff',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="duplex-confirm-form"
+            disabled={submitting}
+            style={{
+              minHeight: '44px',
+              padding: '0 20px',
+              borderRadius: '6px',
+              background: '#0284c7',
+              color: '#fff',
+              border: 'none',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {submitting ? 'Saving...' : 'Save Verification'}
+          </button>
+        </div>
+      }
     >
       <p style={{ fontSize: '0.875rem', color: '#475569', margin: '0 0 14px', lineHeight: 1.5 }}>
         Does <strong>{printer.name}</strong> support automatic double-sided printing?
@@ -79,6 +118,7 @@ export function DuplexConfirmModal({
         </div>
       )}
       <form
+        id="duplex-confirm-form"
         onSubmit={handleSubmit}
         style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
       >
@@ -103,42 +143,6 @@ export function DuplexConfirmModal({
             </div>
           </label>
         ))}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            style={{
-              minHeight: '44px',
-              padding: '0 16px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              background: '#fff',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              minHeight: '44px',
-              padding: '0 20px',
-              borderRadius: '6px',
-              background: '#0284c7',
-              color: '#fff',
-              border: 'none',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: submitting ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {submitting ? 'Saving...' : 'Save Verification'}
-          </button>
-        </div>
       </form>
     </ModalSheetShell>
   );

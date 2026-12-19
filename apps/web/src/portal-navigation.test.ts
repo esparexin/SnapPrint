@@ -95,4 +95,25 @@ describe('Phase 1 Portal Navigation, RBAC & Mobile Responsiveness', () => {
     );
     expect(printQueueHtml).toContain('Active');
   });
+
+  it('scopes mobile KPI visibility to Orders tab while preserving desktop KPI summary', () => {
+    const ordersHubHtml = renderToStaticMarkup(
+      React.createElement(OperatorStudioHub, {
+        studioId: 'std_1',
+        activeView: 'orders',
+        onNavigate: vi.fn(),
+      })
+    );
+    expect(ordersHubHtml).toContain('portal-kpi-grid');
+    expect(ordersHubHtml).not.toContain('portal-kpi-desktop-only');
+
+    const profileHubHtml = renderToStaticMarkup(
+      React.createElement(OperatorStudioHub, {
+        studioId: 'std_1',
+        activeView: 'profile',
+        onNavigate: vi.fn(),
+      })
+    );
+    expect(profileHubHtml).toContain('portal-kpi-grid portal-kpi-desktop-only');
+  });
 });

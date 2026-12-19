@@ -68,7 +68,7 @@ describe('Operator Dashboard Frontend & CSS Audit Verification', () => {
       'utf-8'
     );
 
-    expect(previewModal).toContain('dialog-overlay-nested');
+    expect(previewModal).toContain('isNested');
     expect(handoverModal).toContain('isNested');
     expect(duplexModal).toContain('isNested');
     expect(unbindModal).toContain('isNested');

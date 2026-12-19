@@ -1,4 +1,6 @@
 import React from 'react';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const stateMap = new Map<number, unknown>();
@@ -54,9 +56,12 @@ vi.mock('./workspace-client.js', async (importOriginal) => {
   };
 });
 
+import { ModalSheetShell } from '../app/components/modal-sheet-shell.js';
 import { StudioQrModal } from '../app/components/studio-qr-modal.js';
 import { ShopDetailsFormFields } from '../app/components/shop-details-form-fields.js';
 import * as workspaceClient from './workspace-client.js';
+
+const renderHtml = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
 
 describe('Permanent Counter QR Modal & Read-only Slug SSOT', () => {
   beforeEach(() => {
@@ -76,8 +81,19 @@ describe('Permanent Counter QR Modal & Read-only Slug SSOT', () => {
 
       const element = StudioQrModal({ studio, onClose });
       expect(element).toBeDefined();
-      expect(element.props['role']).toBe('dialog');
-      expect(element.props['aria-labelledby']).toBe('studio-qr-title');
+      expect(element.type).toBe(ModalSheetShell);
+      expect(element.props['titleId']).toBe('studio-qr-title');
+      const modalHtml = renderHtml(
+        React.createElement(ModalSheetShell, {
+          isOpen: true,
+          onClose,
+          titleId: 'studio-qr-title',
+          title: 'Permanent Counter QR Code',
+          children: null,
+        })
+      );
+      expect(modalHtml).toContain('role="dialog"');
+      expect(modalHtml).toContain('aria-labelledby="studio-qr-title"');
     });
 
     it('fetches studio via fetchStudio when slug is initially missing', () => {
@@ -121,7 +137,17 @@ describe('Permanent Counter QR Modal & Read-only Slug SSOT', () => {
 
       const element = StudioQrModal({ studio, onClose, inShell: true });
       expect(element).toBeDefined();
-      expect(element.props['className']).toBe('portal-section-card');
+      expect(element.type).toBe(ModalSheetShell);
+      expect(element.props['inShell']).toBe(true);
+      const shellHtml = renderHtml(
+        React.createElement(ModalSheetShell, {
+          isOpen: true,
+          inShell: true,
+          onClose,
+          children: null,
+        })
+      );
+      expect(shellHtml).toContain('portal-section-card');
     });
   });
 

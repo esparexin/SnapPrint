@@ -25,11 +25,9 @@ export function PortalTopbar(p: PortalTopbarProps) {
     <header className="portal-topbar">
       <div className="portal-container portal-topbar-inner">
         <Link href="/" className="portal-brand-link" onClick={p.onBrandNavigate}>
-          <img
-            src="/favicon.png"
-            alt="SnapPrint"
-            style={{ width: '28px', height: '28px', borderRadius: '6px', display: 'block' }}
-          />
+          <span className="portal-brand-mark portal-brand-mark--sm">
+            <img src="/favicon.png" alt="SnapPrint" />
+          </span>
           <span style={{ fontSize: '1.125rem', fontWeight: 700 }}>SnapPrint</span>
           <span className="portal-badge">Shop Portal</span>
         </Link>

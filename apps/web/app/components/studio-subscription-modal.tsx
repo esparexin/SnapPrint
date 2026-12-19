@@ -33,41 +33,28 @@ export function StudioSubscriptionModal({
   const freePlan = plans.find((p) => p.id === 'free' && p.category === 'free' && p.isActive);
 
   return (
-    <ModalSheetShell isOpen onClose={onClose} inShell={inShell} titleId="sub-title">
+    <ModalSheetShell
+      isOpen
+      onClose={onClose}
+      inShell={inShell}
+      titleId="sub-title"
+      title={inShell ? undefined : 'Subscription & Billing'}
+    >
       <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <h2
-              id="sub-title"
-              style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#0f172a' }}
-            >
-              Subscription & Billing
-            </h2>
+            {inShell && (
+              <h2
+                id="sub-title"
+                style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#0f172a' }}
+              >
+                Subscription &amp; Billing
+              </h2>
+            )}
             <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.125rem' }}>
               {studioName || 'Current Shop'}
             </div>
           </div>
-          {!inShell && (
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                background: 'none',
-                border: 'none',
-                fontSize: '1.25rem',
-                cursor: 'pointer',
-                color: '#64748b',
-                minWidth: '44px',
-                minHeight: '44px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-label="Close"
-            >
-              ×
-            </button>
-          )}
         </div>
 
         {notice && (

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
+import { DownloadIcon } from './portal-icons';
 
 interface AgentPairingCodeCardProps {
   code: string;
@@ -97,7 +98,7 @@ export function AgentPairingCodeCard({ code, copied, onCopy }: AgentPairingCodeC
           marginTop: '16px',
         }}
       >
-        <span>📥</span>
+        <DownloadIcon size={16} />
         <span>Download Windows Print Service (.exe)</span>
       </a>
 

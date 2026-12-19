@@ -3,6 +3,7 @@ import {
   computeMinimalRevealScrollDelta,
   detectSoftwareKeyboardOpen,
   isTextEntryElement,
+  resolveVisibleStickyBounds,
 } from './viewport-keyboard';
 
 describe('viewport-keyboard utilities', () => {
@@ -134,5 +135,23 @@ describe('viewport-keyboard utilities', () => {
         viewportBottom: 460,
       })
     ).toBe(-32);
+  });
+
+  it('computes safe visual bounds from actual visible top/bottom sticky overlays', () => {
+    const bounds = resolveVisibleStickyBounds({
+      viewportTop: 0,
+      viewportBottom: 500,
+      topOverlayRect: { top: 0, bottom: 56, height: 56, width: 375 } as DOMRect,
+      bottomOverlayRect: { top: 430, bottom: 500, height: 70, width: 375 } as DOMRect,
+    });
+    expect(bounds).toEqual({ effectiveTop: 56, effectiveBottom: 430 });
+
+    const noOverlay = resolveVisibleStickyBounds({
+      viewportTop: 0,
+      viewportBottom: 500,
+      topOverlayRect: null,
+      bottomOverlayRect: null,
+    });
+    expect(noOverlay).toEqual({ effectiveTop: 0, effectiveBottom: 500 });
   });
 });

@@ -27,7 +27,8 @@ describe('OrderQueueFilterBar', () => {
     expect(html).not.toContain('Processing');
     expect(html).not.toContain('>Ready<');
     expect(html).not.toContain('Completed');
-    expect(html).toContain('min-height:32px');
+    expect(html).toContain('portal-chip-strip');
+    expect(html).toContain('portal-chip-btn');
   });
 
   it('highlights the currently selected status tab', () => {

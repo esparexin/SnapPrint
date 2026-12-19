@@ -80,7 +80,8 @@ export function StaffRosterList({ staff, loading, revokingId, onRevoke }: StaffR
               onClick={() => onRevoke(member.id)}
               disabled={revokingId === member.id}
               style={{
-                padding: '4px 8px',
+                minHeight: '44px',
+                padding: '6px 12px',
                 backgroundColor: '#fff1f2',
                 color: '#e11d48',
                 border: '1px solid #fecdd3',

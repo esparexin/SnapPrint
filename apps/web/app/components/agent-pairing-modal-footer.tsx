@@ -14,18 +14,20 @@ export function AgentPairingModalFooter({
   onClose,
 }: AgentPairingModalFooterProps) {
   return (
-    <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+    <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
       <button
         type="button"
         onClick={onRequestPairingKey}
         disabled={loading}
         style={{
-          padding: '8px 14px',
+          minHeight: '44px',
+          padding: '8px 16px',
           backgroundColor: '#f1f5f9',
           color: '#334155',
           border: '1px solid #cbd5e1',
           borderRadius: '6px',
           fontSize: '0.875rem',
+          fontWeight: 600,
           cursor: loading ? 'not-allowed' : 'pointer',
         }}
       >
@@ -35,7 +37,8 @@ export function AgentPairingModalFooter({
         type="button"
         onClick={onClose}
         style={{
-          padding: '8px 16px',
+          minHeight: '44px',
+          padding: '8px 18px',
           backgroundColor: '#0f172a',
           color: '#ffffff',
           border: 'none',

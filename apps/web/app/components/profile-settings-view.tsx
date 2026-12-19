@@ -86,6 +86,7 @@ export function ProfileSettingsView(props: ProfileSettingsViewProps) {
                 id={`profile-settings-tab-${s.id}`}
                 type="button"
                 role="tab"
+                className="portal-chip-btn"
                 aria-selected={isSelected}
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => switchSection(s.id)}

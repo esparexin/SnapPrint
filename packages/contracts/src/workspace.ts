@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { EmailSchema, UserIdSchema, UserRoleSchema } from './identity.js';
-import { StudioIdSchema } from './tenant.js';
+import { EmailSchema, UserIdSchema, UserRoleSchema, UserStatusSchema } from './identity.js';
+import { StudioIdSchema, StudioSchema } from './tenant.js';
 
 export const PrintVolumeMetricsSchema = z.object({
   bwPages: z.number().int().nonnegative(),
@@ -85,3 +85,28 @@ export const AddStaffDirectRequestSchema = z.object({
   }),
 });
 export type AddStaffDirectRequest = z.infer<typeof AddStaffDirectRequestSchema>;
+
+export const OperatorStudioSummarySchema = z.object({
+  studio: StudioSchema,
+  role: UserRoleSchema.optional(),
+  status: UserStatusSchema.optional(),
+});
+export type OperatorStudioSummary = z.infer<typeof OperatorStudioSummarySchema>;
+
+export const OperatorStudiosResponseSchema = z.array(OperatorStudioSummarySchema);
+export type OperatorStudiosResponse = z.infer<typeof OperatorStudiosResponseSchema>;
+
+export const StudioDetailsResponseSchema = z.object({
+  studio: StudioSchema,
+  role: UserRoleSchema,
+  permissions: z.array(z.string()),
+});
+export type StudioDetailsResponse = z.infer<typeof StudioDetailsResponseSchema>;
+
+export const StudioProfileUpdateResponseSchema = z.object({
+  studio: StudioSchema,
+});
+export type StudioProfileUpdateResponse = z.infer<typeof StudioProfileUpdateResponseSchema>;
+
+export const StaffRosterArrayResponseSchema = z.array(StaffMemberSchema);
+export type StaffRosterArrayResponse = z.infer<typeof StaffRosterArrayResponseSchema>;

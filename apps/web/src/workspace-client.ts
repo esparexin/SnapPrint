@@ -1,16 +1,32 @@
 import {
   InviteStaffRequest,
   InviteStaffResponse,
+  InviteStaffResponseSchema,
+  OperatorStudiosResponse,
+  OperatorStudiosResponseSchema,
   RevokeStaffResponse,
+  RevokeStaffResponseSchema,
   StaffMember,
+  StaffRosterArrayResponseSchema,
   Studio,
+  StudioDetailsResponse,
+  StudioDetailsResponseSchema,
   StudioMetricsResponse,
   StudioMetricsResponseSchema,
+  StudioProfileUpdateResponse,
+  StudioProfileUpdateResponseSchema,
+  StudioSchema,
   UpdateStudioProfileRequest,
   UpdateStudioSettingsRequest,
 } from '@snapprint/contracts';
 
-import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
+import {
+  ApiClientError,
+  ErrorFactory,
+  getApiBaseUrl,
+  requestApiJson,
+  SchemaParser,
+} from './api-client.js';
 
 import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests.js';
 import { browserRequests, authenticatedRequestKey } from './request-store.js';
@@ -30,7 +46,8 @@ const createWorkspaceError: ErrorFactory<WorkspaceApiError> = (message, statusCo
 async function requestJson<T>(
   endpoint: string,
   options: RequestInit = {},
-  customFetch: typeof fetch = fetch
+  customFetch: typeof fetch = fetch,
+  schema?: SchemaParser<T>
 ): Promise<T> {
   return requestApiJson<T, WorkspaceApiError>(endpoint, {
     method: options.method,
@@ -43,6 +60,7 @@ async function requestJson<T>(
     },
     fetchImpl: customFetch,
     createError: createWorkspaceError,
+    schema,
   });
 }
 
@@ -77,7 +95,8 @@ export async function fetchStudioStaff(
   return requestJson<StaffMember[]>(
     `/studios/${encodeURIComponent(studioId)}/staff`,
     { method: 'GET' },
-    customFetch
+    customFetch,
+    StaffRosterArrayResponseSchema
   );
 }
 
@@ -88,12 +107,13 @@ export function clearStudioCache(studioId?: string): void {
   browserRequests.invalidate(authenticatedRequestKey('operator', 'studios'));
 }
 
-export function fetchOperatorStudios(customFetch?: typeof fetch) {
+export function fetchOperatorStudios(customFetch?: typeof fetch): Promise<OperatorStudiosResponse> {
   const load = () =>
-    requestJson<Array<{ studio: Studio; role?: string; status?: string }>>(
+    requestJson<OperatorStudiosResponse>(
       '/operator/studios',
       { method: 'GET' },
-      customFetch
+      customFetch,
+      OperatorStudiosResponseSchema
     );
   return customFetch
     ? load()
@@ -102,12 +122,17 @@ export function fetchOperatorStudios(customFetch?: typeof fetch) {
       });
 }
 
-export function fetchStudio(studioId: string, customFetch?: typeof fetch, signal?: AbortSignal) {
+export function fetchStudio(
+  studioId: string,
+  customFetch?: typeof fetch,
+  signal?: AbortSignal
+): Promise<StudioDetailsResponse> {
   const load = (signal?: AbortSignal) =>
-    requestJson<{ studio: Studio; role: string; permissions: string[] }>(
+    requestJson<StudioDetailsResponse>(
       `/studios/${encodeURIComponent(studioId)}`,
       { method: 'GET', signal },
-      customFetch
+      customFetch,
+      StudioDetailsResponseSchema
     );
   return customFetch || signal
     ? load(signal)
@@ -127,7 +152,8 @@ export async function inviteStudioStaff(
       method: 'POST',
       body: JSON.stringify(payload),
     },
-    customFetch
+    customFetch,
+    InviteStaffResponseSchema
   );
 }
 
@@ -139,7 +165,8 @@ export async function revokeStudioStaff(
   return requestJson<RevokeStaffResponse>(
     `/studios/${encodeURIComponent(studioId)}/staff/${encodeURIComponent(staffId)}`,
     { method: 'DELETE' },
-    customFetch
+    customFetch,
+    RevokeStaffResponseSchema
   );
 }
 
@@ -147,15 +174,16 @@ export async function updateStudioProfile(
   studioId: string,
   payload: UpdateStudioProfileRequest,
   customFetch?: typeof fetch
-): Promise<{ studio: Studio }> {
+): Promise<StudioProfileUpdateResponse> {
   clearStudioCache(studioId);
-  return requestJson<{ studio: Studio }>(
+  return requestJson<StudioProfileUpdateResponse>(
     `/studios/${encodeURIComponent(studioId)}/profile`,
     {
       method: 'PATCH',
       body: JSON.stringify(payload),
     },
-    customFetch
+    customFetch,
+    StudioProfileUpdateResponseSchema
   );
 }
 
@@ -171,7 +199,8 @@ export async function updateStudioSettings(
       method: 'PATCH',
       body: JSON.stringify(settings),
     },
-    customFetch
+    customFetch,
+    StudioSchema
   );
 }
 

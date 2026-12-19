@@ -40,36 +40,9 @@ export function OrderHandoverConfirmModal({
       closeOnBackdropClick={!submitting}
       closeOnEscape={!submitting}
       enableSwipeDown={!submitting}
-      contentStyle={{ padding: 0 }}
-    >
-      <div className="pb-safe" style={{ padding: '16px 20px' }}>
-        <div style={{ fontSize: '13px', color: '#475569', marginBottom: '10px' }}>
-          Verify physical print output matches all job requirements before releasing to customer.
-        </div>
-        <OrderHandoverChecklist items={order.items} />
-        <label
-          htmlFor="handover-verify-checkbox"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            padding: '12px 0',
-            cursor: 'pointer',
-          }}
-        >
-          <input
-            id="handover-verify-checkbox"
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-            style={{ width: '20px', height: '20px', minWidth: '20px' }}
-          />
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
-            I have verified that all physical printed pages match this order and confirmed handover
-            to customer.
-          </span>
-        </label>
-        <div className="portal-payment-actions">
+      bodyStyle={{ padding: '16px 20px' }}
+      footer={
+        <div className="portal-payment-actions" style={{ marginTop: 0 }}>
           <button
             type="button"
             onClick={onClose}
@@ -106,7 +79,34 @@ export function OrderHandoverConfirmModal({
             {submitting ? 'Confirming...' : 'Confirm Handover & Complete'}
           </button>
         </div>
+      }
+    >
+      <div style={{ fontSize: '13px', color: '#475569', marginBottom: '10px' }}>
+        Verify physical print output matches all job requirements before releasing to customer.
       </div>
+      <OrderHandoverChecklist items={order.items} />
+      <label
+        htmlFor="handover-verify-checkbox"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '12px 0 4px',
+          cursor: 'pointer',
+        }}
+      >
+        <input
+          id="handover-verify-checkbox"
+          type="checkbox"
+          checked={confirmed}
+          onChange={(e) => setConfirmed(e.target.checked)}
+          style={{ width: '20px', height: '20px', minWidth: '20px' }}
+        />
+        <span style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
+          I have verified that all physical printed pages match this order and confirmed handover to
+          customer.
+        </span>
+      </label>
     </ModalSheetShell>
   );
 }

@@ -1,10 +1,18 @@
 import {
-  StudioSubscriptionRecord,
+  ActivateStudioTrialResponse,
+  ActivateStudioTrialResponseSchema,
+  CreateSubscriptionOrderResponse,
+  CreateSubscriptionOrderResponseSchema,
+  StudioSubscriptionResponse,
+  StudioSubscriptionResponseSchema,
   SubscriptionPlanDefinition,
-  SubscriptionPlanDefinitionSchema,
   SubscriptionPlanId,
+  SubscriptionPlansResponse,
+  SubscriptionPlansResponseSchema,
+  VerifySubscriptionPaymentResponse,
+  VerifySubscriptionPaymentResponseSchema,
 } from '@snapprint/contracts';
-import { ApiClientError, ErrorFactory, requestApiJson } from './api-client.js';
+import { ApiClientError, ErrorFactory, requestApiJson, SchemaParser } from './api-client.js';
 export {
   loadRazorpayCheckoutScript,
   type RazorpayOptions,
@@ -24,7 +32,8 @@ const createSubscriptionError: ErrorFactory<SubscriptionApiError> = (message, st
 async function requestJson<T>(
   endpoint: string,
   options: RequestInit = {},
-  customFetch: typeof fetch = fetch
+  customFetch: typeof fetch = fetch,
+  schema?: SchemaParser<T>
 ): Promise<T> {
   return requestApiJson<T, SubscriptionApiError>(endpoint, {
     method: options.method,
@@ -37,6 +46,7 @@ async function requestJson<T>(
     },
     fetchImpl: customFetch,
     createError: createSubscriptionError,
+    schema,
   });
 }
 
@@ -75,46 +85,40 @@ export function mapCatalogPlansToTierOptions(
 export async function fetchStudioSubscription(
   studioId: string,
   customFetch?: typeof fetch
-): Promise<{ subscription: StudioSubscriptionRecord | null }> {
-  return requestJson<{ subscription: StudioSubscriptionRecord | null }>(
+): Promise<StudioSubscriptionResponse> {
+  return requestJson<StudioSubscriptionResponse>(
     `/studios/${encodeURIComponent(studioId)}/subscription`,
     { method: 'GET' },
-    customFetch
+    customFetch,
+    StudioSubscriptionResponseSchema
   );
 }
 
 export async function fetchStudioSubscriptionPlans(
   studioId: string,
   customFetch?: typeof fetch
-): Promise<{ plans: SubscriptionPlanDefinition[] }> {
-  const res = await requestJson<{ plans: unknown[] }>(
+): Promise<SubscriptionPlansResponse> {
+  return requestJson<SubscriptionPlansResponse>(
     `/studios/${encodeURIComponent(studioId)}/subscription/plans`,
     { method: 'GET' },
-    customFetch
+    customFetch,
+    SubscriptionPlansResponseSchema
   );
-  return { plans: SubscriptionPlanDefinitionSchema.array().parse(res.plans ?? []) };
 }
 
 export async function activateStudioTrial(
   studioId: string,
   customFetch?: typeof fetch
-): Promise<{ subscription: StudioSubscriptionRecord }> {
-  return requestJson<{ subscription: StudioSubscriptionRecord }>(
+): Promise<ActivateStudioTrialResponse> {
+  return requestJson<ActivateStudioTrialResponse>(
     `/studios/${encodeURIComponent(studioId)}/subscription/trial`,
     { method: 'POST' },
-    customFetch
+    customFetch,
+    ActivateStudioTrialResponseSchema
   );
 }
 
-export interface CreateSubscriptionOrderResponse {
-  subscriptionOrderId: string;
-  gatewayOrderId: string;
-  amountMinor: number;
-  currency: string;
-  keyId: string;
-  plan: SubscriptionPlanId;
-  durationDays: number;
-}
+export type { CreateSubscriptionOrderResponse };
 
 export async function createSubscriptionOrder(
   studioId: string,
@@ -124,7 +128,8 @@ export async function createSubscriptionOrder(
   return requestJson<CreateSubscriptionOrderResponse>(
     `/studios/${encodeURIComponent(studioId)}/subscription/order`,
     { method: 'POST', body: JSON.stringify({ plan }) },
-    customFetch
+    customFetch,
+    CreateSubscriptionOrderResponseSchema
   );
 }
 
@@ -132,10 +137,11 @@ export async function verifySubscriptionPayment(
   studioId: string,
   payload: { gatewayOrderId: string; gatewayPaymentId: string; gatewaySignature: string },
   customFetch?: typeof fetch
-): Promise<{ subscription: StudioSubscriptionRecord }> {
-  return requestJson<{ subscription: StudioSubscriptionRecord }>(
+): Promise<VerifySubscriptionPaymentResponse> {
+  return requestJson<VerifySubscriptionPaymentResponse>(
     `/studios/${encodeURIComponent(studioId)}/subscription/verify`,
     { method: 'POST', body: JSON.stringify(payload) },
-    customFetch
+    customFetch,
+    VerifySubscriptionPaymentResponseSchema
   );
 }

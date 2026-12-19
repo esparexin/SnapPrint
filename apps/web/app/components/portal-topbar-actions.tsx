@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
+import { DownloadIcon } from './portal-icons';
 
 interface PortalTopbarActionsProps {
   canPair?: boolean;
@@ -37,7 +38,7 @@ export function PortalTopbarActions({
         rel="noopener noreferrer"
         className="portal-download-btn"
       >
-        <span aria-hidden="true">📥</span>
+        <DownloadIcon size={14} />
         <span>Download</span>
       </a>
       {canPair && onToggleOrders && (

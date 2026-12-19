@@ -100,11 +100,13 @@ export function PortalMembershipStatus({
         type="button"
         onClick={onResetStudio}
         style={{
-          padding: '0.375rem 0.75rem',
+          minHeight: '44px',
+          padding: '0.5rem 1rem',
           background: '#d97706',
           color: '#ffffff',
           border: 'none',
-          borderRadius: '0.25rem',
+          borderRadius: '0.375rem',
+          fontWeight: 600,
           cursor: 'pointer',
           fontSize: '0.875rem',
         }}

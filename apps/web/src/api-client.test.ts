@@ -192,4 +192,26 @@ describe('Shared Frontend API Transport (api-client)', () => {
       errors: undefined,
     });
   });
+
+  it('maps response schema contract mismatches to clean error messages while keeping issue diagnostics', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const schema = z.object({ printers: z.array(z.object({ size: z.enum(['A4', 'LEGAL']) })) });
+    const badFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ printers: [{ size: 'legal' }] }),
+    });
+
+    await expect(
+      requestApiJson('/studios/s1/printers', {
+        fetchImpl: badFetch as unknown as typeof fetch,
+        schema,
+      })
+    ).rejects.toMatchObject({
+      code: 'RESPONSE_CONTRACT_ERROR',
+      statusCode: 0,
+      message: 'Server returned data in an unexpected format. Please refresh and try again.',
+      errors: [expect.stringContaining('printers.0.size:')],
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
 });

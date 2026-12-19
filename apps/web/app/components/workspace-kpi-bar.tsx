@@ -5,9 +5,10 @@ import { useStudioKpis } from '../hooks/use-studio-kpis';
 
 interface WorkspaceKpiBarProps {
   studioId: string;
+  className?: string;
 }
 
-export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
+export function WorkspaceKpiBar({ studioId, className }: WorkspaceKpiBarProps) {
   const { metrics, loading } = useStudioKpis(studioId);
 
   const ordersCount = metrics?.todayOrdersCount ?? 0;
@@ -51,7 +52,11 @@ export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
   ];
 
   return (
-    <div role="region" aria-label="Today's Operational Summary" className="portal-kpi-grid">
+    <div
+      role="region"
+      aria-label="Today's Operational Summary"
+      className={className ? `portal-kpi-grid ${className}` : 'portal-kpi-grid'}
+    >
       {kpis.map((kpi) => (
         <div
           key={kpi.label}
@@ -61,34 +66,13 @@ export function WorkspaceKpiBar({ studioId }: WorkspaceKpiBarProps) {
           style={{
             backgroundColor: kpi.bg,
             border: `1px solid ${kpi.border}`,
-            borderRadius: '10px',
-            padding: '10px 12px',
-            minHeight: '56px',
-            minWidth: 0,
-            textAlign: 'center',
-            cursor: 'default',
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '2px',
-            boxSizing: 'border-box',
+            color: kpi.color,
           }}
         >
-          <span
-            style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              color: kpi.subColor,
-              display: 'block',
-              letterSpacing: '0.04em',
-            }}
-          >
+          <span className="portal-kpi-label" style={{ color: kpi.subColor }}>
             {kpi.label}
           </span>
-          <span style={{ fontSize: '18px', fontWeight: 800, color: kpi.color, lineHeight: 1.2 }}>
+          <span className="portal-kpi-value" style={{ color: kpi.color }}>
             {kpi.val}
           </span>
         </div>
