@@ -1,6 +1,10 @@
 import { DiscoveredPrinter } from '@snapprint/contracts';
 import { StudioPrinterDocument } from './printer-liveness.repository.js';
 
+export function optionalNonEmptyText(value: string | null | undefined): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 export const MISSING_OS_PRINTER_TELEMETRY = {
   hardwareAlert: 'spooler_stopped' as const,
   displayMessage: 'Printer removed or unavailable in operating system',
