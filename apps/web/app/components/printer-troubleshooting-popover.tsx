@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { PLATFORM_BRANDING } from '@snapprint/contracts';
 import { DEFAULT_SERVICE_BINARY_NAME, getServiceDownloadUrl } from '../../src/printer-client';
 
 interface PrinterTroubleshootingPopoverProps {
@@ -68,8 +69,8 @@ export function PrinterTroubleshootingPopover({
         and paired, but the printer still remains Offline, contact immediate support:
       </p>
 
-      <a href="tel:9030787819" className="portal-troubleshoot-phone">
-        📞 9030787819
+      <a href={`tel:${PLATFORM_BRANDING.supportPhones[0]}`} className="portal-troubleshoot-phone">
+        📞 {PLATFORM_BRANDING.supportPhones[0]}
       </a>
     </div>
   );

@@ -1,3 +1,5 @@
+import { PLATFORM_BRANDING, QR_STAND_PAPER_DEFINITIONS } from '@snapprint/contracts';
+
 export type QrStandSizeId = 'small' | 'medium' | 'large';
 
 export interface QrStandPreset {
@@ -11,38 +13,61 @@ export interface QrStandPreset {
   scale: number;
 }
 
-export const QR_STAND_PRESETS: readonly QrStandPreset[] = [
-  {
-    id: 'small',
+const STAND_SPECS: Readonly<
+  Record<
+    QrStandSizeId,
+    {
+      defId: string;
+      label: string;
+      safeMarginMm: number;
+      qrBoxMm: number;
+      qrSizeMm: number;
+      scale: number;
+    }
+  >
+> = {
+  small: {
+    defId: 'qr_small',
     label: 'Small',
-    widthMm: 80,
-    heightMm: 120,
     safeMarginMm: 6,
     qrBoxMm: 54,
     qrSizeMm: 52,
     scale: 1,
   },
-  {
-    id: 'medium',
+  medium: {
+    defId: 'qr_medium',
     label: 'Medium',
-    widthMm: 100,
-    heightMm: 150,
     safeMarginMm: 7.5,
     qrBoxMm: 67.5,
     qrSizeMm: 65,
     scale: 1.25,
   },
-  {
-    id: 'large',
+  large: {
+    defId: 'qr_large',
     label: 'Large',
-    widthMm: 120,
-    heightMm: 180,
     safeMarginMm: 9,
     qrBoxMm: 81,
     qrSizeMm: 78,
     scale: 1.5,
   },
-] as const;
+};
+
+export const QR_STAND_PRESETS: readonly QrStandPreset[] = (
+  ['small', 'medium', 'large'] as const
+).map((id) => {
+  const spec = STAND_SPECS[id];
+  const def = QR_STAND_PAPER_DEFINITIONS.find((d) => d.id === spec.defId)!;
+  return {
+    id,
+    label: spec.label,
+    widthMm: def.widthMm,
+    heightMm: def.heightMm,
+    safeMarginMm: spec.safeMarginMm,
+    qrBoxMm: spec.qrBoxMm,
+    qrSizeMm: spec.qrSizeMm,
+    scale: spec.scale,
+  };
+});
 
 export const DEFAULT_QR_STAND_SIZE: QrStandSizeId = 'medium';
 
@@ -52,7 +77,7 @@ export const QR_STAND_BRANDING = {
   headline: 'Scan to Print',
   instruction: 'Scan • Upload • Print',
   footerPrefix: 'Powered by ',
-  parentBrand: 'palnadu.dev',
+  parentBrand: PLATFORM_BRANDING.parentBrand,
   accentColor: '#0284c7',
   inkColor: '#0f172a',
   mutedColor: '#64748b',
