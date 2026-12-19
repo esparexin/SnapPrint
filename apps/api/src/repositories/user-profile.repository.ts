@@ -9,7 +9,8 @@ import { canCloseUserAccount, isAccountLockedOut } from '@snapprint/domain';
 import { MAX_FAILED_LOGIN_ATTEMPTS } from '../auth-utils.js';
 import { revokeAllUserSessions } from './operator-session.repository.js';
 import { AUDIT_LOGS_COLLECTION, PlatformAuditLogDocument } from './platform-admin.repository.js';
-import { toPublicUser, USERS_COLLECTION, UserDocument } from './user.repository.js';
+import { normalizeOptionalString } from './platform-admin.repository.js';
+import { mapUserAddress, toPublicUser, USERS_COLLECTION, UserDocument } from './user.repository.js';
 
 /**
  * Updates non-identity profile fields (name, phone, address) for an active, unlocked operator.
@@ -35,23 +36,41 @@ export async function updateUserProfile(
     throw new Error('ACCOUNT_LOCKED: Account is temporarily locked');
   }
 
-  const updateFields: Record<string, unknown> = { updatedAt: now };
+  const setFields: Record<string, unknown> = { updatedAt: now };
+  const unsetFields: Record<string, ''> = {};
 
   if (validated.name !== undefined) {
-    updateFields.name = validated.name;
+    setFields.name = validated.name;
   }
 
   if (validated.phone !== undefined) {
-    updateFields.phone = validated.phone ? validated.phone.trim() : null;
+    const normalizedPhone = normalizeOptionalString(validated.phone);
+    if (normalizedPhone !== undefined) {
+      setFields.phone = normalizedPhone;
+    } else {
+      unsetFields.phone = '';
+    }
   }
 
   if (validated.address !== undefined) {
-    updateFields.address = validated.address ?? null;
+    const normalizedAddress = mapUserAddress(validated.address);
+    if (normalizedAddress !== undefined) {
+      setFields.address = normalizedAddress;
+    } else {
+      unsetFields.address = '';
+    }
+  }
+
+  const updateOp: { $set: Record<string, unknown>; $unset?: Record<string, ''> } = {
+    $set: setFields,
+  };
+  if (Object.keys(unsetFields).length > 0) {
+    updateOp.$unset = unsetFields;
   }
 
   await db
     .collection<UserDocument>(USERS_COLLECTION)
-    .updateOne({ id: userId, status: 'active' }, { $set: updateFields });
+    .updateOne({ id: userId, status: 'active' }, updateOp);
 
   const updatedDoc = await db
     .collection<UserDocument>(USERS_COLLECTION)
