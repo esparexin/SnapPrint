@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioRealtimeEvent } from '@snapprint/contracts';
+import { claimCrossTabNotification } from '../../src/portal-notifications';
 import {
   isSoundAlertsMuted,
   playAlertWarningBeep,
@@ -44,6 +45,7 @@ export function useOrderSoundAlerts(studioId?: string) {
       seenEventIdsRef.current.clear();
       seenEventIdsRef.current.add(evt.eventId);
     }
+    if (!claimCrossTabNotification(`sound:${evt.eventId}`)) return;
 
     if (evt.type === 'order.created') {
       playNewOrderBeep();

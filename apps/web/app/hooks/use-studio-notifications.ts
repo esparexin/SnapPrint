@@ -5,6 +5,7 @@ import { StudioRealtimeEvent } from '@snapprint/contracts';
 import { resolveHardwareAlertLabel } from '@snapprint/domain';
 import {
   buildAlertFromRealtimeEvent,
+  claimCrossTabNotification,
   type PortalNotificationItem,
   showForegroundBrowserNotification,
 } from '../../src/portal-notifications';
@@ -46,9 +47,11 @@ export function useStudioNotifications(studioId?: string) {
       const prev = prevFleetStatusRef.current;
       prevFleetStatusRef.current = state.status;
       if (prev === 'connected' && state.status === 'offline') {
-        playAlertWarningBeep();
+        const tag = `fleet_offline_${studioId}`;
+        if (claimCrossTabNotification(`sound:${tag}`)) playAlertWarningBeep();
         pushAlert({
-          id: `fleet_offline_${studioId}_${Date.now()}`,
+          id: `${tag}_${Date.now()}`,
+          tag,
           title: 'Printer / PC Agent Offline',
           message: 'Shop printer agent is offline. Check Windows Print Service on shop PC.',
           severity: 'danger',
@@ -58,8 +61,10 @@ export function useStudioNotifications(studioId?: string) {
         });
       } else if (prev === 'offline' && state.status === 'connected') {
         setAlerts((curr) => curr.filter((a) => !a.id.startsWith(`fleet_offline_${studioId}_`)));
+        const tag = `fleet_online_${studioId}`;
         pushAlert({
-          id: `fleet_online_${studioId}_${Date.now()}`,
+          id: `${tag}_${Date.now()}`,
+          tag,
           title: 'Printer Connected',
           message: 'Shop printer agent is back online.',
           severity: 'success',
@@ -77,7 +82,7 @@ export function useStudioNotifications(studioId?: string) {
         ) {
           seenPrinterErrorsRef.current.add(errKey);
           const detail = hw && hw !== 'none' ? resolveHardwareAlertLabel(hw) : 'Printer error';
-          playAlertWarningBeep();
+          if (claimCrossTabNotification(`sound:printer_err_${errKey}`)) playAlertWarningBeep();
           pushAlert({
             id: `printer_err_${errKey}`,
             title: `Printer Alert · ${p.name}`,

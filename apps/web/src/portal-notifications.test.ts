@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { StudioRealtimeEvent } from '@snapprint/contracts';
-import { buildAlertFromRealtimeEvent } from './portal-notifications.js';
+import { buildAlertFromRealtimeEvent, claimCrossTabNotification } from './portal-notifications.js';
 
 const baseEvent = {
   eventId: 'evt_test_1',
@@ -83,5 +83,25 @@ describe('Phase 3 Portal Real-Time Notifications & Printer Alerts', () => {
     expect(notifHookSrc).toContain('subscribeStudioFleetStatus');
     expect(notifHookSrc).not.toContain('EventSource');
     expect(notifHookSrc).not.toContain('setInterval');
+  });
+
+  it('deduplicates notification sound/popup claims across multiple browser tabs within TTL', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+      },
+    });
+    try {
+      expect(claimCrossTabNotification('sound:evt_1', 1000)).toBe(true);
+      expect(claimCrossTabNotification('sound:evt_1', 2000)).toBe(false);
+      expect(claimCrossTabNotification('sound:evt_2', 2500)).toBe(true);
+      expect(claimCrossTabNotification('sound:evt_1', 40_000)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

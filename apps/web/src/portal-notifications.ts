@@ -5,12 +5,36 @@ export type PortalAlertSeverity = 'info' | 'success' | 'danger';
 
 export interface PortalNotificationItem {
   id: string;
+  tag?: string;
   title: string;
   message: string;
   severity: PortalAlertSeverity;
   targetView: OperatorView;
   actionLabel: string;
   sticky?: boolean;
+}
+
+const CROSS_TAB_KEY = 'snapprint_portal_notif_dedup_v1';
+const CROSS_TAB_TTL_MS = 30_000;
+
+export function claimCrossTabNotification(key: string, nowMs = Date.now()): boolean {
+  if (typeof window === 'undefined' || !key) return true;
+  try {
+    const raw = window.localStorage.getItem(CROSS_TAB_KEY);
+    const entries: Record<string, number> = raw ? JSON.parse(raw) : {};
+    if (typeof entries[key] === 'number' && nowMs - entries[key] < CROSS_TAB_TTL_MS) {
+      return false;
+    }
+    const next: Record<string, number> = {};
+    for (const [k, ts] of Object.entries(entries)) {
+      if (typeof ts === 'number' && nowMs - ts < CROSS_TAB_TTL_MS) next[k] = ts;
+    }
+    next[key] = nowMs;
+    window.localStorage.setItem(CROSS_TAB_KEY, JSON.stringify(next));
+  } catch {
+    // Allow local alert if storage is disabled/unavailable
+  }
+  return true;
 }
 
 export function buildAlertFromRealtimeEvent(
@@ -62,10 +86,12 @@ export function buildAlertFromRealtimeEvent(
 export function showForegroundBrowserNotification(item: PortalNotificationItem): void {
   if (typeof window === 'undefined' || typeof Notification === 'undefined') return;
   if (Notification.permission !== 'granted' || !document.hidden) return;
+  const tag = item.tag ?? item.id;
+  if (!claimCrossTabNotification(`notif:${tag}`)) return;
   try {
     new Notification(item.title, {
       body: item.message,
-      tag: item.id,
+      tag,
       icon: '/favicon/favicon-192.png',
     });
   } catch {
