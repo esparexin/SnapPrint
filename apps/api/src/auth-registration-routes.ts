@@ -112,6 +112,7 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
             html: emailContent.html,
             text: emailContent.text,
             otp: code,
+            kind: 'otp',
             variables: { otp: code, name: parseResult.data.name || 'Shop Owner' },
           });
         } catch (err) {

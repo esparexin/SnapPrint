@@ -1,17 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { extractOtpCode, Msg91EmailService } from './msg91-email-service.js';
+import { Msg91EmailService } from './msg91-email-service.js';
 import { createEmailService } from './email-service.js';
 import type { AppConfig } from '../config.js';
 
 describe('Msg91EmailService Payload Construction', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it('extracts 6-digit OTP code correctly from content', () => {
-    expect(extractOtpCode('Verification Code: 492817')).toBe('492817');
-    expect(extractOtpCode(undefined, 'Your login OTP is 123456')).toBe('123456');
-    expect(extractOtpCode('No code here', 'Still no code')).toBeUndefined();
   });
 
   it('sends OTP email using template_id and omits inline subject/body', async () => {
@@ -36,6 +30,7 @@ describe('Msg91EmailService Payload Construction', () => {
       html: '<p>Code: 654321</p>',
       text: 'Code: 654321',
       otp: '654321',
+      kind: 'otp',
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -109,6 +104,7 @@ describe('Msg91EmailService Payload Construction', () => {
       html: '',
       text: 'Your code is 112233',
       otp: '112233',
+      kind: 'otp',
     });
 
     const [, options] = mockFetch.mock.calls[0];
@@ -117,7 +113,7 @@ describe('Msg91EmailService Payload Construction', () => {
     expect(body.body).toEqual({ type: 'text/plain', data: 'Your code is 112233' });
   });
 
-  it('does not hijack notification emails containing 6-digit numbers into OTP template', async () => {
+  it('does not hijack notification or untagged emails containing 6-digit numbers into OTP template', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,

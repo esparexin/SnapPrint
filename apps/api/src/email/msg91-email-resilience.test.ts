@@ -3,7 +3,7 @@ import { Msg91EmailError, Msg91EmailService } from './msg91-email-service.js';
 import { createEmailService } from './email-service.js';
 import { loadConfig, type AppConfig } from '../config.js';
 
-describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', () => {
+describe('Msg91EmailService Validation, Non-Retry Safety, Concurrency & Log Redaction', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -40,13 +40,29 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
     await expect(
       service.sendEmail({
         to: { email: 'ok@example.com' },
+        subject: 'Code',
+        html: '<p>Hi</p>',
+        text: 'Hi',
+        kind: 'otp',
+      })
+    ).rejects.toThrow('OTP code is required');
+    await expect(
+      service.sendEmail({
+        to: { email: 'ok@example.com' },
         subject: '   ',
         html: '<p>Hi</p>',
         text: 'Hi',
+        kind: 'notification',
       })
     ).rejects.toThrow('subject is required');
     await expect(
-      service.sendEmail({ to: { email: 'ok@example.com' }, subject: 'Hi', html: '', text: '  ' })
+      service.sendEmail({
+        to: { email: 'ok@example.com' },
+        subject: 'Hi',
+        html: '',
+        text: '  ',
+        kind: 'notification',
+      })
     ).rejects.toThrow('html or text body content is required');
     expect(mockFetch).not.toHaveBeenCalled();
   });
@@ -72,8 +88,6 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
       domain: 'snap.palnadu.dev',
       fromEmail: 'otp@snap.palnadu.dev',
       logger,
-      maxRetries: 2,
-      retryDelayMs: 0,
     });
 
     let caught: unknown;
@@ -97,7 +111,6 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
     expect(err.validationFields).toEqual(['template_id', 'body.data', 'body.type']);
     expect(err.message).not.toContain(authKey);
     expect(err.message).not.toContain('654321');
-    expect(logger.warn).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(logger.error.mock.calls[0]);
     expect(logged).not.toContain(authKey);
@@ -105,20 +118,13 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
     expect(logged).not.toContain('Secret body');
   });
 
-  it('retries transient 503 failures once and succeeds on recovery, and rejects MSG91 status=error without retry', async () => {
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 503,
-        statusText: 'Service Unavailable',
-        text: async () => 'Temporarily unavailable',
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ status: 'success', message: 'Queued' }),
-      });
+  it('does not auto-retry non-idempotent POST on 5xx, network timeout, or MSG91 status=error', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      statusText: 'Service Unavailable',
+      text: async () => 'Temporarily unavailable',
+    });
     vi.stubGlobal('fetch', mockFetch);
 
     const service = new Msg91EmailService({
@@ -126,18 +132,33 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
       domain: 'snap.palnadu.dev',
       fromEmail: 'otp@snap.palnadu.dev',
       templateId: 'snap_otp',
-      maxRetries: 1,
-      retryDelayMs: 0,
     });
 
-    await service.sendEmail({
-      to: { email: 'owner@example.com' },
-      subject: 'SnapPrint Login Code: 445566',
-      html: '<p>445566</p>',
-      text: '445566',
-      otp: '445566',
-    });
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await expect(
+      service.sendEmail({
+        to: { email: 'owner@example.com' },
+        subject: 'SnapPrint Login Code: 445566',
+        html: '<p>445566</p>',
+        text: '445566',
+        otp: '445566',
+        kind: 'otp',
+      })
+    ).rejects.toMatchObject({ providerStatus: 503, retryable: true });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    const netFetch = vi.fn().mockRejectedValue(new DOMException('Timed out', 'TimeoutError'));
+    vi.stubGlobal('fetch', netFetch);
+    await expect(
+      service.sendEmail({
+        to: { email: 'owner@example.com' },
+        subject: 'SnapPrint Login Code: 445566',
+        html: '<p>445566</p>',
+        text: '445566',
+        otp: '445566',
+        kind: 'otp',
+      })
+    ).rejects.toMatchObject({ retryable: true });
+    expect(netFetch).toHaveBeenCalledTimes(1);
 
     const errFetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -148,9 +169,10 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
     await expect(
       service.sendEmail({
         to: { email: 'bad@example.com' },
-        subject: 'Code 112233',
-        html: '<p>112233</p>',
-        text: '112233',
+        subject: 'Notice',
+        html: '<p>Notice</p>',
+        text: 'Notice',
+        kind: 'notification',
       })
     ).rejects.toThrow('MSG91 rejected email delivery: Invalid domain');
     expect(errFetch).toHaveBeenCalledTimes(1);
@@ -172,7 +194,6 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
       domain: 'snap.palnadu.dev',
       fromEmail: 'otp@snap.palnadu.dev',
       templateId: 'snap_otp',
-      retryDelayMs: 0,
     });
 
     const params = {
@@ -181,6 +202,7 @@ describe('Msg91EmailService Validation, Retries, Concurrency & Log Redaction', (
       html: '<p>123456</p>',
       text: '123456',
       otp: '123456',
+      kind: 'otp' as const,
     };
     const p1 = service.sendEmail(params);
     const p2 = service.sendEmail(params);

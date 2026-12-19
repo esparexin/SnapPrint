@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { sanitizeLogText } from '../error-handler.js';
 import type { SendEmailParams } from './email-service.js';
 
 export const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -20,19 +21,10 @@ export class Msg91EmailError extends Error {
   }
 }
 
-export function extractOtpCode(...sources: (string | undefined)[]): string | undefined {
-  for (const source of sources) {
-    if (!source) continue;
-    const match = source.match(/\b\d{6}\b/);
-    if (match) return match[0];
-  }
-  return undefined;
-}
-
 export function redactSensitiveText(input: string): string {
-  return input
+  return sanitizeLogText(input)
     .replace(/\b\d{6}\b/g, '[REDACTED_OTP]')
-    .replace(/(?:Bearer\s+|authkey["':=\s]+)[A-Za-z0-9._-]+/gi, '[REDACTED_CREDENTIAL]')
+    .replace(/authkey["':=\s]+[A-Za-z0-9._-]+/gi, '[REDACTED_CREDENTIAL]')
     .replace(/[\r\n\t]+/g, ' ')
     .trim()
     .slice(0, 300);
@@ -85,9 +77,12 @@ export function buildMsg91Payload(
   }
   const toName = params.to?.name?.trim() || 'Shop Owner';
   const isNotification = params.kind === 'notification';
-  const otpCode = isNotification
-    ? ''
-    : params.otp?.trim() || extractOtpCode(params.subject, params.text) || '';
+  const otpCode = isNotification ? '' : params.otp?.trim() || '';
+  if (params.kind === 'otp' && !otpCode) {
+    throw new Msg91EmailError('MSG91 email payload invalid: OTP code is required for OTP emails.', {
+      retryable: false,
+    });
+  }
   const useOtpTemplate = Boolean(cfg.templateId) && !isNotification && Boolean(otpCode);
   const kind: 'otp' | 'notification' = isNotification || !otpCode ? 'notification' : 'otp';
 

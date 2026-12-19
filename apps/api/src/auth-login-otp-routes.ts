@@ -116,6 +116,7 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
             html: emailContent.html,
             text: emailContent.text,
             otp: code,
+            kind: 'otp',
             variables: { otp: code, name: user.name || 'Shop Owner' },
           });
         } catch (err) {
