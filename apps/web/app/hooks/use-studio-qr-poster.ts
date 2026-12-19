@@ -16,6 +16,7 @@ import {
   getPosterTheme,
   planPosterSheetTiling,
 } from '@snapprint/domain';
+import { downloadPosterPdf } from '../../src/qr-poster-pdf';
 
 export function useStudioQrPoster(shopName: string) {
   const [paperId, setPaperId] = useState<string>(DEFAULT_POSTER_PAPER_ID);
@@ -25,6 +26,7 @@ export function useStudioQrPoster(shopName: string) {
   const [customWidth, setCustomWidth] = useState<string>('210');
   const [customHeight, setCustomHeight] = useState<string>('297');
   const [customUnit, setCustomUnit] = useState<CustomPaperUnit>('mm');
+  const [pdfDownloading, setPdfDownloading] = useState(false);
 
   const model = computePosterLayoutModel({
     paperId,
@@ -32,11 +34,7 @@ export function useStudioQrPoster(shopName: string) {
     shopName,
     custom:
       paperId === 'custom'
-        ? {
-            width: Number(customWidth),
-            height: Number(customHeight),
-            unit: customUnit,
-          }
+        ? { width: Number(customWidth), height: Number(customHeight), unit: customUnit }
         : undefined,
   });
 
@@ -57,6 +55,18 @@ export function useStudioQrPoster(shopName: string) {
     setSheetTarget('single');
   };
 
+  const exportPdf = async (slug: string, canonicalUrl: string, onError: (msg: string) => void) => {
+    if (!model.isValid || !canonicalUrl || !slug || pdfDownloading) return;
+    setPdfDownloading(true);
+    try {
+      await downloadPosterPdf(slug, { model, tiling, theme, canonicalUrl });
+    } catch {
+      onError('Failed to generate poster PDF.');
+    } finally {
+      setPdfDownloading(false);
+    }
+  };
+
   return {
     paperId,
     orientation,
@@ -69,6 +79,8 @@ export function useStudioQrPoster(shopName: string) {
     model,
     tiling,
     theme,
+    pdfDownloading,
+    exportPdf,
     setPaperId: handlePaperIdChange,
     setOrientation,
     setThemeId,

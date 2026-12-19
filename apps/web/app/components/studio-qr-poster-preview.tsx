@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { PosterLayoutModel, PosterSheetTilingPlan, PosterTheme } from '@snapprint/domain';
-import { posterControlStyles } from '../../src/qr-poster-styles';
+import { posterControlStyles } from '../../src/qr-poster-control-styles';
 import { StudioQrPosterSheet } from './studio-qr-poster-sheet';
 
 interface StudioQrPosterPreviewProps {

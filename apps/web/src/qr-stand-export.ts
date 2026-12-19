@@ -122,6 +122,12 @@ export async function loadLogoAsDataUrl(
   }
 }
 
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (!text || !navigator.clipboard?.writeText) return false;
+  await navigator.clipboard.writeText(text);
+  return true;
+}
+
 export function triggerDownload(href: string, filename: string, revokeObjectUrl = false): void {
   const link = Object.assign(document.createElement('a'), { href, download: filename });
   document.body.appendChild(link);

@@ -3,7 +3,7 @@
 import React from 'react';
 import { PosterThemeId } from '@snapprint/contracts';
 import { POSTER_THEMES } from '@snapprint/domain';
-import { posterControlStyles } from '../../src/qr-poster-styles';
+import { posterControlStyles } from '../../src/qr-poster-control-styles';
 
 interface StudioQrThemeSelectorProps {
   themeId: PosterThemeId;

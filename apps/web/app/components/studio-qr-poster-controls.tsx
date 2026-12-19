@@ -11,7 +11,7 @@ import {
   PosterThemeId,
 } from '@snapprint/contracts';
 import { PosterLayoutModel } from '@snapprint/domain';
-import { posterControlStyles } from '../../src/qr-poster-styles';
+import { posterControlStyles } from '../../src/qr-poster-control-styles';
 import { StudioQrCustomSizeFields } from './studio-qr-custom-size-fields';
 import { StudioQrThemeSelector } from './studio-qr-theme-selector';
 

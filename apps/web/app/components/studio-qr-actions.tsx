@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { posterControlStyles } from '../../src/qr-poster-control-styles';
 
 interface StudioQrActionsProps {
   copied: boolean;
@@ -10,6 +11,8 @@ interface StudioQrActionsProps {
   canPrintCard: boolean;
   actionError: string | null;
   printLabel?: string;
+  pdfDownloading?: boolean;
+  onDownloadPdf?: () => void;
   onCopy: () => void;
   onDownloadSvg: () => void;
   onDownloadPng: () => void;
@@ -17,122 +20,96 @@ interface StudioQrActionsProps {
   onPrint: () => void;
 }
 
-const secondaryBtnStyle = (disabled: boolean): React.CSSProperties => ({
-  minHeight: '44px',
-  padding: '10px 12px',
-  backgroundColor: '#f8fafc',
-  border: '1px solid #cbd5e1',
-  borderRadius: '6px',
-  fontSize: '13px',
-  fontWeight: 600,
-  cursor: disabled ? 'not-allowed' : 'pointer',
-  opacity: disabled ? 0.55 : 1,
-  color: '#334155',
-});
+const primaryGrid: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+  gap: '8px',
+  marginBottom: '8px',
+};
 
-const primaryBtnStyle = (bg: string, disabled: boolean): React.CSSProperties => ({
-  minHeight: '44px',
-  padding: '10px 12px',
-  backgroundColor: bg,
-  color: '#ffffff',
-  border: 'none',
-  borderRadius: '6px',
-  fontSize: '13px',
-  fontWeight: 600,
-  cursor: disabled ? 'not-allowed' : 'pointer',
-  opacity: disabled ? 0.55 : 1,
-});
+const secondaryGrid: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+  gap: '8px',
+};
 
-export function StudioQrActions({
-  copied,
-  hasUrl,
-  hasSvg,
-  hasPng,
-  canPrintCard,
-  actionError,
-  printLabel = 'Print Stand Card',
-  onCopy,
-  onDownloadSvg,
-  onDownloadPng,
-  onDownloadCardSvg,
-  onPrint,
-}: StudioQrActionsProps) {
+export function StudioQrActions(p: StudioQrActionsProps) {
+  const { actionPrimaryBtn, actionSecondaryBtn, notice } = posterControlStyles;
+  const printLabel = p.printLabel ?? 'Print Stand Card';
+
   return (
     <>
-      {actionError && (
-        <div
-          role="alert"
-          style={{
-            marginBottom: '10px',
-            padding: '8px 10px',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: '6px',
-            fontSize: '12px',
-            color: '#b91c1c',
-          }}
-        >
-          {actionError}
+      {p.actionError && (
+        <div role="alert" style={notice('error')}>
+          {p.actionError}
         </div>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: '8px',
-          marginBottom: '8px',
-        }}
-      >
+      <div style={primaryGrid}>
         <button
           type="button"
-          onClick={onPrint}
-          disabled={!canPrintCard}
-          style={primaryBtnStyle('#0f172a', !canPrintCard)}
+          onClick={p.onPrint}
+          disabled={!p.canPrintCard}
+          style={actionPrimaryBtn('#0f172a', !p.canPrintCard)}
         >
           {printLabel}
         </button>
-        <button
-          type="button"
-          onClick={onDownloadCardSvg}
-          disabled={!canPrintCard}
-          style={primaryBtnStyle('#0284c7', !canPrintCard)}
-        >
-          Download Stand Card SVG
-        </button>
+        {p.onDownloadPdf ? (
+          <button
+            type="button"
+            onClick={p.onDownloadPdf}
+            disabled={!p.canPrintCard || p.pdfDownloading}
+            style={actionPrimaryBtn('#0284c7', !p.canPrintCard || Boolean(p.pdfDownloading))}
+          >
+            {p.pdfDownloading ? 'Generating PDF...' : 'Download PDF'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={p.onDownloadCardSvg}
+            disabled={!p.canPrintCard}
+            style={actionPrimaryBtn('#0284c7', !p.canPrintCard)}
+          >
+            Download Stand Card SVG
+          </button>
+        )}
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: '8px',
-        }}
-      >
+      <div style={secondaryGrid}>
         <button
           type="button"
-          onClick={onCopy}
-          disabled={!hasUrl}
-          style={secondaryBtnStyle(!hasUrl)}
+          onClick={p.onCopy}
+          disabled={!p.hasUrl}
+          style={actionSecondaryBtn(!p.hasUrl)}
         >
-          {copied ? '✓ Copied!' : 'Copy Studio URL'}
+          {p.copied ? '✓ Copied!' : 'Copy Studio URL'}
         </button>
         <button
           type="button"
-          onClick={onDownloadPng}
-          disabled={!hasPng}
-          style={secondaryBtnStyle(!hasPng)}
+          onClick={p.onDownloadPng}
+          disabled={!p.hasPng}
+          style={actionSecondaryBtn(!p.hasPng)}
         >
           Download PNG (1024px)
         </button>
         <button
           type="button"
-          onClick={onDownloadSvg}
-          disabled={!hasSvg}
-          style={secondaryBtnStyle(!hasSvg)}
+          onClick={p.onDownloadSvg}
+          disabled={!p.hasSvg}
+          style={actionSecondaryBtn(!p.hasSvg)}
         >
           Download Vector SVG
         </button>
+        {p.onDownloadPdf && (
+          <button
+            type="button"
+            onClick={p.onDownloadCardSvg}
+            disabled={!p.canPrintCard}
+            style={actionSecondaryBtn(!p.canPrintCard)}
+          >
+            Download Stand Card SVG
+          </button>
+        )}
       </div>
     </>
   );
