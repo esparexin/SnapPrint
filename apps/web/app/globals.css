@@ -3127,6 +3127,23 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   justify-content: center;
 }
 
+.portal-payment-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 480px) {
+  .portal-payment-actions {
+    flex-direction: column-reverse;
+  }
+
+  .portal-payment-actions > button {
+    width: 100%;
+    flex: none !important;
+  }
+}
+
 @media (max-width: 768px) {
   .portal-desktop-only {
     display: none !important;

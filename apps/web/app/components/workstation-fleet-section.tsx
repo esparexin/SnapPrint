@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { AgentDevice } from '../../src/printer-client';
+import { ConfirmModal } from './confirm-modal';
 import { S } from './workstation-fleet-styles';
 
 interface WorkstationFleetSectionProps {
@@ -20,6 +21,7 @@ export function WorkstationFleetSection({
   onDeleteDevice,
 }: WorkstationFleetSectionProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [deleteTarget, setDeleteTarget] = useState<AgentDevice | null>(null);
   const hasActiveDevice = devices.some((d) => d.status === 'active');
   const activeCount = devices.filter((d) => d.status === 'active' && d.isOnline).length;
   const inactiveCount = devices.filter((d) => d.status !== 'active' || !d.isOnline).length;
@@ -29,12 +31,6 @@ export function WorkstationFleetSection({
     if (filter === 'inactive') return d.status !== 'active' || !d.isOnline;
     return true;
   });
-
-  const handleDelete = (device: AgentDevice) => {
-    if (window.confirm(`Delete workstation "${device.hostname}"?`)) {
-      onDeleteDevice?.(device.deviceId);
-    }
-  };
 
   return (
     <div style={{ marginTop: '16px' }}>
@@ -121,7 +117,7 @@ export function WorkstationFleetSection({
                     <button
                       type="button"
                       aria-label={`Delete workstation ${device.hostname}`}
-                      onClick={() => handleDelete(device)}
+                      onClick={() => setDeleteTarget(device)}
                       style={S.deleteBtn}
                     >
                       Delete Workstation
@@ -133,6 +129,19 @@ export function WorkstationFleetSection({
           })}
         </div>
       )}
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        isNested
+        title="Delete Workstation"
+        message={deleteTarget ? `Delete workstation "${deleteTarget.hostname}"?` : ''}
+        confirmLabel="Delete Workstation"
+        variant="danger"
+        onConfirm={() => {
+          if (deleteTarget) onDeleteDevice?.(deleteTarget.deviceId);
+          setDeleteTarget(null);
+        }}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

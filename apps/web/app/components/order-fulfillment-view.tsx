@@ -42,6 +42,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     successMessage,
     updatingId,
     loadOrders,
+    reconcileOrder,
     handleStatusChange,
     handleDeleteDocument,
     handlePaymentSuccess,
@@ -126,6 +127,7 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
         retentionNowMs={retentionNowMs}
         onClosePayment={() => setPaymentOrder(null)}
         onPaymentSuccess={handlePaymentSuccess}
+        onReconcileOrder={reconcileOrder}
         onCloseHandover={() => setHandoverOrder(null)}
         onConfirmHandover={handleConfirmHandover}
         onClosePreview={() => setPreviewTarget(null)}

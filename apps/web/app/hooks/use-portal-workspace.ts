@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { fetchCurrentUser } from '../../src/auth-client';
 import { OperatorView } from '../components/operator-portal-styles';
+import { useMobileKeyboard } from './use-mobile-keyboard';
 
 interface UsePortalWorkspaceParams {
   activeView: OperatorView;
@@ -24,6 +25,7 @@ interface UsePortalWorkspaceParams {
 }
 
 export function usePortalWorkspace(p: UsePortalWorkspaceParams) {
+  useMobileKeyboard();
   const {
     activeView,
     safeView,

@@ -14,6 +14,7 @@ interface OrderFulfillmentOverlaysProps {
   retentionNowMs?: number;
   onClosePayment: () => void;
   onPaymentSuccess: (ord: OrderRecord) => void;
+  onReconcileOrder?: (orderId: string) => Promise<OrderRecord | null>;
   onCloseHandover: () => void;
   onConfirmHandover: () => Promise<void>;
   onClosePreview: () => void;
@@ -29,6 +30,7 @@ export function OrderFulfillmentOverlays({
   retentionNowMs,
   onClosePayment,
   onPaymentSuccess,
+  onReconcileOrder,
   onCloseHandover,
   onConfirmHandover,
   onClosePreview,
@@ -43,6 +45,7 @@ export function OrderFulfillmentOverlays({
           order={paymentOrder}
           onClose={onClosePayment}
           onPaymentSuccess={onPaymentSuccess}
+          onReconcileOrder={onReconcileOrder}
         />
       )}
       {handoverOrder && (

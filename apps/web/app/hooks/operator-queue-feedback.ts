@@ -70,3 +70,13 @@ export function resolveRetryFeedback(
     ? { error: `Order #${order.orderNumber}: 0 print jobs queued. Check printer status & specs.` }
     : { success: `Order #${order.orderNumber}: ${count} print job(s) queued.` };
 }
+
+export function resolveQueueError(
+  feedbackError: string | null | undefined,
+  queueError: unknown,
+  hasData: boolean
+): string | null {
+  if (feedbackError) return feedbackError;
+  if (!queueError || hasData) return null;
+  return queueError instanceof Error ? queueError.message : 'Failed to load order queue';
+}
