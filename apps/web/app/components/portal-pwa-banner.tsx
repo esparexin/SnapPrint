@@ -67,8 +67,9 @@ export function PortalPwaBanner({ navGuardRef }: PortalPwaBannerProps) {
               fontSize: '13px',
               fontWeight: 700,
               cursor: 'pointer',
-              minHeight: '32px',
-              padding: '0 6px',
+              minHeight: '44px',
+              minWidth: '44px',
+              padding: '0 8px',
             }}
           >
             Dismiss
@@ -91,7 +92,7 @@ export function PortalPwaBanner({ navGuardRef }: PortalPwaBannerProps) {
             onClick={applyUpdate}
             style={{
               padding: '6px 14px',
-              minHeight: '36px',
+              minHeight: '44px',
               borderRadius: '8px',
               border: 'none',
               backgroundColor: '#0284c7',

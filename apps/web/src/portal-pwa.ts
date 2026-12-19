@@ -26,7 +26,7 @@ export function isCacheablePortalAssetUrl(
   if (mode === 'navigate') return false;
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl, origin || 'https://snap.palnadu.dev');
+    parsed = new URL(rawUrl, origin || 'https://example.invalid');
   } catch {
     return false;
   }
