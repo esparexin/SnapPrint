@@ -3,6 +3,7 @@
 import React, { CSSProperties, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../hooks/use-dialog';
+import { useMobileKeyboard } from '../hooks/use-mobile-keyboard';
 
 export interface ModalSheetShellProps {
   isOpen?: boolean;
@@ -12,6 +13,8 @@ export interface ModalSheetShellProps {
   maxWidth?: string;
   isNested?: boolean;
   enableSwipeDown?: boolean;
+  closeOnEscape?: boolean;
+  closeOnBackdropClick?: boolean;
   children: React.ReactNode;
   headerActions?: React.ReactNode;
   contentStyle?: CSSProperties;
@@ -28,6 +31,8 @@ export function ModalSheetShell({
   maxWidth = '540px',
   isNested = false,
   enableSwipeDown = true,
+  closeOnEscape = true,
+  closeOnBackdropClick = true,
   children,
   headerActions,
   contentStyle,
@@ -41,10 +46,14 @@ export function ModalSheetShell({
     setMounted(true);
   }, []);
 
+  useMobileKeyboard();
+
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: isOpen && !inShell,
     onClose,
     enableSwipeDown,
+    closeOnEscape,
+    closeOnBackdropClick,
     dialogId,
   });
 

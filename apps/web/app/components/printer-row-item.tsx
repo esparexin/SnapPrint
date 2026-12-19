@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { CustomPaperSize, PrinterPrintMode } from '@snapprint/contracts';
 import { resolveHardwareAlertLabel, resolveHardwareAlertSeverity } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
 import { PrinterConfigPatch } from '../hooks/use-printer-fleet-data';
+import { ConfirmModal } from './confirm-modal';
 import { printerCardStyle, printerPill } from './operator-portal-styles';
 import { PrinterBadges } from './printer-badges';
 import { getPrinterNameBtnStyle, getPrinterStatusDotStyle } from './printer-compact-styles';
@@ -44,6 +45,7 @@ export function PrinterRowItem({
   onConfirmDuplex,
   onDeletePrinter,
 }: PrinterRowItemProps) {
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const isLive = printer.status === 'online' || printer.status === 'busy';
   const isEnabled = printer.isEnabled !== false;
   const resolvedHost = deviceHostname || printer.deviceHostname;
@@ -127,7 +129,17 @@ export function PrinterRowItem({
         draftPrintMode={draftPrintMode}
         onPrintModeChange={onPrintModeChange}
         onConfigPatch={onConfigPatch}
-        onDeletePrinter={onDeletePrinter}
+        onDeletePrinter={onDeletePrinter ? () => setConfirmRemove(true) : undefined}
+      />
+      <ConfirmModal
+        isOpen={confirmRemove}
+        isNested
+        title="Remove Printer"
+        message={`Remove "${printer.name}" from this studio's printer fleet?`}
+        confirmLabel="Remove Printer"
+        variant="danger"
+        onConfirm={() => (setConfirmRemove(false), onDeletePrinter?.(printer.id))}
+        onClose={() => setConfirmRemove(false)}
       />
     </div>
   );

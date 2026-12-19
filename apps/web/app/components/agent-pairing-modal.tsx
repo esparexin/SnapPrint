@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { AgentPairingKeyResponse, generateAgentPairingKey } from '../../src/printer-client';
 import { AgentPairingCodeCard } from './agent-pairing-code-card';
 import { AgentPairingModalFooter } from './agent-pairing-modal-footer';
-import { useDialog } from '../hooks/use-dialog';
+import { ModalSheetShell } from './modal-sheet-shell';
 
 interface AgentPairingModalProps {
   studioId: string;
@@ -46,43 +46,21 @@ export function AgentPairingModal({ studioId, studioName, onClose }: AgentPairin
     }
   };
 
-  const { handleBackdropClick, swipeHandlers } = useDialog({
-    isOpen: true,
-    onClose,
-    enableSwipeDown: true,
-  });
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="agent-pairing-title"
-      className="dialog-overlay dialog-overlay-nested"
-      onClick={handleBackdropClick}
+    <ModalSheetShell
+      isOpen
+      isNested
+      maxWidth="480px"
+      titleId="agent-pairing-title"
+      title="Pair Shop PC Print Agent"
+      onClose={onClose}
+      contentStyle={{ padding: 0 }}
     >
-      <div
-        className="dialog-content"
-        style={{ maxWidth: '480px', padding: '24px' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2
-            id="agent-pairing-title"
-            style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' }}
-          >
-            Pair Shop PC Print Agent
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
-            ✕
-          </button>
-        </div>
-
-        <p style={{ margin: '8px 0 16px', fontSize: '0.875rem', color: '#475569' }}>
+      <div className="pb-safe" style={{ padding: '16px 20px' }}>
+        <p style={{ margin: '0 0 16px', fontSize: '0.875rem', color: '#475569' }}>
           Connect the desktop background agent on {studioName || 'your shop computer'} to
           automatically discover and route print jobs to your local printers.
         </p>
-
         {error && (
           <div
             role="alert"
@@ -98,7 +76,6 @@ export function AgentPairingModal({ studioId, studioName, onClose }: AgentPairin
             {error}
           </div>
         )}
-
         {loading ? (
           <div style={{ textAlign: 'center', padding: '24px 0', color: '#64748b' }}>
             Generating secure pairing key...
@@ -106,13 +83,12 @@ export function AgentPairingModal({ studioId, studioName, onClose }: AgentPairin
         ) : keyData ? (
           <AgentPairingCodeCard code={keyData.code} copied={copied} onCopy={handleCopy} />
         ) : null}
-
         <AgentPairingModalFooter
           loading={loading}
           onRequestPairingKey={requestPairingKey}
           onClose={onClose}
         />
       </div>
-    </div>
+    </ModalSheetShell>
   );
 }

@@ -23,22 +23,20 @@ interface PrinterRowStatusControlsProps {
   onDeletePrinter?: (printerId: string) => void;
 }
 
-export function PrinterRowStatusControls({
-  printer,
-  isOnline,
-  isUpdating,
-  draftPrintMode,
-  onPrintModeChange,
-  onConfigPatch,
-  onDeletePrinter,
-}: PrinterRowStatusControlsProps) {
+export function PrinterRowStatusControls(props: PrinterRowStatusControlsProps) {
+  const {
+    printer,
+    isOnline,
+    isUpdating,
+    draftPrintMode,
+    onPrintModeChange,
+    onConfigPatch,
+    onDeletePrinter,
+  } = props;
   const isEnabled = printer.isEnabled !== false;
   const role = normalizePrinterRole(printer.role);
   const printMode = draftPrintMode ?? resolveEffectivePrintMode(printer);
   const roleTheme = ROLE_COLORS[role] || { bg: '#f8fafc', color: '#475569' };
-  const modeId = `printer-mode-${printer.id}`;
-  const roleId = `printer-role-${printer.id}`;
-  const switchId = `printer-enabled-${printer.id}`;
   const controlsDisabled = isUpdating || !onConfigPatch;
   const printModeDisabled = isUpdating || !printer.isColorSupported || !onPrintModeChange;
   const switchStyles = getCompactEnableSwitchStyles(isEnabled, controlsDisabled);
@@ -49,24 +47,18 @@ export function PrinterRowStatusControls({
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}
     >
       <div style={compactControlRowStyle}>
-        <label htmlFor={modeId} className="sr-only">
-          Print Type for {printer.name}
-        </label>
         <select
-          id={modeId}
+          id={`printer-mode-${printer.id}`}
           aria-label={`Print Type for ${printer.name}`}
           value={printMode}
           disabled={printModeDisabled}
           title={
-            !printer.isColorSupported
-              ? 'Monochrome hardware supports B&W Only'
-              : `Print Type for ${printer.name}`
+            printer.isColorSupported
+              ? `Print Type for ${printer.name}`
+              : 'Monochrome hardware supports B&W Only'
           }
           onChange={(e) => onPrintModeChange?.(printer.id, e.target.value as PrinterPrintMode)}
-          style={{
-            minHeight: '34px',
-            ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a'),
-          }}
+          style={{ minHeight: '34px', ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a') }}
         >
           <option value="bw_only">B&amp;W Only</option>
           <option value="color_only" disabled={!printer.isColorSupported}>
@@ -77,11 +69,8 @@ export function PrinterRowStatusControls({
           </option>
         </select>
 
-        <label htmlFor={roleId} className="sr-only">
-          Role for {printer.name}
-        </label>
         <select
-          id={roleId}
+          id={`printer-role-${printer.id}`}
           aria-label={`Role for ${printer.name}`}
           value={role}
           disabled={controlsDisabled}
@@ -96,19 +85,19 @@ export function PrinterRowStatusControls({
         </select>
 
         <div style={switchStyles.wrapper}>
-          <label htmlFor={switchId} style={switchStyles.label}>
+          <label htmlFor={`printer-enabled-${printer.id}`} style={switchStyles.label}>
             Printer enabled
           </label>
           <button
-            id={switchId}
+            id={`printer-enabled-${printer.id}`}
             type="button"
             role="switch"
             aria-checked={isEnabled}
             aria-label={`Printer enabled for ${printer.name}`}
             disabled={controlsDisabled}
-            onClick={() => {
-              if (!controlsDisabled) onConfigPatch?.(printer.id, { isEnabled: !isEnabled });
-            }}
+            onClick={() =>
+              !controlsDisabled && onConfigPatch?.(printer.id, { isEnabled: !isEnabled })
+            }
             style={switchStyles.button}
           >
             <span aria-hidden="true" style={switchStyles.track}>
@@ -131,11 +120,7 @@ export function PrinterRowStatusControls({
               ? 'Active online printers cannot be removed. Unbind workstation first.'
               : `Remove ${printer.name}`
           }
-          onClick={() => {
-            if (window.confirm(`Remove "${printer.name}" from this studio's printer fleet?`)) {
-              onDeletePrinter(printer.id);
-            }
-          }}
+          onClick={() => onDeletePrinter(printer.id)}
           style={getPrinterRemoveBtnStyle(isUpdating || isOnline)}
         >
           Remove

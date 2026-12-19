@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { OrderRecord } from '@snapprint/contracts';
-import { useDialog } from '../hooks/use-dialog';
+import { ModalSheetShell } from './modal-sheet-shell';
 import { OrderHandoverChecklist } from './order-handover-checklist';
 
 interface OrderHandoverConfirmModalProps {
@@ -19,12 +19,6 @@ export function OrderHandoverConfirmModal({
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const { handleBackdropClick, swipeHandlers } = useDialog({
-    isOpen: true,
-    onClose,
-    enableSwipeDown: true,
-  });
-
   async function handleSubmit() {
     if (!confirmed || submitting) return;
     setSubmitting(true);
@@ -36,54 +30,25 @@ export function OrderHandoverConfirmModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="handover-modal-title"
-      className="dialog-overlay dialog-overlay-nested"
-      onClick={handleBackdropClick}
+    <ModalSheetShell
+      isOpen
+      isNested
+      maxWidth="560px"
+      titleId="handover-modal-title"
+      title={`Customer Handover · Order ${order.orderNumber}`}
+      onClose={() => !submitting && onClose()}
+      closeOnBackdropClick={!submitting}
+      closeOnEscape={!submitting}
+      enableSwipeDown={!submitting}
+      contentStyle={{ padding: 0 }}
     >
-      <div
-        className="dialog-content pb-safe"
-        style={{
-          maxWidth: '560px',
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: '24px',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            marginBottom: '12px',
-          }}
-        >
-          <div>
-            <h2
-              id="handover-modal-title"
-              style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: '#0f172a' }}
-            >
-              Customer Handover · Order {order.orderNumber}
-            </h2>
-            <div style={{ fontSize: '13px', color: '#475569', marginTop: '4px' }}>
-              Verify physical print output matches all job requirements before releasing to
-              customer.
-            </div>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
-            ✕
-          </button>
+      <div className="pb-safe" style={{ padding: '16px 20px' }}>
+        <div style={{ fontSize: '13px', color: '#475569', marginBottom: '10px' }}>
+          Verify physical print output matches all job requirements before releasing to customer.
         </div>
-
         <OrderHandoverChecklist items={order.items} />
-
         <label
+          htmlFor="handover-verify-checkbox"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -93,18 +58,18 @@ export function OrderHandoverConfirmModal({
           }}
         >
           <input
+            id="handover-verify-checkbox"
             type="checkbox"
             checked={confirmed}
             onChange={(e) => setConfirmed(e.target.checked)}
-            style={{ width: '20px', height: '20px', minWidth: '20px', fontSize: '16px' }}
+            style={{ width: '20px', height: '20px', minWidth: '20px' }}
           />
           <span style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.4 }}>
             I have verified that all physical printed pages match this order and confirmed handover
             to customer.
           </span>
         </label>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '14px' }}>
+        <div className="portal-payment-actions">
           <button
             type="button"
             onClick={onClose}
@@ -114,7 +79,7 @@ export function OrderHandoverConfirmModal({
               padding: '10px 16px',
               backgroundColor: '#fff',
               border: '1px solid #cbd5e1',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '13px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -132,7 +97,7 @@ export function OrderHandoverConfirmModal({
               backgroundColor: confirmed && !submitting ? '#15803d' : '#94a3b8',
               color: '#fff',
               border: 'none',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '13px',
               fontWeight: 700,
               cursor: confirmed && !submitting ? 'pointer' : 'not-allowed',
@@ -142,6 +107,6 @@ export function OrderHandoverConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalSheetShell>
   );
 }
