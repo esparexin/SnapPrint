@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { CustomPaperSize, PrinterPrintMode, Studio } from '@snapprint/contracts';
 import { StudioPrinter } from '../../src/printer-client';
 import { PrinterConfigEditor } from './printer-config-editor';
@@ -28,7 +28,10 @@ export function PrinterExpandedPanel({
   onCloseAfterSave,
   saveTriggerRef,
 }: PrinterExpandedPanelProps) {
-  const printerCustomSizes = customSizes.filter((c) => c.printerId === printer.id);
+  const printerCustomSizes = useMemo(
+    () => customSizes.filter((c) => c.printerId === printer.id),
+    [customSizes, printer.id]
+  );
 
   return (
     <PrinterConfigEditor

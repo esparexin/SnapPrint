@@ -33,6 +33,7 @@ export function PrinterPageSetupView({
     enabledSizes,
     studio,
     loading,
+    refreshing,
     error,
     updatingId,
     loadAll,
@@ -102,7 +103,7 @@ export function PrinterPageSetupView({
           onDeleteDevice={handleDeleteDevice}
         />
       </div>
-      <PrinterFleetFooter loading={loading} onRefresh={loadAll} onClose={onClose} />
+      <PrinterFleetFooter loading={loading || refreshing} onRefresh={loadAll} onClose={onClose} />
       <PrinterPageSubModals
         studioId={studioId}
         studioName={studioName}

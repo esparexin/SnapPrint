@@ -17,11 +17,34 @@ import {
 import { clearFleetStatusCache, type StudioPrinter } from './printer-client.js';
 import {
   computeClearedFirstPrintPrices,
+  normalizeRatesForCompare,
   sanitizeRatesForPrinter,
   validatePrintRatesBeforeSave,
 } from './printer-config-form-helpers.js';
 
 export * from './printer-config-form-helpers.js';
+
+export function buildFallbackServerSignature(
+  sizes: readonly PaperSize[],
+  rates: StudioPrintRatesContract
+): string {
+  return `${[...sizes].sort().join(',')}|${normalizeRatesForCompare(rates)}`;
+}
+
+export function buildPrinterFormServerSignature(
+  printerId: string,
+  initial: {
+    initialSizes: readonly PaperSize[];
+    initialRates: StudioPrintRatesContract;
+    initialPrintMode: PrinterPrintMode;
+  },
+  customSizes: readonly CustomPaperSize[]
+): string {
+  const customSnap = customSizes
+    .map((c) => `${c.id}:${c.name}:${c.width}:${c.height}:${c.unit}`)
+    .join('|');
+  return `${printerId}|${initial.initialPrintMode}|${buildFallbackServerSignature(initial.initialSizes, initial.initialRates)}|${customSnap}`;
+}
 
 export interface SyncedCustomSizesResult {
   customSizes: CustomPaperSize[];

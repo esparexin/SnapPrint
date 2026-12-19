@@ -9,6 +9,7 @@ import {
   isPrinterFormDirty,
   validatePrintRatesBeforeSave,
 } from '../../src/printer-config-form-helpers';
+import { buildFallbackServerSignature } from '../../src/printer-custom-size-sync';
 import { updateStudioProfile } from '../../src/studio-client';
 import { updateStudioSettings, WorkspaceApiError } from '../../src/workspace-client';
 import { useAutoDismiss } from './use-auto-dismiss';
@@ -58,13 +59,20 @@ export function useStudioDefaultRatesForm({
 
   useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
 
+  const serverSignature = useMemo(
+    () => buildFallbackServerSignature(initialSizes, initialRates),
+    [initialSizes, initialRates]
+  );
+  const appliedSignatureRef = useRef(serverSignature);
   useEffect(() => {
+    if (appliedSignatureRef.current === serverSignature) return;
+    appliedSignatureRef.current = serverSignature;
     if (!isDirtyRef.current) {
       setRates(initialRates);
       setFallbackSizes(initialSizes);
       setRateResetKey((k) => k + 1);
     }
-  }, [initialRates, initialSizes]);
+  }, [serverSignature, initialRates, initialSizes]);
 
   const handleToggleSize = (size: PaperSize) => {
     if (fallbackSizes.includes(size) && fallbackSizes.length <= 1) {
