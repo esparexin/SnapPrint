@@ -3,6 +3,7 @@
 import React from 'react';
 import { OrderRecord } from '@snapprint/contracts';
 import { useCounterPayment } from '../hooks/use-counter-payment';
+import { useOnlineStatus } from '../hooks/use-portal-pwa';
 import { CounterPaymentBillCard } from './counter-payment-bill-card';
 import {
   counterPaymentModalStyles as styles,
@@ -21,6 +22,8 @@ interface CounterPaymentModalProps {
 export function CounterPaymentModal(props: CounterPaymentModalProps) {
   const { onClose } = props;
   const p = useCounterPayment(props);
+  const online = useOnlineStatus();
+  const blocked = p.submitting || p.isCancelled || !online;
 
   return (
     <ModalSheetShell
@@ -40,6 +43,11 @@ export function CounterPaymentModal(props: CounterPaymentModalProps) {
         {p.isCancelled && (
           <div role="alert" style={styles.errorBox}>
             Cannot collect payment: this order has already been cancelled.
+          </div>
+        )}
+        {!online && (
+          <div role="alert" style={styles.errorBox}>
+            You are offline. Reconnect to the internet before recording counter payments.
           </div>
         )}
         {p.error && (
@@ -96,11 +104,11 @@ export function CounterPaymentModal(props: CounterPaymentModalProps) {
             </button>
             <button
               type="submit"
-              disabled={p.submitting || p.isCancelled}
+              disabled={blocked}
               style={{
                 ...styles.btnConfirm,
-                opacity: p.submitting || p.isCancelled ? 0.7 : 1,
-                cursor: p.submitting || p.isCancelled ? 'not-allowed' : 'pointer',
+                opacity: blocked ? 0.7 : 1,
+                cursor: blocked ? 'not-allowed' : 'pointer',
               }}
             >
               {p.submitting

@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
 import { isDocumentAccessible, isOrderEligibleForPayment } from '@snapprint/domain';
+import { useOnlineStatus } from '../hooks/use-portal-pwa';
 import { CheckIcon } from './order-queue-icons';
 import { OrderQueueActionModals, OrderQueueConfirmAction } from './order-queue-action-modals';
 import { OrderQueueMoreMenu } from './order-queue-more-menu';
-import { getOrderQueueBtnStyle, orderQueueActionBtn, orderTableStyles } from './order-queue-styles';
+import { getOrderQueueBtnStyle, orderTableStyles } from './order-queue-styles';
 
 interface OrderQueueActionsProps {
   order: OrderRecord;
@@ -35,6 +36,8 @@ export function OrderQueueActions({
   onPreviewItem,
   onDeleteDocument,
 }: OrderQueueActionsProps) {
+  const online = useOnlineStatus();
+  const actionDisabled = updating || !online;
   const [confirmAction, setConfirmAction] = useState<OrderQueueConfirmAction>(null);
   const [purgeTarget, setPurgeTarget] = useState<QuoteItemBreakdown | null>(null);
   const [purging, setPurging] = useState(false);
@@ -67,15 +70,21 @@ export function OrderQueueActions({
     }
   };
 
+  const printNowTitle = !online
+    ? 'Reconnect to perform order actions'
+    : isPaid
+      ? 'Dispatch paid order to printer'
+      : 'Confirm payment and start printing';
+
   return (
     <div style={orderTableStyles.actionsRow}>
       {showPrintNow && (
         <button
           type="button"
           onClick={handlePrintNowClick}
-          disabled={updating}
-          title={isPaid ? 'Dispatch paid order to printer' : 'Confirm payment and start printing'}
-          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', updating)}
+          disabled={actionDisabled}
+          title={printNowTitle}
+          style={getOrderQueueBtnStyle('#0284c7', '#0369a1', actionDisabled)}
         >
           {updating ? (isPaid ? 'Dispatching...' : 'Processing...') : 'Print Now'}
         </button>
@@ -85,9 +94,9 @@ export function OrderQueueActions({
         <button
           type="button"
           onClick={() => handlePayment?.(order)}
-          disabled={updating}
-          title="Collect counter payment"
-          style={{ ...orderQueueActionBtn, backgroundColor: '#16a34a' }}
+          disabled={actionDisabled}
+          title={!online ? 'Reconnect to collect payment' : 'Collect counter payment'}
+          style={getOrderQueueBtnStyle('#16a34a', '#15803d', actionDisabled)}
         >
           Collect Payment
         </button>
@@ -101,8 +110,8 @@ export function OrderQueueActions({
               ? onRequestHandover(order)
               : onStatusChange(order.orderId, 'completed')
           }
-          disabled={updating}
-          style={getOrderQueueBtnStyle('#15803d', '#166534', updating)}
+          disabled={actionDisabled}
+          style={getOrderQueueBtnStyle('#15803d', '#166534', actionDisabled)}
         >
           <CheckIcon size={12} style={{ marginRight: '3px' }} />
           {updating ? 'Completing...' : 'Complete Order'}
@@ -111,7 +120,7 @@ export function OrderQueueActions({
 
       <OrderQueueMoreMenu
         order={order}
-        updating={updating}
+        updating={actionDisabled}
         unavailableAssetIds={unavailableAssetIds}
         retentionNowMs={retentionNowMs}
         allowRetryPrint={isPaid && !hasExpiredItem}

@@ -36,6 +36,9 @@ export function useCounterPayment(params: {
   async function submitPayment() {
     if (submitLockRef.current || submitting) return;
     setError(null);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return setError('You appear to be offline. Reconnect before recording counter payments.');
+    }
     if (isCancelled) return setError('Cannot collect payment for a cancelled order.');
     if (isAlreadyPaid) return onPaymentSuccess(liveOrder), onClose();
 

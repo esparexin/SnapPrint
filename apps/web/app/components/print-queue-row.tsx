@@ -3,6 +3,7 @@
 import React from 'react';
 import { PrintQueueJobItem } from '@snapprint/contracts';
 import { resolveFormatLabel } from '@snapprint/domain';
+import { useOnlineStatus } from '../hooks/use-portal-pwa';
 
 interface PrintQueueRowProps {
   job: PrintQueueJobItem;
@@ -19,6 +20,8 @@ const JOB_LABELS: Record<string, { text: string; bg: string; fg: string }> = {
 };
 
 export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
+  const online = useOnlineStatus();
+  const requeueDisabled = busy || !online;
   const badge = JOB_LABELS[job.status] || JOB_LABELS.pending;
   const isPaid = job.paymentStatus === 'PAID';
   const canRequeue = job.status === 'failed' || job.status === 'stalled';
@@ -78,7 +81,7 @@ export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
             type="button"
             className="portal-touch-btn"
             onClick={() => onRequeue(job.jobId)}
-            disabled={busy}
+            disabled={requeueDisabled}
             style={{
               padding: '6px 12px',
               borderRadius: '6px',
@@ -87,7 +90,8 @@ export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
               fontSize: '12px',
               fontWeight: 600,
               color: '#0284c7',
-              cursor: busy ? 'wait' : 'pointer',
+              cursor: busy ? 'wait' : !online ? 'not-allowed' : 'pointer',
+              opacity: !online ? 0.6 : 1,
             }}
           >
             {busy ? 'Requeuing...' : 'Requeue'}
