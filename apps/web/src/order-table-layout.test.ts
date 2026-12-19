@@ -139,7 +139,7 @@ describe('Order Queue Table Layout & Date Formatting', () => {
     expect(html).not.toContain('aria-label="Options for IMG_3836.jpeg"');
     expect(html).toContain('overflow-x:auto');
     expect(html).toContain('class="order-queue-scroll"');
-    expect(html).toContain('overflow-y:auto');
+    expect(html).not.toContain('overflow-y:auto');
     expect(html).toContain('class="order-queue-table"');
     expect(portalStyles.wrapper.maxWidth).toBe('1280px');
     expect(html).toContain('aria-label="More options"');

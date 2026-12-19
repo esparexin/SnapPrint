@@ -2,8 +2,11 @@
 
 import React, { useEffect, useRef } from 'react';
 import { Permission } from '@snapprint/contracts';
+import { getVisiblePortalTabs, SHOP_MENU_TABS } from '../../src/portal-navigation';
 import { OperatorView } from './operator-portal-header';
 import { WorkspaceKpiBar } from './workspace-kpi-bar';
+
+export { SHOP_MENU_TABS };
 
 interface OperatorStudioHubProps {
   studioId?: string;
@@ -12,18 +15,13 @@ interface OperatorStudioHubProps {
   onNavigate: (view: OperatorView) => void;
 }
 
-export const SHOP_MENU_TABS: { id: OperatorView; label: string }[] = [
-  { id: 'orders', label: 'Orders' },
-  { id: 'printer_setup', label: 'Printers' },
-  { id: 'qr', label: 'QR Stand' },
-  { id: 'payment', label: 'Payments' },
-  { id: 'subscription', label: 'Subscription' },
-  { id: 'staff', label: 'Staff' },
-  { id: 'profile', label: 'Profile & Settings' },
-  { id: 'setup', label: 'Setup Guide' },
-];
-
-export function OperatorStudioHub({ studioId, activeView, onNavigate }: OperatorStudioHubProps) {
+export function OperatorStudioHub({
+  studioId,
+  activeView,
+  can,
+  onNavigate,
+}: OperatorStudioHubProps) {
+  const visibleTabs = getVisiblePortalTabs(can);
   const tabRefs = useRef<Partial<Record<OperatorView, HTMLButtonElement | null>>>({});
   const menuNavRef = useRef<HTMLElement | null>(null);
 
@@ -42,7 +40,7 @@ export function OperatorStudioHub({ studioId, activeView, onNavigate }: Operator
   }, [activeView]);
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const lastIdx = SHOP_MENU_TABS.length - 1;
+    const lastIdx = visibleTabs.length - 1;
     let nextIdx: number | null = null;
     if (e.key === 'ArrowRight') nextIdx = idx === lastIdx ? 0 : idx + 1;
     else if (e.key === 'ArrowLeft') nextIdx = idx === 0 ? lastIdx : idx - 1;
@@ -50,7 +48,7 @@ export function OperatorStudioHub({ studioId, activeView, onNavigate }: Operator
     else if (e.key === 'End') nextIdx = lastIdx;
     if (nextIdx === null) return;
     e.preventDefault();
-    const targetTab = SHOP_MENU_TABS[nextIdx];
+    const targetTab = visibleTabs[nextIdx];
     onNavigate(targetTab.id);
     tabRefs.current[targetTab.id]?.focus();
   };
@@ -61,7 +59,7 @@ export function OperatorStudioHub({ studioId, activeView, onNavigate }: Operator
 
       <nav ref={menuNavRef} aria-label="Shop Portal Menu" className="portal-menu-nav">
         <div role="tablist" aria-label="Shop Sections" className="portal-tablist">
-          {SHOP_MENU_TABS.map((tab, idx) => {
+          {visibleTabs.map((tab, idx) => {
             const isSelected = activeView === tab.id;
             return (
               <button

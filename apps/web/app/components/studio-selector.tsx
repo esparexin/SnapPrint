@@ -43,7 +43,8 @@ export function StudioSelector({
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '0.75rem',
+        flexWrap: 'wrap',
+        gap: '0.5rem 0.75rem',
         marginBottom: '1rem',
         padding: '0.5rem 0.75rem',
         background: '#f8fafc',
@@ -68,6 +69,9 @@ export function StudioSelector({
           background: '#ffffff',
           fontSize: '0.8125rem',
           color: '#1e293b',
+          minWidth: 0,
+          maxWidth: '100%',
+          minHeight: '44px',
         }}
       >
         {activeMemberships.map((m) => (
