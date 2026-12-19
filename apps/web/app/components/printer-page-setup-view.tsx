@@ -36,6 +36,7 @@ export function PrinterPageSetupView({
     error,
     updatingId,
     loadAll,
+    refreshAfterSave,
     handleConfigPatch,
     handleDeletePrinter,
     handleDeleteDevice,
@@ -96,7 +97,7 @@ export function PrinterPageSetupView({
           onPairAgent={handlePairOrWorkstation}
           onConfirmDuplex={setPrinterForDuplex}
           onUnbindDevice={setDeviceToUnbind}
-          onRefreshSizes={loadAll}
+          onRefreshSizes={refreshAfterSave}
           onDeletePrinter={handleDeletePrinter}
           onDeleteDevice={handleDeleteDevice}
         />

@@ -19,6 +19,7 @@ export * from './printer-liveness.repository.js';
 export {
   registerSelectedPrinters,
   syncDiscoveredPrinters,
+  syncDiscoveredPrintersWithChanges,
   unregisterAgentPrinter,
 } from './printer-sync.repository.js';
 

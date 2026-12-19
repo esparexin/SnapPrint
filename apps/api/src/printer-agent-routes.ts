@@ -10,10 +10,11 @@ import { canRedeemPairingKey } from '@snapprint/domain';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import {
+  AGENT_HEARTBEAT_TIMEOUT_MS,
   consumePairingKey,
   findPairingKey,
   registerAgentDevice,
-  syncDiscoveredPrinters,
+  syncDiscoveredPrintersWithChanges,
   unbindAgentDevice,
   updateDeviceHeartbeat,
 } from './repositories/printer.repository.js';
@@ -130,7 +131,10 @@ export async function registerPrinterAgentRoutes(
       });
     }
 
-    const syncedCount = await syncDiscoveredPrinters(
+    const wasOffline =
+      !device.lastHeartbeatAt ||
+      Date.now() - new Date(device.lastHeartbeatAt).getTime() >= AGENT_HEARTBEAT_TIMEOUT_MS;
+    const { syncedCount, hasMeaningfulChanges } = await syncDiscoveredPrintersWithChanges(
       db,
       device.studioId,
       body.data.printers,
@@ -138,7 +142,9 @@ export async function registerPrinterAgentRoutes(
       body.data.syncMode ?? 'full'
     );
     await updateDeviceHeartbeat(db, device.deviceId);
-    emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
+    if (hasMeaningfulChanges || wasOffline) {
+      emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
+    }
 
     return reply.send({
       success: true,
@@ -160,7 +166,13 @@ export async function registerPrinterAgentRoutes(
         message: 'Invalid heartbeat payload.',
       });
     }
+    const wasOffline =
+      !device.lastHeartbeatAt ||
+      Date.now() - new Date(device.lastHeartbeatAt).getTime() >= AGENT_HEARTBEAT_TIMEOUT_MS;
     await updateDeviceHeartbeat(db, device.deviceId, parsed.data?.agentVersion);
+    if (wasOffline) {
+      emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
+    }
     return reply.send({ success: true, timestamp: new Date().toISOString() });
   });
 

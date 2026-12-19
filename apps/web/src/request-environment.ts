@@ -31,7 +31,17 @@ export function isAuthenticatedRequestEnabled() {
   return authenticatedRequestsEnabled;
 }
 
+export function isSessionExpiredError(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === 'object' &&
+      'statusCode' in error &&
+      (error as { statusCode?: unknown }).statusCode === 401
+  );
+}
+
 export function pollInterval<T>(entry: Entry<T>) {
+  if (isSessionExpiredError(entry.snapshot.error)) return Infinity;
   return Math.min(
     ...Array.from(
       entry.subscribers.values(),

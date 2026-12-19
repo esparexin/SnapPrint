@@ -29,7 +29,8 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
   );
   const studio = useServerRequest(
     initialStudio ? null : operatorRequestKey(studioId, 'studio'),
-    (signal) => fetchStudio(studioId, undefined, signal)
+    (signal) => fetchStudio(studioId, undefined, signal),
+    { staleMs: STUDIO_RECONCILE_MS }
   );
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -40,8 +41,17 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
       await Promise.all([
         fleet.refresh(),
         sizes.refresh().catch(() => {}),
-        studio.refresh().catch(() => {}),
+        ...(initialStudio ? [] : [studio.refresh().catch(() => {})]),
       ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load printers');
+    }
+  };
+
+  const refreshAfterSave = async () => {
+    setError(null);
+    try {
+      await fleet.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load printers');
     }
@@ -71,6 +81,7 @@ export function usePrinterFleetData(studioId: string, initialStudio?: Studio | n
     error: error ?? (fleet.error instanceof Error ? fleet.error.message : null),
     updatingId,
     loadAll,
+    refreshAfterSave,
     handleConfigPatch: (printerId: string, patch: PrinterConfigPatch) =>
       runMutation(
         printerId,

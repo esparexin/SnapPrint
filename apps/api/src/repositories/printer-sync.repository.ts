@@ -8,6 +8,12 @@ import {
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer.repository.js';
+import {
+  hasMeaningfulPrinterChange,
+  MISSING_OS_PRINTER_TELEMETRY,
+  samePrinterTelemetry,
+  selectEligibleDiscoveredPrinters,
+} from './printer-sync-diff.js';
 import { dispatchWaitingPaidOrders } from './print-job-queue.repository.js';
 
 async function upsertStudioPrinter(
@@ -16,7 +22,7 @@ async function upsertStudioPrinter(
   p: DiscoveredPrinter,
   deviceId: string | undefined,
   now: Date
-): Promise<StudioPrinterDocument> {
+): Promise<{ printer: StudioPrinterDocument; changed: boolean }> {
   const existing = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .findOne({ studioId, id: p.printerId }, { projection: { _id: 0 } });
@@ -27,7 +33,11 @@ async function upsertStudioPrinter(
     await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
       .updateOne({ studioId, id: p.printerId }, { $set: pFields });
-    return normalizePrinterDocument({ ...existing, ...pFields } as StudioPrinterDocument);
+    const next = normalizePrinterDocument({ ...existing, ...pFields } as StudioPrinterDocument);
+    return {
+      printer: next,
+      changed: hasMeaningfulPrinterChange(normalizePrinterDocument(existing), next),
+    };
   }
 
   const inserted: StudioPrinterDocument = {
@@ -39,7 +49,7 @@ async function upsertStudioPrinter(
     createdAt: now,
   } as StudioPrinterDocument;
   await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).insertOne(inserted);
-  return normalizePrinterDocument(inserted);
+  return { printer: normalizePrinterDocument(inserted), changed: true };
 }
 
 async function ensureStudioHasActivePrinter(
@@ -47,7 +57,7 @@ async function ensureStudioHasActivePrinter(
   studioId: string,
   candidates: DiscoveredPrinter[],
   now: Date
-): Promise<void> {
+): Promise<boolean> {
   const activeCount = await db
     .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
     .countDocuments({
@@ -64,14 +74,16 @@ async function ensureStudioHasActivePrinter(
     const eligible = candidates.filter((p) => enabledIds.has(p.printerId));
     const target = eligible.find((p) => p.isDefaultOsPrinter) || eligible[0];
     if (target) {
-      await db
+      const res = await db
         .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
         .updateOne(
           { studioId, id: target.printerId },
           { $set: { role: 'primary', updatedAt: now } }
         );
+      return res.modifiedCount > 0;
     }
   }
+  return false;
 }
 
 export async function registerSelectedPrinters(
@@ -83,9 +95,14 @@ export async function registerSelectedPrinters(
   const now = new Date();
   const saved: StudioPrinterDocument[] = [];
   for (const p of printers) {
-    saved.push(
-      await upsertStudioPrinter(db, studioId, { ...p, isOsInstalled: true }, deviceId, now)
+    const { printer } = await upsertStudioPrinter(
+      db,
+      studioId,
+      { ...p, isOsInstalled: true },
+      deviceId,
+      now
     );
+    saved.push(printer);
   }
   await ensureStudioHasActivePrinter(db, studioId, printers, now);
   return saved.map(normalizePrinterDocument);
@@ -108,13 +125,18 @@ export async function unregisterAgentPrinter(
   return deleted ? { ok: true } : { ok: false, reason: 'NOT_FOUND' };
 }
 
-export async function syncDiscoveredPrinters(
+export interface SyncDiscoveredPrintersResult {
+  syncedCount: number;
+  hasMeaningfulChanges: boolean;
+}
+
+export async function syncDiscoveredPrintersWithChanges(
   db: Db,
   studioId: string,
   printers: DiscoveredPrinter[],
   deviceId?: string,
   syncMode: AgentSyncMode = 'full'
-): Promise<number> {
+): Promise<SyncDiscoveredPrintersResult> {
   const now = new Date();
   if (syncMode === 'status_only' && deviceId) {
     const registered = await db
@@ -122,28 +144,42 @@ export async function syncDiscoveredPrinters(
       .find({ studioId, deviceId }, { projection: { _id: 0 } })
       .toArray();
     const byId = new Map(printers.map((p) => [p.printerId, p]));
-    let [syncedCount, recoveredOnline, hasOnlinePrinter] = [0, false, false];
+    let [syncedCount, recoveredOnline, hasOnlinePrinter, hasMeaningfulChanges] = [
+      0,
+      false,
+      false,
+      false,
+    ];
     for (const reg of registered) {
       const match = byId.get(reg.id);
       if (match) {
         const wasUnavailable = reg.status !== 'online' || reg.isOsInstalled === false;
-        await upsertStudioPrinter(db, studioId, { ...match, isOsInstalled: true }, deviceId, now);
+        const { changed } = await upsertStudioPrinter(
+          db,
+          studioId,
+          { ...match, isOsInstalled: true },
+          deviceId,
+          now
+        );
+        if (changed) hasMeaningfulChanges = true;
         if (wasUnavailable && match.status === 'online') recoveredOnline = true;
         if (match.status === 'online') hasOnlinePrinter = true;
         syncedCount += 1;
       } else {
+        if (
+          reg.status !== 'offline' ||
+          reg.isOsInstalled !== false ||
+          !samePrinterTelemetry(reg.telemetry, MISSING_OS_PRINTER_TELEMETRY)
+        ) {
+          hasMeaningfulChanges = true;
+        }
         await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).updateOne(
           { studioId, id: reg.id },
           {
             $set: {
               status: 'offline',
               isOsInstalled: false,
-              telemetry: {
-                hardwareAlert: 'spooler_stopped',
-                displayMessage: 'Printer removed or unavailable in operating system',
-                pendingQueueCount: 0,
-                isUsbConnected: false,
-              },
+              telemetry: MISSING_OS_PRINTER_TELEMETRY,
               updatedAt: now,
             },
           }
@@ -153,47 +189,60 @@ export async function syncDiscoveredPrinters(
     if (recoveredOnline || hasOnlinePrinter) {
       await dispatchWaitingPaidOrders(db, studioId, { immediate: recoveredOnline }).catch(() => 0);
     }
-    return syncedCount;
+    return { syncedCount, hasMeaningfulChanges };
   }
 
-  const allowVirtual = ['1', 'true'].includes(process.env.SNAPPRINT_ALLOW_VIRTUAL_PRINTERS ?? '');
-  const spamRegex = /anydesk|onenote|xps document|fax|cutepdf|adobe pdf|virtual print/i;
-  const pdfRegex = /print to pdf/i;
+  const { eligiblePrinters, deleteRegex } = selectEligibleDiscoveredPrinters(printers);
 
-  const nonSpamPrinters = printers.filter(
-    (p) => !spamRegex.test(`${p.name} ${p.driverName || ''}`)
-  );
-  const physicalOnly = nonSpamPrinters.filter(
-    (p) => !pdfRegex.test(`${p.name} ${p.driverName || ''}`)
-  );
-  const eligiblePrinters =
-    physicalOnly.length > 0 && !allowVirtual ? physicalOnly : nonSpamPrinters;
-  const deleteRegex =
-    physicalOnly.length > 0 && !allowVirtual
-      ? /anydesk|print to pdf|onenote|xps document|fax|cutepdf|adobe pdf|virtual print/i
-      : spamRegex;
-
-  await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).deleteMany({
+  const spamDeleted = await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).deleteMany({
     studioId,
     $or: [{ name: { $regex: deleteRegex } }, { driverName: { $regex: deleteRegex } }],
   });
+  let hasMeaningfulChanges = (spamDeleted.deletedCount ?? 0) > 0;
 
   const eligiblePrinterIds = eligiblePrinters.map((p) => p.printerId);
   if (deviceId) {
-    await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).deleteMany({
+    const pruned = await db.collection<StudioPrinterDocument>(PRINTERS_COLLECTION).deleteMany({
       studioId,
       deviceId,
       assignmentType: { $ne: 'admin_assigned' },
       id: { $nin: eligiblePrinterIds },
     });
+    if ((pruned.deletedCount ?? 0) > 0) hasMeaningfulChanges = true;
   }
 
   for (const p of eligiblePrinters) {
-    await upsertStudioPrinter(db, studioId, { ...p, isOsInstalled: true }, deviceId, now);
+    const { changed } = await upsertStudioPrinter(
+      db,
+      studioId,
+      { ...p, isOsInstalled: true },
+      deviceId,
+      now
+    );
+    if (changed) hasMeaningfulChanges = true;
   }
-  await ensureStudioHasActivePrinter(db, studioId, eligiblePrinters, now);
+  if (await ensureStudioHasActivePrinter(db, studioId, eligiblePrinters, now)) {
+    hasMeaningfulChanges = true;
+  }
   if (eligiblePrinters.some((p) => p.status === 'online')) {
     await dispatchWaitingPaidOrders(db, studioId).catch(() => 0);
   }
-  return printers.length;
+  return { syncedCount: printers.length, hasMeaningfulChanges };
+}
+
+export async function syncDiscoveredPrinters(
+  db: Db,
+  studioId: string,
+  printers: DiscoveredPrinter[],
+  deviceId?: string,
+  syncMode: AgentSyncMode = 'full'
+): Promise<number> {
+  const { syncedCount } = await syncDiscoveredPrintersWithChanges(
+    db,
+    studioId,
+    printers,
+    deviceId,
+    syncMode
+  );
+  return syncedCount;
 }

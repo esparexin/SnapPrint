@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import dynamic from 'next/dynamic';
 import { Studio, User } from '@snapprint/contracts';
+import { operatorRequestKey, STUDIO_RECONCILE_MS } from '../../src/operator-requests';
+import { browserRequests } from '../../src/request-store';
 import { StudioOnboardingProfile } from '../../src/studio-client';
 import { createFallbackStudio, fetchStudio } from '../../src/workspace-client';
+import { useServerRequest } from '../hooks/use-server-request';
 import { OperatorView } from './operator-portal-header';
 import { PortalModalSection } from './portal-modal-section';
 import { PortalNotificationBar } from './portal-notification-bar';
@@ -52,41 +55,32 @@ export function PortalModals({
   onSetupComplete,
 }: PortalModalsProps) {
   const isSetup = activeView === 'setup';
-  const [fetchedStudio, setFetchedStudio] = useState<Studio | null>(null);
-  const [studioLoading, setStudioLoading] = useState(false);
-  const [studioError, setStudioError] = useState<string | null>(null);
-  const [reloadNonce, setReloadNonce] = useState(0);
-
-  useEffect(() => {
-    let mounted = true;
-    setFetchedStudio(null);
-    setStudioError(null);
-    if (!studioId) {
-      setStudioLoading(false);
-      return;
-    }
-    setStudioLoading(true);
-    fetchStudio(studioId)
-      .then((data) => {
-        if (!mounted) return;
-        if (data?.studio) setFetchedStudio(data.studio);
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setStudioError(err instanceof Error ? err.message : 'Failed to load shop settings.');
-      })
-      .finally(() => {
-        if (mounted) setStudioLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [studioId, reloadNonce]);
+  const studioKey = studioId ? operatorRequestKey(studioId, 'studio') : null;
+  const studioQuery = useServerRequest(
+    studioKey,
+    (signal) => fetchStudio(studioId!, undefined, signal),
+    { staleMs: STUDIO_RECONCILE_MS }
+  );
+  const fetchedStudio = studioQuery.data?.studio ?? null;
+  const studioLoading = Boolean(studioId && studioQuery.loading);
+  const studioError =
+    studioQuery.error instanceof Error
+      ? studioQuery.error.message
+      : studioQuery.error
+        ? 'Failed to load shop settings.'
+        : null;
 
   if (!studioId && !isSetup) return null;
   const currentStudio =
     fetchedStudio || (studioId ? createFallbackStudio(studioId, studioSlug, studioName) : null);
   const handleClose = () => onBackToHub?.();
+  const handleUpdatedStudio = (updated: Studio) => {
+    if (!studioKey) return;
+    browserRequests.update<{ studio: Studio; role: string; permissions: string[] }>(
+      studioKey,
+      (prev) => ({ ...prev, studio: updated })
+    );
+  };
 
   const content = (
     <>
@@ -98,7 +92,7 @@ export function PortalModals({
         fetchedStudio={fetchedStudio}
         studioLoading={studioLoading}
         studioError={studioError}
-        onRetryStudio={() => setReloadNonce((n) => n + 1)}
+        onRetryStudio={() => void studioQuery.refresh()}
         user={user}
         operatorRole={operatorRole}
         activeView={activeView}
@@ -106,7 +100,7 @@ export function PortalModals({
         initialPrinterTab={initialPrinterTab}
         printerNavGuardRef={printerNavGuardRef}
         onClose={handleClose}
-        onUpdatedStudio={setFetchedStudio}
+        onUpdatedStudio={handleUpdatedStudio}
         onUserUpdated={onUserUpdated}
         onEmailChanged={onEmailChanged}
         onSetupComplete={onSetupComplete}

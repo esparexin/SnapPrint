@@ -12,6 +12,7 @@ import {
   unregisterAgentPrinter,
   updateDeviceHeartbeat,
 } from './repositories/printer.repository.js';
+import { emitStudioEvent } from './studio-events.js';
 
 export interface PrinterAgentRegistrationRoutesOptions {
   db?: Db;
@@ -81,6 +82,9 @@ export async function registerPrinterAgentRegistrationRoutes(
       device.deviceId
     );
     await updateDeviceHeartbeat(db, device.deviceId);
+    if (registered.length > 0) {
+      emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
+    }
 
     return reply.status(200).send({
       success: true,
@@ -122,6 +126,7 @@ export async function registerPrinterAgentRegistrationRoutes(
           message: 'Printer not found in studio fleet.',
         });
       }
+      emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
       return reply.send({ success: true, printerId: request.params.printerId });
     }
   );

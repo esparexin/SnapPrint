@@ -8,12 +8,13 @@ import {
 import { resolveEffectivePrintMode } from '@snapprint/domain';
 import { ApiClientError } from './api-client.js';
 import {
+  clearPaperSizesCache,
   createCustomPaperSize,
   deleteCustomPaperSize,
   updateCustomPaperSize,
   updatePrinterConfiguration,
 } from './printer-capability-client.js';
-import type { StudioPrinter } from './printer-client.js';
+import { clearFleetStatusCache, type StudioPrinter } from './printer-client.js';
 import {
   computeClearedFirstPrintPrices,
   sanitizeRatesForPrinter,
@@ -35,8 +36,9 @@ export async function syncStagedCustomSizes(
   draftCustomSizes: readonly CustomPaperSize[],
   sizes: readonly PaperSize[],
   rates: StudioPrintRatesContract,
-  onSynced?: (result: SyncedCustomSizesResult) => void
-): Promise<SyncedCustomSizesResult> {
+  onSynced?: (result: SyncedCustomSizesResult) => void,
+  deferInvalidation = false
+): Promise<SyncedCustomSizesResult & { mutated: boolean }> {
   const draftIds = new Set(draftCustomSizes.map((c) => c.id));
   const deletedIds = new Set<string>();
   const idMap = new Map<string, string>();
@@ -56,13 +58,18 @@ export async function syncStagedCustomSizes(
   try {
     for (const c of draftCustomSizes) {
       if (c.id.startsWith('cps_draft_')) {
-        const created = await createCustomPaperSize(studioId, {
-          printerId,
-          name: c.name,
-          width: c.width,
-          height: c.height,
-          unit: c.unit,
-        });
+        const created = await createCustomPaperSize(
+          studioId,
+          {
+            printerId,
+            name: c.name,
+            width: c.width,
+            height: c.height,
+            unit: c.unit,
+          },
+          fetch,
+          deferInvalidation
+        );
         idMap.set(c.id, created.id);
         updatedById.set(c.id, created);
         mutated = true;
@@ -75,12 +82,18 @@ export async function syncStagedCustomSizes(
             orig.height !== c.height ||
             orig.unit !== c.unit)
         ) {
-          const updated = await updateCustomPaperSize(studioId, c.id, {
-            name: c.name,
-            width: c.width,
-            height: c.height,
-            unit: c.unit,
-          });
+          const updated = await updateCustomPaperSize(
+            studioId,
+            c.id,
+            {
+              name: c.name,
+              width: c.width,
+              height: c.height,
+              unit: c.unit,
+            },
+            fetch,
+            deferInvalidation
+          );
           updatedById.set(c.id, updated);
           mutated = true;
         }
@@ -90,7 +103,7 @@ export async function syncStagedCustomSizes(
     for (const orig of initialCustom) {
       if (!draftIds.has(orig.id)) {
         try {
-          await deleteCustomPaperSize(studioId, orig.id);
+          await deleteCustomPaperSize(studioId, orig.id, fetch, deferInvalidation);
         } catch (err) {
           if (!(err instanceof ApiClientError && err.statusCode === 404)) throw err;
         }
@@ -98,7 +111,7 @@ export async function syncStagedCustomSizes(
         mutated = true;
       }
     }
-    return buildSnapshot();
+    return { ...buildSnapshot(), mutated };
   } finally {
     if (mutated && onSynced) onSynced(buildSnapshot());
   }
@@ -150,31 +163,51 @@ export async function saveFullPrinterConfig(
   onCustomSizesSynced?: (result: SyncedCustomSizesResult) => void,
   printMode?: PrinterPrintMode
 ): Promise<void> {
-  const { finalSizes, finalRates } = await syncStagedCustomSizes(
-    studioId,
-    printer.id,
-    initialCustom,
-    draftCustomSizes,
-    sizes,
-    rates,
-    onCustomSizesSynced
-  );
-  const effectivePrintMode = resolveEffectivePrintMode({
-    isColorSupported: printer.isColorSupported,
-    printMode: printMode ?? printer.printMode,
-  });
-  const sanitizedRates = sanitizeRatesForPrinter(finalRates, {
-    ...printer,
-    printMode: effectivePrintMode,
-  });
-  const validationErr = validatePrintRatesBeforeSave(sanitizedRates);
-  if (validationErr) throw new Error(validationErr);
-  const clearFirstPrintPrices = computeClearedFirstPrintPrices(printer.printRates, sanitizedRates);
-  await updatePrinterConfiguration(studioId, printer.id, {
-    printMode: effectivePrintMode,
-    supportedPaperSizes: finalSizes,
-    supportedDuplexSizes: printer.duplexSupport === 'supported' ? finalSizes : [],
-    printRates: sanitizedRates,
-    ...(clearFirstPrintPrices.length > 0 ? { clearFirstPrintPrices } : {}),
-  });
+  let customSizesMutated = false;
+  let configSaved = false;
+  try {
+    const synced = await syncStagedCustomSizes(
+      studioId,
+      printer.id,
+      initialCustom,
+      draftCustomSizes,
+      sizes,
+      rates,
+      onCustomSizesSynced,
+      true
+    );
+    customSizesMutated = synced.mutated;
+    const { finalSizes, finalRates } = synced;
+    const effectivePrintMode = resolveEffectivePrintMode({
+      isColorSupported: printer.isColorSupported,
+      printMode: printMode ?? printer.printMode,
+    });
+    const sanitizedRates = sanitizeRatesForPrinter(finalRates, {
+      ...printer,
+      printMode: effectivePrintMode,
+    });
+    const validationErr = validatePrintRatesBeforeSave(sanitizedRates);
+    if (validationErr) throw new Error(validationErr);
+    const clearFirstPrintPrices = computeClearedFirstPrintPrices(
+      printer.printRates,
+      sanitizedRates
+    );
+    await updatePrinterConfiguration(
+      studioId,
+      printer.id,
+      {
+        printMode: effectivePrintMode,
+        supportedPaperSizes: finalSizes,
+        supportedDuplexSizes: printer.duplexSupport === 'supported' ? finalSizes : [],
+        printRates: sanitizedRates,
+        ...(clearFirstPrintPrices.length > 0 ? { clearFirstPrintPrices } : {}),
+      },
+      fetch,
+      true
+    );
+    configSaved = true;
+  } finally {
+    if (customSizesMutated) clearPaperSizesCache(studioId);
+    if (customSizesMutated || configSaved) clearFleetStatusCache(studioId);
+  }
 }
