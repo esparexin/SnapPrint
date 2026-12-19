@@ -29,14 +29,15 @@ async function upsertStudioPrinter(
   const pFields = buildSyncedPrinterFields(p, existing, deviceId, now);
 
   if (existing) {
-    pFields.role = normalizePrinterRole(existing.role);
+    const before = normalizePrinterDocument(structuredClone(existing));
+    pFields.role = normalizePrinterRole(before.role);
     await db
       .collection<StudioPrinterDocument>(PRINTERS_COLLECTION)
       .updateOne({ studioId, id: p.printerId }, { $set: pFields });
-    const next = normalizePrinterDocument({ ...existing, ...pFields } as StudioPrinterDocument);
+    const next = normalizePrinterDocument({ ...before, ...pFields } as StudioPrinterDocument);
     return {
       printer: next,
-      changed: hasMeaningfulPrinterChange(normalizePrinterDocument(existing), next),
+      changed: hasMeaningfulPrinterChange(before, next),
     };
   }
 
