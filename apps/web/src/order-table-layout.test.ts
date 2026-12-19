@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
@@ -202,11 +204,18 @@ describe('Order Queue Table Layout & Date Formatting', () => {
         studioName: 'Vikram Mobiles',
         orderCount: 9,
         loading: false,
+        onSelectTab: vi.fn(),
+        onToggleSound: vi.fn(),
         onRefresh: vi.fn(),
       })
     );
     expect(html).toContain('Orders');
     expect(html).not.toContain('Xerox &amp; Print Fulfillment Queue');
+    expect(html).toContain('flex-wrap:wrap');
+    expect(html).not.toContain('portal-chip-strip');
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'apps/web/app/globals.css'), 'utf8');
+    expect(css).toContain('.order-queue-table tbody td:first-child');
+    expect(css).toContain('.order-queue-table tbody td:last-child');
   });
 
   it('renders Previous / Next pagination controls and page boundaries accurately', () => {

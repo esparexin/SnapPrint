@@ -4232,11 +4232,13 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
 
   .order-queue-table tbody tr,
   .print-queue-table tbody tr {
-    padding: 12px;
+    padding: 12px 16px;
     border-bottom: 1px solid #e2e8f0 !important;
   }
 
   .order-queue-table tbody td,
+  .order-queue-table tbody td:first-child,
+  .order-queue-table tbody td:last-child,
   .print-queue-table tbody td {
     padding: 3px 0 !important;
     text-align: left !important;
