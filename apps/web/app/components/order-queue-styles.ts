@@ -22,8 +22,6 @@ export const paymentColors: Record<OrderPaymentStatus, { bg: string; text: strin
 export const orderTableStyles: Record<string, CSSProperties> = {
   tableResponsive: {
     width: '100%',
-    maxHeight: 'clamp(320px, 56dvh, 520px)',
-    overflowY: 'auto',
     overflowX: 'auto',
   },
   table: {

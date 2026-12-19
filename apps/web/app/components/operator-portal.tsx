@@ -1,47 +1,33 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { AuthResponse } from '@snapprint/contracts';
-import { fetchCurrentUser } from '../../src/auth-client';
+import { resolveAuthorizedPortalView } from '../../src/portal-navigation';
 import { isActivePlatformAdmin, resolveStudioAuthorization } from '../../src/studio-authorization';
 import { useOperatorSession } from '../hooks/use-operator-session';
 import { usePcAgentStatus } from '../hooks/use-pc-agent-status';
 import { StudioLiveContext, useStudioLiveSync } from '../hooks/use-studio-live-sync';
 import { usePortalTabRoute } from '../hooks/use-portal-tab-route';
-import { type NavGuardFn, useRegisterNavGuard } from '../hooks/use-unsaved-changes-guard';
+import { usePortalWorkspace } from '../hooks/use-portal-workspace';
+import { useRegisterNavGuard } from '../hooks/use-unsaved-changes-guard';
 import { OperatorPortalHeader } from './operator-portal-header';
+import { OperatorPortalOverlays, type OperatorPortalProps } from './operator-portal-overlays';
+import { OperatorPortalStatus } from './operator-portal-status';
 import { portalStyles } from './operator-portal-styles';
 import { OperatorStudioHub } from './operator-studio-hub';
 import { PortalModals } from './portal-modals';
 import { PortalScopeContainer } from './portal-scope-container';
-import { PortalUnauthenticated } from './portal-unauthenticated';
 import { useStudioNames } from './use-studio-names';
+
+export type { OperatorPortalProps };
 
 const UserProfileModal = dynamic(
   () => import('./user-profile-modal').then((m) => m.UserProfileModal),
   { ssr: false }
 );
 
-export interface OperatorPortalProps {
-  initialMode?: 'email_otp' | 'register';
-  onAuthChange?: (auth: AuthResponse | null) => void;
-  onStudioReadyChange?: (ready: boolean, isBound?: boolean, studioId?: string) => void;
-  openPairingSignal?: number;
-  onClosePortal?: () => void;
-  hideHeaderSignOut?: boolean;
-  externalNavGuardRef?: React.MutableRefObject<NavGuardFn | null>;
-}
-
-export function OperatorPortal({
-  initialMode = 'email_otp',
-  onAuthChange,
-  onStudioReadyChange,
-  openPairingSignal,
-  onClosePortal,
-  hideHeaderSignOut = false,
-  externalNavGuardRef,
-}: OperatorPortalProps = {}) {
+export function OperatorPortal(props: OperatorPortalProps = {}) {
+  const { initialMode = 'email_otp', onAuthChange, hideHeaderSignOut = false } = props;
   const session = useOperatorSession(onAuthChange);
   const { auth, setAuth, loading, sessionError } = session;
   const [selectedStudioId, setSelectedStudioId] = useState<string | null>(null);
@@ -49,13 +35,14 @@ export function OperatorPortal({
   const { activeView, pushView } = usePortalTabRoute(printerNavGuardRef);
   const [showPairingModal, setShowPairingModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [printerSetupTab, setPrinterSetupTab] = useState<'printers' | 'workstations'>('printers');
   const studioNames = useStudioNames(auth?.memberships);
   const guardNav = useCallback(
     (run: () => void) => (printerNavGuardRef.current ? printerNavGuardRef.current(run) : run()),
     []
   );
-  useRegisterNavGuard(externalNavGuardRef, guardNav);
+  useRegisterNavGuard(props.externalNavGuardRef, guardNav);
   const authState = auth ? resolveStudioAuthorization(auth, selectedStudioId) : null;
   const isPlatformScope = authState?.selectedStudioId === 'platform_scope';
   const activeStudioId = !isPlatformScope ? authState?.selectedStudioId || undefined : undefined;
@@ -65,67 +52,57 @@ export function OperatorPortal({
   const showStudioWorkspace = Boolean(
     authState && authState.uiState === 'ready' && !isPlatformScope && activeStudioId
   );
+  const safeView = resolveAuthorizedPortalView(activeView, authState?.can);
   const isPcBound = usePcAgentStatus(activeStudioId);
   const live = useStudioLiveSync(
     showStudioWorkspace && authState?.can('view_orders') ? activeStudioId : undefined,
-    activeView === 'orders'
+    safeView === 'orders'
   );
-  const refreshAndSelectStudio = async (saved?: { id?: string } | null) => {
-    pushView('orders');
-    const fresh = await fetchCurrentUser().catch(() => null);
-    if (fresh) setAuth(fresh);
-    if (saved?.id) setSelectedStudioId(saved.id);
-  };
-  function handleOpenPairingOrDetails() {
-    if (!isPcBound) return setShowPairingModal(true);
-    guardNav(() => (pushView('printer_setup'), setPrinterSetupTab('workstations')));
-  }
-  useEffect(() => {
-    if (openPairingSignal && openPairingSignal > 0) handleOpenPairingOrDetails();
-  }, [openPairingSignal]);
-  useEffect(() => {
-    onStudioReadyChange?.(
-      showStudioWorkspace,
-      isPcBound,
-      showStudioWorkspace ? activeStudioId : undefined
-    );
-  }, [showStudioWorkspace, isPcBound, activeStudioId, onStudioReadyChange]);
+  const { refreshAndSelectStudio, handleOpenPairingOrDetails } = usePortalWorkspace({
+    activeView,
+    safeView,
+    showStudioWorkspace,
+    isPcBound,
+    activeStudioId,
+    openPairingSignal: props.openPairingSignal,
+    openMenuSignal: props.openMenuSignal,
+    pushView,
+    guardNav,
+    setAuth,
+    setSelectedStudioId,
+    setShowPairingModal,
+    setMobileMenuOpen,
+    setPrinterSetupTab,
+    onStudioReadyChange: props.onStudioReadyChange,
+  });
 
+  const statusProps = {
+    errorBanner: session.errorBanner,
+    initialMode,
+    onRetry: session.retrySessionCheck,
+    onAuthSuccess: session.handleAuthSuccess,
+  };
   if (loading) {
-    return (
-      <div role="status" style={portalStyles.loading}>
-        <p style={{ fontSize: '1.125rem', color: '#4b5563' }}>Verifying operator session...</p>
-      </div>
-    );
+    return <OperatorPortalStatus loading sessionError={null} {...statusProps} />;
   }
   if (!auth && sessionError) {
-    return (
-      <div role="alert" style={{ ...portalStyles.loading, maxWidth: '440px', margin: '2rem auto' }}>
-        <div style={portalStyles.alert}>{sessionError}</div>
-        <button type="button" onClick={session.retrySessionCheck} className="portal-signout-btn">
-          Retry Connection
-        </button>
-      </div>
-    );
+    // Delegates Retry Connection banner to OperatorPortalStatus
+    return <OperatorPortalStatus loading={false} sessionError={sessionError} {...statusProps} />;
   }
   if (!auth) {
-    return (
-      <PortalUnauthenticated
-        initialMode={initialMode}
-        errorBanner={session.errorBanner}
-        onSuccess={session.handleAuthSuccess}
-      />
-    );
+    return <OperatorPortalStatus loading={false} sessionError={null} {...statusProps} />;
   }
   if (!authState) return null;
+  const navigateGuarded = (view: typeof safeView) => guardNav(() => pushView(view));
+  const isAdmin = isActivePlatformAdmin(auth);
   return (
     <div style={portalStyles.wrapper}>
       <OperatorPortalHeader
-        isPlatformAdmin={isActivePlatformAdmin(auth)}
+        isPlatformAdmin={isAdmin}
         logoutLoading={session.logoutLoading}
         onLogout={() => guardNav(session.handleLogout)}
         hideSignOut={hideHeaderSignOut}
-        onClosePortal={onClosePortal ? () => guardNav(onClosePortal) : undefined}
+        onClosePortal={props.onClosePortal ? () => guardNav(props.onClosePortal!) : undefined}
         onNavigateAdmin={() => guardNav(() => window.location.assign('/admin'))}
         studioName={activeStudioName}
         studioId={activeStudioId}
@@ -148,19 +125,19 @@ export function OperatorPortal({
       >
         <OperatorStudioHub
           studioId={activeStudioId}
-          activeView={activeView}
+          activeView={safeView}
           can={authState.can}
-          onNavigate={(view) => guardNav(() => pushView(view))}
+          onNavigate={navigateGuarded}
         />
       </PortalScopeContainer>
-      {(showStudioWorkspace || activeView === 'setup') && (
+      {(showStudioWorkspace || safeView === 'setup') && (
         <StudioLiveContext.Provider value={live}>
           <PortalModals
             studioId={activeStudioId}
             studioName={activeStudioName}
             user={auth.user}
             operatorRole={authState.effectiveRole ?? undefined}
-            activeView={activeView}
+            activeView={safeView}
             inShell={showStudioWorkspace}
             showPairingModal={showPairingModal}
             initialPrinterTab={printerSetupTab}
@@ -173,6 +150,25 @@ export function OperatorPortal({
           />
         </StudioLiveContext.Provider>
       )}
+      <OperatorPortalOverlays
+        auth={auth}
+        authState={authState}
+        studioNames={studioNames}
+        activeStudioName={activeStudioName}
+        activeView={safeView}
+        showStudioWorkspace={showStudioWorkspace}
+        isPcBound={isPcBound}
+        isPlatformAdmin={isAdmin}
+        mobileMenuOpen={mobileMenuOpen}
+        orderAcceptance={props.orderAcceptance}
+        signingOut={props.externalSigningOut ?? session.logoutLoading}
+        onCloseMenu={() => setMobileMenuOpen(false)}
+        onNavigate={navigateGuarded}
+        onSelectStudio={(id) => guardNav(() => setSelectedStudioId(id))}
+        onPairClick={handleOpenPairingOrDetails}
+        onNavigateAdmin={() => guardNav(() => window.location.assign('/admin'))}
+        onSignOut={props.onExternalSignOut ?? (() => guardNav(session.handleLogout))}
+      />
       {showAccountModal && (
         <UserProfileModal
           isOpen

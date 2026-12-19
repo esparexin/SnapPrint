@@ -76,6 +76,7 @@ export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
         {canRequeue ? (
           <button
             type="button"
+            className="portal-touch-btn"
             onClick={() => onRequeue(job.jobId)}
             disabled={busy}
             style={{

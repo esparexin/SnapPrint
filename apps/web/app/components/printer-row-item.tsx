@@ -54,7 +54,7 @@ export function PrinterRowItem({
 
   return (
     <div style={printerCardStyle}>
-      <div style={{ flex: '1 1 240px', minWidth: '240px' }}>
+      <div style={{ flex: '1 1 240px', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <span style={getPrinterStatusDotStyle(printer.status, isEnabled)} />
           {onToggleExpand ? (

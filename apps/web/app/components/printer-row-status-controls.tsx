@@ -44,7 +44,10 @@ export function PrinterRowStatusControls({
   const switchStyles = getCompactEnableSwitchStyles(isEnabled, controlsDisabled);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
+    <div
+      className="portal-printer-controls"
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}
+    >
       <div style={compactControlRowStyle}>
         <label htmlFor={modeId} className="sr-only">
           Print Type for {printer.name}

@@ -3021,6 +3021,148 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   border: 1px solid #bae6fd;
 }
 
+.portal-desktop-only {
+  display: flex;
+}
+
+.portal-mobile-only {
+  display: none;
+}
+
+.portal-hamburger-btn {
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.portal-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 105;
+  display: flex;
+}
+
+.portal-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.portal-drawer-pane {
+  position: relative;
+  margin-left: auto;
+  width: 100%;
+  max-width: 320px;
+  height: 100dvh;
+  background-color: #ffffff;
+  box-shadow: -6px 0 28px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  padding: max(16px, calc(12px + env(safe-area-inset-top, 0px))) 16px
+    max(20px, calc(16px + env(safe-area-inset-bottom, 0px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 1;
+}
+
+.portal-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.portal-drawer-nav {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.portal-drawer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #1e293b;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-drawer-item--active {
+  background-color: #e0f2fe;
+  border-color: #bae6fd;
+  color: #0369a1;
+}
+
+.portal-drawer-footer {
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.portal-drawer-footer > a,
+.portal-drawer-footer > button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  .portal-desktop-only {
+    display: none !important;
+  }
+
+  .portal-mobile-only {
+    display: inline-flex !important;
+  }
+
+  .portal-menu-nav {
+    display: none;
+  }
+
+  .portal-topbar-inner {
+    flex-wrap: nowrap;
+    padding-block: 0.55rem;
+  }
+
+  .portal-printer-controls {
+    align-items: flex-start !important;
+    width: 100%;
+  }
+
+  .portal-printer-controls select,
+  .portal-printer-controls button,
+  .portal-touch-btn {
+    min-height: 44px !important;
+  }
+
+  .portal-troubleshoot-popover {
+    left: auto;
+    right: 0;
+    width: min(290px, calc(100vw - 24px));
+  }
+}
+
 :where(.portal-tab, .portal-menu-action, .portal-signout-btn, .portal-kpi-btn):focus-visible {
   outline: 2px solid #0284c7;
   outline-offset: 2px;
@@ -3591,32 +3733,57 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
 }
 
 @media (max-width: 768px) {
+  .order-queue-scroll,
+  .print-queue-scroll {
+    overflow-x: visible !important;
+  }
+
   .order-queue-table,
   .order-queue-table tbody,
   .order-queue-table tr,
-  .order-queue-table td {
+  .order-queue-table td,
+  .print-queue-table,
+  .print-queue-table tbody,
+  .print-queue-table tr,
+  .print-queue-table td {
     display: block;
     width: 100%;
   }
 
-  .order-queue-table thead {
+  .order-queue-table thead,
+  .print-queue-table thead {
     display: none;
   }
 
-  .order-queue-table tbody tr {
-    padding: 10px 12px;
+  .order-queue-table tbody tr,
+  .print-queue-table tbody tr {
+    padding: 12px;
     border-bottom: 1px solid #e2e8f0 !important;
   }
 
-  .order-queue-table tbody td {
+  .order-queue-table tbody td,
+  .print-queue-table tbody td {
     padding: 3px 0 !important;
     text-align: left !important;
+    white-space: normal !important;
   }
 
   .order-queue-table tbody td:last-child > div {
     justify-content: flex-start !important;
     flex-wrap: wrap !important;
-    margin-top: 4px;
+    margin-top: 6px;
+  }
+
+  .order-queue-table tbody td:last-child button,
+  .portal-orders-card nav[aria-label='Orders pagination'] button,
+  .portal-orders-card button {
+    min-height: 44px;
+  }
+
+  .order-queue-table [role='menu'] {
+    right: auto !important;
+    left: 0 !important;
+    max-width: calc(100vw - 48px) !important;
   }
 }
 

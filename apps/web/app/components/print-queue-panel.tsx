@@ -91,8 +91,11 @@ export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
           No print jobs match this filter.
         </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+        <div className="print-queue-scroll" style={{ overflowX: 'auto' }}>
+          <table
+            className="print-queue-table"
+            style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}
+          >
             <thead>
               <tr
                 style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', textAlign: 'left' }}
