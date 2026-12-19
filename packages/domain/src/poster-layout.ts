@@ -59,19 +59,19 @@ export function computePosterLayoutModel(input: {
   const h = resolved.heightMm;
   const minSide = Math.min(w, h);
   const isLandscape = !resolved.isSquare && w > h;
-  const paddingMm = Math.max(1.8, Math.min(14, minSide * 0.045));
-  const borderRadiusMm = Math.max(1, Math.min(5, minSide * 0.015));
-  const innerW = Math.max(10, w - paddingMm * 2);
+  const paddingMm = Math.max(1, Math.min(14, minSide * 0.045));
+  const borderRadiusMm = Math.max(0.6, Math.min(5, minSide * 0.015));
+  const innerW = Math.max(6, w - paddingMm * 2);
 
   if (isLandscape) {
-    const headerH = Math.max(6, h * 0.165);
-    const footerH = Math.max(5.5, h * 0.13);
+    const headerH = Math.max(3.5, h * 0.165);
+    const footerH = Math.max(3, h * 0.13);
     const bodyTop = headerH + paddingMm * 0.75;
-    const bodyH = Math.max(10, h - headerH - footerH - paddingMm * 1.5);
+    const bodyH = Math.max(6, h - headerH - footerH - paddingMm * 1.5);
     const leftW = innerW * 0.43;
     const rightW = innerW - leftW - paddingMm * 0.85;
     const qrBoxSide = Math.min(rightW, bodyH);
-    const qrInset = Math.max(0.8, qrBoxSide * 0.035);
+    const qrInset = Math.max(0.4, qrBoxSide * 0.035);
     const qrSizeMm = Math.round((qrBoxSide - qrInset * 2) * 100) / 100;
     const pitchH = bodyH * 0.48;
     const scanH = bodyH * 0.44;
@@ -116,14 +116,14 @@ export function computePosterLayoutModel(input: {
     };
   }
 
-  const headerH = Math.max(7, h * 0.165);
-  const pitchH = Math.max(5.5, h * 0.1);
-  const scanH = Math.max(5.5, h * 0.11);
-  const footerH = Math.max(5.5, h * 0.1);
-  const gap = Math.max(1, h * 0.016);
-  const qrAvailH = Math.max(10, h - headerH - pitchH - scanH - footerH - gap * 4);
+  const headerH = Math.max(3.5, h * 0.165);
+  const pitchH = Math.max(2.5, h * 0.1);
+  const scanH = Math.max(2.5, h * 0.11);
+  const footerH = Math.max(2.5, h * 0.1);
+  const gap = Math.max(0.5, h * 0.016);
+  const qrAvailH = Math.max(6, h - headerH - pitchH - scanH - footerH - gap * 4);
   const qrBoxSide = Math.min(innerW * 0.94, qrAvailH);
-  const qrInset = Math.max(0.8, qrBoxSide * 0.035);
+  const qrInset = Math.max(0.4, qrBoxSide * 0.035);
   const qrSizeMm = Math.round((qrBoxSide - qrInset * 2) * 100) / 100;
   const wrapped = wrapPosterShopName(input.shopName, innerW * 0.96, headerH * 0.3, 3);
 
