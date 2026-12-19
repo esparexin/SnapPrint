@@ -42,7 +42,6 @@ import { nativeServiceDownloadRoutes } from './native-service-download-routes.js
 import { operatorEventsRoutes } from './operator-events-routes.js';
 
 const config = loadConfig();
-const emailService = createEmailService(config);
 initializeStorageService(config);
 
 const app = fastify({
@@ -58,6 +57,8 @@ const app = fastify({
     ],
   },
 });
+
+const emailService = createEmailService(config, app.log);
 
 app.setErrorHandler(handleApiError);
 

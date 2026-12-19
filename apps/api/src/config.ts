@@ -106,10 +106,10 @@ const ConfigSchema = z
     cloudinaryApiSecret: z.string().optional(),
     cloudinaryUrl: z.string().optional(),
     cloudinaryFolder: z.string().optional(),
-    msg91AuthKey: z.string().optional(),
-    msg91EmailDomain: z.string().optional(),
-    msg91EmailFrom: z.string().email().optional(),
-    msg91EmailTemplateId: z.string().optional(),
+    msg91AuthKey: z.string().trim().min(1).optional(),
+    msg91EmailDomain: z.string().trim().min(1).optional(),
+    msg91EmailFrom: z.string().trim().email().optional(),
+    msg91EmailTemplateId: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.nodeEnv === 'production') {
@@ -182,10 +182,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cloudinaryApiSecret: env.CLOUDINARY_API_SECRET || cloudinaryParsed.apiSecret,
     cloudinaryUrl: env.CLOUDINARY_URL,
     cloudinaryFolder: env.CLOUDINARY_FOLDER,
-    msg91AuthKey: env.MSG91_AUTHKEY,
-    msg91EmailDomain: env.MSG91_EMAIL_DOMAIN,
-    msg91EmailFrom: env.MSG91_EMAIL_FROM,
-    msg91EmailTemplateId: env.MSG91_EMAIL_TEMPLATE_ID,
+    msg91AuthKey: env.MSG91_AUTHKEY?.trim() || undefined,
+    msg91EmailDomain: env.MSG91_EMAIL_DOMAIN?.trim() || undefined,
+    msg91EmailFrom: env.MSG91_EMAIL_FROM?.trim() || undefined,
+    msg91EmailTemplateId: env.MSG91_EMAIL_TEMPLATE_ID?.trim() || undefined,
   });
 
   if (!result.success) {
