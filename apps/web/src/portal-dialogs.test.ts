@@ -61,12 +61,15 @@ describe('Phase 2 Centralized Dialogs & Counter Payment UI', () => {
       'counter-payment-modal.tsx',
       'order-handover-confirm-modal.tsx',
       'agent-pairing-modal.tsx',
+      'order-document-preview-modal.tsx',
+      'studio-qr-modal.tsx',
     ]) {
       const src = readComp(file);
       expect(src).toContain('ModalSheetShell');
       expect(src).not.toContain('dialog-overlay');
     }
     expect(readComp('modal-sheet-shell.tsx')).toContain('useMobileKeyboard');
+    expect(readComp('modal-sheet-shell.tsx')).toContain('data-keyboard-open');
   });
 
   it('identifies ambiguous and already-paid payment errors for authoritative reconciliation', () => {

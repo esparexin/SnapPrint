@@ -44,7 +44,6 @@ export function OrderPreviewActions({
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '10px',
-        marginTop: '10px',
       }}
     >
       <div>

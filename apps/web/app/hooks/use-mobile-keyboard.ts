@@ -47,10 +47,7 @@ export function useMobileKeyboard(): boolean {
       setIsKeyboardOpen((prev) => (prev === nextOpen ? prev : nextOpen));
 
       if (shouldAttemptReveal && pendingRevealEl && pendingRevealEl === active) {
-        revealElementInVisualViewport(pendingRevealEl, nextOpen);
-        if (nextOpen) {
-          pendingRevealEl = null;
-        }
+        revealElementInVisualViewport(pendingRevealEl);
       }
     };
 

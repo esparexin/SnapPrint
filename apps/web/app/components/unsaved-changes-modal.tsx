@@ -49,8 +49,54 @@ export function UnsavedChangesModal({
       title="Unsaved Changes"
       maxWidth="460px"
       contentStyle={{ padding: '20px' }}
+      footer={
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={onContinueEditing}
+            disabled={saving}
+            style={{
+              ...baseBtnStyle,
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#475569',
+              cursor: saving ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Continue Editing
+          </button>
+          <button
+            type="button"
+            onClick={onDiscardAndProceed}
+            disabled={saving}
+            style={{
+              ...baseBtnStyle,
+              border: '1px solid #fecaca',
+              backgroundColor: '#fff5f5',
+              color: '#b91c1c',
+              cursor: saving ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Discard Changes
+          </button>
+          <button
+            type="button"
+            onClick={onSaveAndProceed}
+            disabled={saving}
+            style={{
+              ...baseBtnStyle,
+              border: 'none',
+              backgroundColor: saving ? '#94a3b8' : '#0284c7',
+              color: '#ffffff',
+              cursor: saving ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {saving ? 'Saving...' : 'Save Changes'}
+          </button>
+        </div>
+      }
     >
-      <p style={{ margin: '0 0 16px', fontSize: '0.875rem', color: '#334155', lineHeight: 1.5 }}>
+      <p style={{ margin: '0 0 12px', fontSize: '0.875rem', color: '#334155', lineHeight: 1.5 }}>
         {message}
       </p>
 
@@ -58,7 +104,6 @@ export function UnsavedChangesModal({
         <div
           role="alert"
           style={{
-            marginBottom: '12px',
             padding: '8px 12px',
             borderRadius: '6px',
             backgroundColor: '#fef2f2',
@@ -69,51 +114,6 @@ export function UnsavedChangesModal({
           {error}
         </div>
       )}
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
-        <button
-          type="button"
-          onClick={onContinueEditing}
-          disabled={saving}
-          style={{
-            ...baseBtnStyle,
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#ffffff',
-            color: '#475569',
-            cursor: saving ? 'not-allowed' : 'pointer',
-          }}
-        >
-          Continue Editing
-        </button>
-        <button
-          type="button"
-          onClick={onDiscardAndProceed}
-          disabled={saving}
-          style={{
-            ...baseBtnStyle,
-            border: '1px solid #fecaca',
-            backgroundColor: '#fff5f5',
-            color: '#b91c1c',
-            cursor: saving ? 'not-allowed' : 'pointer',
-          }}
-        >
-          Discard Changes
-        </button>
-        <button
-          type="button"
-          onClick={onSaveAndProceed}
-          disabled={saving}
-          style={{
-            ...baseBtnStyle,
-            border: 'none',
-            backgroundColor: saving ? '#94a3b8' : '#0284c7',
-            color: '#ffffff',
-            cursor: saving ? 'not-allowed' : 'pointer',
-          }}
-        >
-          {saving ? 'Saving...' : 'Save Changes'}
-        </button>
-      </div>
     </ModalSheetShell>
   );
 }

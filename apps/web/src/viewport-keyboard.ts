@@ -86,33 +86,69 @@ function findScrollableAncestor(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function revealElementInVisualViewport(
-  el: HTMLElement | null,
-  ignoreStickyOverlay = false
-): boolean {
+function isElementActuallyVisible(el: HTMLElement | null): DOMRect | null {
+  if (!el) return null;
+  const style = getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+    return null;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 ? rect : null;
+}
+
+export function resolveVisibleStickyBounds(params: {
+  viewportTop: number;
+  viewportBottom: number;
+  topOverlayRect: DOMRect | null;
+  bottomOverlayRect: DOMRect | null;
+}): { effectiveTop: number; effectiveBottom: number } {
+  let effectiveTop = params.viewportTop;
+  let effectiveBottom = params.viewportBottom;
+  if (
+    params.topOverlayRect &&
+    params.topOverlayRect.height > 0 &&
+    params.topOverlayRect.top <= params.viewportTop + 2 &&
+    params.topOverlayRect.bottom > effectiveTop &&
+    params.topOverlayRect.bottom < effectiveBottom
+  ) {
+    effectiveTop = Math.max(effectiveTop, params.topOverlayRect.bottom);
+  }
+  if (
+    params.bottomOverlayRect &&
+    params.bottomOverlayRect.height > 0 &&
+    params.bottomOverlayRect.top < effectiveBottom &&
+    params.bottomOverlayRect.top > effectiveTop
+  ) {
+    effectiveBottom = Math.min(effectiveBottom, params.bottomOverlayRect.top);
+  }
+  return { effectiveTop, effectiveBottom };
+}
+
+export function revealElementInVisualViewport(el: HTMLElement | null): boolean {
   if (!el || typeof window === 'undefined') return false;
   const vv = window.visualViewport;
   const vvTop = vv?.offsetTop ?? 0;
   const vvBottom = vvTop + (vv?.height ?? window.innerHeight);
-  const stickyEl = ignoreStickyOverlay
+  const ancestor = findScrollableAncestor(el);
+  const topRect = ancestor
     ? null
-    : document.querySelector<HTMLElement>('.sf-sticky-bar');
-  const stickyRect =
-    stickyEl && getComputedStyle(stickyEl).display !== 'none'
-      ? stickyEl.getBoundingClientRect()
-      : null;
-  const effectiveBottom =
-    stickyRect && stickyRect.height > 0 && stickyRect.top < vvBottom
-      ? Math.min(vvBottom, stickyRect.top)
-      : vvBottom;
+    : isElementActuallyVisible(document.querySelector<HTMLElement>('.portal-topbar'));
+  const bottomRect = isElementActuallyVisible(
+    document.querySelector<HTMLElement>('.sf-sticky-bar')
+  );
+  const { effectiveTop, effectiveBottom } = resolveVisibleStickyBounds({
+    viewportTop: vvTop,
+    viewportBottom: vvBottom,
+    topOverlayRect: topRect,
+    bottomOverlayRect: bottomRect,
+  });
 
   const rect = el.getBoundingClientRect();
-  const ancestor = findScrollableAncestor(el);
   const aRect = ancestor?.getBoundingClientRect();
   const delta = computeMinimalRevealScrollDelta({
     rectTop: rect.top,
     rectBottom: rect.bottom,
-    viewportTop: aRect ? Math.max(vvTop, aRect.top) : vvTop,
+    viewportTop: aRect ? Math.max(effectiveTop, aRect.top) : effectiveTop,
     viewportBottom: aRect ? Math.min(effectiveBottom, aRect.bottom) : effectiveBottom,
   });
   if (Math.abs(delta) < 1) return false;

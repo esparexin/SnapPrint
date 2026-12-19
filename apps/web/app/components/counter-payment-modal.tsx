@@ -36,88 +36,85 @@ export function CounterPaymentModal(props: CounterPaymentModalProps) {
       closeOnBackdropClick={!p.submitting}
       closeOnEscape={!p.submitting}
       enableSwipeDown={!p.submitting}
-      contentStyle={{ padding: 0 }}
+      bodyStyle={{ padding: '16px 20px' }}
+      footer={
+        <div className="portal-payment-actions" style={{ marginTop: 0 }}>
+          <button type="button" onClick={onClose} disabled={p.submitting} style={styles.btnCancel}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="counter-payment-form"
+            disabled={blocked}
+            style={{
+              ...styles.btnConfirm,
+              opacity: blocked ? 0.7 : 1,
+              cursor: blocked ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {p.submitting
+              ? 'Confirming...'
+              : `Confirm ₹${p.formattedRemaining} ${p.method === 'counter_cash' ? 'Cash' : 'UPI'} Received`}
+          </button>
+        </div>
+      }
     >
-      <div className="pb-safe" style={{ padding: '16px 20px' }}>
-        <CounterPaymentBillCard order={p.liveOrder} formattedRemaining={p.formattedRemaining} />
-        {p.isCancelled && (
-          <div role="alert" style={styles.errorBox}>
-            Cannot collect payment: this order has already been cancelled.
+      <CounterPaymentBillCard order={p.liveOrder} formattedRemaining={p.formattedRemaining} />
+      {p.isCancelled && (
+        <div role="alert" style={styles.errorBox}>
+          Cannot collect payment: this order has already been cancelled.
+        </div>
+      )}
+      {!online && (
+        <div role="alert" style={styles.errorBox}>
+          You are offline. Reconnect to the internet before recording counter payments.
+        </div>
+      )}
+      {p.error && (
+        <div role="alert" style={styles.errorBox}>
+          {p.error}
+        </div>
+      )}
+      <form
+        id="counter-payment-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void p.submitPayment();
+        }}
+        style={{ display: 'grid', gap: '16px' }}
+      >
+        <div>
+          <span style={styles.label}>Select Payment Received</span>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <label htmlFor="method-cash" style={methodBtnStyle(p.method === 'counter_cash')}>
+              <input
+                id="method-cash"
+                type="radio"
+                name="method"
+                value="counter_cash"
+                checked={p.method === 'counter_cash'}
+                disabled={p.submitting}
+                onChange={() => p.setMethod('counter_cash')}
+                style={{ display: 'none' }}
+              />
+              Cash
+            </label>
+            <label htmlFor="method-upi" style={methodBtnStyle(p.method === 'counter_upi')}>
+              <input
+                id="method-upi"
+                type="radio"
+                name="method"
+                value="counter_upi"
+                checked={p.method === 'counter_upi'}
+                disabled={p.submitting}
+                onChange={() => p.setMethod('counter_upi')}
+                style={{ display: 'none' }}
+              />
+              Shop UPI QR
+            </label>
           </div>
-        )}
-        {!online && (
-          <div role="alert" style={styles.errorBox}>
-            You are offline. Reconnect to the internet before recording counter payments.
-          </div>
-        )}
-        {p.error && (
-          <div role="alert" style={styles.errorBox}>
-            {p.error}
-          </div>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void p.submitPayment();
-          }}
-          style={{ display: 'grid', gap: '16px' }}
-        >
-          <div>
-            <span style={styles.label}>Select Payment Received</span>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <label htmlFor="method-cash" style={methodBtnStyle(p.method === 'counter_cash')}>
-                <input
-                  id="method-cash"
-                  type="radio"
-                  name="method"
-                  value="counter_cash"
-                  checked={p.method === 'counter_cash'}
-                  disabled={p.submitting}
-                  onChange={() => p.setMethod('counter_cash')}
-                  style={{ display: 'none' }}
-                />
-                Cash
-              </label>
-              <label htmlFor="method-upi" style={methodBtnStyle(p.method === 'counter_upi')}>
-                <input
-                  id="method-upi"
-                  type="radio"
-                  name="method"
-                  value="counter_upi"
-                  checked={p.method === 'counter_upi'}
-                  disabled={p.submitting}
-                  onChange={() => p.setMethod('counter_upi')}
-                  style={{ display: 'none' }}
-                />
-                Shop UPI QR
-              </label>
-            </div>
-          </div>
-          <div className="portal-payment-actions">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={p.submitting}
-              style={styles.btnCancel}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={blocked}
-              style={{
-                ...styles.btnConfirm,
-                opacity: blocked ? 0.7 : 1,
-                cursor: blocked ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {p.submitting
-                ? 'Confirming...'
-                : `Confirm ₹${p.formattedRemaining} ${p.method === 'counter_cash' ? 'Cash' : 'UPI'} Received`}
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
+      </form>
     </ModalSheetShell>
   );
 }
