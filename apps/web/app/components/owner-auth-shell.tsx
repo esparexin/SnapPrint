@@ -33,7 +33,9 @@ export function OwnerAuthShell({
 }: OwnerAuthShellProps) {
   return (
     <div style={{ width: '100%', margin: '0 auto' }}>
-      <img src="/brand/snapprint-icon.png" alt="SnapPrint" style={s.logo} />
+      <span className="portal-brand-mark" style={{ marginBottom: '0.875rem' }}>
+        <img src="/brand/snapprint-icon.png" alt="SnapPrint" style={s.logo} />
+      </span>
       <h2 style={s.title}>{title}</h2>
       {otpStatus ? (
         <div role="status" style={s.statusLine}>

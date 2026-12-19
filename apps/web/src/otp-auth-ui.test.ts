@@ -121,4 +121,50 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
     }
     expect(extractAuthFormError(new Error('opaque'), 'Fallback')).toBe('Fallback');
   });
+
+  it('normalizes auth inputs, OTP paste attributes, and error retry controls onto responsive 44px classes', async () => {
+    const [{ OperatorPortalStatus }, { PortalMembershipStatus }] = await Promise.all([
+      import('../app/components/operator-portal-status.js'),
+      import('../app/components/portal-membership-status.js'),
+    ]);
+
+    const otpHtml = renderHtml(
+      React.createElement(OtpInputStep, {
+        otpCode: '',
+        onOtpCodeChange: vi.fn(),
+        onSubmit: vi.fn(),
+        onBack: vi.fn(),
+        onResend: vi.fn(),
+        cooldown: 0,
+        isSubmitting: false,
+        submitLabel: 'Sign In with Code',
+      })
+    );
+    expect(otpHtml).toContain('portal-auth-otp-input');
+    expect(otpHtml).toContain('portal-auth-primary-btn');
+    expect(otpHtml).toContain('portal-auth-link-btn');
+
+    const retryHtml = renderHtml(
+      React.createElement(OperatorPortalStatus, {
+        loading: false,
+        sessionError: 'Network error',
+        errorBanner: null,
+        initialMode: 'email_otp',
+        onRetry: vi.fn(),
+        onAuthSuccess: vi.fn(),
+      })
+    );
+    expect(retryHtml).toContain('Retry Connection');
+    expect(retryHtml).toContain('portal-auth-primary-btn');
+    expect(retryHtml).not.toContain('portal-signout-btn');
+
+    const membershipHtml = renderHtml(
+      React.createElement(PortalMembershipStatus, {
+        uiState: 'access_denied',
+        selectedStudioId: 'std_1',
+        onResetStudio: vi.fn(),
+      })
+    );
+    expect(membershipHtml).toContain('min-height:44px');
+  });
 });

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { CSSProperties, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AuthResponse } from '@snapprint/contracts';
+import { useMobileKeyboard } from '../hooks/use-mobile-keyboard';
 import { OwnerLoginOtpForm } from './owner-login-otp-form';
 
 const OwnerRegisterForm = dynamic(
@@ -23,23 +24,12 @@ interface PortalUnauthenticatedProps {
   initialMode?: 'email_otp' | 'register';
 }
 
-const cardStyle: CSSProperties = {
-  maxWidth: '440px',
-  width: '100%',
-  margin: '2rem auto',
-  backgroundColor: '#ffffff',
-  borderRadius: '1rem',
-  border: '1px solid #e2e8f0',
-  boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02)',
-  padding: '2rem 1.5rem',
-  boxSizing: 'border-box',
-};
-
 export function PortalUnauthenticated({
   errorBanner,
   onSuccess,
   initialMode = 'email_otp',
 }: PortalUnauthenticatedProps) {
+  useMobileKeyboard();
   const [authMode, setAuthMode] = useState<'email_otp' | 'register'>(initialMode);
   const [prefilledEmail, setPrefilledEmail] = useState('');
 
@@ -48,20 +38,9 @@ export function PortalUnauthenticated({
   }, [initialMode]);
 
   return (
-    <div style={cardStyle}>
+    <div className="portal-auth-card">
       {errorBanner && (
-        <div
-          role="alert"
-          style={{
-            padding: '0.75rem',
-            background: '#fef2f2',
-            border: '1px solid #f87171',
-            color: '#991b1b',
-            borderRadius: '0.375rem',
-            fontSize: '0.875rem',
-            marginBottom: '1rem',
-          }}
-        >
+        <div role="alert" className="portal-auth-alert">
           {errorBanner}
         </div>
       )}

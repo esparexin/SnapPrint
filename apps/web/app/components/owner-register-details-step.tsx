@@ -1,15 +1,6 @@
 'use client';
 
-import React, { CSSProperties } from 'react';
-
-const inputStyle: CSSProperties = {
-  width: '100%',
-  padding: '0.5rem 0.75rem',
-  border: '1px solid #d1d5db',
-  borderRadius: '0.375rem',
-  boxSizing: 'border-box',
-  fontSize: '1rem',
-};
+import React from 'react';
 
 interface OwnerRegisterDetailsStepProps {
   name: string;
@@ -43,84 +34,52 @@ export function OwnerRegisterDetailsStep({
   return (
     <form onSubmit={onSubmit} noValidate>
       <div style={{ marginBottom: '0.875rem' }}>
-        <label
-          htmlFor="reg-name"
-          style={{
-            display: 'block',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            marginBottom: '0.25rem',
-          }}
-        >
+        <label htmlFor="reg-name" className="portal-auth-label">
           Your Full Name
         </label>
         <input
           id="reg-name"
           type="text"
+          autoComplete="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
           disabled={isSubmitting}
           placeholder="e.g. Rajesh Kumar"
-          style={inputStyle}
+          className="portal-auth-input"
         />
       </div>
       <div style={{ marginBottom: '0.875rem' }}>
-        <label
-          htmlFor="reg-email"
-          style={{
-            display: 'block',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            marginBottom: '0.25rem',
-          }}
-        >
+        <label htmlFor="reg-email" className="portal-auth-label">
           Business Email
         </label>
         <input
           id="reg-email"
           type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           disabled={isSubmitting}
           placeholder="owner@printshop.com"
-          style={inputStyle}
+          className="portal-auth-input"
         />
       </div>
       <div style={{ marginBottom: '0.875rem' }}>
-        <label
-          htmlFor="reg-phone"
-          style={{
-            display: 'block',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            marginBottom: '0.25rem',
-          }}
-        >
+        <label htmlFor="reg-phone" className="portal-auth-label">
           Mobile Number
         </label>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <span
-            style={{
-              padding: '0.5rem 0.75rem',
-              backgroundColor: '#f1f5f9',
-              border: '1px solid #d1d5db',
-              borderRight: 'none',
-              borderTopLeftRadius: '0.375rem',
-              borderBottomLeftRadius: '0.375rem',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              color: '#475569',
-              userSelect: 'none',
-            }}
-          >
-            +91
-          </span>
+        <div className="portal-auth-phone-row">
+          <span className="portal-auth-phone-prefix">+91</span>
           <input
             id="reg-phone"
             type="tel"
             inputMode="numeric"
+            autoComplete="tel-national"
             pattern="[0-9]*"
             maxLength={10}
             value={phone}
@@ -128,67 +87,35 @@ export function OwnerRegisterDetailsStep({
             required
             disabled={isSubmitting}
             placeholder="9876512340"
-            style={{
-              ...inputStyle,
-              flex: 1,
-              borderTopLeftRadius: 0,
-              borderBottomLeftRadius: 0,
-            }}
+            className="portal-auth-input portal-auth-phone-input"
           />
         </div>
       </div>
-      <div style={{ marginBottom: '0.75rem' }}>
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            fontSize: '0.8125rem',
-            color: '#374151',
-            cursor: 'pointer',
-          }}
-        >
+      <div style={{ marginBottom: '0.25rem' }}>
+        <label htmlFor="reg-terms" className="portal-auth-check-row">
           <input
+            id="reg-terms"
             type="checkbox"
             checked={termsAccepted}
             onChange={(e) => setTermsAccepted(e.target.checked)}
-            style={{ marginRight: '0.5rem' }}
+            className="portal-auth-checkbox"
           />
-          I agree to the Terms of Service
+          <span>I agree to the Terms of Service</span>
         </label>
       </div>
-      <div style={{ marginBottom: '1.25rem' }}>
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            fontSize: '0.8125rem',
-            color: '#374151',
-            cursor: 'pointer',
-          }}
-        >
+      <div style={{ marginBottom: '0.875rem' }}>
+        <label htmlFor="reg-privacy" className="portal-auth-check-row">
           <input
+            id="reg-privacy"
             type="checkbox"
             checked={privacyAccepted}
             onChange={(e) => setPrivacyAccepted(e.target.checked)}
-            style={{ marginRight: '0.5rem' }}
+            className="portal-auth-checkbox"
           />
-          I agree to the Privacy Policy
+          <span>I agree to the Privacy Policy</span>
         </label>
       </div>
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        style={{
-          width: '100%',
-          padding: '0.625rem',
-          background: '#2563eb',
-          color: '#ffffff',
-          border: 'none',
-          borderRadius: '0.375rem',
-          fontWeight: 500,
-          cursor: isSubmitting ? 'not-allowed' : 'pointer',
-        }}
-      >
+      <button type="submit" disabled={isSubmitting} className="portal-auth-primary-btn">
         {isSubmitting ? 'Sending Code...' : 'Send Verification Code'}
       </button>
     </form>
