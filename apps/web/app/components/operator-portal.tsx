@@ -56,7 +56,7 @@ export function OperatorPortal(props: OperatorPortalProps = {}) {
   const isPcBound = usePcAgentStatus(activeStudioId);
   const live = useStudioLiveSync(
     showStudioWorkspace && authState?.can('view_orders') ? activeStudioId : undefined,
-    safeView === 'orders'
+    Boolean(showStudioWorkspace && authState?.can('view_orders'))
   );
   const { refreshAndSelectStudio, handleOpenPairingOrDetails } = usePortalWorkspace({
     activeView,
@@ -144,6 +144,7 @@ export function OperatorPortal(props: OperatorPortalProps = {}) {
             printerNavGuardRef={printerNavGuardRef}
             onClosePairing={() => setShowPairingModal(false)}
             onBackToHub={() => guardNav(() => pushView('orders'))}
+            onNavigate={navigateGuarded}
             onUserUpdated={(updated) => setAuth({ ...auth, user: updated })}
             onEmailChanged={() => setAuth(null)}
             onSetupComplete={refreshAndSelectStudio}

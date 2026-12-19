@@ -7,6 +7,7 @@ import { StudioOnboardingProfile } from '../../src/studio-client';
 import { createFallbackStudio, fetchStudio } from '../../src/workspace-client';
 import { OperatorView } from './operator-portal-header';
 import { PortalModalSection } from './portal-modal-section';
+import { PortalNotificationBar } from './portal-notification-bar';
 
 const AgentPairingModal = dynamic(
   () => import('./agent-pairing-modal').then((m) => m.AgentPairingModal),
@@ -26,6 +27,7 @@ export interface PortalModalsProps {
   printerNavGuardRef?: React.MutableRefObject<((run: () => void) => void) | null>;
   onClosePairing?: () => void;
   onBackToHub?: () => void;
+  onNavigate?: (view: OperatorView) => void;
   onUserUpdated?: (updated: User) => void;
   onEmailChanged?: () => void;
   onSetupComplete: (saved: StudioOnboardingProfile | null) => void;
@@ -44,6 +46,7 @@ export function PortalModals({
   printerNavGuardRef,
   onClosePairing,
   onBackToHub,
+  onNavigate,
   onUserUpdated,
   onEmailChanged,
   onSetupComplete,
@@ -87,6 +90,7 @@ export function PortalModals({
 
   const content = (
     <>
+      {inShell && <PortalNotificationBar onNavigate={onNavigate} />}
       <PortalModalSection
         studioId={studioId}
         studioSlug={studioSlug}

@@ -69,3 +69,8 @@ export function playNewOrderBeep(): void {
 export function playPrintExecutedBeep(): void {
   playTone(660, 170, 0);
 }
+
+export function playAlertWarningBeep(): void {
+  playTone(440, 140, 0);
+  playTone(349, 200, 170);
+}

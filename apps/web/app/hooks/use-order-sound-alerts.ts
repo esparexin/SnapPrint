@@ -2,15 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StudioRealtimeEvent } from '@snapprint/contracts';
 import {
   isSoundAlertsMuted,
+  playAlertWarningBeep,
   playNewOrderBeep,
   playPrintExecutedBeep,
   setSoundAlertsMuted,
   unlockSoundAlerts,
 } from '../../src/sound-alerts';
 
-export function useOrderSoundAlerts() {
+export function useOrderSoundAlerts(studioId?: string) {
   const [muted, setMuted] = useState<boolean>(() => isSoundAlertsMuted());
   const seenEventIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    seenEventIdsRef.current.clear();
+  }, [studioId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -42,6 +47,11 @@ export function useOrderSoundAlerts() {
 
     if (evt.type === 'order.created') {
       playNewOrderBeep();
+    } else if (
+      evt.type === 'print_job.updated' &&
+      (evt.jobStatus === 'failed' || evt.jobStatus === 'stalled')
+    ) {
+      playAlertWarningBeep();
     } else if (
       evt.type === 'order.payment_paid' ||
       (evt.type === 'print_job.updated' &&
