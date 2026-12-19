@@ -55,7 +55,12 @@ export function OperatorStudioHub({
 
   return (
     <>
-      {studioId && <WorkspaceKpiBar studioId={studioId} />}
+      {studioId && (
+        <WorkspaceKpiBar
+          studioId={studioId}
+          className={activeView === 'orders' ? undefined : 'portal-kpi-desktop-only'}
+        />
+      )}
 
       <nav ref={menuNavRef} aria-label="Shop Portal Menu" className="portal-menu-nav">
         <div role="tablist" aria-label="Shop Sections" className="portal-tablist">

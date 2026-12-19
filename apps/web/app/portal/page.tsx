@@ -56,7 +56,7 @@ export default function PortalPage() {
         onToggleOrders={orderToggle.toggleAcceptingOrders}
         onOpenMenu={() => setMenuSignal((n) => n + 1)}
       />
-      <main className="portal-container" style={{ paddingBlock: '1.25rem 2.5rem' }}>
+      <main className="portal-container portal-main">
         <PortalPwaBanner navGuardRef={navGuardRef} />
         {(s.signOutError || orderToggle.toggleError) && (
           <div role="alert" style={portalStyles.alert}>

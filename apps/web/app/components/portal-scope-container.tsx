@@ -43,13 +43,15 @@ export function PortalScopeContainer({
 
   return (
     <div>
-      <StudioSelector
-        activeMemberships={authState.activeMemberships}
-        selectedStudioId={authState.selectedStudioId}
-        onSelectStudio={onSelectStudio}
-        effectiveRole={authState.effectiveRole}
-        studioNames={studioNames}
-      />
+      <div className="portal-desktop-only-block">
+        <StudioSelector
+          activeMemberships={authState.activeMemberships}
+          selectedStudioId={authState.selectedStudioId}
+          onSelectStudio={onSelectStudio}
+          effectiveRole={authState.effectiveRole}
+          studioNames={studioNames}
+        />
+      </div>
       {authState.selectedStudioId === 'platform_scope' ? (
         <PlatformScopeHub onOpenWizard={onOpenWizard} />
       ) : (
