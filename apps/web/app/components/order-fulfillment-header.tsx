@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { orderTableStyles } from './order-queue-styles';
 
 interface OrderFulfillmentHeaderProps {
   studioName: string;
@@ -76,7 +77,7 @@ export function OrderFulfillmentHeader({
         </div>
       </div>
 
-      <div className="portal-chip-strip" style={{ minWidth: 0, maxWidth: '100%' }}>
+      <div style={orderTableStyles.headerActionsWrap}>
         {onSelectTab && (
           <>
             <button

@@ -20,6 +20,14 @@ export const paymentColors: Record<OrderPaymentStatus, { bg: string; text: strin
 };
 
 export const orderTableStyles: Record<string, CSSProperties> = {
+  headerActionsWrap: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '8px',
+    minWidth: 0,
+    maxWidth: '100%',
+  },
   tableResponsive: {
     width: '100%',
     overflowX: 'auto',
