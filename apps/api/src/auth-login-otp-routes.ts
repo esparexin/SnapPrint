@@ -13,6 +13,7 @@ import {
   checkCsrfOrigin,
   issueOperatorSessionCookie,
   MAX_FAILED_LOGIN_ATTEMPTS,
+  runWithOtpDispatchLock,
 } from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
@@ -93,43 +94,42 @@ export const authLoginOtpRoutes: FastifyPluginAsync<AuthLoginOtpRouteOptions> = 
         });
       }
 
-      const cooldown = await checkResendCooldown(db, normalizedEmail, 'owner_login');
-      if (!cooldown.canResend) {
-        return reply.status(200).send(genericResponse);
-      }
+      await runWithOtpDispatchLock(normalizedEmail, 'owner_login', async () => {
+        const cooldown = await checkResendCooldown(db, normalizedEmail, 'owner_login');
+        if (!cooldown.canResend) return;
 
-      const code = generateSecureOtp();
-
-      await createOtpRecord(db, {
-        id: `otp_${randomBytes(12).toString('hex')}`,
-        email: normalizedEmail,
-        intent: 'owner_login',
-        verifier: hashOtpVerifier(code),
-        expiresAt: calculateOtpExpiry(new Date(), config.otpTtlMinutes),
-      });
-
-      const emailService = getEffectiveEmail();
-      const emailContent = renderLoginOtpEmail(code, config.otpTtlMinutes);
-      try {
-        await emailService.sendEmail({
-          to: { email: normalizedEmail, name: user.name },
-          subject: emailContent.subject,
-          html: emailContent.html,
-          text: emailContent.text,
-          otp: code,
-          variables: { otp: code, name: user.name || 'Shop Owner' },
+        const code = generateSecureOtp();
+        await createOtpRecord(db, {
+          id: `otp_${randomBytes(12).toString('hex')}`,
+          email: normalizedEmail,
+          intent: 'owner_login',
+          verifier: hashOtpVerifier(code),
+          expiresAt: calculateOtpExpiry(new Date(), config.otpTtlMinutes),
         });
-      } catch (err) {
-        if (config.nodeEnv === 'development') {
-          request.log.warn(
-            { err, email: normalizedEmail, devOtpCode: code },
-            '[DEV] Email delivery failed or offline; OTP logged for local testing'
-          );
-        } else {
-          await invalidatePendingOtps(db, normalizedEmail, 'owner_login');
-          throw err;
+
+        const emailService = getEffectiveEmail();
+        const emailContent = renderLoginOtpEmail(code, config.otpTtlMinutes);
+        try {
+          await emailService.sendEmail({
+            to: { email: normalizedEmail, name: user.name },
+            subject: emailContent.subject,
+            html: emailContent.html,
+            text: emailContent.text,
+            otp: code,
+            variables: { otp: code, name: user.name || 'Shop Owner' },
+          });
+        } catch (err) {
+          if (config.nodeEnv === 'development') {
+            request.log.warn(
+              { err, email: normalizedEmail, devOtpCode: code },
+              '[DEV] Email delivery failed or offline; OTP logged for local testing'
+            );
+          } else {
+            await invalidatePendingOtps(db, normalizedEmail, 'owner_login');
+            throw err;
+          }
         }
-      }
+      });
 
       return reply.status(200).send(genericResponse);
     }

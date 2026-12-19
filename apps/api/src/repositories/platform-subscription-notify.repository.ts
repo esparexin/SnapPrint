@@ -94,7 +94,7 @@ export async function sendStudioSubscriptionNotification(
   });
 
   try {
-    await emailService.sendEmail({ to: recipient, ...rendered });
+    await emailService.sendEmail({ to: recipient, ...rendered, kind: 'notification' });
   } catch (err) {
     await db.collection(AUDIT_LOGS_COLLECTION).insertOne({
       id: `audit_${randomUUID()}`,

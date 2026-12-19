@@ -142,3 +142,27 @@ export async function issueOperatorSessionCookie(
 
   return { rawToken, expiresAt, absoluteExpiresAt };
 }
+
+const otpDispatchChains = new Map<string, Promise<unknown>>();
+
+/**
+ * Serializes concurrent OTP dispatch requests for the same email and intent
+ * so rapid double-clicks cannot bypass cooldown and send duplicate OTP emails.
+ */
+export async function runWithOtpDispatchLock<T>(
+  email: string,
+  intent: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const key = `${intent}:${email.trim().toLowerCase()}`;
+  const prev = otpDispatchChains.get(key) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  otpDispatchChains.set(key, next);
+  try {
+    return await next;
+  } finally {
+    if (otpDispatchChains.get(key) === next) {
+      otpDispatchChains.delete(key);
+    }
+  }
+}

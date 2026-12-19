@@ -1,6 +1,12 @@
 import type { AppConfig } from '../config.js';
 import { Msg91EmailService } from './msg91-email-service.js';
 
+export interface EmailLogger {
+  info(obj: Record<string, unknown>, msg: string): void;
+  warn(obj: Record<string, unknown>, msg: string): void;
+  error(obj: Record<string, unknown>, msg: string): void;
+}
+
 export interface SendEmailParams {
   to: { email: string; name?: string };
   subject: string;
@@ -78,14 +84,23 @@ export class MemoryEmailService implements EmailService {
   }
 }
 
-export function createEmailService(config: AppConfig): EmailService {
-  if (config.msg91AuthKey && config.msg91EmailDomain && config.msg91EmailFrom) {
+export function createEmailService(config: AppConfig, logger?: EmailLogger): EmailService {
+  const msg91AuthKey = config.msg91AuthKey?.trim();
+  const msg91EmailDomain = config.msg91EmailDomain?.trim();
+  const msg91EmailFrom = config.msg91EmailFrom?.trim();
+  const msg91TemplateId = config.msg91EmailTemplateId?.trim() || undefined;
+  const isMsg91Configured = Boolean(
+    msg91AuthKey && msg91AuthKey !== 'your_msg91_authkey' && msg91EmailDomain && msg91EmailFrom
+  );
+
+  if (isMsg91Configured) {
     return new Msg91EmailService({
-      authKey: config.msg91AuthKey,
-      domain: config.msg91EmailDomain,
-      fromEmail: config.msg91EmailFrom,
-      fromName: config.zeptoMailFromName || 'SnapPrint',
-      templateId: config.msg91EmailTemplateId,
+      authKey: msg91AuthKey!,
+      domain: msg91EmailDomain!,
+      fromEmail: msg91EmailFrom!,
+      fromName: config.zeptoMailFromName?.trim() || 'SnapPrint',
+      templateId: msg91TemplateId,
+      logger,
     });
   }
 

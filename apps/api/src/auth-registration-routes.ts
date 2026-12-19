@@ -10,7 +10,11 @@ import {
 } from '@snapprint/contracts';
 import { calculateOtpExpiry } from '@snapprint/domain';
 import { generateSecureOtp, hashOtpVerifier, verifyOtp } from '@snapprint/domain/server';
-import { checkCsrfOrigin, issueOperatorSessionCookie } from './auth-utils.js';
+import {
+  checkCsrfOrigin,
+  issueOperatorSessionCookie,
+  runWithOtpDispatchLock,
+} from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
 import { getDb } from './db.js';
 import { createEmailService, EmailService } from './email/email-service.js';
@@ -75,59 +79,53 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
         return reply.status(200).send(dispatchResponse);
       }
 
-      const cooldown = await checkResendCooldown(db, normalizedEmail, 'owner_registration');
-      if (!cooldown.canResend) {
-        return reply.status(200).send(dispatchResponse);
-      }
+      await runWithOtpDispatchLock(normalizedEmail, 'owner_registration', async () => {
+        const cooldown = await checkResendCooldown(db, normalizedEmail, 'owner_registration');
+        if (!cooldown.canResend) return;
 
-      const code = generateSecureOtp();
-      const verifier = hashOtpVerifier(code);
-      const otpId = `otp_${randomBytes(12).toString('hex')}`;
-      const expiresAt = calculateOtpExpiry(new Date(), config.otpTtlMinutes);
-      const legalAcceptance = LegalAcceptanceSchema.parse({
-        termsVersion: parseResult.data.termsVersion,
-        privacyVersion: parseResult.data.privacyVersion,
-        acceptedAt: new Date().toISOString(),
-      });
+        const code = generateSecureOtp();
+        const legalAcceptance = LegalAcceptanceSchema.parse({
+          termsVersion: parseResult.data.termsVersion,
+          privacyVersion: parseResult.data.privacyVersion,
+          acceptedAt: new Date().toISOString(),
+        });
 
-      await createOtpRecord(db, {
-        id: otpId,
-        email: normalizedEmail,
-        intent: 'owner_registration',
-        verifier,
-        expiresAt,
-        registrationData: {
-          name: parseResult.data.name,
-          phone: parseResult.data.phone,
-          ...legalAcceptance,
-        },
-      });
-
-      const emailService = getEffectiveEmail();
-      const emailContent = renderRegistrationOtpEmail(code, config.otpTtlMinutes);
-      try {
-        await emailService.sendEmail({
-          to: { email: normalizedEmail, name: parseResult.data.name },
-          subject: emailContent.subject,
-          html: emailContent.html,
-          text: emailContent.text,
-          otp: code,
-          variables: {
-            otp: code,
-            name: parseResult.data.name || 'Shop Owner',
+        await createOtpRecord(db, {
+          id: `otp_${randomBytes(12).toString('hex')}`,
+          email: normalizedEmail,
+          intent: 'owner_registration',
+          verifier: hashOtpVerifier(code),
+          expiresAt: calculateOtpExpiry(new Date(), config.otpTtlMinutes),
+          registrationData: {
+            name: parseResult.data.name,
+            phone: parseResult.data.phone,
+            ...legalAcceptance,
           },
         });
-      } catch (err) {
-        if (config.nodeEnv === 'development') {
-          request.log.warn(
-            { err, email: normalizedEmail, devOtpCode: code },
-            '[DEV] Email delivery failed or offline; OTP logged for local testing'
-          );
-        } else {
-          await invalidatePendingOtps(db, normalizedEmail, 'owner_registration');
-          throw err;
+
+        const emailService = getEffectiveEmail();
+        const emailContent = renderRegistrationOtpEmail(code, config.otpTtlMinutes);
+        try {
+          await emailService.sendEmail({
+            to: { email: normalizedEmail, name: parseResult.data.name },
+            subject: emailContent.subject,
+            html: emailContent.html,
+            text: emailContent.text,
+            otp: code,
+            variables: { otp: code, name: parseResult.data.name || 'Shop Owner' },
+          });
+        } catch (err) {
+          if (config.nodeEnv === 'development') {
+            request.log.warn(
+              { err, email: normalizedEmail, devOtpCode: code },
+              '[DEV] Email delivery failed or offline; OTP logged for local testing'
+            );
+          } else {
+            await invalidatePendingOtps(db, normalizedEmail, 'owner_registration');
+            throw err;
+          }
         }
-      }
+      });
 
       return reply.status(200).send(dispatchResponse);
     }
