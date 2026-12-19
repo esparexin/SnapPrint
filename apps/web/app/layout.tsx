@@ -63,7 +63,6 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
-        <link rel="manifest" href="/site.webmanifest" />
       </head>
       <body>{children}</body>
     </html>

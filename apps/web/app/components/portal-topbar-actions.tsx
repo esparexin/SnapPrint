@@ -13,6 +13,7 @@ interface PortalTopbarActionsProps {
   isAcceptingOrders?: boolean;
   ordersToggleLoading?: boolean;
   onToggleOrders?: () => void;
+  isOffline?: boolean;
 }
 
 export function PortalTopbarActions({
@@ -25,6 +26,7 @@ export function PortalTopbarActions({
   isAcceptingOrders = true,
   ordersToggleLoading = false,
   onToggleOrders,
+  isOffline = false,
 }: PortalTopbarActionsProps) {
   return (
     <>
@@ -42,7 +44,8 @@ export function PortalTopbarActions({
         <button
           type="button"
           onClick={onToggleOrders}
-          disabled={ordersToggleLoading}
+          disabled={ordersToggleLoading || isOffline}
+          title={isOffline ? 'Reconnect to change order acceptance' : undefined}
           className={isAcceptingOrders ? 'portal-pause-btn' : 'portal-resume-btn'}
         >
           {ordersToggleLoading

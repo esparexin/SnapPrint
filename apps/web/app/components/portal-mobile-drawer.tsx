@@ -4,6 +4,7 @@ import React from 'react';
 import { Permission, UserMembership, UserRole } from '@snapprint/contracts';
 import { getVisiblePortalTabs } from '../../src/portal-navigation';
 import { useDialog } from '../hooks/use-dialog';
+import { useOnlineStatus } from '../hooks/use-portal-pwa';
 import { OperatorView } from './operator-portal-styles';
 import { PortalTopbarActions } from './portal-topbar-actions';
 import { StudioSelector } from './studio-selector';
@@ -36,6 +37,7 @@ export interface PortalMobileDrawerProps {
 export function PortalMobileDrawer(props: PortalMobileDrawerProps) {
   const { isOpen, onClose, studioName, activeView, can, onNavigate } = props;
   const { handleBackdropClick } = useDialog({ isOpen, onClose, dialogId: 'portal-mobile-drawer' });
+  const online = useOnlineStatus();
   if (!isOpen) return null;
 
   const visibleTabs = getVisiblePortalTabs(can);
@@ -133,6 +135,7 @@ export function PortalMobileDrawer(props: PortalMobileDrawerProps) {
             signingOut={Boolean(props.signingOut)}
             isAcceptingOrders={props.isAcceptingOrders}
             ordersToggleLoading={props.ordersToggleLoading}
+            isOffline={!online}
             onToggleOrders={
               props.canManageOrders && props.onToggleOrders
                 ? () => (props.onToggleOrders?.(), onClose())

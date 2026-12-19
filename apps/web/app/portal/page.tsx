@@ -4,6 +4,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { OperatorPortal } from '../components/operator-portal';
 import { portalStyles } from '../components/operator-portal-styles';
+import { PortalPwaBanner } from '../components/portal-pwa-banner';
 import { PortalTopbar } from '../components/portal-topbar';
 import { usePortalPageState } from '../hooks/use-portal-page';
 import { useStudioOrderAcceptance } from '../hooks/use-studio-order-acceptance';
@@ -56,6 +57,7 @@ export default function PortalPage() {
         onOpenMenu={() => setMenuSignal((n) => n + 1)}
       />
       <main className="portal-container" style={{ paddingBlock: '1.25rem 2.5rem' }}>
+        <PortalPwaBanner navGuardRef={navGuardRef} />
         {(s.signOutError || orderToggle.toggleError) && (
           <div role="alert" style={portalStyles.alert}>
             {s.signOutError || orderToggle.toggleError}

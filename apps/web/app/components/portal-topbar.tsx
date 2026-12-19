@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useOnlineStatus } from '../hooks/use-portal-pwa';
 import { PortalTopbarActions } from './portal-topbar-actions';
 
 interface PortalTopbarProps {
@@ -19,6 +20,7 @@ interface PortalTopbarProps {
 }
 
 export function PortalTopbar(p: PortalTopbarProps) {
+  const online = useOnlineStatus();
   return (
     <header className="portal-topbar">
       <div className="portal-container portal-topbar-inner">
@@ -46,6 +48,7 @@ export function PortalTopbar(p: PortalTopbarProps) {
                 isAcceptingOrders={p.isAcceptingOrders}
                 ordersToggleLoading={p.ordersToggleLoading}
                 onToggleOrders={p.onToggleOrders}
+                isOffline={!online}
               />
             </div>
             <button
