@@ -44,3 +44,7 @@ export * from './user-lifecycle.js';
 export * from './address-validator.js';
 
 export * from './studio-fleet-status.js';
+export * from './poster-themes.js';
+export * from './poster-dimensions.js';
+export * from './poster-layout.js';
+export * from './poster-sheet-tiling.js';

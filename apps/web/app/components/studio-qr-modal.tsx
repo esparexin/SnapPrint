@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import { useDialog } from '../hooks/use-dialog';
 import { StudioQrTarget, useStudioQrCard } from '../hooks/use-studio-qr-card';
 import { StudioQrActions } from './studio-qr-actions';
-import { StudioQrPreviewBox } from './studio-qr-preview-box';
-import { StudioQrSizeSelector } from './studio-qr-size-selector';
-import { StudioQrStandCard } from './studio-qr-stand-card';
+import { StudioQrPosterControls } from './studio-qr-poster-controls';
+import { StudioQrPosterPreview } from './studio-qr-poster-preview';
+import { StudioQrPosterSheet } from './studio-qr-poster-sheet';
 
 interface StudioQrModalProps {
   studio: StudioQrTarget;
@@ -27,9 +27,10 @@ export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModa
     qr.mounted && qr.canPrintCard && typeof document !== 'undefined'
       ? createPortal(
           <div className="qr-stand-print-sheet" aria-hidden="true">
-            <StudioQrStandCard
-              preset={qr.preset}
-              shopName={qr.resolvedName}
+            <StudioQrPosterSheet
+              model={qr.poster.model}
+              tiling={qr.poster.tiling}
+              theme={qr.poster.theme}
               svgMarkup={qr.svgMarkup}
               mode="print"
             />
@@ -42,7 +43,7 @@ export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModa
     <>
       <div className="portal-section-header">
         <h2 id="studio-qr-title" className="portal-section-title">
-          Permanent Counter QR Code
+          Shop QR Poster &amp; Code
         </h2>
         {!inShell && (
           <button type="button" onClick={onClose} aria-label="Close" className="dialog-close-btn">
@@ -51,35 +52,58 @@ export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModa
         )}
       </div>
       <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0 0 12px', lineHeight: 1.5 }}>
-        Print a compact stand card for your counter or download standalone QR artwork. Every size
-        permanently encodes your shop storefront URL.
+        Customize and print a Telugu QR poster for your shop or download standalone QR artwork.
+        Every poster encodes your permanent shop storefront URL.
       </p>
-      <StudioQrSizeSelector
-        selectedSize={qr.selectedSize}
-        onSelectSize={qr.setSelectedSize}
-        activePreset={qr.preset}
-      />
-      <StudioQrPreviewBox
-        preset={qr.preset}
-        shopName={qr.resolvedName}
-        svgMarkup={qr.svgMarkup}
-        canonicalUrl={qr.canonicalUrl}
-        isLoading={qr.studioLoading}
-        unavailableReason={qr.unavailableReason}
-      />
-      <StudioQrActions
-        copied={qr.copied}
-        hasUrl={Boolean(qr.canonicalUrl)}
-        hasSvg={Boolean(qr.svgMarkup)}
-        hasPng={Boolean(qr.pngDataUrl)}
-        canPrintCard={qr.canPrintCard}
-        actionError={qr.actionError}
-        onCopy={qr.handleCopy}
-        onDownloadSvg={() => qr.handleDownloadQr('svg')}
-        onDownloadPng={() => qr.handleDownloadQr('png')}
-        onDownloadCardSvg={qr.handleDownloadCardSvg}
-        onPrint={qr.handlePrint}
-      />
+      <div className="qr-poster-workspace">
+        <div className="qr-poster-controls-col">
+          <StudioQrPosterControls
+            paperId={qr.poster.paperId}
+            orientation={qr.poster.orientation}
+            themeId={qr.poster.themeId}
+            sheetTarget={qr.poster.sheetTarget}
+            sheetOptions={qr.poster.sheetOptions}
+            customWidth={qr.poster.customWidth}
+            customHeight={qr.poster.customHeight}
+            customUnit={qr.poster.customUnit}
+            model={qr.poster.model}
+            onPaperIdChange={qr.poster.setPaperId}
+            onOrientationChange={qr.poster.setOrientation}
+            onThemeChange={qr.poster.setThemeId}
+            onSheetTargetChange={qr.poster.setSheetTarget}
+            onCustomWidthChange={qr.poster.setCustomWidth}
+            onCustomHeightChange={qr.poster.setCustomHeight}
+            onCustomUnitChange={qr.poster.setCustomUnit}
+          />
+          <StudioQrActions
+            copied={qr.copied}
+            hasUrl={Boolean(qr.canonicalUrl)}
+            hasSvg={Boolean(qr.svgMarkup)}
+            hasPng={Boolean(qr.pngDataUrl)}
+            canPrintCard={qr.canPrintCard}
+            actionError={qr.actionError}
+            printLabel="Print Poster"
+            pdfDownloading={qr.pdfDownloading}
+            onDownloadPdf={qr.handleDownloadPosterPdf}
+            onCopy={qr.handleCopy}
+            onDownloadSvg={() => qr.handleDownloadQr('svg')}
+            onDownloadPng={() => qr.handleDownloadQr('png')}
+            onDownloadCardSvg={qr.handleDownloadCardSvg}
+            onPrint={qr.handlePrint}
+          />
+        </div>
+        <div className="qr-poster-preview-col">
+          <StudioQrPosterPreview
+            model={qr.poster.model}
+            tiling={qr.poster.tiling}
+            theme={qr.poster.theme}
+            svgMarkup={qr.svgMarkup}
+            canonicalUrl={qr.canonicalUrl}
+            isLoading={qr.studioLoading}
+            unavailableReason={qr.unavailableReason}
+          />
+        </div>
+      </div>
       {printPortal}
     </>
   );
@@ -102,7 +126,7 @@ export function StudioQrModal({ studio, onClose, inShell = false }: StudioQrModa
     >
       <div
         className="dialog-content"
-        style={{ maxWidth: '520px', padding: '24px' }}
+        style={{ maxWidth: '860px', padding: '24px' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div {...swipeHandlers} className="dialog-drag-handle" aria-hidden="true" />

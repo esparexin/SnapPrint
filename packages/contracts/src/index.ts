@@ -21,4 +21,5 @@ export * from './platform-admin.js';
 export * from './platform-admin-printer.js';
 export * from './deleted-users.js';
 export * from './subscription.js';
+export * from './poster.js';
 export { z, ZodError } from 'zod';
