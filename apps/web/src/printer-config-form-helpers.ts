@@ -76,7 +76,7 @@ function normalizeRateEntryForCompare(rate: SheetPricingRateContract): SheetPric
   };
 }
 
-function normalizeRatesForCompare(rates: StudioPrintRatesContract): string {
+export function normalizeRatesForCompare(rates: StudioPrintRatesContract): string {
   const normalized: Record<string, Record<string, SheetPricingRateContract>> = {};
   for (const size of Object.keys(rates).sort()) {
     const entry = rates[size];

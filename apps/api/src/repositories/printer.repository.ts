@@ -16,9 +16,11 @@ import { updateStudioPrinterConfiguration } from './printer-config.repository.js
 
 export * from './printer-liveness.repository.js';
 
+export { optionalNonEmptyText } from './printer-sync-diff.js';
 export {
   registerSelectedPrinters,
   syncDiscoveredPrinters,
+  syncDiscoveredPrintersWithChanges,
   unregisterAgentPrinter,
 } from './printer-sync.repository.js';
 

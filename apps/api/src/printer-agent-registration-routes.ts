@@ -1,17 +1,19 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import {
-  AgentRegisteredPrintersResponse,
+  AgentRegisteredPrintersResponseSchema,
   AgentRegisterPrintersRequestSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { authenticateAgentDevice } from './plugins/agent-auth.js';
 import {
   listStudioPrintersWithLiveness,
+  optionalNonEmptyText,
   registerSelectedPrinters,
   unregisterAgentPrinter,
   updateDeviceHeartbeat,
 } from './repositories/printer.repository.js';
+import { emitStudioEvent } from './studio-events.js';
 
 export interface PrinterAgentRegistrationRoutesOptions {
   db?: Db;
@@ -30,33 +32,34 @@ export async function registerPrinterAgentRegistrationRoutes(
     if (!device) return;
 
     const printers = await listStudioPrintersWithLiveness(db, device.studioId);
-    const responsePayload: AgentRegisteredPrintersResponse = {
-      deviceId: device.deviceId,
-      studioId: device.studioId,
-      printers: printers.map((p) => ({
-        id: p.id,
-        name: p.name,
-        driverName: p.driverName,
-        manufacturer: p.manufacturer,
-        model: p.model,
-        portName: p.portName,
-        role: p.role,
-        printMode: p.printMode,
-        status: p.status,
-        isEnabled: p.isEnabled !== false,
-        isOsInstalled: p.isOsInstalled !== false,
-        isColorSupported: p.isColorSupported,
-        duplexSupport: p.duplexSupport || 'unknown',
-        supportedPaperSizes: p.supportedPaperSizes,
-        isDefaultOsPrinter: p.isDefaultOsPrinter,
-        deviceId: p.deviceId,
-        isOwnedByCurrentDevice: !p.deviceId || p.deviceId === device.deviceId,
-        assignmentType: p.assignmentType || 'agent_discovered',
-        telemetry: p.telemetry,
-        lastSeenAt: p.lastSeenAt.toISOString(),
-      })),
-    };
-    return reply.send(responsePayload);
+    return reply.send(
+      AgentRegisteredPrintersResponseSchema.parse({
+        deviceId: device.deviceId,
+        studioId: device.studioId,
+        printers: printers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          driverName: p.driverName,
+          manufacturer: optionalNonEmptyText(p.manufacturer),
+          model: optionalNonEmptyText(p.model),
+          portName: optionalNonEmptyText(p.portName),
+          role: p.role,
+          printMode: p.printMode,
+          status: p.status,
+          isEnabled: p.isEnabled !== false,
+          isOsInstalled: p.isOsInstalled !== false,
+          isColorSupported: p.isColorSupported,
+          duplexSupport: p.duplexSupport || 'unknown',
+          supportedPaperSizes: p.supportedPaperSizes,
+          isDefaultOsPrinter: p.isDefaultOsPrinter,
+          deviceId: optionalNonEmptyText(p.deviceId),
+          isOwnedByCurrentDevice: !p.deviceId || p.deviceId === device.deviceId,
+          assignmentType: p.assignmentType || 'agent_discovered',
+          telemetry: p.telemetry,
+          lastSeenAt: p.lastSeenAt.toISOString(),
+        })),
+      })
+    );
   });
 
   // 2. Device Agent: Register Operator-Selected Printers Only (No Auto-Pruning)
@@ -81,6 +84,9 @@ export async function registerPrinterAgentRegistrationRoutes(
       device.deviceId
     );
     await updateDeviceHeartbeat(db, device.deviceId);
+    if (registered.length > 0) {
+      emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
+    }
 
     return reply.status(200).send({
       success: true,
@@ -122,6 +128,7 @@ export async function registerPrinterAgentRegistrationRoutes(
           message: 'Printer not found in studio fleet.',
         });
       }
+      emitStudioEvent({ type: 'printer.status_changed', studioId: device.studioId });
       return reply.send({ success: true, printerId: request.params.printerId });
     }
   );

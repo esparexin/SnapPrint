@@ -33,9 +33,11 @@ export function PrinterPageSetupView({
     enabledSizes,
     studio,
     loading,
+    refreshing,
     error,
     updatingId,
     loadAll,
+    refreshAfterSave,
     handleConfigPatch,
     handleDeletePrinter,
     handleDeleteDevice,
@@ -96,12 +98,12 @@ export function PrinterPageSetupView({
           onPairAgent={handlePairOrWorkstation}
           onConfirmDuplex={setPrinterForDuplex}
           onUnbindDevice={setDeviceToUnbind}
-          onRefreshSizes={loadAll}
+          onRefreshSizes={refreshAfterSave}
           onDeletePrinter={handleDeletePrinter}
           onDeleteDevice={handleDeleteDevice}
         />
       </div>
-      <PrinterFleetFooter loading={loading} onRefresh={loadAll} onClose={onClose} />
+      <PrinterFleetFooter loading={loading || refreshing} onRefresh={loadAll} onClose={onClose} />
       <PrinterPageSubModals
         studioId={studioId}
         studioName={studioName}

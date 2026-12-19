@@ -1,6 +1,6 @@
 'use client';
 
-import React, { MutableRefObject } from 'react';
+import React, { MutableRefObject, useMemo } from 'react';
 import { CustomPaperSize, Studio } from '@snapprint/contracts';
 import { normalizePrinterRole } from '@snapprint/domain';
 import { StudioPrinter } from '../../src/printer-client';
@@ -49,9 +49,14 @@ export function PrinterPageSetupSection({
   }
 
   const activePrinter = printers.find((p) => p.id === expand.expandedPrinterId) || null;
-  const printerCustomSizes = activePrinter
-    ? customSizes?.filter((c) => c.printerId === activePrinter.id)
-    : undefined;
+  const activePrinterId = activePrinter?.id;
+  const printerCustomSizes = useMemo(
+    () =>
+      activePrinterId && customSizes
+        ? customSizes.filter((c) => c.printerId === activePrinterId)
+        : undefined,
+    [customSizes, activePrinterId]
+  );
 
   return (
     <div style={{ borderTop: '2px solid #e2e8f0', paddingTop: '16px', marginTop: '12px' }}>

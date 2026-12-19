@@ -22,7 +22,8 @@ async function requestCapability<T>(
   fallbackMessage: string,
   fetchImpl: typeof fetch,
   body?: unknown,
-  invalidatesPaperSizes = false
+  invalidatesPaperSizes = false,
+  skipInvalidation = false
 ): Promise<T> {
   const fleetKey = operatorRequestKey(studioId, 'fleet');
   const sizesKey = operatorRequestKey(studioId, 'paper-sizes');
@@ -34,8 +35,10 @@ async function requestCapability<T>(
     createError: createPrinterError,
     fallbackMessage,
   });
-  if (invalidatesPaperSizes) browserRequests.invalidate(sizesKey);
-  browserRequests.invalidate(fleetKey);
+  if (!skipInvalidation) {
+    if (invalidatesPaperSizes) browserRequests.invalidate(sizesKey);
+    browserRequests.invalidate(fleetKey);
+  }
   return data;
 }
 
@@ -123,7 +126,8 @@ export function fetchStudioPaperSizes(
 export async function createCustomPaperSize(
   studioId: string,
   payload: CreateCustomPaperSizeRequest,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  skipInvalidation = false
 ): Promise<CustomPaperSize> {
   return requestCapability(
     studioId,
@@ -132,7 +136,8 @@ export async function createCustomPaperSize(
     'Failed to create custom paper size',
     fetchImpl,
     payload,
-    true
+    true,
+    skipInvalidation
   );
 }
 
@@ -140,7 +145,8 @@ export async function updateCustomPaperSize(
   studioId: string,
   id: string,
   payload: UpdateCustomPaperSizeRequest,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  skipInvalidation = false
 ): Promise<CustomPaperSize> {
   return requestCapability(
     studioId,
@@ -149,7 +155,8 @@ export async function updateCustomPaperSize(
     'Failed to update custom paper size',
     fetchImpl,
     payload,
-    true
+    true,
+    skipInvalidation
   );
 }
 
@@ -173,7 +180,8 @@ export async function toggleCustomPaperSize(
 export async function deleteCustomPaperSize(
   studioId: string,
   id: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  skipInvalidation = false
 ): Promise<{ success: boolean; id: string }> {
   return requestCapability(
     studioId,
@@ -182,7 +190,8 @@ export async function deleteCustomPaperSize(
     'Failed to delete custom paper size',
     fetchImpl,
     undefined,
-    true
+    true,
+    skipInvalidation
   );
 }
 
@@ -190,7 +199,8 @@ export async function updatePrinterConfiguration(
   studioId: string,
   printerId: string,
   payload: UpdatePrinterConfigurationRequest,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  skipInvalidation = false
 ): Promise<{ success: boolean; printer: StudioPrinter }> {
   return requestCapability(
     studioId,
@@ -198,6 +208,8 @@ export async function updatePrinterConfiguration(
     `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/configuration`,
     'Failed to update printer configuration',
     fetchImpl,
-    payload
+    payload,
+    false,
+    skipInvalidation
   );
 }

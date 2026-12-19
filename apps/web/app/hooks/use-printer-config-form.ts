@@ -5,6 +5,7 @@ import { PaperSize, StudioPrintRatesContract } from '@snapprint/contracts';
 import {
   applyCustomSizeDraft,
   buildInitialPrinterFormState,
+  buildPrinterFormServerSignature,
   type CustomSizeDraftValues,
   hasPrinterFormChanges,
   type PrinterConfigNotice,
@@ -43,16 +44,20 @@ export function usePrinterConfigForm(args: UsePrinterConfigFormArgs) {
   const isDirtyRef = useRef(false);
   isDirtyRef.current = hasUnsavedChanges;
 
+  const serverSignature = useMemo(
+    () => buildPrinterFormServerSignature(printer.id, initial, customSizes),
+    [printer.id, initial, customSizes]
+  );
+  const appliedSignatureRef = useRef(serverSignature);
   useEffect(() => {
+    if (appliedSignatureRef.current === serverSignature) return;
+    appliedSignatureRef.current = serverSignature;
     if (!isDirtyRef.current) {
       setDraft({ rates: initial.initialRates, sizes: initial.initialSizes, customSizes });
       setRateResetKey((k) => k + 1);
     }
-  }, [initial, customSizes]);
-
-  useEffect(() => {
-    onDirtyChange?.(hasUnsavedChanges);
-  }, [hasUnsavedChanges, onDirtyChange]);
+  }, [serverSignature, initial, customSizes]);
+  useEffect(() => onDirtyChange?.(hasUnsavedChanges), [hasUnsavedChanges, onDirtyChange]);
 
   const handleToggleSize = (size: PaperSize) => {
     if (draft.sizes.includes(size) && draft.sizes.length <= 1) {

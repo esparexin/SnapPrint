@@ -1,10 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
+import { StudioDevicesResponseSchema } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import {
   deleteAgentDevice,
   listStudioDevices,
+  optionalNonEmptyText,
   revokeAgentDevice,
 } from './repositories/printer.repository.js';
 
@@ -26,21 +28,24 @@ export async function registerPrinterDeviceRoutes(
       const db = getEffectiveDb();
       const devices = await listStudioDevices(db, request.params.studioId);
       const now = Date.now();
-      return reply.send({
-        devices: devices.map((d) => ({
-          deviceId: d.deviceId,
-          studioId: d.studioId,
-          hostname: d.hostname,
-          osPlatform: d.osPlatform,
-          agentVersion: d.agentVersion,
-          status: d.status,
-          boundUserId: d.boundUserId,
-          workstationLabel: d.workstationLabel,
-          isOnline: now - new Date(d.lastHeartbeatAt).getTime() < 120_000 && d.status === 'active',
-          lastHeartbeatAt: new Date(d.lastHeartbeatAt).toISOString(),
-          createdAt: new Date(d.createdAt).toISOString(),
-        })),
-      });
+      return reply.send(
+        StudioDevicesResponseSchema.parse({
+          devices: devices.map((d) => ({
+            deviceId: d.deviceId,
+            studioId: d.studioId,
+            hostname: d.hostname,
+            osPlatform: d.osPlatform,
+            agentVersion: d.agentVersion,
+            status: d.status,
+            boundUserId: optionalNonEmptyText(d.boundUserId),
+            workstationLabel: optionalNonEmptyText(d.workstationLabel),
+            isOnline:
+              now - new Date(d.lastHeartbeatAt).getTime() < 120_000 && d.status === 'active',
+            lastHeartbeatAt: new Date(d.lastHeartbeatAt).toISOString(),
+            createdAt: new Date(d.createdAt).toISOString(),
+          })),
+        })
+      );
     }
   );
 
