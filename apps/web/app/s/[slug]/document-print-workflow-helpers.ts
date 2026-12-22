@@ -28,11 +28,20 @@ export interface UploadedDocInfo {
   physicalHeightMm?: number;
 }
 
+export function formatPageSelectionDisplay(value: string): string {
+  return value === 'all' ? 'All' : value;
+}
+
+export function normalizePageSelectionInput(value: string): string {
+  return value.trim().toLowerCase() === 'all' ? 'all' : value;
+}
+
 export const createDefaultConfig = (
   assetId: string,
   capabilities?: StudioPublicCapabilities,
   doc?: Pick<UploadedDocInfo, 'filename' | 'mimeType' | 'pageCount'>
 ): DocumentPrintConfig => {
+  void doc;
   const first = capabilities?.supportedPaperSizes?.find(
     (s) => PaperSizeSchema.safeParse(s).success
   );
@@ -41,9 +50,6 @@ export const createDefaultConfig = (
   const colorOnly = sizeCaps
     ? !sizeCaps.supportsBw && sizeCaps.supportsColor
     : capabilities?.supportsBlackAndWhite === false && capabilities?.supportsColor === true;
-  const isMultiPagePdf = doc
-    ? isSupportedPrintDocument(doc.filename, doc.mimeType) && doc.pageCount > 1
-    : false;
   return {
     assetId,
     paperSize,
@@ -51,7 +57,7 @@ export const createDefaultConfig = (
     sides: 'single_sided',
     orientation: 'portrait',
     scaling: 'fit_to_page',
-    pageSelection: isMultiPagePdf ? '' : 'all',
+    pageSelection: 'all',
     copies: 1,
   };
 };
@@ -88,7 +94,7 @@ export function reconcileDocumentConfigs(
     if (!existing) return createDefaultConfig(doc.assetId, capabilities, doc);
     const isMultiPage = isSupportedPrintDocument(doc.filename, doc.mimeType) && doc.pageCount > 1;
     if (typeof existing.pageSelection !== 'string') {
-      return { ...existing, pageSelection: isMultiPage ? '' : 'all' };
+      return { ...existing, pageSelection: 'all' };
     }
     return !isMultiPage && !existing.pageSelection.trim()
       ? { ...existing, pageSelection: 'all' }

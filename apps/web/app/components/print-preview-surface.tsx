@@ -52,7 +52,6 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
   const safeIndex = Math.min(activeIndex, Math.max(0, faceCount - 1));
   const activeError = p.error || (isPdf ? pdf.error : null);
   const isLoading = p.loading || (isPdf && !p.error && pdf.loading);
-
   const resetKey = `${p.config.assetId}|${p.config.pageSelection}|${p.config.pagesPerSheet}|${p.config.paperSize}|${p.config.orientation}|${p.config.scaling}`;
   const metaPayload = useMemo(
     () => ({
@@ -64,7 +63,6 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
     }),
     [safeIndex, pages, faceCount, pagesPerSheet, isPdf]
   );
-
   useEffect(() => {
     setActiveIndex(0);
     setPdfGeom(null);
@@ -77,7 +75,10 @@ export function PrintPreviewSurface(p: PrintPreviewSurfaceProps) {
     p.jumpToPageRef.current = (nextIdx: number) => {
       const clamped = Math.max(0, Math.min(faceCount - 1, nextIdx));
       setActiveIndex(clamped);
-      sheetRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      sheetRefs.current[clamped]?.scrollIntoView({
+        behavior: previewHelpers.resolvePreviewScrollBehavior(),
+        block: 'nearest',
+      });
     };
   }
   const handleScroll = () => {

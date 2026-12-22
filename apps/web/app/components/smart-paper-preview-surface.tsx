@@ -63,7 +63,10 @@ export function SmartPaperPreviewSurface({
     jumpToPageRef.current = (nextIdx: number) => {
       const clamped = Math.max(0, Math.min(faces.length - 1, nextIdx));
       setActiveIndex(clamped);
-      sheetRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      sheetRefs.current[clamped]?.scrollIntoView({
+        behavior: previewHelpers.resolvePreviewScrollBehavior(),
+        block: 'nearest',
+      });
     };
   }
   const isGrayscale = group.colorMode === 'black_and_white';

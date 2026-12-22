@@ -4,6 +4,7 @@ import React, { useId, useState } from 'react';
 import { DocumentPrintConfig } from '@snapprint/contracts';
 import { validateExplicitPageRange } from '@snapprint/domain';
 import { resolveSelectedPageNumbers } from '../../../src/print-preview-helpers';
+import * as wfHelpers from './document-print-workflow-helpers';
 
 interface DocumentPreviewFooterProps {
   config: DocumentPrintConfig;
@@ -16,22 +17,17 @@ interface DocumentPreviewFooterProps {
   onUpdateConfig?: (updated: DocumentPrintConfig) => void;
 }
 
-export function DocumentPreviewFooter({
-  config,
-  pageCount,
-  activeIndex = 0,
-  selectedPages,
-  isPdf,
-  onJumpToPage,
-  onAdjust,
-  onUpdateConfig,
-}: DocumentPreviewFooterProps) {
+export function DocumentPreviewFooter(props: DocumentPreviewFooterProps) {
+  const { config, pageCount, activeIndex = 0, selectedPages, isPdf } = props;
+  const { onJumpToPage, onAdjust, onUpdateConfig } = props;
   const pagesInputId = useId();
   const canEditPdfPages = Boolean(isPdf && (pageCount ?? 1) > 1 && onUpdateConfig);
   const [editingPages, setEditingPages] = useState(
     Boolean(canEditPdfPages && !config.pageSelection.trim())
   );
-  const [draftPages, setDraftPages] = useState(config.pageSelection);
+  const [draftPages, setDraftPages] = useState(() =>
+    wfHelpers.formatPageSelectionDisplay(config.pageSelection)
+  );
   const [draftError, setDraftError] = useState<string | null>(null);
   const pages =
     selectedPages ??
@@ -48,7 +44,7 @@ export function DocumentPreviewFooter({
     <button
       type="button"
       onClick={() => {
-        setDraftPages(config.pageSelection);
+        setDraftPages(wfHelpers.formatPageSelectionDisplay(config.pageSelection));
         setDraftError(null);
         setEditingPages((v) => !v);
       }}
@@ -69,7 +65,10 @@ export function DocumentPreviewFooter({
       setDraftError(check.error ?? 'Select the pages you want to print.');
       return;
     }
-    onUpdateConfig?.({ ...config, pageSelection: draftPages.trim() });
+    onUpdateConfig?.({
+      ...config,
+      pageSelection: wfHelpers.normalizePageSelectionInput(draftPages.trim()),
+    });
     setDraftError(null);
     setEditingPages(false);
   };
@@ -120,7 +119,7 @@ export function DocumentPreviewFooter({
                 setDraftPages(e.target.value);
                 if (draftError) setDraftError(null);
               }}
-              placeholder="all, 1, 1-5, 1,3,5"
+              placeholder="All, 1, 1-5, 1,3,5"
               enterKeyHint="done"
               autoCorrect="off"
               autoCapitalize="none"

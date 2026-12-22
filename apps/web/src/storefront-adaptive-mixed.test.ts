@@ -64,7 +64,10 @@ const mockStageActions = () => ({
 describe('Phase 3: Mixed Orders, Preview Stage & Stepper Header', () => {
   it('handles mixed image + multi-page PDF orders and Smart Paper membership cleanly', () => {
     const imgCfg = createDefaultConfig(imgDoc.assetId, fullCaps, imgDoc);
-    const pdfCfg = createDefaultConfig(pdfMultiDoc.assetId, fullCaps, pdfMultiDoc);
+    const pdfCfg = {
+      ...createDefaultConfig(pdfMultiDoc.assetId, fullCaps, pdfMultiDoc),
+      pageSelection: '',
+    };
     const layout: SmartPaperLayout = {
       version: 1,
       paperSize: 'A4',

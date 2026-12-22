@@ -17,8 +17,27 @@ export function useMobileKeyboard(): boolean {
     let baselineHeight = Math.max(window.innerHeight, window.visualViewport?.height ?? 0);
     let pendingRevealEl: HTMLElement | null = null;
     let rafId: number | null = null;
+    let settleTimerId: ReturnType<typeof setTimeout> | null = null;
 
     const readCoarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const clearSettleTimer = () => {
+      if (settleTimerId !== null) {
+        clearTimeout(settleTimerId);
+        settleTimerId = null;
+      }
+    };
+    const cancelPendingReveal = () => {
+      pendingRevealEl = null;
+      clearSettleTimer();
+    };
+    const armRevealWindow = (target: HTMLElement) => {
+      pendingRevealEl = target;
+      clearSettleTimer();
+      settleTimerId = setTimeout(() => {
+        settleTimerId = null;
+        pendingRevealEl = null;
+      }, 600);
+    };
 
     const syncKeyboardState = (shouldAttemptReveal: boolean) => {
       const active = document.activeElement;
@@ -62,45 +81,44 @@ export function useMobileKeyboard(): boolean {
     const handleFocusIn = (e: FocusEvent) => {
       const target = e.target as Element | null;
       if (!isTextEntryElement(target)) {
-        pendingRevealEl = null;
+        cancelPendingReveal();
         syncKeyboardState(false);
         return;
       }
-      pendingRevealEl = target;
+      armRevealWindow(target);
       scheduleFocusCheck(true);
     };
 
     const handleFocusOut = (e: FocusEvent) => {
       const next = e.relatedTarget as Element | null;
       if (isTextEntryElement(next)) {
-        pendingRevealEl = next;
+        armRevealWindow(next);
         scheduleFocusCheck(true);
         return;
       }
-      pendingRevealEl = null;
+      cancelPendingReveal();
       scheduleFocusCheck(false);
     };
 
-    const handleViewportChange = () => syncKeyboardState(Boolean(pendingRevealEl));
-    const cancelPendingReveal = () => {
-      pendingRevealEl = null;
-    };
+    const handleViewportResize = () => syncKeyboardState(Boolean(pendingRevealEl));
+    const handleViewportScroll = () => syncKeyboardState(false);
 
     document.addEventListener('focusin', handleFocusIn, true);
     document.addEventListener('focusout', handleFocusOut, true);
-    window.addEventListener('resize', handleViewportChange);
-    window.visualViewport?.addEventListener('resize', handleViewportChange);
-    window.visualViewport?.addEventListener('scroll', handleViewportChange);
+    window.addEventListener('resize', handleViewportResize);
+    window.visualViewport?.addEventListener('resize', handleViewportResize);
+    window.visualViewport?.addEventListener('scroll', handleViewportScroll);
     window.addEventListener('touchmove', cancelPendingReveal, { passive: true });
     window.addEventListener('wheel', cancelPendingReveal, { passive: true });
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
+      clearSettleTimer();
       document.removeEventListener('focusin', handleFocusIn, true);
       document.removeEventListener('focusout', handleFocusOut, true);
-      window.removeEventListener('resize', handleViewportChange);
-      window.visualViewport?.removeEventListener('resize', handleViewportChange);
-      window.visualViewport?.removeEventListener('scroll', handleViewportChange);
+      window.removeEventListener('resize', handleViewportResize);
+      window.visualViewport?.removeEventListener('resize', handleViewportResize);
+      window.visualViewport?.removeEventListener('scroll', handleViewportScroll);
       window.removeEventListener('touchmove', cancelPendingReveal);
       window.removeEventListener('wheel', cancelPendingReveal);
     };
