@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { resolvePreviewScrollBehavior } from './print-preview-labels';
 import {
   computeMinimalRevealScrollDelta,
   detectSoftwareKeyboardOpen,
   isTextEntryElement,
+  revealElementInVisualViewport,
   resolveVisibleStickyBounds,
 } from './viewport-keyboard';
 
@@ -153,5 +157,73 @@ describe('viewport-keyboard utilities', () => {
       bottomOverlayRect: null,
     });
     expect(noOverlay).toEqual({ effectiveTop: 0, effectiveBottom: 500 });
+  });
+
+  it('uses instant scroll for keyboard reveal and storefront stage transitions without breaking global smooth scroll', () => {
+    const originalWindow = globalThis.window;
+    const originalDocument = globalThis.document;
+    const scrollByMock = vi.fn();
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        innerHeight: 460,
+        visualViewport: { offsetTop: 0, height: 460 },
+        scrollBy: scrollByMock,
+      },
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, 'document', {
+      value: { querySelector: () => null },
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const fakeEl = {
+        parentElement: null,
+        getBoundingClientRect: () => ({ top: 450, bottom: 494, left: 0, right: 300 }),
+      } as unknown as HTMLElement;
+      expect(revealElementInVisualViewport(fakeEl)).toBe(true);
+      expect(scrollByMock).toHaveBeenCalledWith({ top: 46, left: 0, behavior: 'instant' });
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      });
+    }
+
+    const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf-8');
+    const hookSrc = fs.readFileSync(
+      path.resolve(__dirname, '../app/hooks/use-mobile-keyboard.ts'),
+      'utf-8'
+    );
+    const workflowSrc = fs.readFileSync(
+      path.resolve(__dirname, '../app/s/[slug]/document-print-workflow.tsx'),
+      'utf-8'
+    );
+    expect(css).toMatch(/html:has\(\.sf-main\)\s*\{[^}]*scroll-behavior:\s*auto;/);
+    expect(hookSrc).toContain('handleViewportScroll = () => syncKeyboardState(false)');
+    expect(hookSrc).toContain('settleTimerId');
+    expect(workflowSrc).toContain("behavior: 'instant'");
+    expect(resolvePreviewScrollBehavior()).toBe('smooth');
+    Object.defineProperty(globalThis, 'window', {
+      value: { matchMedia: () => ({ matches: true }) },
+      configurable: true,
+      writable: true,
+    });
+    try {
+      expect(resolvePreviewScrollBehavior()).toBe('instant');
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });

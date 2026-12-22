@@ -152,7 +152,14 @@ export function revealElementInVisualViewport(el: HTMLElement | null): boolean {
     viewportBottom: aRect ? Math.min(effectiveBottom, aRect.bottom) : effectiveBottom,
   });
   if (Math.abs(delta) < 1) return false;
-  if (ancestor) ancestor.scrollTop += delta;
-  else window.scrollBy(0, delta);
+  if (ancestor) {
+    if (typeof ancestor.scrollTo === 'function') {
+      ancestor.scrollTo({ top: ancestor.scrollTop + delta, behavior: 'instant' as ScrollBehavior });
+    } else {
+      ancestor.scrollTop += delta;
+    }
+  } else if (typeof window.scrollBy === 'function') {
+    window.scrollBy({ top: delta, left: 0, behavior: 'instant' as ScrollBehavior });
+  }
   return true;
 }

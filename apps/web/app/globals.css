@@ -363,6 +363,7 @@ button {
 /* Storefront Mobile-First Compact Layout */
 html:has(.sf-main) {
   min-height: 0;
+  scroll-behavior: auto;
   background-color: #f8fafc;
   --sf-cta-clearance: calc(72px + env(safe-area-inset-bottom, 0px));
   --sf-fab-clearance: calc(124px + env(safe-area-inset-bottom, 0px));

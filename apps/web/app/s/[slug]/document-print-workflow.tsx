@@ -12,6 +12,22 @@ import { useStorefrontWorkflow } from './use-storefront-workflow';
 export function DocumentPrintWorkflow(props: DocumentPrintWorkflowProps) {
   const wf = useStorefrontWorkflow(props);
   const { docState, sp, nav, shared, summaryFields } = wf;
+  const viewKey = wf.submittedOrder
+    ? `submitted:${wf.submittedOrder.orderId}`
+    : `${nav.workflow.stage}:${nav.workflow.isConfigureExpanded ? (nav.workflow.activeAssetId ?? '') : 'list'}`;
+  const prevViewKeyRef = React.useRef(viewKey);
+
+  React.useEffect(() => {
+    if (prevViewKeyRef.current === viewKey) return;
+    prevViewKeyRef.current = viewKey;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function' &&
+      window.scrollY !== 0
+    ) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  }, [viewKey]);
 
   if (wf.submittedOrder) {
     return (

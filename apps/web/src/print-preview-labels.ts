@@ -100,7 +100,9 @@ export function formatPreviewPanelMeta(p: {
   const colorLabel = p.config.colorMode === 'color' ? 'Colour' : 'Black & White';
   const sidesLabel = p.config.sides === 'double_sided' ? 'Double-sided' : 'Single-sided';
   const copiesLabel = `${p.config.copies} ${p.config.copies === 1 ? 'copy' : 'copies'}`;
-  const pagesBadge = p.isPdf && p.docPageCount > 1 ? ` · Pages: ${p.config.pageSelection}` : '';
+  const pageLabel =
+    p.config.pageSelection.trim().toLowerCase() === 'all' ? 'All' : p.config.pageSelection;
+  const pagesBadge = p.isPdf && p.docPageCount > 1 ? ` · Pages: ${pageLabel}` : '';
   const nupBadge = p.isPdf && p.perSheet > 1 ? ` · ${p.perSheet} per sheet` : '';
   return `${p.sizeLabel} · ${colorLabel} · ${sidesLabel} · ${copiesLabel}${pagesBadge}${nupBadge}`;
 }
@@ -137,4 +139,14 @@ export function deriveStorefrontPreviewPanelMeta(p: {
     perSheet,
   });
   return { pages, isPdf, perSheet, total, safeIdx, metaSummary };
+}
+
+export function resolvePreviewScrollBehavior(): ScrollBehavior {
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return 'instant' as ScrollBehavior;
+  }
+  return 'smooth';
 }
