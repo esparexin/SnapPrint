@@ -71,9 +71,10 @@ describe('Generic MIME PDF classification & page confirmation', () => {
       pageCount: 3,
     };
     const [cfg] = reconcileDocumentConfigs([pdfDoc], []);
-    expect(cfg!.pageSelection).toBe('');
+    expect(cfg!.pageSelection).toBe('all');
 
-    const sel = resolveSelectedPageNumbers(cfg!.pageSelection, 3);
+    const emptyCfg = { ...cfg!, pageSelection: '' };
+    const sel = resolveSelectedPageNumbers(emptyCfg.pageSelection, 3);
     expect(sel.isValid).toBe(false);
     expect(sel.isUnconfirmed).toBe(true);
     expect(sel.pages).toEqual([1, 2, 3]);
@@ -85,7 +86,7 @@ describe('Generic MIME PDF classification & page confirmation', () => {
         mimeType: 'application/octet-stream',
         filename: 'generic.pdf',
         pageCount: 3,
-        config: cfg!,
+        config: emptyCfg,
         loading: false,
         error: null,
         onRetry: vi.fn(),
@@ -99,9 +100,9 @@ describe('Generic MIME PDF classification & page confirmation', () => {
         sessionId: 'sess_1',
         token: 'tok',
         docs: [pdfDoc],
-        configs: [cfg!],
+        configs: [emptyCfg],
         pageCounts: { [pdfDoc.assetId]: 3 },
-        previewTarget: { doc: pdfDoc, config: cfg! },
+        previewTarget: { doc: pdfDoc, config: emptyCfg },
         onUpdateConfig: vi.fn(),
         sp: {
           editor: null,

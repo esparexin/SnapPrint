@@ -47,7 +47,7 @@ describe('PDF page confirmation & preview controls', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('defaults 1-page PDFs to all without Adjust/Pages, and leaves multi-page PDFs empty until confirmed', () => {
+  it('defaults 1-page PDFs to all without Adjust/Pages, and defaults multi-page PDFs to all while rejecting empty input', () => {
     const singlePdf: UploadedDocInfo = {
       assetId: 'asset_single_pdf_1234',
       filename: 'one.pdf',
@@ -62,12 +62,15 @@ describe('PDF page confirmation & preview controls', () => {
     };
     const [cfg1, cfg5] = reconcileDocumentConfigs([singlePdf, fivePdf], []);
     expect(cfg1!.pageSelection).toBe('all');
-    expect(cfg5!.pageSelection).toBe('');
+    expect(cfg5!.pageSelection).toBe('all');
     expect(getPageSelectionValidationError([cfg1!], { [cfg1!.assetId]: 1 })).toBeNull();
-    expect(getPageSelectionValidationError([cfg5!], { [cfg5!.assetId]: 5 })).toBe(
+    expect(getPageSelectionValidationError([cfg5!], { [cfg5!.assetId]: 5 })).toBeNull();
+
+    const emptyCfg5 = { ...cfg5!, pageSelection: '' };
+    expect(getPageSelectionValidationError([emptyCfg5], { [cfg5!.assetId]: 5 })).toBe(
       'Select the pages you want to print.'
     );
-    expect(resolveSelectedPageNumbers(cfg5!.pageSelection, 5).pages).toEqual([1, 2, 3, 4, 5]);
+    expect(resolveSelectedPageNumbers(emptyCfg5.pageSelection, 5).pages).toEqual([1, 2, 3, 4, 5]);
 
     const singleFooter = render(
       React.createElement(DocumentPreviewFooter, {
@@ -93,7 +96,7 @@ describe('PDF page confirmation & preview controls', () => {
     expect(fiveFooter).not.toContain('Edit Image');
     expect(fiveFooter).toContain('Pages');
 
-    const stepper = render(
+    const defaultStepper = render(
       React.createElement(DocumentCopiesStepper, {
         config: cfg5!,
         isSinglePage: false,
@@ -101,9 +104,20 @@ describe('PDF page confirmation & preview controls', () => {
         onUpdate: vi.fn(),
       })
     );
-    expect(stepper).toContain('placeholder="all, 1, 1-5, 1,3,5"');
-    expect(stepper).toContain('Select the pages you want to print.');
-    expect(stepper).not.toContain('role="alert"');
+    expect(defaultStepper).toContain('value="All"');
+    expect(defaultStepper).toContain('placeholder="All, 1, 1-5, 1,3,5"');
+    expect(defaultStepper).not.toContain('role="alert"');
+
+    const emptyStepper = render(
+      React.createElement(DocumentCopiesStepper, {
+        config: emptyCfg5,
+        isSinglePage: false,
+        pageCount: 5,
+        onUpdate: vi.fn(),
+      })
+    );
+    expect(emptyStepper).toContain('Select the pages you want to print.');
+    expect(emptyStepper).toContain('role="alert"');
 
     const confirmed = { ...cfg5!, pageSelection: '1,3,5' };
     expect(getPageSelectionValidationError([confirmed], { [cfg5!.assetId]: 5 })).toBeNull();

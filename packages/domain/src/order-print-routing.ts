@@ -74,7 +74,9 @@ export function createPrintJobsForOrder(
     const normalizedSides: 'single' | 'double' =
       item.sides === 'double_sided' || item.sides === 'double' ? 'double' : 'single';
     const pageRange =
-      item.pageSelection && item.pageSelection !== 'all' ? item.pageSelection : undefined;
+      item.pageSelection && item.pageSelection.trim().toLowerCase() !== 'all'
+        ? item.pageSelection
+        : undefined;
 
     const routeResult = resolvePrinterForJob({
       colorMode: normalizedColorMode,

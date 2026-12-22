@@ -3,6 +3,10 @@
 import React, { useId } from 'react';
 import { DocumentPrintConfig } from '@snapprint/contracts';
 import { validateExplicitPageRange } from '@snapprint/domain';
+import {
+  formatPageSelectionDisplay,
+  normalizePageSelectionInput,
+} from './document-print-workflow-helpers';
 
 interface DocumentCopiesStepperProps {
   config: DocumentPrintConfig;
@@ -23,9 +27,7 @@ export function DocumentCopiesStepper({
   const validation = isSinglePage
     ? null
     : validateExplicitPageRange(config.pageSelection, pageCount);
-  const isEmptyUnconfirmed = Boolean(validation && validation.isEmpty);
-  const pageError =
-    validation && !validation.valid && !validation.isEmpty ? (validation.error ?? null) : null;
+  const pageError = validation && !validation.valid ? (validation.error ?? null) : null;
 
   const showPagesColumn = !(hideSinglePageField && isSinglePage);
 
@@ -48,9 +50,14 @@ export function DocumentCopiesStepper({
               <input
                 id={pagesInputId}
                 type="text"
-                value={config.pageSelection}
-                onChange={(e) => onUpdate({ ...config, pageSelection: e.target.value })}
-                placeholder="all, 1, 1-5, 1,3,5"
+                value={formatPageSelectionDisplay(config.pageSelection)}
+                onChange={(e) =>
+                  onUpdate({
+                    ...config,
+                    pageSelection: normalizePageSelectionInput(e.target.value),
+                  })
+                }
+                placeholder="All, 1, 1-5, 1,3,5"
                 enterKeyHint="done"
                 autoCorrect="off"
                 autoCapitalize="none"
@@ -58,19 +65,8 @@ export function DocumentCopiesStepper({
                 className="sf-pages-input"
                 style={pageError ? { borderColor: '#ef4444' } : undefined}
                 aria-invalid={Boolean(pageError)}
-                aria-describedby={
-                  pageError
-                    ? `${pagesInputId}-error`
-                    : isEmptyUnconfirmed
-                      ? `${pagesInputId}-hint`
-                      : undefined
-                }
+                aria-describedby={pageError ? `${pagesInputId}-error` : undefined}
               />
-              {isEmptyUnconfirmed && (
-                <div id={`${pagesInputId}-hint`} className="sf-pages-hint">
-                  Select the pages you want to print.
-                </div>
-              )}
               {pageError && (
                 <div id={`${pagesInputId}-error`} role="alert" className="sf-inline-error">
                   {pageError}

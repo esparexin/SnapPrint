@@ -164,24 +164,34 @@ describe('Phase 3: Adaptive Storefront Navigation', () => {
     expect(html).not.toContain('1 (Single page)');
   });
 
-  it('blocks multi-page PDF without confirmed page range and unlocks Preview once valid', () => {
-    const emptyCfg = createDefaultConfig(pdfMultiDoc.assetId, fullCaps, pdfMultiDoc);
-    expect(emptyCfg.pageSelection).toBe('');
-    const blocked = derive([pdfMultiDoc], [emptyCfg], fullCaps, 'preview');
+  it('defaults multi-page PDF to all for Preview and blocks when cleared or invalid', () => {
+    const defaultCfg = createDefaultConfig(pdfMultiDoc.assetId, fullCaps, pdfMultiDoc);
+    expect(defaultCfg.pageSelection).toBe('all');
+    const readyDefault = derive([pdfMultiDoc], [defaultCfg], fullCaps, 'configure');
+    expect(readyDefault.canOpenPreview).toBe(true);
+    expect(readyDefault.canContinueFromStage).toBe(true);
+    expect(readyDefault.nextActionLabel).toBe('Print Preview');
+
+    const blocked = derive(
+      [pdfMultiDoc],
+      [{ ...defaultCfg, pageSelection: '' }],
+      fullCaps,
+      'preview'
+    );
     expect(blocked.stage).toBe('configure');
     expect(blocked.canOpenPreview).toBe(false);
     expect(blocked.canContinueFromStage).toBe(false);
     expect(blocked.nextActionLabel).toBe('Continue');
 
-    const ready = derive(
+    const readyRange = derive(
       [pdfMultiDoc],
-      [{ ...emptyCfg, pageSelection: '1-3' }],
+      [{ ...defaultCfg, pageSelection: '1-3' }],
       fullCaps,
       'configure'
     );
-    expect(ready.canOpenPreview).toBe(true);
-    expect(ready.canContinueFromStage).toBe(true);
-    expect(ready.nextActionLabel).toBe('Print Preview');
+    expect(readyRange.canOpenPreview).toBe(true);
+    expect(readyRange.canContinueFromStage).toBe(true);
+    expect(readyRange.nextActionLabel).toBe('Print Preview');
   });
 
   it('renders a confirmation dialog before removing an uploaded file', () => {
