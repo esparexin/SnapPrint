@@ -94,11 +94,10 @@ describe('OTP & Owner Identity Shared Contracts', () => {
   });
 
   describe('RequestOwnerRegistrationOtpRequestSchema', () => {
-    it('validates owner registration request with normalized email and phone', () => {
+    it('validates owner registration request with normalized name and email without requiring phone', () => {
       const valid = {
         name: '  Kalyan V Medaboina  ',
         email: '  Owner@SnapPrint.COM  ',
-        phone: '+91 98765 43210',
         termsAccepted: true,
         privacyPolicyAccepted: true,
         termsVersion: CURRENT_TERMS_VERSION,
@@ -108,7 +107,7 @@ describe('OTP & Owner Identity Shared Contracts', () => {
       const parsed = RequestOwnerRegistrationOtpRequestSchema.parse(valid);
       expect(parsed.name).toBe('Kalyan V Medaboina');
       expect(parsed.email).toBe('owner@snapprint.com');
-      expect(parsed.phone).toBe('+919876543210');
+      expect(parsed).not.toHaveProperty('phone');
     });
 
     it('rejects missing or invalid fields in registration request', () => {
@@ -116,7 +115,6 @@ describe('OTP & Owner Identity Shared Contracts', () => {
         RequestOwnerRegistrationOtpRequestSchema.safeParse({
           name: '',
           email: 'valid@example.com',
-          phone: '+919876543210',
           termsAccepted: false,
           privacyPolicyAccepted: true,
           termsVersion: CURRENT_TERMS_VERSION,
@@ -128,7 +126,6 @@ describe('OTP & Owner Identity Shared Contracts', () => {
         RequestOwnerRegistrationOtpRequestSchema.safeParse({
           name: 'Owner',
           email: 'invalid-email',
-          phone: '+919876543210',
           termsAccepted: true,
           privacyPolicyAccepted: true,
           termsVersion: CURRENT_TERMS_VERSION,
