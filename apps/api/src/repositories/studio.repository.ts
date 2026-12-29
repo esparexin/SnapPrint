@@ -18,7 +18,7 @@ import {
 } from '@snapprint/contracts';
 import { normalizeStudioPrintRates } from '@snapprint/domain';
 import { omitLegacyQuotaSetting } from './printer-allowance.repository.js';
-import { prepareStudioSettingsPatch } from './studio-payment-sync.js';
+import { buildStudioProfileUpdateOps, prepareStudioSettingsPatch } from './studio-payment-sync.js';
 
 export const STUDIOS_COLLECTION = 'studios';
 
@@ -54,7 +54,7 @@ export const CreateStudioInputSchema = z.object({
 
 export type CreateStudioInput = z.input<typeof CreateStudioInputSchema>;
 
-function pickValidPhone(phone?: string): string | undefined {
+export function pickValidPhone(phone?: string): string | undefined {
   const trimmed = phone?.trim();
   return trimmed && trimmed.length >= 5 && trimmed.length <= 20 ? trimmed : undefined;
 }
@@ -191,56 +191,9 @@ export async function updateStudioProfile(
   id: string,
   fields: UpdateStudioProfileFields
 ): Promise<Studio | null> {
-  const current = await db
-    .collection<StudioDocument>(STUDIOS_COLLECTION)
-    .findOne({ id }, { projection: { _id: 0 } });
+  const current = await findStudioDocumentById(db, id);
   if (!current) return null;
-  const updateDoc: Record<string, unknown> = { updatedAt: new Date() };
-  if (fields.tagline !== undefined) updateDoc.tagline = fields.tagline || undefined;
-  if (fields.status !== undefined) updateDoc.status = fields.status;
-  if (fields.address !== undefined) {
-    updateDoc.location = {
-      ...current.location,
-      addressLine: fields.address || undefined,
-      ...(current.location?.city ? { city: current.location.city } : {}),
-      ...(current.location?.state ? { state: current.location.state } : {}),
-    };
-  }
-  if (fields.contactPhone !== undefined || fields.isAcceptingOrders !== undefined) {
-    const nextSettings: StudioSettings = { ...current.settings };
-    if (fields.isAcceptingOrders !== undefined) {
-      nextSettings.isAcceptingOrders = fields.isAcceptingOrders;
-    }
-    if (fields.contactPhone !== undefined) {
-      const cleanPhone = fields.contactPhone.trim();
-      updateDoc.contactPhone = cleanPhone || undefined;
-      nextSettings.contactPhone =
-        cleanPhone.length >= 5 && cleanPhone.length <= 20 ? cleanPhone : undefined;
-    }
-    updateDoc.settings = nextSettings;
-  }
-  if (fields.autoPrintMaxPages !== undefined || fields.isAutoPrintEnabled !== undefined) {
-    updateDoc.capabilities = {
-      supportsColor: current.capabilities?.supportsColor ?? true,
-      supportsBlackAndWhite: current.capabilities?.supportsBlackAndWhite ?? true,
-      supportedPaperSizes: current.capabilities?.supportedPaperSizes?.length
-        ? current.capabilities.supportedPaperSizes
-        : ['A4'],
-      ...(current.capabilities?.autoPrintMaxPages !== undefined
-        ? { autoPrintMaxPages: current.capabilities.autoPrintMaxPages }
-        : {}),
-      ...(current.capabilities?.isAutoPrintEnabled !== undefined
-        ? { isAutoPrintEnabled: current.capabilities.isAutoPrintEnabled }
-        : {}),
-      ...(fields.autoPrintMaxPages !== undefined
-        ? { autoPrintMaxPages: fields.autoPrintMaxPages }
-        : {}),
-      ...(fields.isAutoPrintEnabled !== undefined
-        ? { isAutoPrintEnabled: fields.isAutoPrintEnabled }
-        : {}),
-    };
-  }
-
-  await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: updateDoc });
+  const updateOps = buildStudioProfileUpdateOps(current, fields);
+  await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, updateOps);
   return findStudioById(db, id);
 }

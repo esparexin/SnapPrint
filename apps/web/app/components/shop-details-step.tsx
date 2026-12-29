@@ -1,9 +1,16 @@
 'use client';
 
 import React, { MutableRefObject, useMemo, useState } from 'react';
-import { PaperSize } from '@snapprint/contracts';
-import { generateAutoSlug, validateSlugSanity } from '@snapprint/domain';
-import { validateOptionalIndianMobile } from '../../src/mobile-validator';
+import {
+  CreateShopRequestSchema,
+  PaperSize,
+  UpdateShopProfileRequestSchema,
+} from '@snapprint/contracts';
+import {
+  generateAutoSlug,
+  validateOptionalIndianMobile,
+  validateSlugSanity,
+} from '@snapprint/domain';
 import { buildShopDetailsBaseline, isShopDetailsDirty } from '../../src/shop-wizard-dirty-helpers';
 import {
   createStudio,
@@ -89,9 +96,18 @@ export function ShopDetailsStep({
         name: name.trim(),
         slug: slug.trim(),
         tagline: tagline.trim() || undefined,
-        contactPhone: phone.trim() || undefined,
+        contactPhone: phone.trim() || (studioId ? '' : undefined),
         location: { city: city.trim() },
       };
+      if (studioId) {
+        const check = UpdateShopProfileRequestSchema.safeParse(common);
+        if (!check.success)
+          return setError(check.error.issues[0]?.message || 'Invalid details.'), false;
+      } else {
+        const check = CreateShopRequestSchema.safeParse({ ...common, ...DEFAULT_SHOP_PAYLOAD });
+        if (!check.success)
+          return setError(check.error.issues[0]?.message || 'Invalid details.'), false;
+      }
       const saved = studioId
         ? await updateStudioProfile(studioId, common)
         : await createStudio({ ...common, ...DEFAULT_SHOP_PAYLOAD });
@@ -104,17 +120,16 @@ export function ShopDetailsStep({
       setLoading(false);
     }
   };
-
   const guard = useUnsavedChangesGuard({
     isDirty: hasUnsavedChanges,
     onDiscard: resetDraft,
     saveTrigger: () => persistDetails(false),
   });
   useRegisterNavGuard(navGuardRef, guard.guardNavigation);
-
   return (
     <form
       onSubmit={(e) => (e.preventDefault(), void persistDetails(true))}
+      noValidate
       style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
     >
       <ShopDetailsFormFields
@@ -134,20 +149,11 @@ export function ShopDetailsStep({
         }
         onAutoGenerateSlug={() => setSlug(generateAutoSlug(name))}
         onCityChange={setCity}
-        onPhoneChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+        onPhoneChange={setPhone}
         onTaglineChange={setTagline}
       />
       {error && (
-        <div
-          role="alert"
-          style={{
-            padding: '0.5rem',
-            background: '#fee2e2',
-            color: '#991b1b',
-            borderRadius: '0.25rem',
-            fontSize: '0.8125rem',
-          }}
-        >
+        <div role="alert" className="sp-alert sp-alert--error">
           {error}
         </div>
       )}

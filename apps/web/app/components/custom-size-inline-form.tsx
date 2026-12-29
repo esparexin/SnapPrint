@@ -3,13 +3,8 @@
 import React, { useId, useState } from 'react';
 import { CustomPaperUnit } from '@snapprint/contracts';
 import type { CustomSizeDraftValues } from '../../src/printer-custom-size-sync';
-import { ControlledNumericInput } from './controlled-numeric-input';
-import {
-  inlineCustomBoxStyle,
-  inlineCustomBtnStyle,
-  inlineCustomFieldStyle,
-} from './printer-custom-size-styles';
-import { cpsLabelStyle } from './printer-config-styles';
+import { NumericInputField, SelectField, TextInputField } from './form';
+import { inlineCustomBoxStyle, inlineCustomBtnStyle } from './printer-custom-size-styles';
 
 export type { CustomSizeDraftValues };
 
@@ -31,10 +26,6 @@ export function CustomSizeInlineForm({
   const [unit, setUnit] = useState<CustomPaperUnit>(initialValue?.unit ?? 'in');
   const [error, setError] = useState<string | null>(null);
   const isEdit = Boolean(initialValue?.id);
-  const nameId = `${idPrefix}-name`;
-  const wId = `${idPrefix}-w`;
-  const hId = `${idPrefix}-h`;
-  const unitId = `${idPrefix}-unit`;
 
   const handleApply = () => {
     const trimmed = name.trim();
@@ -54,67 +45,58 @@ export function CustomSizeInlineForm({
         {isEdit ? 'Edit Custom Paper Size' : 'Custom Paper Size'}
       </div>
       {error && (
-        <div role="alert" style={{ fontSize: '0.75rem', color: '#b91c1c', marginBottom: '6px' }}>
+        <div role="alert" className="sp-alert sp-alert--error" style={{ marginBottom: '8px' }}>
           {error}
         </div>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-end' }}>
-        <div style={{ flex: '1 1 150px', minWidth: '140px' }}>
-          <label htmlFor={nameId} style={cpsLabelStyle}>
-            Format Name
-          </label>
-          <input
-            id={nameId}
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="12×18 Poster"
-            style={inlineCustomFieldStyle}
-          />
-        </div>
-        <div style={{ width: '74px' }}>
-          <label htmlFor={wId} style={cpsLabelStyle}>
-            Width
-          </label>
-          <ControlledNumericInput
-            id={wId}
-            allowDecimals
-            min={0.1}
-            value={width}
-            onChange={(v) => setWidth(String(v))}
-            placeholder="12"
-            style={inlineCustomFieldStyle}
-          />
-        </div>
-        <div style={{ width: '74px' }}>
-          <label htmlFor={hId} style={cpsLabelStyle}>
-            Height
-          </label>
-          <ControlledNumericInput
-            id={hId}
-            allowDecimals
-            min={0.1}
-            value={height}
-            onChange={(v) => setHeight(String(v))}
-            placeholder="18"
-            style={inlineCustomFieldStyle}
-          />
-        </div>
-        <div style={{ width: '126px' }}>
-          <label htmlFor={unitId} style={cpsLabelStyle}>
-            Unit
-          </label>
-          <select
-            id={unitId}
-            value={unit}
-            onChange={(e) => setUnit(e.target.value as CustomPaperUnit)}
-            style={inlineCustomFieldStyle}
-          >
-            <option value="in">Inches</option>
-            <option value="mm">Millimetres</option>
-            <option value="cm">Centimetres</option>
-          </select>
-        </div>
+        <TextInputField
+          id={`${idPrefix}-name`}
+          type="text"
+          label="Format Name"
+          compact
+          maxLength={64}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="12×18 Poster"
+          wrapperStyle={{ flex: '1 1 150px', minWidth: '140px' }}
+        />
+        <NumericInputField
+          id={`${idPrefix}-w`}
+          label="Width"
+          compact
+          allowDecimals
+          min={0.1}
+          max={2000}
+          value={width}
+          onChange={(v) => setWidth(String(v))}
+          placeholder="12"
+          wrapperStyle={{ width: '82px' }}
+        />
+        <NumericInputField
+          id={`${idPrefix}-h`}
+          label="Height"
+          compact
+          allowDecimals
+          min={0.1}
+          max={2000}
+          value={height}
+          onChange={(v) => setHeight(String(v))}
+          placeholder="18"
+          wrapperStyle={{ width: '82px' }}
+        />
+        <SelectField
+          id={`${idPrefix}-unit`}
+          label="Unit"
+          compact
+          value={unit}
+          onChange={(e) => setUnit(e.target.value as CustomPaperUnit)}
+          wrapperStyle={{ width: '132px' }}
+        >
+          <option value="in">Inches</option>
+          <option value="mm">Millimetres</option>
+          <option value="cm">Centimetres</option>
+        </SelectField>
         <div style={{ display: 'flex', gap: '6px' }}>
           <button type="button" onClick={onCancel} style={inlineCustomBtnStyle(false)}>
             Cancel

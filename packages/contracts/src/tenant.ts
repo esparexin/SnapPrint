@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EmailSchema } from './schemas.js';
 import {
   ColorModeSchema,
   PaperSizeSchema,
@@ -77,7 +78,7 @@ export type StudioPrintRatesContract = z.infer<typeof StudioPrintRatesSchema>;
 export const StudioSettingsSchema = z.object({
   currency: z.string().length(3).default('INR'),
   contactPhone: z.string().min(5).max(20).optional(),
-  contactEmail: z.string().email().optional(),
+  contactEmail: EmailSchema.optional(),
   /**
    * @deprecated Legacy quota field retained optional and non-enforcing for backward schema compatibility.
    * Printer capacity (registered, enabled, Primary, and Backup) is unbounded across all plans.
@@ -193,7 +194,7 @@ export const PublicStudioSchema = z.object({
   status: StudioStatusSchema,
   currency: z.string().length(3).default('INR'),
   contactPhone: z.string().min(5).max(20).optional(),
-  contactEmail: z.string().email().optional(),
+  contactEmail: EmailSchema.optional(),
   address: z.string().trim().max(250).optional(),
   isAcceptingOrders: z.boolean().default(true).optional(),
   payment: PublicPaymentSettingsSchema.optional(),

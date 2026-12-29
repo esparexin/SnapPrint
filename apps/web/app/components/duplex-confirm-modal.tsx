@@ -103,37 +103,30 @@ export function DuplexConfirmModal({
         Does <strong>{printer.name}</strong> support automatic double-sided printing?
       </p>
       {error && (
-        <div
-          role="alert"
-          style={{
-            padding: '8px 12px',
-            background: '#fef2f2',
-            color: '#b91c1c',
-            borderRadius: '6px',
-            fontSize: '0.8125rem',
-            marginBottom: '14px',
-          }}
-        >
+        <div role="alert" className="sp-alert sp-alert--error" style={{ marginBottom: '14px' }}>
           {error}
         </div>
       )}
       <form
         id="duplex-confirm-form"
         onSubmit={handleSubmit}
+        noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
       >
         {OPTIONS.map((opt) => (
           <label
             key={opt.v}
-            className={`duplex-card ${duplexSupport === opt.v ? 'duplex-card-selected' : ''}`}
+            htmlFor={`duplex-opt-${opt.v}`}
+            className={`sp-radio-card ${duplexSupport === opt.v ? 'sp-radio-card--selected' : ''}`}
           >
             <input
+              id={`duplex-opt-${opt.v}`}
               type="radio"
               name="duplex"
               value={opt.v}
               checked={duplexSupport === opt.v}
               onChange={() => setDuplexSupport(opt.v)}
-              style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+              className="sp-radio-input"
             />
             <div>
               <strong style={{ display: 'block', fontSize: '0.875rem', color: '#0f172a' }}>

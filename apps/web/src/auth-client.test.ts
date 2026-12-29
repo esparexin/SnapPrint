@@ -180,7 +180,6 @@ describe('Frontend Authentication API Client', () => {
       {
         name: 'Owner',
         email: 'owner@studio.com',
-        phone: '+919876543210',
         termsAccepted: true,
         privacyPolicyAccepted: true,
         termsVersion: CURRENT_TERMS_VERSION,

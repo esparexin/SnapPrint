@@ -62,17 +62,8 @@ export function StudioSelector({
         id="studio-select"
         value={selectedStudioId || ''}
         onChange={(e) => onSelectStudio(e.target.value)}
-        style={{
-          padding: '0.375rem 0.625rem',
-          borderRadius: '0.375rem',
-          border: '1px solid #cbd5e1',
-          background: '#ffffff',
-          fontSize: '0.8125rem',
-          color: '#1e293b',
-          minWidth: 0,
-          maxWidth: '100%',
-          minHeight: '44px',
-        }}
+        className="sp-control sp-control--compact sp-select"
+        style={{ width: 'auto', maxWidth: '100%' }}
       >
         {activeMemberships.map((m) => (
           <option key={m.studioId || 'platform'} value={m.studioId || 'platform_scope'}>

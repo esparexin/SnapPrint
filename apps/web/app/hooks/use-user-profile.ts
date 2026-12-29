@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { User } from '@snapprint/contracts';
+import { extractIndianMobileDigits } from '@snapprint/domain';
 import { AuthApiError } from '../../src/auth-client';
 import { closeUserAccount, updateUserProfile } from '../../src/user-profile-client';
 import { validateAndBuildUserProfilePayload } from '../../src/user-profile-validation';
@@ -16,7 +17,7 @@ export function useUserProfile({ user, onSuccess }: UseUserProfileProps) {
   const initial = useMemo(
     () => ({
       name: user.name,
-      phone: user.phone || '',
+      phone: user.phone ? (extractIndianMobileDigits(user.phone) ?? user.phone) : '',
     }),
     [user]
   );

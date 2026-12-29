@@ -7,6 +7,7 @@ import {
   resolveEffectiveOrderPrintLimit,
 } from '@snapprint/domain';
 import { activateStudio, StudioApiError, StudioOnboardingProfile } from '../../src/studio-client';
+import { CheckboxField } from './form';
 
 interface ShopActivationStepProps {
   studio: StudioOnboardingProfile;
@@ -113,28 +114,15 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
           </ul>
         </div>
       ) : (
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.5rem',
-            cursor: 'pointer',
-            padding: '0.5rem',
-            background: '#f0fdf4',
-            borderRadius: '0.375rem',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-            style={{ marginTop: '0.25rem' }}
-          />
-          <span style={{ fontSize: '0.875rem', color: '#166534', fontWeight: 500 }}>
-            I confirm my printing counter is operational, my hardware is ready, and I agree to
-            process incoming print jobs.
-          </span>
-        </label>
+        <CheckboxField
+          id="shop-activation-confirm"
+          alignTop
+          checked={confirmed}
+          onChange={(e) => setConfirmed(e.target.checked)}
+          rowStyle={{ background: '#f0fdf4' }}
+          labelStyle={{ fontSize: '0.875rem', color: '#166534', fontWeight: 500 }}
+          label="I confirm my printing counter is operational, my hardware is ready, and I agree to process incoming print jobs."
+        />
       )}
 
       {error && (

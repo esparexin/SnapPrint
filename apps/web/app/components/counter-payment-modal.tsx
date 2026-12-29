@@ -95,7 +95,7 @@ export function CounterPaymentModal(props: CounterPaymentModalProps) {
                 checked={p.method === 'counter_cash'}
                 disabled={p.submitting}
                 onChange={() => p.setMethod('counter_cash')}
-                style={{ display: 'none' }}
+                className="sr-only"
               />
               Cash
             </label>
@@ -108,7 +108,7 @@ export function CounterPaymentModal(props: CounterPaymentModalProps) {
                 checked={p.method === 'counter_upi'}
                 disabled={p.submitting}
                 onChange={() => p.setMethod('counter_upi')}
-                style={{ display: 'none' }}
+                className="sr-only"
               />
               Shop UPI QR
             </label>

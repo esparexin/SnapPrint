@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EmailSchema, UserIdSchema, UserRoleSchema, UserStatusSchema } from './identity.js';
+import { ClearableIndianMobile10Schema } from './phone.js';
 import { StudioIdSchema, StudioSchema } from './tenant.js';
 
 export const PrintVolumeMetricsSchema = z.object({
@@ -69,7 +70,7 @@ export type RevokeStaffResponse = z.infer<typeof RevokeStaffResponseSchema>;
 
 export const UpdateStudioProfileRequestSchema = z.object({
   tagline: z.string().trim().max(160).optional(),
-  contactPhone: z.string().trim().max(25).optional(),
+  contactPhone: ClearableIndianMobile10Schema,
   address: z.string().trim().max(140).optional(),
   isAcceptingOrders: z.boolean().optional(),
   autoPrintMaxPages: z.number().int().min(1).max(500).optional(),

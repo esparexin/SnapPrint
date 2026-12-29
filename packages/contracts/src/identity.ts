@@ -1,5 +1,9 @@
 import { z } from 'zod';
+import { NullableIndianMobileE164Schema } from './phone.js';
+import { EmailSchema } from './schemas.js';
 import { StudioIdSchema } from './tenant.js';
+
+export { EmailSchema };
 
 export const UserRoleSchema = z.enum(['platform_admin', 'studio_owner', 'studio_staff']);
 
@@ -37,13 +41,6 @@ export const UserAddressSchema = z.object({
 });
 
 export type UserAddress = z.infer<typeof UserAddressSchema>;
-
-export const EmailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .email({ message: 'Invalid email address' })
-  .max(255);
 
 export const UserIdSchema = z
   .string()
@@ -125,7 +122,7 @@ export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
 export const UpdateUserProfileRequestSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
-  phone: z.string().trim().optional().nullable(),
+  phone: NullableIndianMobileE164Schema,
   address: UserAddressSchema.nullable().optional(),
 });
 

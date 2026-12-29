@@ -1,4 +1,5 @@
 export * from './schemas.js';
+export * from './phone.js';
 export * from './response.js';
 export * from './tenant.js';
 export * from './identity.js';

@@ -42,13 +42,15 @@ export function AdminSubscriptionsView({
               placeholder="Filter by studio name or slug..."
               value={s.query}
               onChange={(e) => s.setQuery(e.target.value)}
-              style={adminTableStyles.searchInput}
+              className="sp-control sp-control--compact"
+              style={{ flex: '1 1 200px', minWidth: '180px' }}
             />
             <select
               aria-label="Filter subscriptions by plan category"
               value={s.planFilter}
               onChange={(e) => s.setPlanFilter(e.target.value)}
-              style={adminTableStyles.input}
+              className="sp-control sp-control--compact sp-select"
+              style={{ width: 'auto' }}
             >
               <option value="all">All Tenants ({s.counts.total})</option>
               <option value="free">Free Plan Users ({s.counts.free})</option>

@@ -45,8 +45,11 @@ describe('validateIndianMobile (Domain SSOT)', () => {
     );
   });
 
-  it('formats valid digits to E.164 with +91', () => {
+  it('formats valid digits and +91-prefixed numbers to E.164 with +91 without duplicating +91', () => {
     expect(formatIndianMobileE164('9876543211')).toBe('+919876543211');
+    expect(formatIndianMobileE164('+919876543211')).toBe('+919876543211');
+    expect(validateIndianMobile('+919848022338')).toBeNull();
+    expect(validateOptionalIndianMobile('+91 98480 22338')).toBeNull();
   });
 
   describe('validateOptionalIndianMobile', () => {

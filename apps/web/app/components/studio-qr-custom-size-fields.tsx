@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { CustomPaperUnit } from '@snapprint/contracts';
-import { ControlledNumericInput } from './controlled-numeric-input';
+import { NumericInputField, SelectField } from './form';
 
 interface StudioQrCustomSizeFieldsProps {
   widthInput: string;
@@ -12,26 +12,6 @@ interface StudioQrCustomSizeFieldsProps {
   onHeightChange: (val: string) => void;
   onUnitChange: (unit: CustomPaperUnit) => void;
 }
-
-const fieldStyle: React.CSSProperties = {
-  width: '100%',
-  minHeight: '44px',
-  padding: '8px 10px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  backgroundColor: '#ffffff',
-  color: '#0f172a',
-  fontSize: '16px',
-  boxSizing: 'border-box',
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '12px',
-  fontWeight: 600,
-  color: '#334155',
-  marginBottom: '4px',
-};
 
 export function StudioQrCustomSizeFields({
   widthInput,
@@ -53,49 +33,34 @@ export function StudioQrCustomSizeFields({
         borderRadius: '8px',
       }}
     >
-      <div>
-        <label htmlFor="qr-poster-custom-width" style={labelStyle}>
-          Width
-        </label>
-        <ControlledNumericInput
-          id="qr-poster-custom-width"
-          allowDecimals
-          min={1}
-          value={widthInput}
-          onChange={(v) => onWidthChange(String(v))}
-          placeholder="210"
-          style={fieldStyle}
-        />
-      </div>
-      <div>
-        <label htmlFor="qr-poster-custom-height" style={labelStyle}>
-          Height
-        </label>
-        <ControlledNumericInput
-          id="qr-poster-custom-height"
-          allowDecimals
-          min={1}
-          value={heightInput}
-          onChange={(v) => onHeightChange(String(v))}
-          placeholder="297"
-          style={fieldStyle}
-        />
-      </div>
-      <div>
-        <label htmlFor="qr-poster-custom-unit" style={labelStyle}>
-          Unit
-        </label>
-        <select
-          id="qr-poster-custom-unit"
-          value={unit}
-          onChange={(e) => onUnitChange(e.target.value as CustomPaperUnit)}
-          style={fieldStyle}
-        >
-          <option value="mm">mm</option>
-          <option value="cm">cm</option>
-          <option value="in">in</option>
-        </select>
-      </div>
+      <NumericInputField
+        id="qr-poster-custom-width"
+        label="Width"
+        allowDecimals
+        min={1}
+        value={widthInput}
+        onChange={(v) => onWidthChange(String(v))}
+        placeholder="210"
+      />
+      <NumericInputField
+        id="qr-poster-custom-height"
+        label="Height"
+        allowDecimals
+        min={1}
+        value={heightInput}
+        onChange={(v) => onHeightChange(String(v))}
+        placeholder="297"
+      />
+      <SelectField
+        id="qr-poster-custom-unit"
+        label="Unit"
+        value={unit}
+        onChange={(e) => onUnitChange(e.target.value as CustomPaperUnit)}
+      >
+        <option value="mm">mm</option>
+        <option value="cm">cm</option>
+        <option value="in">in</option>
+      </SelectField>
     </div>
   );
 }

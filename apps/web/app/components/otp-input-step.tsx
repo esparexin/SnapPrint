@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { OTP_LENGTH } from '@snapprint/contracts';
+import { TextInputField } from './form';
 
 interface OtpInputStepProps {
   otpCode: string;
@@ -38,16 +39,18 @@ export function OtpInputStep({
   return (
     <form onSubmit={onSubmit} noValidate>
       <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="otp-code-input" className="portal-auth-label">
-          {OTP_LENGTH}-Digit Verification Code
-        </label>
-        <input
+        <TextInputField
           id="otp-code-input"
           type="text"
+          label={`${OTP_LENGTH}-Digit Verification Code`}
           maxLength={OTP_LENGTH}
           inputMode="numeric"
           pattern="[0-9]*"
           autoComplete="one-time-code"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="done"
           value={otpCode}
           onChange={(e) => onOtpCodeChange(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
           onPaste={handlePaste}
@@ -55,7 +58,8 @@ export function OtpInputStep({
           disabled={isSubmitting}
           autoFocus
           placeholder="123456"
-          className="portal-auth-input portal-auth-otp-input"
+          otp
+          inputClassName="portal-auth-otp-input"
         />
       </div>
       <button

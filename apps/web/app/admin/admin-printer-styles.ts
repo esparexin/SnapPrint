@@ -1,24 +1,5 @@
 import type React from 'react';
 
-export const adminPrinterInputStyle: React.CSSProperties = {
-  width: '100%',
-  minHeight: '44px',
-  padding: '0 10px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  fontSize: '16px',
-  backgroundColor: '#ffffff',
-  boxSizing: 'border-box',
-};
-
-export const adminPrinterLabelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  color: '#475569',
-  marginBottom: '4px',
-};
-
 export const adminChipBtnStyle = (active: boolean): React.CSSProperties => ({
   minHeight: '44px',
   padding: '6px 12px',

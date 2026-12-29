@@ -56,13 +56,15 @@ export function AdminShopTable({
             placeholder="Search by name, slug, or owner..."
             value={searchTerm}
             onChange={(e) => onSearch(e.target.value)}
-            style={adminTableStyles.searchInput}
+            className="sp-control sp-control--compact"
+            style={{ flex: '1 1 200px', minWidth: '180px' }}
           />
           <select
             aria-label="Filter studios by status"
             value={statusFilter}
             onChange={(e) => onStatus(e.target.value)}
-            style={adminTableStyles.input}
+            className="sp-control sp-control--compact sp-select"
+            style={{ width: 'auto' }}
           >
             <option value="all">All Statuses</option>
             <option value="active">Active</option>

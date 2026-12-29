@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { EmailSchema } from './identity.js';
+import { OptionalIndianMobileE164Schema } from './phone.js';
 import {
   StudioIdSchema,
   StudioNameSchema,
@@ -118,9 +120,9 @@ export const ListPlatformUsersResponseSchema = z.object({
 export type ListPlatformUsersResponse = z.infer<typeof ListPlatformUsersResponseSchema>;
 
 export const CreatePlatformAdminUserRequestSchema = z.object({
-  email: z.string().email().trim().toLowerCase(),
+  email: EmailSchema,
   name: z.string().trim().min(1).max(120),
-  phone: z.string().trim().optional(),
+  phone: OptionalIndianMobileE164Schema,
 });
 export type CreatePlatformAdminUserRequest = z.infer<typeof CreatePlatformAdminUserRequestSchema>;
 
@@ -141,6 +143,7 @@ export type AdminOverrideSubscriptionRequest = z.infer<
 export const AdminOverrideSubscriptionResponseSchema = z.object({
   success: z.boolean(),
   subscription: z.object({
+    studioId: StudioIdSchema.optional(),
     plan: SubscriptionPlanIdSchema,
     status: SubscriptionStatusSchema,
     startsAt: z.string(),

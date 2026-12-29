@@ -2,24 +2,30 @@ import { randomBytes } from 'node:crypto';
 import { Db } from 'mongodb';
 import {
   CreatePlatformAdminUserRequest,
+  CreatePlatformAdminUserRequestSchema,
   ListPlatformUsersResponse,
   ListPlatformUsersResponseSchema,
   PlatformUserItem,
+  PlatformUserItemSchema,
   UserRole,
 } from '@snapprint/contracts';
-import { AUDIT_LOGS_COLLECTION, PlatformAuditLogDocument } from './platform-admin.repository.js';
+import {
+  AUDIT_LOGS_COLLECTION,
+  normalizeOptionalString,
+  PlatformAuditLogDocument,
+} from './platform-admin.repository.js';
 import { revokeAllUserSessions } from './operator-session.repository.js';
 
 function toIsoString(val: unknown): string {
   if (val instanceof Date) return val.toISOString();
-  if (typeof val === 'string') return new Date(val).toISOString();
-  return new Date().toISOString();
+  return typeof val === 'string' ? new Date(val).toISOString() : new Date().toISOString();
 }
 
 function normalizePlatformUserStatus(status: unknown): PlatformUserItem['status'] {
   if (status === 'suspended') return 'suspended';
-  if (status === 'invited' || status === 'pending_verification') return 'pending_verification';
-  return 'active';
+  return status === 'invited' || status === 'pending_verification'
+    ? 'pending_verification'
+    : 'active';
 }
 
 const MEMBERSHIP_STATUS_RANK: Record<string, number> = { active: 3, invited: 2, suspended: 1 };
@@ -118,7 +124,9 @@ export async function createPlatformAdminUser(
   input: CreatePlatformAdminUserRequest,
   actorId: string
 ): Promise<PlatformUserItem> {
-  const normalizedEmail = input.email.trim().toLowerCase();
+  const validated = CreatePlatformAdminUserRequestSchema.parse(input);
+  const normalizedEmail = validated.email;
+  const normalizedPhone = normalizeOptionalString(validated.phone);
   const now = new Date();
 
   const existingUser = await db
@@ -131,8 +139,8 @@ export async function createPlatformAdminUser(
     await db.collection('users').insertOne({
       id: userId,
       email: normalizedEmail,
-      name: input.name.trim(),
-      phone: input.phone?.trim() || null,
+      name: validated.name,
+      ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
       status: 'active',
       passwordHash: null,
       failedLoginAttempts: 0,
@@ -145,20 +153,18 @@ export async function createPlatformAdminUser(
       { id: userId },
       {
         $set: {
-          name: input.name.trim(),
+          name: validated.name,
           status: 'active',
           updatedAt: now,
-          ...(input.phone ? { phone: input.phone.trim() } : {}),
+          ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
         },
       }
     );
   }
-
   const membershipFilter = { userId, role: 'platform_admin' };
   const existingMembership = await db
     .collection('user_memberships')
     .findOne(membershipFilter, { projection: { _id: 0 } });
-
   if (!existingMembership) {
     await db.collection('user_memberships').insertOne({
       id: `mem_${randomBytes(12).toString('hex')}`,
@@ -174,28 +180,26 @@ export async function createPlatformAdminUser(
       $set: { status: 'active', studioId: 'platform_scope', updatedAt: now },
     });
   }
-
-  const auditEntry: PlatformAuditLogDocument = {
+  await db.collection(AUDIT_LOGS_COLLECTION).insertOne({
     id: `audit_${Date.now()}_${randomBytes(6).toString('hex')}`,
     timestamp: now,
     actorId,
     action: 'user.platform_admin_created',
     targetType: 'user',
     targetId: userId,
-    metadata: { email: normalizedEmail, name: input.name },
-  };
-  await db.collection(AUDIT_LOGS_COLLECTION).insertOne(auditEntry);
+    metadata: { email: normalizedEmail, name: validated.name },
+  } satisfies PlatformAuditLogDocument);
 
-  return {
+  return PlatformUserItemSchema.parse({
     id: userId,
     email: normalizedEmail,
-    name: input.name.trim(),
-    phone: input.phone?.trim(),
+    name: validated.name,
+    ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
     status: 'active',
     role: 'platform_admin',
     studioId: 'platform_scope',
     createdAt: now.toISOString(),
-  };
+  });
 }
 
 export async function updatePlatformUserStatus(

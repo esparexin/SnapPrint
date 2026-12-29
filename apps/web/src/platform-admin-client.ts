@@ -1,6 +1,7 @@
 import {
   AdminOverrideSubscriptionRequest,
   AdminOverrideSubscriptionResponse,
+  AdminOverrideSubscriptionResponseSchema,
   CreatePlatformAdminUserRequest,
   ListDeletedUsersQuery,
   ListDeletedUsersResponse,
@@ -212,7 +213,7 @@ export async function overridePlatformStudioSubscription(
       body: JSON.stringify(payload),
     },
     customFetch,
-    undefined,
+    AdminOverrideSubscriptionResponseSchema,
     [
       adminRequestKey('studios'),
       adminRequestKey('studio-details', studioId),

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { AgentDevice } from '../../src/printer-client';
 import { unbindAgentDevice } from '../../src/printer-capability-client';
+import { TextInputField } from './form';
 import { ModalSheetShell } from './modal-sheet-shell';
 
 interface UnbindDeviceModalProps {
@@ -111,38 +112,20 @@ export function UnbindDeviceModal({
       <form
         id="unbind-device-form"
         onSubmit={handleUnbind}
+        noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
       >
-        <div>
-          <label
-            htmlFor="unbind-reason-input"
-            style={{
-              display: 'block',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: '#475569',
-              marginBottom: '4px',
-            }}
-          >
-            Reason for Unbinding (Optional)
-          </label>
-          <input
-            id="unbind-reason-input"
-            type="text"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Purchased new laptop"
-            style={{
-              width: '100%',
-              minHeight: '44px',
-              padding: '0 12px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '1rem',
-              boxSizing: 'border-box',
-            }}
-          />
-        </div>
+        <TextInputField
+          id="unbind-reason-input"
+          type="text"
+          label="Reason for Unbinding"
+          optional
+          maxLength={200}
+          enterKeyHint="done"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Purchased new laptop"
+        />
       </form>
     </ModalSheetShell>
   );

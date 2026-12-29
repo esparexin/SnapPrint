@@ -118,7 +118,7 @@ export function UserProfileSection({
           onReAuthenticate={handleReAuth}
         />
       ) : (
-        <form onSubmit={p.handleSubmit}>
+        <form onSubmit={p.handleSubmit} noValidate>
           <UserProfileFields
             {...p}
             saving={p.saving || ec.submitting}

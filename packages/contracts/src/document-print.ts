@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DocumentDeletionReasonSchema, DocumentDeletionStatusSchema } from './assets.js';
+import { OptionalIndianMobile10Schema } from './phone.js';
 import { StudioIdSchema } from './tenant.js';
 import { OrderPaymentStatusSchema } from './payment.js';
 import { OrderPrintJobSummarySchema } from './order-print-summary.js';
@@ -159,8 +160,8 @@ export type OrderStatus = z.infer<typeof OrderStatusSchema>;
 
 export const OrderSubmissionRequestSchema = z.object({
   idempotencyKey: z.string().min(8).max(64),
-  customerName: z.string().min(1).max(100).optional(),
-  customerPhone: z.string().min(10).max(20).optional(),
+  customerName: z.string().trim().min(1).max(100).optional(),
+  customerPhone: OptionalIndianMobile10Schema,
   notes: z.string().max(500).optional(),
   items: z.array(DocumentPrintConfigSchema).min(1).max(50),
   smartPaperLayout: SmartPaperLayoutSchema.optional(),

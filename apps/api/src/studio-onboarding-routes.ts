@@ -4,6 +4,7 @@ import {
   CreateShopRequestSchema,
   MyStudiosResponseSchema,
   ShopActivationRequestSchema,
+  ShopActivationResponseSchema,
   StudioOnboardingProfileSchema,
 } from '@snapprint/contracts';
 import { canActivateShop, canTransitionShopStatus, validateSlugSanity } from '@snapprint/domain';
@@ -142,12 +143,14 @@ export const studioOnboardingRoutes: FastifyPluginAsync<StudioOnboardingRouteOpt
       await activateStudio(db, studioId);
       const now = new Date().toISOString();
 
-      return reply.status(200).send({
-        studioId,
-        status: 'active',
-        activatedAt: now,
-        publicUrl: `/s/${studio.slug}`,
-      });
+      return reply.status(200).send(
+        ShopActivationResponseSchema.parse({
+          studioId,
+          status: 'active',
+          activatedAt: now,
+          publicUrl: `/s/${studio.slug}`,
+        })
+      );
     }
   );
 };

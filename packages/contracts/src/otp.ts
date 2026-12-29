@@ -48,7 +48,6 @@ export type LegalAcceptance = z.infer<typeof LegalAcceptanceSchema>;
 export const RequestOwnerRegistrationOtpRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: EmailSchema,
-  phone: PhoneNumberSchema,
   termsAccepted: z.literal(true),
   privacyPolicyAccepted: z.literal(true),
   termsVersion: z.literal(CURRENT_TERMS_VERSION),

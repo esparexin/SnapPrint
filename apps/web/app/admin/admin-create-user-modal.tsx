@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import { CreatePlatformAdminUserRequestSchema } from '@snapprint/contracts';
+import { formatIndianMobileE164, validateOptionalIndianMobile } from '@snapprint/domain';
 import { createPlatformAdminUser } from '../../src/platform-admin-client';
+import { MobileNumberInput, TextInputField } from '../components/form';
 import { ModalSheetShell } from '../components/modal-sheet-shell';
 import { adminLayoutStyles } from './admin-layout-styles';
-import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminCreateUserModalProps {
   isOpen: boolean;
@@ -20,19 +22,27 @@ export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalPr
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      setError('Name and valid email are required.');
+    const mobileErr = validateOptionalIndianMobile(phone);
+    if (mobileErr) {
+      setError(mobileErr);
       return;
     }
+
+    const candidate = {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim() ? formatIndianMobileE164(phone) : undefined,
+    };
+    const parsed = CreatePlatformAdminUserRequestSchema.safeParse(candidate);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Name and valid email are required.');
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
-
     try {
-      await createPlatformAdminUser({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phone.trim() || undefined,
-      });
+      await createPlatformAdminUser(parsed.data);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to provision platform admin user');
@@ -60,50 +70,49 @@ export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalPr
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
-          <div style={adminTableStyles.formGroup}>
-            <label htmlFor="admin-create-name" style={adminTableStyles.formLabel}>
-              Full Name <span style={{ color: '#dc2626' }}>*</span>
-            </label>
-            <input
-              id="admin-create-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Anand Kumar"
-              style={adminTableStyles.formControl}
-            />
-          </div>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
+        >
+          <TextInputField
+            id="admin-create-name"
+            type="text"
+            label="Full Name"
+            required
+            maxLength={120}
+            autoComplete="name"
+            enterKeyHint="next"
+            disabled={submitting}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Anand Kumar"
+          />
 
-          <div style={adminTableStyles.formGroup}>
-            <label htmlFor="admin-create-email" style={adminTableStyles.formLabel}>
-              Email Address <span style={{ color: '#dc2626' }}>*</span>
-            </label>
-            <input
-              id="admin-create-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@snapprint.in"
-              style={adminTableStyles.formControl}
-            />
-          </div>
+          <TextInputField
+            id="admin-create-email"
+            type="email"
+            label="Email Address"
+            required
+            maxLength={255}
+            inputMode="email"
+            autoComplete="email"
+            enterKeyHint="next"
+            disabled={submitting}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="admin@snapprint.in"
+          />
 
-          <div style={adminTableStyles.formGroup}>
-            <label htmlFor="admin-create-phone" style={adminTableStyles.formLabel}>
-              Phone Number (Optional)
-            </label>
-            <input
-              id="admin-create-phone"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98765 43210"
-              style={adminTableStyles.formControl}
-            />
-          </div>
+          <MobileNumberInput
+            id="admin-create-phone"
+            label="Phone Number"
+            optional
+            disabled={submitting}
+            value={phone}
+            onChange={setPhone}
+            enterKeyHint="done"
+          />
 
           <div style={adminLayoutStyles.modalActions}>
             <button

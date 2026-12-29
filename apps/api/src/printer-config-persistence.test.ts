@@ -14,7 +14,6 @@ describe('Printer Configuration & Sync Persistence E2E (PR 1)', () => {
     const regPayload = {
       name: 'New Owner',
       email: 'newowner@printshop.in',
-      phone: '+919876543210',
       termsAccepted: true,
       privacyPolicyAccepted: true,
       termsVersion: CURRENT_TERMS_VERSION,

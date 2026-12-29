@@ -17,6 +17,7 @@ import {
   useRegisterNavGuard,
   useUnsavedChangesGuard,
 } from '../hooks/use-unsaved-changes-guard';
+import { CheckboxField } from './form';
 import {
   getNoticeBoxStyle,
   wizardBackBtnStyle,
@@ -112,33 +113,26 @@ export function ShopCapabilitiesStep({
   return (
     <form
       onSubmit={(e) => (e.preventDefault(), void persistCapabilities(true))}
+      noValidate
       style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
     >
       <div>
         <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.5rem' }}>
           Print Types Supported
         </h3>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem 1.5rem' }}>
-          <label
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-          >
-            <input
-              type="checkbox"
-              checked={supportsBw}
-              onChange={(e) => setSupportsBw(e.target.checked)}
-            />
-            <span>Black &amp; White (B/W Xerox)</span>
-          </label>
-          <label
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-          >
-            <input
-              type="checkbox"
-              checked={supportsColor}
-              onChange={(e) => setSupportsColor(e.target.checked)}
-            />
-            <span>Color Printing</span>
-          </label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem 1.5rem' }}>
+          <CheckboxField
+            id="cap-supports-bw"
+            label="Black & White (B/W Xerox)"
+            checked={supportsBw}
+            onChange={(e) => setSupportsBw(e.target.checked)}
+          />
+          <CheckboxField
+            id="cap-supports-color"
+            label="Color Printing"
+            checked={supportsColor}
+            onChange={(e) => setSupportsColor(e.target.checked)}
+          />
         </div>
       </div>
       <div>
@@ -149,19 +143,15 @@ export function ShopCapabilitiesStep({
           A4 is enabled by default as the primary print standard. At least one paper size must
           remain selected.
         </p>
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.25rem 1.25rem', flexWrap: 'wrap' }}>
           {WIZARD_PAPER_SIZES.map((size) => (
-            <label
+            <CheckboxField
               key={size.id}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', cursor: 'pointer' }}
-            >
-              <input
-                type="checkbox"
-                checked={paperSizes.includes(size.id)}
-                onChange={() => togglePaperSize(size.id)}
-              />
-              <span>{size.label}</span>
-            </label>
+              id={`cap-size-${size.id}`}
+              label={size.label}
+              checked={paperSizes.includes(size.id)}
+              onChange={() => togglePaperSize(size.id)}
+            />
           ))}
         </div>
       </div>

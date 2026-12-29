@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { MobileNumberInput, TextInputField } from './form';
 import { profileStyles } from './user-profile-styles';
 
 export interface UserProfileFieldsProps {
@@ -22,39 +23,38 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
       <div style={profileStyles.sectionCard}>
         <h3 style={profileStyles.sectionTitle}>Personal Details</h3>
         <div className="portal-account-grid-3">
-          <div style={{ minWidth: 0 }}>
-            <label htmlFor="user-profile-name" style={profileStyles.label}>
-              Full Name *
-            </label>
-            <input
-              id="user-profile-name"
-              type="text"
-              value={props.name}
-              onChange={(e) => props.setName(e.target.value)}
-              required
-              style={profileStyles.input}
-            />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <label htmlFor="user-profile-phone" style={profileStyles.label}>
-              Mobile Number (+91)
-            </label>
-            <input
-              id="user-profile-phone"
-              type="tel"
-              value={props.phone}
-              onChange={(e) => props.setPhone(e.target.value)}
-              placeholder="+919876543210"
-              style={profileStyles.input}
-            />
-          </div>
+          <TextInputField
+            id="user-profile-name"
+            type="text"
+            label="Full Name"
+            autoComplete="name"
+            enterKeyHint="next"
+            maxLength={120}
+            value={props.name}
+            onChange={(e) => props.setName(e.target.value)}
+            required
+            disabled={props.saving}
+          />
+          <MobileNumberInput
+            id="user-profile-phone"
+            label="Mobile Number"
+            optional
+            disabled={props.saving}
+            value={props.phone}
+            onChange={props.setPhone}
+            enterKeyHint="done"
+          />
           {props.formActions}
         </div>
       </div>
 
       <div style={profileStyles.securityBox}>
         <h3 style={profileStyles.sectionTitle}>Login &amp; Security</h3>
-        <label htmlFor="user-profile-email" style={profileStyles.label}>
+        <label
+          htmlFor="user-profile-email"
+          className="sp-field-label"
+          style={{ marginBottom: '4px' }}
+        >
           Login Email
         </label>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -63,12 +63,8 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
             type="email"
             value={props.email}
             readOnly
-            style={{
-              ...profileStyles.input,
-              flex: '1 1 220px',
-              backgroundColor: '#ffffff',
-              color: '#475569',
-            }}
+            className="sp-control"
+            style={{ flex: '1 1 220px' }}
           />
           <button
             type="button"
@@ -80,7 +76,7 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
               backgroundColor: '#ffffff',
               color: '#0284c7',
               border: '1px solid #0284c7',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontWeight: 600,
               fontSize: '0.8125rem',
               cursor: props.saving ? 'not-allowed' : 'pointer',
@@ -90,7 +86,7 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
             Change Login Email
           </button>
         </div>
-        <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+        <p className="sp-field-hint" style={{ marginTop: '6px' }}>
           Changing your login email requires OTP verification and signs out all active sessions.
         </p>
       </div>

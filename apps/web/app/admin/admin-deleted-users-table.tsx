@@ -43,7 +43,7 @@ export function AdminDeletedUsersTable({
             Historical registry of deactivated operators and platform staff
           </p>
         </div>
-        <form onSubmit={handleSearchSubmit} className="admin-filter-row">
+        <form onSubmit={handleSearchSubmit} className="admin-filter-row" noValidate>
           <label htmlFor="admin-deleted-search" className="sr-only">
             Search deleted users
           </label>
@@ -53,7 +53,8 @@ export function AdminDeletedUsersTable({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search email or name..."
-            style={adminTableStyles.searchInput}
+            className="sp-control sp-control--compact"
+            style={{ flex: '1 1 200px', minWidth: '180px' }}
           />
           <button type="submit" className="admin-btn admin-btn--primary">
             Search

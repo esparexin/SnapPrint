@@ -3,7 +3,7 @@ import {
   formatIndianMobileE164,
   validateIndianMobile,
   validateOptionalIndianMobile,
-} from './mobile-validator';
+} from '@snapprint/domain';
 
 describe('validateIndianMobile', () => {
   it('accepts valid 10-digit Indian mobile numbers starting with 6-9', () => {

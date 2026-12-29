@@ -7,7 +7,6 @@ import {
   CURRENT_TERMS_VERSION,
 } from '@snapprint/contracts';
 import { requestOwnerRegistrationOtp, verifyOwnerRegistrationOtp } from '../../src/auth-client';
-import { formatIndianMobileE164, validateIndianMobile } from '../../src/mobile-validator';
 import { extractAuthFormError, useOtpStep } from '../hooks/use-otp-step';
 import { OtpInputStep } from './otp-input-step';
 import { OwnerAuthShell } from './owner-auth-shell';
@@ -27,7 +26,6 @@ export function OwnerRegisterForm({
   const [step, setStep] = useState<'details' | 'otp'>('details');
   const [name, setName] = useState('');
   const [email, setEmail] = useState(initialEmail || '');
-  const [phone, setPhone] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(true);
   const otp = useOtpStep();
@@ -39,11 +37,9 @@ export function OwnerRegisterForm({
   }, [initialEmail]);
 
   const sendRegistrationOtp = async () => {
-    const formattedPhone = formatIndianMobileE164(phone);
     const res = await requestOwnerRegistrationOtp({
       name,
       email,
-      phone: formattedPhone,
       termsAccepted: true,
       privacyPolicyAccepted: true,
       termsVersion: CURRENT_TERMS_VERSION,
@@ -59,12 +55,6 @@ export function OwnerRegisterForm({
 
     if (!termsAccepted || !privacyAccepted) {
       otp.setErrorMessage('Please accept the Terms of Service and Privacy Policy to register.');
-      return;
-    }
-
-    const phoneError = validateIndianMobile(phone);
-    if (phoneError) {
-      otp.setErrorMessage(phoneError);
       return;
     }
 
@@ -135,8 +125,6 @@ export function OwnerRegisterForm({
           setName={setName}
           email={email}
           setEmail={setEmail}
-          phone={phone}
-          setPhone={setPhone}
           termsAccepted={termsAccepted}
           setTermsAccepted={setTermsAccepted}
           privacyAccepted={privacyAccepted}

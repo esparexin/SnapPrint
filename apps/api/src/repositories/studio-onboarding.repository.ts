@@ -121,11 +121,25 @@ export async function updateStudioOnboardingProfile(
   const setPayload: Partial<StudioDocument> = {
     updatedAt: now,
   };
+  const unsetPayload: Record<string, ''> = {};
 
   if (updates.name) setPayload.name = updates.name;
   if (updates.slug) setPayload.slug = updates.slug;
-  if (updates.tagline !== undefined) setPayload.tagline = updates.tagline;
-  if (updates.contactPhone !== undefined) setPayload.contactPhone = updates.contactPhone;
+  if (updates.tagline !== undefined) {
+    const cleanTagline = updates.tagline.trim();
+    if (cleanTagline) setPayload.tagline = cleanTagline;
+    else unsetPayload.tagline = '';
+  }
+  if (updates.contactPhone !== undefined) {
+    const cleanPhone = updates.contactPhone.trim();
+    if (cleanPhone) setPayload.contactPhone = cleanPhone;
+    else {
+      unsetPayload.contactPhone = '';
+      if (current.settings?.contactPhone !== undefined) {
+        unsetPayload['settings.contactPhone'] = '';
+      }
+    }
+  }
   if (updates.contactEmail !== undefined) setPayload.contactEmail = updates.contactEmail;
   if (updates.location) {
     setPayload.location = { ...current.location, ...updates.location } as NonNullable<
@@ -150,7 +164,14 @@ export async function updateStudioOnboardingProfile(
     setPayload.settings = synced.settings;
   }
 
-  await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, { $set: setPayload });
+  const updateOps: { $set: Partial<StudioDocument>; $unset?: Record<string, ''> } = {
+    $set: setPayload,
+  };
+  if (Object.keys(unsetPayload).length > 0) {
+    updateOps.$unset = unsetPayload;
+  }
+
+  await db.collection<StudioDocument>(STUDIOS_COLLECTION).updateOne({ id }, updateOps);
 
   const updated = await db
     .collection<StudioDocument>(STUDIOS_COLLECTION)

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { TextInputField } from './form';
 
 interface OwnerLoginEmailStepProps {
   email: string;
@@ -18,23 +19,19 @@ export function OwnerLoginEmailStep({
   return (
     <form onSubmit={onSubmit} noValidate>
       <div style={{ marginBottom: '1rem' }}>
-        <label htmlFor="owner-email" className="portal-auth-label">
-          Business Email
-        </label>
-        <input
+        <TextInputField
           id="owner-email"
           type="email"
+          label="Business Email"
           inputMode="email"
           autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
+          enterKeyHint="done"
           value={email}
           onChange={(e) => onEmailChange(e.target.value)}
           required
           disabled={isSubmitting}
           placeholder="owner@printshop.com"
-          className="portal-auth-input"
+          inputClassName="portal-auth-input"
         />
       </div>
       <button type="submit" disabled={isSubmitting} className="portal-auth-primary-btn">
