@@ -3,6 +3,7 @@
 import React from 'react';
 import { ShopCapabilitiesConfigSchema } from '@snapprint/contracts';
 import { ControlledNumericInput } from './controlled-numeric-input';
+import { CheckboxField } from './form';
 
 export const DEFAULT_PRINTS_ALLOWED = ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages;
 
@@ -44,28 +45,15 @@ export function PrintsAllowedField({
   const toggleId = `${inputId}-toggle`;
   return (
     <div style={boxStyle}>
-      <label
-        htmlFor={toggleId}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          fontSize: '0.875rem',
-          fontWeight: 600,
-          color: '#334155',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-        }}
-      >
-        <input
-          id={toggleId}
-          type="checkbox"
-          checked={enabled}
-          disabled={disabled}
-          onChange={(e) => onToggleEnabled(e.target.checked)}
-        />
-        <span>Prints Allowed Limit per Order</span>
-      </label>
-      <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '4px 0 8px' }}>
+      <CheckboxField
+        id={toggleId}
+        checked={enabled}
+        disabled={disabled}
+        onChange={(e) => onToggleEnabled(e.target.checked)}
+        label="Prints Allowed Limit per Order"
+        labelStyle={{ fontSize: '0.875rem', fontWeight: 600, color: '#334155' }}
+      />
+      <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '0 0 8px' }}>
         {enabled
           ? 'Customers exceeding this number of physical sheets per order are asked to contact the shop instead of checking out.'
           : 'No limit active — customers can submit orders of any sheet count.'}
@@ -89,13 +77,8 @@ export function PrintsAllowedField({
             disabled={disabled}
             value={value}
             onChange={(nextVal) => onValueChange(String(nextVal))}
-            style={{
-              padding: '8px 10px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
-              fontSize: '1rem',
-              maxWidth: '160px',
-            }}
+            className="sp-control sp-control--compact"
+            style={{ maxWidth: '160px' }}
           />
         </div>
       )}

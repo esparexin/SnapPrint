@@ -85,6 +85,7 @@ export function ShopProfileSection({
           e.preventDefault();
           if (!isBlocked) void form.persistProfile(true);
         }}
+        noValidate
         style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
       >
         <div style={shopCardStyle}>

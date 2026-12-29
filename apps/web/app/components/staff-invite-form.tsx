@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { TextInputField } from './form';
 
 export interface StaffInviteFormProps {
   email: string;
@@ -22,6 +23,7 @@ export function StaffInviteForm({
   return (
     <form
       onSubmit={onInvite}
+      noValidate
       style={{
         marginBottom: '20px',
         padding: '12px',
@@ -49,47 +51,36 @@ export function StaffInviteForm({
           marginBottom: '8px',
         }}
       >
-        <div>
-          <label htmlFor="staff-invite-email" className="sr-only">
-            Staff Email Address
-          </label>
-          <input
-            id="staff-invite-email"
-            type="email"
-            placeholder="staff@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{
-              padding: '8px 10px',
-              fontSize: '0.8125rem',
-              border: '1px solid #cbd5e1',
-              borderRadius: '6px',
-              width: '100%',
-              minWidth: 0,
-            }}
-          />
-        </div>
-        <div>
-          <label htmlFor="staff-invite-name" className="sr-only">
-            Staff Member Name (Optional)
-          </label>
-          <input
-            id="staff-invite-name"
-            type="text"
-            placeholder="Name (Optional)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={{
-              padding: '8px 10px',
-              fontSize: '0.8125rem',
-              border: '1px solid #cbd5e1',
-              borderRadius: '6px',
-              width: '100%',
-              minWidth: 0,
-            }}
-          />
-        </div>
+        <TextInputField
+          id="staff-invite-email"
+          type="email"
+          label="Staff Email Address"
+          srOnlyLabel
+          compact
+          maxLength={255}
+          inputMode="email"
+          autoComplete="email"
+          enterKeyHint="next"
+          placeholder="staff@example.com"
+          value={email}
+          disabled={inviting}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <TextInputField
+          id="staff-invite-name"
+          type="text"
+          label="Staff Member Name (Optional)"
+          srOnlyLabel
+          compact
+          maxLength={120}
+          autoComplete="name"
+          enterKeyHint="done"
+          placeholder="Name (Optional)"
+          value={name}
+          disabled={inviting}
+          onChange={(e) => setName(e.target.value)}
+        />
       </div>
       <button
         type="submit"
@@ -101,7 +92,7 @@ export function StaffInviteForm({
           backgroundColor: '#0284c7',
           color: '#ffffff',
           border: 'none',
-          borderRadius: '6px',
+          borderRadius: '8px',
           fontWeight: 600,
           fontSize: '0.8125rem',
           cursor: inviting ? 'not-allowed' : 'pointer',

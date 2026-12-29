@@ -2809,14 +2809,16 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   }
 }
 
+@media (max-width: 520px) {
+  .sf-customer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 360px) {
   .sf-pages-copies-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-  }
-
-  .sf-customer-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -4775,6 +4777,10 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   font-weight: 600;
   letter-spacing: 0.25rem;
   text-align: center;
+}
+
+.sp-control--danger {
+  border: 2px solid #f87171;
 }
 
 .sp-textarea {

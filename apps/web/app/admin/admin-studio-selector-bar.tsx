@@ -2,12 +2,8 @@
 
 import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
-import {
-  adminCardStyle,
-  adminPrinterInputStyle,
-  adminPrinterLabelStyle,
-  adminTabBtn,
-} from './admin-printer-styles';
+import { SelectField } from '../components/form';
+import { adminCardStyle, adminTabBtn } from './admin-printer-styles';
 
 interface AdminStudioSelectorBarProps {
   studios: PlatformStudioItem[];
@@ -39,23 +35,19 @@ export function AdminStudioSelectorBar({
         justifyContent: 'space-between',
       }}
     >
-      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-        <label htmlFor="admin-studio-selector" style={adminPrinterLabelStyle}>
-          Select Operator / Shop / Studio
-        </label>
-        <select
-          id="admin-studio-selector"
-          value={selectedStudioId}
-          onChange={(e) => onSelectStudio(e.target.value)}
-          style={adminPrinterInputStyle}
-        >
-          {studios.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} (/{s.slug} - {s.status} - {s.printerCount ?? 0} printers)
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="admin-studio-selector"
+        label="Select Operator / Shop / Studio"
+        value={selectedStudioId}
+        onChange={(e) => onSelectStudio(e.target.value)}
+        wrapperStyle={{ flex: '1 1 260px', minWidth: 0 }}
+      >
+        {studios.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name} (/{s.slug} - {s.status} - {s.printerCount ?? 0} printers)
+          </option>
+        ))}
+      </SelectField>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <button

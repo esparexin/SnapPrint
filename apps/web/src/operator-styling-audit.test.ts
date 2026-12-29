@@ -94,7 +94,8 @@ describe('Operator Dashboard Frontend & CSS Audit Verification', () => {
     expect(fleetSection).toContain('cardStyle');
     expect(fleetSection).not.toContain('border-slate-');
     expect(sizePicker).not.toContain('bg-sky-100');
-    expect(sizeForm).toContain('inlineCustomFieldStyle');
+    expect(sizeForm).toContain('TextInputField');
+    expect(sizeForm).toContain('SelectField');
     expect(sizeForm).not.toContain('bg-slate-50');
   });
 });

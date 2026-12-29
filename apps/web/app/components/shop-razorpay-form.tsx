@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { StudioApiError, verifyStudioRazorpay } from '../../src/studio-client';
+import { TextInputField } from './form';
 
 interface ShopRazorpayFormProps {
   studioId: string;
@@ -92,32 +93,32 @@ export function ShopRazorpayForm({
       </p>
       <div>
         <div className="rzp-grid">
-          <div className="rzp-field">
-            <label htmlFor="rzp-key" className="rzp-label">
-              Razorpay Key ID
-            </label>
-            <input
-              id="rzp-key"
-              type="text"
-              value={keyId}
-              onChange={(e) => onKeyIdChange(e.target.value)}
-              placeholder="rzp_test_..."
-              className="rzp-input"
-            />
-          </div>
-          <div className="rzp-field">
-            <label htmlFor="rzp-secret" className="rzp-label">
-              Razorpay Key Secret
-            </label>
-            <input
-              id="rzp-secret"
-              type="password"
-              value={keySecret}
-              onChange={(e) => setKeySecret(e.target.value)}
-              placeholder={isConfirmed ? 'Leave blank to keep saved secret' : '••••••••••••'}
-              className="rzp-input"
-            />
-          </div>
+          <TextInputField
+            id="rzp-key"
+            type="text"
+            label="Razorpay Key ID"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="next"
+            value={keyId}
+            onChange={(e) => onKeyIdChange(e.target.value)}
+            placeholder="rzp_test_..."
+            inputClassName="rzp-input"
+            wrapperClassName="rzp-field"
+          />
+          <TextInputField
+            id="rzp-secret"
+            type="password"
+            label="Razorpay Key Secret"
+            autoComplete="off"
+            enterKeyHint="done"
+            value={keySecret}
+            onChange={(e) => setKeySecret(e.target.value)}
+            placeholder={isConfirmed ? 'Leave blank to keep saved secret' : '••••••••••••'}
+            inputClassName="rzp-input"
+            wrapperClassName="rzp-field"
+          />
         </div>
         {!hideSubmitButton && (
           <button

@@ -54,7 +54,8 @@ describe('User Profile UI & Accessibility', () => {
     // Verify populated values
     expect(html).toContain('value="Jane Doe"');
     expect(html).toContain('value="operator@studio.com"');
-    expect(html).toContain('value="+919876543210"');
+    expect(html).toContain('+91');
+    expect(html).toContain('value="9876543210"');
 
     // Danger zone & verified email change button
     expect(html).toContain('readOnly=""');

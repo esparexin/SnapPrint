@@ -1,7 +1,20 @@
 import React from 'react';
-import { DOCUMENT_EXPIRED_PRINT_MESSAGE } from '@snapprint/domain';
+import { OrderSubmissionRequestSchema, type OrderSubmissionRequest } from '@snapprint/contracts';
+import { DOCUMENT_EXPIRED_PRINT_MESSAGE, validateOptionalIndianMobile } from '@snapprint/domain';
 import { clearStoredCustomerSession } from '../../../src/customer-client';
 import { OrderApiError } from '../../../src/order-client';
+
+export function validateOrderSubmissionPayload(
+  payload: unknown,
+  customerPhone: string
+): { ok: true; data: OrderSubmissionRequest } | { ok: false; error: string; focusPhone?: boolean } {
+  const phoneErr = validateOptionalIndianMobile(customerPhone);
+  if (phoneErr) return { ok: false, error: phoneErr, focusPhone: true };
+  const parsed = OrderSubmissionRequestSchema.safeParse(payload);
+  return parsed.success
+    ? { ok: true, data: parsed.data }
+    : { ok: false, error: parsed.error.issues[0]?.message || 'Invalid order details.' };
+}
 
 export const fallbackPaymentSettings = {
   enableCounterPayment: true,

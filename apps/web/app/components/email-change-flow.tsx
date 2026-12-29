@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { EmailChangeStep } from '../hooks/use-email-change';
+import { TextInputField } from './form';
 import { OtpInputStep } from './otp-input-step';
 import { profileStyles } from './user-profile-styles';
 
@@ -55,24 +56,25 @@ export function EmailChangeFlow(props: EmailChangeFlowProps) {
       )}
 
       {props.step === 'enter_new' && (
-        <form onSubmit={props.onSubmitNewEmail}>
+        <form onSubmit={props.onSubmitNewEmail} noValidate>
           <p style={profileStyles.subtext}>
             Current email verified. Enter your new login email address.
           </p>
           <div style={{ marginBottom: '16px' }}>
-            <label htmlFor="new-login-email" style={profileStyles.label}>
-              New Login Email *
-            </label>
-            <input
+            <TextInputField
               id="new-login-email"
               type="email"
+              label="New Login Email"
               required
               autoFocus
+              inputMode="email"
+              autoComplete="email"
+              enterKeyHint="done"
+              maxLength={255}
               disabled={props.submitting}
               value={props.newEmail}
               onChange={(e) => props.setNewEmail(e.target.value)}
               placeholder="new-email@example.com"
-              style={profileStyles.input}
             />
           </div>
           <div style={profileStyles.footerRow}>

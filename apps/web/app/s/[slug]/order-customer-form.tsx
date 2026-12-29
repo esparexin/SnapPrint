@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { validateOptionalIndianMobile } from '@snapprint/domain';
 import { revealElementInVisualViewport } from '../../../src/viewport-keyboard';
+import { MobileNumberInput, TextInputField } from '../../components/form';
 
 interface OrderCustomerFormProps {
   customerName: string;
@@ -21,64 +23,56 @@ export function OrderCustomerForm({
   const nameId = useId();
   const phoneId = useId();
   const phoneInputRef = useRef<HTMLInputElement>(null);
+  const [phoneTouched, setPhoneTouched] = useState(false);
 
   useEffect(() => {
     if (focusPhoneSignal > 0 && phoneInputRef.current) {
+      setPhoneTouched(true);
       phoneInputRef.current.focus();
       revealElementInVisualViewport(phoneInputRef.current);
     }
   }, [focusPhoneSignal]);
 
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    onChangePhone(e.target.value.replace(/\D/g, '').slice(0, 10));
-  };
-
-  const isPhoneIncomplete = customerPhone.length > 0 && customerPhone.length < 10;
+  const phoneError =
+    customerPhone.length > 0 && customerPhone.length < 10
+      ? `Please enter a 10-digit mobile number (${customerPhone.length}/10)`
+      : phoneTouched && customerPhone.length === 10
+        ? validateOptionalIndianMobile(customerPhone)
+        : null;
 
   return (
     <div className="sf-customer-grid">
-      <div style={{ minWidth: 0 }}>
-        <label htmlFor={nameId} className="sf-field-label">
-          Customer Name (Optional)
-        </label>
-        <input
-          id={nameId}
-          type="text"
-          value={customerName}
-          onChange={(e) => onChangeName(e.target.value)}
-          placeholder="For counter call"
-          autoComplete="name"
-          enterKeyHint="next"
-          className="sf-customer-input"
-        />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <label htmlFor={phoneId} className="sf-field-label">
-          Mobile Number (Optional)
-        </label>
-        <input
-          ref={phoneInputRef}
-          id={phoneId}
-          type="tel"
-          value={customerPhone}
-          onChange={handlePhoneChange}
-          placeholder="10-digit mobile"
-          autoComplete="tel"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxLength={10}
-          enterKeyHint="done"
-          className="sf-customer-input"
-          style={isPhoneIncomplete ? { borderColor: '#ef4444' } : undefined}
-          aria-invalid={isPhoneIncomplete}
-          aria-describedby={isPhoneIncomplete ? `${phoneId}-error` : undefined}
-        />
-        {isPhoneIncomplete && (
-          <div id={`${phoneId}-error`} role="alert" className="sf-inline-error">
-            Please enter a 10-digit mobile number ({customerPhone.length}/10)
-          </div>
-        )}
-      </div>
+      <TextInputField
+        id={nameId}
+        type="text"
+        label="Customer Name"
+        optional
+        maxLength={100}
+        value={customerName}
+        onChange={(e) => onChangeName(e.target.value)}
+        placeholder="For counter call"
+        autoComplete="name"
+        enterKeyHint="next"
+        inputClassName="sf-customer-input"
+      />
+      <MobileNumberInput
+        inputRef={phoneInputRef}
+        id={phoneId}
+        label="Mobile Number"
+        optional
+        value={customerPhone}
+        onChange={(digits) => {
+          onChangePhone(digits);
+          if (phoneTouched && !validateOptionalIndianMobile(digits)) setPhoneTouched(false);
+        }}
+        onBlur={() => {
+          if (customerPhone.length > 0) setPhoneTouched(true);
+        }}
+        placeholder="10-digit mobile"
+        autoComplete="tel-national"
+        enterKeyHint="done"
+        error={phoneError}
+      />
     </div>
   );
 }

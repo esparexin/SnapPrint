@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type * as C from '@snapprint/contracts';
+import type {
+  DocumentPrintConfig,
+  OrderRecord,
+  QuoteResponse,
+  SmartPaperLayout,
+} from '@snapprint/contracts';
 import {
   isCompatibleSmartPaperQuote,
   SMART_PAPER_LAYOUT_CONFIRMATION_ERROR,
@@ -9,23 +14,21 @@ import {
 import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
 import * as draft from '../../../src/storefront-draft-storage';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
-import { mapOrderSubmitError } from './order-summary-styles';
+import { mapOrderSubmitError, validateOrderSubmissionPayload } from './order-summary-styles';
 
 type OrderOpts = {
   slug: string;
   sessionId: string;
   token: string;
-  configs: C.DocumentPrintConfig[];
+  configs: DocumentPrintConfig[];
   pageCounts?: Record<string, number>;
-  smartPaperLayout?: C.SmartPaperLayout;
-  onOrderSubmitted: (order: C.OrderRecord, method?: 'cash' | 'online') => void;
+  smartPaperLayout?: SmartPaperLayout;
+  onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
 };
 const activeOrderSubmissions = new Set<string>();
 export function useOrderSummary(opts: OrderOpts) {
   const { slug, sessionId, token, configs, pageCounts, smartPaperLayout, onOrderSubmitted } = opts;
-  const [quoteState, setQuoteState] = useState<{ key: string; quote: C.QuoteResponse } | null>(
-    null
-  );
+  const [quoteState, setQuoteState] = useState<{ key: string; quote: QuoteResponse } | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,9 +37,8 @@ export function useOrderSummary(opts: OrderOpts) {
   );
   const [sliderResetKey, setSliderResetKey] = useState(0);
   const [focusPhoneSignal, setFocusPhoneSignal] = useState(0);
-  const payloadHash = JSON.stringify([configs, pageCounts ?? {}, smartPaperLayout ?? null]);
-  const requestKey = `${slug}:${sessionId}:${token}:${payloadHash}`;
-  const isCompat = (q: C.QuoteResponse) =>
+  const requestKey = `${slug}:${sessionId}:${token}:${JSON.stringify([configs, pageCounts ?? {}, smartPaperLayout ?? null])}`;
+  const isCompat = (q: QuoteResponse) =>
     !smartPaperLayout || isCompatibleSmartPaperQuote(smartPaperLayout, q);
   const quote =
     quoteState?.key === requestKey && isCompat(quoteState.quote) ? quoteState.quote : null;
@@ -58,21 +60,19 @@ export function useOrderSummary(opts: OrderOpts) {
       setLoadingQuote(true);
       setError(null);
       try {
+        const sig = controller.signal;
         const nextQuote = await requestPrintQuote(
           slug,
           sessionId,
           token,
           configs,
-          controller.signal,
+          sig,
           smartPaperLayout
         );
         if (mounted) setQuoteState({ key: requestKey, quote: nextQuote });
       } catch (cause) {
-        if (controller.signal.aborted) return;
-        if (mounted) {
-          setQuoteState(null);
-          setError(cause instanceof Error ? cause.message : 'Failed to calculate quote');
-        }
+        if (controller.signal.aborted || !mounted) return;
+        clearQuote(cause instanceof Error ? cause.message : 'Failed to calculate quote');
       } finally {
         if (mounted && !controller.signal.aborted) setLoadingQuote(false);
       }
@@ -100,24 +100,24 @@ export function useOrderSummary(opts: OrderOpts) {
       limitGuard.reopenNotice();
       return setSliderResetKey((k) => k + 1);
     }
-    if (customerInfo.phone.length > 0 && customerInfo.phone.length < 10) {
+    const payload = draft.buildDraftOrderSubmission(
+      slug,
+      sessionId,
+      configs,
+      customerInfo,
+      smartPaperLayout
+    );
+    const validated = validateOrderSubmissionPayload(payload, customerInfo.phone);
+    if (!validated.ok) {
+      if (validated.focusPhone) setFocusPhoneSignal((n) => n + 1);
       setSliderResetKey((k) => k + 1);
-      setFocusPhoneSignal((n) => n + 1);
-      return setError('Please enter a 10-digit mobile number or leave it blank.');
+      return setError(validated.error);
     }
-
     activeOrderSubmissions.add(lockKey);
     setSubmitting(true);
     setError(null);
     try {
-      const payload = draft.buildDraftOrderSubmission(
-        slug,
-        sessionId,
-        configs,
-        customerInfo,
-        smartPaperLayout
-      );
-      const order = await submitPrintOrder(slug, sessionId, token, payload);
+      const order = await submitPrintOrder(slug, sessionId, token, validated.data);
       draft.clearStoredDraftState(slug, sessionId);
       onOrderSubmitted(order, method);
     } catch (cause) {
@@ -128,10 +128,8 @@ export function useOrderSummary(opts: OrderOpts) {
       setSubmitting(false);
     }
   }
-
   const updateField = (field: 'customerName' | 'customerPhone', v: string) =>
     draft.updateDraftCustomerField(slug, sessionId, field, v, setCustomerInfo);
-
   return {
     quote,
     loadingQuote,

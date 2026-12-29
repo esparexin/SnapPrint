@@ -58,7 +58,11 @@ export function PrinterRowStatusControls(props: PrinterRowStatusControlsProps) {
               : 'Monochrome hardware supports B&W Only'
           }
           onChange={(e) => onPrintModeChange?.(printer.id, e.target.value as PrinterPrintMode)}
-          style={{ minHeight: '34px', ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a') }}
+          className="sp-control sp-control--compact sp-select"
+          style={{
+            width: 'auto',
+            ...getPrinterStatusSelectStyle('#f8fafc', '#0f172a'),
+          }}
         >
           <option value="bw_only">B&amp;W Only</option>
           <option value="color_only" disabled={!printer.isColorSupported}>
@@ -75,8 +79,9 @@ export function PrinterRowStatusControls(props: PrinterRowStatusControlsProps) {
           value={role}
           disabled={controlsDisabled}
           onChange={(e) => onConfigPatch?.(printer.id, { role: e.target.value as PrinterRole })}
+          className="sp-control sp-control--compact sp-select"
           style={{
-            minHeight: '34px',
+            width: 'auto',
             ...getPrinterStatusSelectStyle(roleTheme.bg, roleTheme.color),
           }}
         >

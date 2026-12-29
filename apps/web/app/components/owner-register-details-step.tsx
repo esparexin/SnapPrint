@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { CheckboxField, MobileNumberInput, TextInputField } from './form';
 
 interface OwnerRegisterDetailsStepProps {
   name: string;
@@ -32,88 +33,66 @@ export function OwnerRegisterDetailsStep({
   onSubmit,
 }: OwnerRegisterDetailsStepProps) {
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <div style={{ marginBottom: '0.875rem' }}>
-        <label htmlFor="reg-name" className="portal-auth-label">
-          Your Full Name
-        </label>
-        <input
-          id="reg-name"
-          type="text"
-          autoComplete="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
+    >
+      <TextInputField
+        id="reg-name"
+        type="text"
+        label="Your Full Name"
+        autoComplete="name"
+        enterKeyHint="next"
+        maxLength={120}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+        disabled={isSubmitting}
+        placeholder="e.g. Rajesh Kumar"
+        inputClassName="portal-auth-input"
+      />
+      <TextInputField
+        id="reg-email"
+        type="email"
+        label="Business Email"
+        inputMode="email"
+        autoComplete="email"
+        enterKeyHint="next"
+        maxLength={255}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+        disabled={isSubmitting}
+        placeholder="owner@printshop.com"
+        inputClassName="portal-auth-input"
+      />
+      <MobileNumberInput
+        id="reg-phone"
+        label="Mobile Number"
+        required
+        disabled={isSubmitting}
+        value={phone}
+        onChange={setPhone}
+        enterKeyHint="done"
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
+        <CheckboxField
+          id="reg-terms"
+          label="I agree to the Terms of Service"
+          checked={termsAccepted}
           disabled={isSubmitting}
-          placeholder="e.g. Rajesh Kumar"
-          className="portal-auth-input"
+          onChange={(e) => setTermsAccepted(e.target.checked)}
+          rowClassName="portal-auth-check-row"
         />
-      </div>
-      <div style={{ marginBottom: '0.875rem' }}>
-        <label htmlFor="reg-email" className="portal-auth-label">
-          Business Email
-        </label>
-        <input
-          id="reg-email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
+        <CheckboxField
+          id="reg-privacy"
+          label="I agree to the Privacy Policy"
+          checked={privacyAccepted}
           disabled={isSubmitting}
-          placeholder="owner@printshop.com"
-          className="portal-auth-input"
+          onChange={(e) => setPrivacyAccepted(e.target.checked)}
+          rowClassName="portal-auth-check-row"
         />
-      </div>
-      <div style={{ marginBottom: '0.875rem' }}>
-        <label htmlFor="reg-phone" className="portal-auth-label">
-          Mobile Number
-        </label>
-        <div className="portal-auth-phone-row">
-          <span className="portal-auth-phone-prefix">+91</span>
-          <input
-            id="reg-phone"
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel-national"
-            pattern="[0-9]*"
-            maxLength={10}
-            value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-            required
-            disabled={isSubmitting}
-            placeholder="9876512340"
-            className="portal-auth-input portal-auth-phone-input"
-          />
-        </div>
-      </div>
-      <div style={{ marginBottom: '0.25rem' }}>
-        <label htmlFor="reg-terms" className="portal-auth-check-row">
-          <input
-            id="reg-terms"
-            type="checkbox"
-            checked={termsAccepted}
-            onChange={(e) => setTermsAccepted(e.target.checked)}
-            className="portal-auth-checkbox"
-          />
-          <span>I agree to the Terms of Service</span>
-        </label>
-      </div>
-      <div style={{ marginBottom: '0.875rem' }}>
-        <label htmlFor="reg-privacy" className="portal-auth-check-row">
-          <input
-            id="reg-privacy"
-            type="checkbox"
-            checked={privacyAccepted}
-            onChange={(e) => setPrivacyAccepted(e.target.checked)}
-            className="portal-auth-checkbox"
-          />
-          <span>I agree to the Privacy Policy</span>
-        </label>
       </div>
       <button type="submit" disabled={isSubmitting} className="portal-auth-primary-btn">
         {isSubmitting ? 'Sending Code...' : 'Send Verification Code'}

@@ -1,7 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { SubscriptionPlanDefinition } from '@snapprint/contracts';
+import {
+  CreateSubscriptionPlanRequestSchema,
+  SubscriptionPlanDefinition,
+  UpdateSubscriptionPlanRequestSchema,
+} from '@snapprint/contracts';
 import {
   createPlatformSubscriptionPlan,
   updatePlatformSubscriptionPlan,
@@ -64,20 +68,31 @@ export function useAdminPlanForm({
     if (!name.trim()) return setError('Plan name is required.'), false;
     if (isNaN(days) || days <= 0 || days > 3650)
       return setError('Duration must be between 1 and 3650 days.'), false;
-    if (isNaN(price) || price < 0) return setError('Price must be 0 or positive.'), false;
+    if (isNaN(price) || price < 0 || price > 1000000)
+      return setError('Price must be between ₹0 and ₹10,00,000.'), false;
     if (!isEditing && !id.trim()) return setError('Plan identifier is required.'), false;
+
+    const payload = {
+      name: name.trim(),
+      durationDays: days,
+      priceRupees: price,
+      category,
+      intervalMonths: intervalMonths ? parseInt(intervalMonths, 10) : undefined,
+      isActive,
+    };
+    const check = isEditing
+      ? UpdateSubscriptionPlanRequestSchema.safeParse(payload)
+      : CreateSubscriptionPlanRequestSchema.safeParse({
+          ...payload,
+          id: id.trim().toLowerCase(),
+        });
+    if (!check.success) {
+      return setError(check.error.issues[0]?.message || 'Invalid plan details.'), false;
+    }
 
     setLoading(true);
     setError(null);
     try {
-      const payload = {
-        name: name.trim(),
-        durationDays: days,
-        priceRupees: price,
-        category,
-        intervalMonths: intervalMonths ? parseInt(intervalMonths, 10) : undefined,
-        isActive,
-      };
       if (isEditing) await updatePlatformSubscriptionPlan(plan!.id, payload);
       else await createPlatformSubscriptionPlan({ ...payload, id: id.trim().toLowerCase() });
       onSaved();

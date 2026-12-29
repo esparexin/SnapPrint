@@ -1,12 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PlatformStudioItem, StudioStatus } from '@snapprint/contracts';
+import {
+  PlatformStudioItem,
+  StudioStatus,
+  UpdatePlatformStudioStatusRequestSchema,
+} from '@snapprint/contracts';
 import { updatePlatformStudioStatus } from '../../src/platform-admin-client';
+import { SelectField, TextareaField } from '../components/form';
 import { ModalSheetShell } from '../components/modal-sheet-shell';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminStatusActions } from './admin-status-actions';
-import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminStatusModalProps {
   studio: PlatformStudioItem;
@@ -33,14 +37,19 @@ export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalPr
       return;
     }
 
+    const parsed = UpdatePlatformStudioStatusRequestSchema.safeParse({
+      status: selectedStatus,
+      reason: reason.trim() || undefined,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Invalid status update.');
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
-
     try {
-      await updatePlatformStudioStatus(studio.id, {
-        status: selectedStatus as 'active' | 'suspended' | 'pending_review' | 'closed',
-        reason: reason.trim() || undefined,
-      });
+      await updatePlatformStudioStatus(studio.id, parsed.data);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update studio status');
@@ -69,42 +78,34 @@ export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalPr
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
-          <div style={adminTableStyles.formGroup}>
-            <label htmlFor="admin-studio-target-status" style={adminTableStyles.formLabel}>
-              Target Status
-            </label>
-            <select
-              id="admin-studio-target-status"
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value as StudioStatus)}
-              style={adminTableStyles.formControl}
-            >
-              <option value="active">Active (Operational &amp; Accepting Orders)</option>
-              <option value="pending_review">Pending Review (Under Verification)</option>
-              <option value="suspended">Suspended (Access Halted)</option>
-              <option value="closed">Closed (Permanently Inactive)</option>
-            </select>
-          </div>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
+        >
+          <SelectField
+            id="admin-studio-target-status"
+            label="Target Status"
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value as StudioStatus)}
+          >
+            <option value="active">Active (Operational &amp; Accepting Orders)</option>
+            <option value="pending_review">Pending Review (Under Verification)</option>
+            <option value="suspended">Suspended (Access Halted)</option>
+            <option value="closed">Closed (Permanently Inactive)</option>
+          </SelectField>
 
-          <div style={adminTableStyles.formGroup}>
-            <label htmlFor="admin-studio-status-reason" style={adminTableStyles.formLabel}>
-              Audit Reason{' '}
-              {selectedStatus === 'suspended' || selectedStatus === 'closed' ? (
-                <span style={{ color: '#dc2626' }}>*</span>
-              ) : (
-                <span style={{ color: '#94a3b8', fontWeight: 400 }}>(Optional)</span>
-              )}
-            </label>
-            <textarea
-              id="admin-studio-status-reason"
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Provide context for this administrative action..."
-              style={adminTableStyles.formTextarea}
-            />
-          </div>
+          <TextareaField
+            id="admin-studio-status-reason"
+            label="Audit Reason"
+            required={selectedStatus === 'suspended' || selectedStatus === 'closed'}
+            optional={selectedStatus !== 'suspended' && selectedStatus !== 'closed'}
+            rows={3}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Provide context for this administrative action..."
+          />
 
           <AdminStatusActions submitting={submitting} onClose={onClose} />
         </form>
