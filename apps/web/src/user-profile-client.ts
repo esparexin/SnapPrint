@@ -1,10 +1,12 @@
 import {
+  ApiValidationIssue,
   CancelEmailChangeRequest,
   CancelEmailChangeRequestSchema,
   CancelEmailChangeResponse,
   CancelEmailChangeResponseSchema,
   CloseUserAccountRequest,
   CloseUserAccountRequestSchema,
+  CloseUserAccountResponseSchema,
   ConfirmEmailChangeRequest,
   ConfirmEmailChangeRequestSchema,
   ConfirmEmailChangeResponse,
@@ -17,8 +19,8 @@ import {
   RequestNewEmailOtpResponseSchema,
   UpdateUserProfileRequest,
   UpdateUserProfileRequestSchema,
+  UpdateUserProfileResponseSchema,
   User,
-  UserSchema,
   VerifyCurrentEmailOtpRequest,
   VerifyCurrentEmailOtpRequestSchema,
   VerifyCurrentEmailOtpResponse,
@@ -27,8 +29,13 @@ import {
 import { requestApiJson } from './api-client.js';
 import { AuthApiError, invalidateCurrentUserRequest } from './auth-client.js';
 
-const createAuthError = (message: string, statusCode: number, code?: string) =>
-  new AuthApiError(message, statusCode, code);
+const createAuthError = (
+  message: string,
+  statusCode: number,
+  code?: string,
+  errors?: string[],
+  issues?: ApiValidationIssue[]
+) => new AuthApiError(message, statusCode, code, errors, issues);
 
 /**
  * Updates the authenticated operator's user profile (name, email, phone, address).
@@ -38,7 +45,7 @@ export async function updateUserProfile(
   customFetch: typeof fetch = fetch
 ): Promise<User> {
   const validated = UpdateUserProfileRequestSchema.parse(data);
-  const payload = await requestApiJson<{ user?: unknown }>('/auth/profile', {
+  const payload = await requestApiJson('/auth/profile', {
     method: 'PATCH',
     credentials: 'include',
     json: validated,
@@ -47,8 +54,9 @@ export async function updateUserProfile(
     fallbackMessage: (status) => `Profile update failed with status ${status}`,
     defaultErrorCode: 'PROFILE_UPDATE_FAILED',
     networkErrorMessage: 'Network failure: unable to connect to server to update profile',
+    schema: UpdateUserProfileResponseSchema,
   });
-  return UserSchema.parse(payload?.user);
+  return payload.user;
 }
 
 /**
@@ -59,7 +67,7 @@ export async function closeUserAccount(
   customFetch: typeof fetch = fetch
 ): Promise<{ success: boolean; message: string }> {
   const validated = CloseUserAccountRequestSchema.parse(data);
-  const payload = await requestApiJson<{ message?: string }>('/auth/profile/close-account', {
+  const payload = await requestApiJson('/auth/profile/close-account', {
     method: 'POST',
     credentials: 'include',
     json: validated,
@@ -68,8 +76,9 @@ export async function closeUserAccount(
     fallbackMessage: (status) => `Account closure failed with status ${status}`,
     defaultErrorCode: 'ACCOUNT_CLOSURE_FAILED',
     networkErrorMessage: 'Network failure: unable to connect to server to close account',
+    schema: CloseUserAccountResponseSchema,
   });
-  return { success: true, message: payload?.message || 'Account closed successfully' };
+  return { success: true, message: payload.message || 'Account closed successfully' };
 }
 
 export async function requestCurrentEmailChangeOtp(

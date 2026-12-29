@@ -186,6 +186,12 @@ export const VerifyRazorpayConfigRequestSchema = z.object({
 });
 export type VerifyRazorpayConfigRequest = z.infer<typeof VerifyRazorpayConfigRequestSchema>;
 
+export const VerifyRazorpayConfigResponseSchema = z.object({
+  isConfirmed: z.boolean(),
+  message: z.string(),
+});
+export type VerifyRazorpayConfigResponse = z.infer<typeof VerifyRazorpayConfigResponseSchema>;
+
 export const StudioReadinessSchema = z.object({
   canActivate: z.boolean(),
   errors: z.array(z.string()),

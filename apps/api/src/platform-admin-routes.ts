@@ -4,10 +4,18 @@ import {
   AdminOverrideSubscriptionRequestSchema,
   AdminOverrideSubscriptionResponseSchema,
   CreatePlatformAdminUserRequestSchema,
+  CreatePlatformAdminUserResponseSchema,
+  ListPlatformAuditLogsResponseSchema,
   ListPlatformStudiosQuerySchema,
+  ListPlatformStudiosResponseSchema,
+  ListPlatformUsersResponseSchema,
+  PlatformMetricsResponseSchema,
+  PlatformStudioDetailsResponseSchema,
   StudioIdSchema,
   UpdatePlatformStudioStatusRequestSchema,
+  UpdatePlatformStudioStatusResponseSchema,
   UpdatePlatformUserStatusRequestSchema,
+  UpdatePlatformUserStatusResponseSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requirePlatformAdminAuth } from './plugins/authorization.js';
@@ -33,18 +41,28 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
 ) => {
   const getActiveDb = options.getCustomDb || getDb;
   const adminAuth = requirePlatformAdminAuth(getActiveDb);
+  const parseStudioId = (raw: string, reply: import('fastify').FastifyReply) => {
+    const res = StudioIdSchema.safeParse(raw);
+    if (res.success) return res.data;
+    reply
+      .status(400)
+      .send({ statusCode: 400, code: 'INVALID_STUDIO_ID', message: 'Invalid studioId format.' });
+    return null;
+  };
 
   fastify.get('/admin/metrics', { preHandler: [adminAuth] }, async (_request, reply) => {
-    const db = getActiveDb();
-    const metrics = await getPlatformMetrics(db);
-    return reply.status(200).send(metrics);
+    return reply
+      .status(200)
+      .send(PlatformMetricsResponseSchema.parse(await getPlatformMetrics(getActiveDb())));
   });
 
   fastify.get('/admin/studios', { preHandler: [adminAuth] }, async (request, reply) => {
-    const db = getActiveDb();
     const query = ListPlatformStudiosQuerySchema.parse(request.query);
-    const result = await listPlatformStudios(db, query);
-    return reply.status(200).send(result);
+    return reply
+      .status(200)
+      .send(
+        ListPlatformStudiosResponseSchema.parse(await listPlatformStudios(getActiveDb(), query))
+      );
   });
 
   fastify.patch(
@@ -52,22 +70,15 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
     { preHandler: [adminAuth] },
     async (request, reply) => {
       const db = getActiveDb();
-      const params = request.params as { studioId: string };
-      const studioIdResult = StudioIdSchema.safeParse(params.studioId);
-      if (!studioIdResult.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'INVALID_STUDIO_ID',
-          message: 'Invalid studioId format.',
-        });
-      }
+      const studioId = parseStudioId((request.params as { studioId: string }).studioId, reply);
+      if (!studioId) return;
 
       const body = UpdatePlatformStudioStatusRequestSchema.parse(request.body);
       const actorId = request.operator?.user.id || 'system';
 
       const updated = await updateStudioStatusWithAudit(
         db,
-        studioIdResult.data,
+        studioId,
         body.status,
         actorId,
         body.reason
@@ -81,26 +92,28 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
         });
       }
 
-      return reply.status(200).send({
-        studio: updated,
-      });
+      return reply
+        .status(200)
+        .send(UpdatePlatformStudioStatusResponseSchema.parse({ studio: updated }));
     }
   );
 
   fastify.get('/admin/audit-logs', { preHandler: [adminAuth] }, async (request, reply) => {
-    const db = getActiveDb();
     const query = request.query as { limit?: string };
     const limit = query?.limit ? Math.min(100, Math.max(1, parseInt(query.limit, 10))) : 50;
-    const result = await listPlatformAuditLogs(db, limit);
-    return reply.status(200).send(result);
+    return reply
+      .status(200)
+      .send(
+        ListPlatformAuditLogsResponseSchema.parse(await listPlatformAuditLogs(getActiveDb(), limit))
+      );
   });
 
   fastify.get('/admin/users', { preHandler: [adminAuth] }, async (request, reply) => {
-    const db = getActiveDb();
     const query = request.query as { limit?: string };
     const limit = query?.limit ? Math.min(100, Math.max(1, parseInt(query.limit, 10))) : 50;
-    const result = await listPlatformUsers(db, limit);
-    return reply.status(200).send(result);
+    return reply
+      .status(200)
+      .send(ListPlatformUsersResponseSchema.parse(await listPlatformUsers(getActiveDb(), limit)));
   });
 
   fastify.post('/admin/users', { preHandler: [adminAuth] }, async (request, reply) => {
@@ -108,7 +121,9 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
     const body = CreatePlatformAdminUserRequestSchema.parse(request.body);
     const actorId = request.operator?.user.id || 'system';
     const user = await createPlatformAdminUser(db, body, actorId);
-    return reply.status(201).send({ success: true, user });
+    return reply
+      .status(201)
+      .send(CreatePlatformAdminUserResponseSchema.parse({ success: true, user }));
   });
 
   fastify.patch(
@@ -122,7 +137,7 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
 
       try {
         const result = await updatePlatformUserStatus(db, params.userId, body.status, actorId);
-        return reply.status(200).send(result);
+        return reply.status(200).send(UpdatePlatformUserStatusResponseSchema.parse(result));
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         const isSelf = msg.includes('SELF_SUSPENSION_PREVENTED');
@@ -140,26 +155,19 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
     { preHandler: [adminAuth] },
     async (request, reply) => {
       const db = getActiveDb();
-      const params = request.params as { studioId: string };
-      const studioIdResult = StudioIdSchema.safeParse(params.studioId);
-      if (!studioIdResult.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'INVALID_STUDIO_ID',
-          message: 'Invalid studioId format.',
-        });
-      }
+      const studioId = parseStudioId((request.params as { studioId: string }).studioId, reply);
+      if (!studioId) return;
 
-      const details = await getPlatformStudioDetails(db, studioIdResult.data);
+      const details = await getPlatformStudioDetails(db, studioId);
       if (!details) {
         return reply.status(404).send({
           statusCode: 404,
           code: 'STUDIO_NOT_FOUND',
-          message: `Studio '${studioIdResult.data}' was not found.`,
+          message: `Studio '${studioId}' was not found.`,
         });
       }
 
-      return reply.status(200).send(details);
+      return reply.status(200).send(PlatformStudioDetailsResponseSchema.parse(details));
     }
   );
 
@@ -168,24 +176,12 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
     { preHandler: [adminAuth] },
     async (request, reply) => {
       const db = getActiveDb();
-      const params = request.params as { studioId: string };
-      const studioIdResult = StudioIdSchema.safeParse(params.studioId);
-      if (!studioIdResult.success) {
-        return reply.status(400).send({
-          statusCode: 400,
-          code: 'INVALID_STUDIO_ID',
-          message: 'Invalid studioId format.',
-        });
-      }
+      const studioId = parseStudioId((request.params as { studioId: string }).studioId, reply);
+      if (!studioId) return;
 
       const body = AdminOverrideSubscriptionRequestSchema.parse(request.body);
       const actorId = request.operator?.user.id || 'system';
-      const updated = await overridePlatformStudioSubscription(
-        db,
-        studioIdResult.data,
-        body,
-        actorId
-      );
+      const updated = await overridePlatformStudioSubscription(db, studioId, body, actorId);
 
       return reply.status(200).send(
         AdminOverrideSubscriptionResponseSchema.parse({

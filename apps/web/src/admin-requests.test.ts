@@ -50,7 +50,18 @@ it('invalidates affected active reads after a studio update without loading clos
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     requests.push(`${init?.method ?? 'GET'} ${url.pathname}`);
-    if (url.pathname.endsWith('/status')) return Response.json({ studio: {} });
+    if (url.pathname.endsWith('/status')) {
+      return Response.json({
+        studio: {
+          id: 'std_admin',
+          slug: 'std-admin',
+          name: 'Admin Studio',
+          status: 'active',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      });
+    }
     return Response.json({ studios: [], total: 0 });
   });
   vi.stubGlobal('fetch', fetchMock);

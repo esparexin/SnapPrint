@@ -1,5 +1,9 @@
-import { StandardApiErrorResponseSchema } from '@snapprint/contracts';
-import { parseValidatedResponse, stripEmptyJsonContentType } from './api-response-validator.js';
+import { ApiValidationIssue } from '@snapprint/contracts';
+import {
+  createErrorFromApiPayload,
+  parseValidatedResponse,
+  stripEmptyJsonContentType,
+} from './api-response-validator.js';
 
 const DISALLOWED_HOST_RE =
   /^(?:localhost|.+\.localhost|\[::1\]|::1|0\.0\.0\.0|127(?:\.\d{1,3}){3})$/;
@@ -43,7 +47,8 @@ export class ApiClientError extends Error {
     message: string,
     public statusCode: number,
     public code?: string,
-    public errors?: string[]
+    public errors?: string[],
+    public issues?: ApiValidationIssue[]
   ) {
     super(message);
     this.name = 'ApiClientError';
@@ -54,7 +59,8 @@ export type ErrorFactory<E extends Error = ApiClientError> = (
   message: string,
   statusCode: number,
   code?: string,
-  errors?: string[]
+  errors?: string[],
+  issues?: ApiValidationIssue[]
 ) => E;
 
 export interface SchemaParser<T> {
@@ -80,8 +86,13 @@ export interface ApiRequestOptions<E extends Error = ApiClientError> {
   onAbortError?: () => E;
 }
 
-const defaultErrorFactory: ErrorFactory<ApiClientError> = (message, statusCode, code, errors) =>
-  new ApiClientError(message, statusCode, code, errors);
+const defaultErrorFactory: ErrorFactory<ApiClientError> = (
+  message,
+  statusCode,
+  code,
+  errors,
+  issues
+) => new ApiClientError(message, statusCode, code, errors, issues);
 
 function buildRequestSpec<E extends Error>(
   endpoint: string,
@@ -130,6 +141,7 @@ function buildRequestSpec<E extends Error>(
   }
 
   return {
+    endpoint,
     url,
     init: {
       method,
@@ -167,21 +179,6 @@ function normalizeFetchException<E extends Error>(
   return spec.buildError(msg, 0, spec.networkErrorCode);
 }
 
-function createErrorFromPayload<E extends Error>(
-  status: number,
-  payload: unknown,
-  spec: ReturnType<typeof buildRequestSpec<E>>
-): Error {
-  const parsed = StandardApiErrorResponseSchema.partial().safeParse(payload);
-  const body = parsed.success ? parsed.data : undefined;
-  const fallback =
-    typeof spec.fallbackMessage === 'function'
-      ? spec.fallbackMessage(status)
-      : spec.fallbackMessage;
-  const msg = body?.message || fallback || `Request failed with status ${status}`;
-  return spec.buildError(msg, status, body?.code || spec.defaultErrorCode, body?.errors);
-}
-
 async function performFetch<E extends Error>(
   spec: ReturnType<typeof buildRequestSpec<E>>
 ): Promise<Response> {
@@ -193,7 +190,7 @@ async function performFetch<E extends Error>(
   }
   if (!res.ok && !(spec.acceptNotModified && res.status === 304)) {
     const payload = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
-    throw createErrorFromPayload(res.status, payload, spec);
+    throw createErrorFromApiPayload(res.status, payload, spec);
   }
   return res;
 }
@@ -222,7 +219,7 @@ export async function requestApiJson<T, E extends Error = ApiClientError>(
     throw normalizeFetchException(err, spec);
   }
   const data = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
-  if (!res.ok) throw createErrorFromPayload(res.status, data, spec);
+  if (!res.ok) throw createErrorFromApiPayload(res.status, data, spec);
   return schema ? parseValidatedResponse(endpoint, data, schema, spec.buildError) : (data as T);
 }
 

@@ -2,7 +2,9 @@ import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   CloseUserAccountRequestSchema,
+  CloseUserAccountResponseSchema,
   UpdateUserProfileRequestSchema,
+  UpdateUserProfileResponseSchema,
 } from '@snapprint/contracts';
 import { checkCsrfOrigin, clearOperatorSessionCookie } from './auth-utils.js';
 import { AppConfig, loadConfig } from './config.js';
@@ -55,7 +57,7 @@ export const userProfileRoutes: FastifyPluginAsync<UserProfileRouteOptions> = as
 
       try {
         const updatedUser = await updateUserProfile(db, operator.user.id, parseResult.data);
-        return reply.status(200).send({ user: updatedUser });
+        return reply.status(200).send(UpdateUserProfileResponseSchema.parse({ user: updatedUser }));
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to update profile';
         if (message.includes('ACCOUNT_LOCKED')) {
@@ -105,10 +107,12 @@ export const userProfileRoutes: FastifyPluginAsync<UserProfileRouteOptions> = as
       try {
         await closeUserAccount(db, operator.user.id, operator.user.id, parseResult.data.reason);
         clearOperatorSessionCookie(reply, Boolean(config.cookieSecure));
-        return reply.status(200).send({
-          statusCode: 200,
-          message: 'Account closed successfully',
-        });
+        return reply.status(200).send(
+          CloseUserAccountResponseSchema.parse({
+            statusCode: 200,
+            message: 'Account closed successfully',
+          })
+        );
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Account closure failed';
         if (message.includes('ACCOUNT_ALREADY_CLOSED')) {

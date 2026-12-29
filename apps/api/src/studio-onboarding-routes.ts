@@ -42,6 +42,7 @@ export const studioOnboardingRoutes: FastifyPluginAsync<StudioOnboardingRouteOpt
           statusCode: 400,
           code: 'VALIDATION_ERROR',
           message: parsed.error.issues.map((i) => i.message).join(', '),
+          issues: parsed.error.issues,
         });
       }
 

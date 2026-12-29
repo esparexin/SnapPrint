@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   InviteStaffRequest,
   InviteStaffResponse,
   InviteStaffResponseSchema,
@@ -34,14 +35,25 @@ import { browserRequests, authenticatedRequestKey } from './request-store.js';
 export { getApiBaseUrl };
 
 export class WorkspaceApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'WorkspaceApiError';
   }
 }
 
-const createWorkspaceError: ErrorFactory<WorkspaceApiError> = (message, statusCode, code) =>
-  new WorkspaceApiError(message, statusCode, code);
+const createWorkspaceError: ErrorFactory<WorkspaceApiError> = (
+  message,
+  statusCode,
+  code,
+  errors,
+  issues
+) => new WorkspaceApiError(message, statusCode, code, errors, issues);
 
 async function requestJson<T>(
   endpoint: string,

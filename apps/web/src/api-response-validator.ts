@@ -1,4 +1,6 @@
+import { StandardApiErrorResponseSchema } from '@snapprint/contracts';
 import type { ErrorFactory, SchemaParser } from './api-client.js';
+import { notifyOperatorSessionExpiredIfApplicable } from './request-environment.js';
 
 /**
  * Parses an HTTP response payload against its canonical shared schema and converts
@@ -34,6 +36,34 @@ export function parseValidatedResponse<T, E extends Error>(
     }
     throw err as E;
   }
+}
+
+export function createErrorFromApiPayload(
+  status: number,
+  payload: unknown,
+  spec: {
+    endpoint: string;
+    init: RequestInit;
+    buildError: ErrorFactory<Error>;
+    fallbackMessage?: string | ((status: number) => string);
+    defaultErrorCode?: string;
+  }
+): Error {
+  const parsed = StandardApiErrorResponseSchema.partial().safeParse(payload);
+  const body = parsed.success ? parsed.data : undefined;
+  const fallback =
+    typeof spec.fallbackMessage === 'function'
+      ? spec.fallbackMessage(status)
+      : spec.fallbackMessage;
+  const msg = body?.message || fallback || `Request failed with status ${status}`;
+  notifyOperatorSessionExpiredIfApplicable(spec.endpoint, status, spec.init.credentials);
+  return spec.buildError(
+    msg,
+    status,
+    body?.code || spec.defaultErrorCode,
+    body?.errors,
+    body?.issues
+  );
 }
 
 export function stripEmptyJsonContentType(

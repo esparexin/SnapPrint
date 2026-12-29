@@ -224,5 +224,17 @@ describe('User Persistence Repository', () => {
     expect((created as Record<string, unknown>).passwordHash).toBeUndefined();
     expect(store[0].passwordHash).toBeNull();
     expect(store[0].phone).toBe('+919876543210');
+
+    // Optional legal fields omitted from input must not persist BSON null
+    const minimal = await createUser(db, {
+      id: 'user_01h8abc1234567890123456790',
+      email: 'minimal@studio.com',
+      name: 'Minimal Owner',
+    });
+    expect(minimal.termsAcceptedVersion).toBeUndefined();
+    const minimalRaw = store.find((u) => u.id === minimal.id)!;
+    expect('termsAcceptedVersion' in minimalRaw).toBe(false);
+    expect('privacyPolicyAcceptedVersion' in minimalRaw).toBe(false);
+    expect('phone' in minimalRaw).toBe(false);
   });
 });

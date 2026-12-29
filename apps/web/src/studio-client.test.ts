@@ -8,11 +8,21 @@ import {
   verifyStudioRazorpay,
 } from './studio-client';
 
+const sampleStudio = {
+  id: 'studio_123',
+  slug: 'my-xerox',
+  name: 'My Xerox',
+  status: 'onboarding',
+  settings: { currency: 'INR', autoApproveOrders: false },
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
+
 describe('Studio API Client (apps/web)', () => {
   it('createStudio issues POST /studios with credentials and JSON body', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ id: 'studio_123', name: 'My Xerox', status: 'onboarding' }),
+      json: async () => sampleStudio,
     });
 
     const res = await createStudio(
@@ -40,7 +50,16 @@ describe('Studio API Client (apps/web)', () => {
   it('fetchMyStudios issues GET /studios/me', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ studios: [{ id: 'studio_1', name: 'Shop 1' }] }),
+      json: async () => ({
+        studios: [
+          {
+            ...sampleStudio,
+            id: 'studio_1',
+            name: 'Shop 1',
+            readiness: { canActivate: true, errors: [] },
+          },
+        ],
+      }),
     });
 
     const res = await fetchMyStudios(mockFetch as unknown as typeof fetch);
@@ -53,7 +72,11 @@ describe('Studio API Client (apps/web)', () => {
   it('updateStudioProfile issues PATCH /studios/:id', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ id: 'std_1', capabilities: { autoPrintMaxPages: 50 } }),
+      json: async () => ({
+        ...sampleStudio,
+        id: 'std_1',
+        capabilities: { autoPrintMaxPages: 50 },
+      }),
     });
 
     const res = await updateStudioProfile(
@@ -87,7 +110,12 @@ describe('Studio API Client (apps/web)', () => {
   it('activateStudio issues POST /studios/:id/activate', async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ studioId: 'std_1', status: 'active', publicUrl: '/s/my-xerox' }),
+      json: async () => ({
+        studioId: 'std_1',
+        status: 'active',
+        activatedAt: '2026-12-01T00:00:00.000Z',
+        publicUrl: '/s/my-xerox',
+      }),
     });
 
     const res = await activateStudio(

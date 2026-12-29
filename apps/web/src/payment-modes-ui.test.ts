@@ -64,7 +64,18 @@ describe('Configurable Payment Modes UI & Hook Integration (#224)', () => {
           status: 200,
         });
       }
-      return new Response(JSON.stringify({ id: 'std_1', name: 'Shop' }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          id: 'std_1',
+          slug: 'shop-1',
+          name: 'Shop',
+          status: 'active',
+          settings: { currency: 'INR', autoApproveOrders: false },
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        }),
+        { status: 200 }
+      );
     });
     vi.stubGlobal('fetch', fetchMock);
 

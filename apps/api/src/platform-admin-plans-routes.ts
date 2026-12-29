@@ -2,7 +2,11 @@ import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   CreateSubscriptionPlanRequestSchema,
+  DeleteSubscriptionPlanResponseSchema,
   SubscriptionNotificationRequestSchema,
+  SubscriptionNotificationResponseSchema,
+  SubscriptionPlanMutationResponseSchema,
+  SubscriptionPlansResponseSchema,
   UpdateSubscriptionPlanRequestSchema,
 } from '@snapprint/contracts';
 import { AppConfig, loadConfig } from './config.js';
@@ -35,7 +39,7 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
   fastify.get('/admin/plans', { preHandler: [adminAuth] }, async (_request, reply) => {
     const db = getActiveDb();
     const plans = await listSubscriptionPlans(db);
-    return reply.status(200).send({ plans });
+    return reply.status(200).send(SubscriptionPlansResponseSchema.parse({ plans }));
   });
 
   // 2. Create New Plan Tier
@@ -53,7 +57,9 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
 
     try {
       const created = await createSubscriptionPlan(db, parsed.data, actorId);
-      return reply.status(201).send({ plan: created });
+      return reply
+        .status(201)
+        .send(SubscriptionPlanMutationResponseSchema.parse({ plan: created }));
     } catch (err) {
       return reply.status(409).send({
         statusCode: 409,
@@ -87,7 +93,9 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
           message: 'Requested subscription plan was not found.',
         });
       }
-      return reply.status(200).send({ plan: updated });
+      return reply
+        .status(200)
+        .send(SubscriptionPlanMutationResponseSchema.parse({ plan: updated }));
     }
   );
 
@@ -106,7 +114,12 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
           message: 'Requested subscription plan was not found.',
         });
       }
-      return reply.status(200).send({ success: true, deletedId: request.params.planId });
+      return reply.status(200).send(
+        DeleteSubscriptionPlanResponseSchema.parse({
+          success: true,
+          deletedId: request.params.planId,
+        })
+      );
     }
   );
 
@@ -141,14 +154,16 @@ export const platformAdminPlansRoutes: FastifyPluginAsync<PlatformAdminPlansRout
         });
       }
 
-      return reply.status(200).send({
-        success: true,
-        delivered: true,
-        recipientEmail: result.recipientEmail,
-        studioId: result.studioId,
-        type: result.type,
-        message: result.message,
-      });
+      return reply.status(200).send(
+        SubscriptionNotificationResponseSchema.parse({
+          success: true,
+          delivered: true,
+          recipientEmail: result.recipientEmail,
+          studioId: result.studioId,
+          type: result.type,
+          message: result.message,
+        })
+      );
     }
   );
 };

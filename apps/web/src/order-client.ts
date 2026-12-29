@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   DocumentDeletionResponse,
   DocumentDeletionResponseSchema,
   DocumentPrintConfig,
@@ -25,14 +26,20 @@ import {
 import { ApiClientError, ErrorFactory, requestApiBlob, requestApiJson } from './api-client.js';
 
 export class OrderApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'OrderApiError';
   }
 }
 
-const createOrderError: ErrorFactory<OrderApiError> = (message, statusCode, code) =>
-  new OrderApiError(message, statusCode, code);
+const createOrderError: ErrorFactory<OrderApiError> = (message, statusCode, code, errors, issues) =>
+  new OrderApiError(message, statusCode, code, errors, issues);
 
 export async function requestPrintQuote(
   slug: string,

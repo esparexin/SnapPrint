@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   CustomerSessionResponse,
   CustomerSessionResponseSchema,
   OrderRecord,
@@ -14,14 +15,25 @@ import { OrderApiError } from './order-client.js';
 import { clearAllDraftStatesForSlug } from './storefront-draft-storage.js';
 
 export class CustomerApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'CustomerApiError';
   }
 }
 
-export const createCustomerError: ErrorFactory<CustomerApiError> = (message, statusCode, code) =>
-  new CustomerApiError(message, statusCode, code);
+export const createCustomerError: ErrorFactory<CustomerApiError> = (
+  message,
+  statusCode,
+  code,
+  errors,
+  issues
+) => new CustomerApiError(message, statusCode, code, errors, issues);
 
 export function getSessionStorageKey(slug: string): string {
   return `snapprint_customer_session_${slug.trim().toLowerCase()}`;

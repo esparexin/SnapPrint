@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   CounterPaymentRequest,
   CounterPaymentRequestSchema,
   CounterPaymentResponseSchema,
@@ -17,14 +18,25 @@ import {
 import { ApiClientError, ErrorFactory, requestApiJson } from './api-client.js';
 
 export class PaymentApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'PaymentApiError';
   }
 }
 
-const createPaymentError: ErrorFactory<PaymentApiError> = (message, statusCode, code) =>
-  new PaymentApiError(message, statusCode, code);
+const createPaymentError: ErrorFactory<PaymentApiError> = (
+  message,
+  statusCode,
+  code,
+  errors,
+  issues
+) => new PaymentApiError(message, statusCode, code, errors, issues);
 
 export async function initiateOnlinePayment(
   slug: string,

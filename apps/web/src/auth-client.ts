@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   AuthResponse,
   AuthResponseSchema,
   LoginRequest,
@@ -27,14 +28,20 @@ import {
 export { getApiBaseUrl };
 
 export class AuthApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'AuthApiError';
   }
 }
 
-const createAuthError: ErrorFactory<AuthApiError> = (message, statusCode, code) =>
-  new AuthApiError(message, statusCode, code);
+const createAuthError: ErrorFactory<AuthApiError> = (message, statusCode, code, errors, issues) =>
+  new AuthApiError(message, statusCode, code, errors, issues);
 
 async function postAuthJson<T>(
   endpoint: string,

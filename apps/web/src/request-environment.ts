@@ -31,6 +31,32 @@ export function isAuthenticatedRequestEnabled() {
   return authenticatedRequestsEnabled;
 }
 
+const sessionExpiredListeners = new Set<() => void>();
+
+export function subscribeOperatorSessionExpired(listener: () => void): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+export function notifyOperatorSessionExpiredIfApplicable(
+  endpoint: string,
+  statusCode: number,
+  credentials?: RequestCredentials
+): void {
+  if (statusCode !== 401 || credentials !== 'include') return;
+  if (
+    endpoint.startsWith('/auth/me') ||
+    endpoint.startsWith('/auth/login') ||
+    endpoint.startsWith('/auth/register') ||
+    endpoint.startsWith('/auth/logout')
+  ) {
+    return;
+  }
+  for (const listener of sessionExpiredListeners) listener();
+}
+
 export function isSessionExpiredError(error: unknown): boolean {
   return Boolean(
     error &&

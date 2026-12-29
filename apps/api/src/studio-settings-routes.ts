@@ -4,6 +4,7 @@ import {
   StudioOnboardingProfileSchema,
   UpdateShopProfileRequestSchema,
   VerifyRazorpayConfigRequestSchema,
+  VerifyRazorpayConfigResponseSchema,
 } from '@snapprint/contracts';
 import { validateExplicitPaymentFlags, validateSlugSanity } from '@snapprint/domain';
 import { AppConfig, loadConfig } from './config.js';
@@ -42,6 +43,7 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
           statusCode: 400,
           code: 'VALIDATION_ERROR',
           message: parsed.error.issues.map((i) => i.message).join(', '),
+          issues: parsed.error.issues,
         });
       }
 
@@ -147,10 +149,12 @@ export const studioSettingsRoutes: FastifyPluginAsync<StudioSettingsRouteOptions
       }
 
       await updateStudioRazorpayVerification(db, studioId, true, keyId, keySecret);
-      return reply.status(200).send({
-        isConfirmed: true,
-        message: 'Razorpay credentials verified and saved successfully.',
-      });
+      return reply.status(200).send(
+        VerifyRazorpayConfigResponseSchema.parse({
+          isConfirmed: true,
+          message: 'Razorpay credentials verified and saved successfully.',
+        })
+      );
     }
   );
 };

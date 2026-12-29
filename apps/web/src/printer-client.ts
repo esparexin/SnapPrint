@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   DeletePrinterResponse,
   DeletePrinterResponseSchema,
   RevokeDeviceResponse,
@@ -31,8 +32,14 @@ export function getServiceDownloadUrl(): string {
 }
 
 export class PrinterApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string, errors?: string[]) {
-    super(message, statusCode, code, errors);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'PrinterApiError';
   }
 }
@@ -41,8 +48,9 @@ export const createPrinterError: ErrorFactory<PrinterApiError> = (
   message,
   statusCode,
   code,
-  errors
-) => new PrinterApiError(message, statusCode, code, errors);
+  errors,
+  issues
+) => new PrinterApiError(message, statusCode, code, errors, issues);
 
 async function mutateStudioJson<T>(
   studioId: string,

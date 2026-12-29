@@ -143,6 +143,31 @@ export const SubscriptionPlansResponseSchema = z.object({
 });
 export type SubscriptionPlansResponse = z.infer<typeof SubscriptionPlansResponseSchema>;
 
+export const SubscriptionPlanMutationResponseSchema = z.object({
+  plan: SubscriptionPlanDefinitionSchema,
+});
+export type SubscriptionPlanMutationResponse = z.infer<
+  typeof SubscriptionPlanMutationResponseSchema
+>;
+
+export const DeleteSubscriptionPlanResponseSchema = z.object({
+  success: z.boolean(),
+  deletedId: z.string().min(1),
+});
+export type DeleteSubscriptionPlanResponse = z.infer<typeof DeleteSubscriptionPlanResponseSchema>;
+
+export const SubscriptionNotificationResponseSchema = z.object({
+  success: z.boolean(),
+  delivered: z.boolean().optional(),
+  recipientEmail: z.string().email().optional(),
+  studioId: StudioIdSchema.optional(),
+  type: z.enum(['expiry_reminder', 'plan_update', 'custom']).optional(),
+  message: z.string(),
+});
+export type SubscriptionNotificationResponse = z.infer<
+  typeof SubscriptionNotificationResponseSchema
+>;
+
 export const CreateSubscriptionPlanRequestSchema = z.object({
   id: z
     .string()

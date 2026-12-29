@@ -68,4 +68,35 @@ describe('Operator Session Network Resilience & Auth Guards (Issue #199)', () =>
     expect(operatorPageSrc).toContain('sessionError');
     expect(operatorPageSrc).toContain('Retry Connection');
   });
+
+  it('notifies operator session-expired listeners on authenticated 401 outside auth endpoints', async () => {
+    const { requestApiJson } = await import('./api-client.js');
+    const { subscribeOperatorSessionExpired } = await import('./request-environment.js');
+    const listener = vi.fn();
+    const unsubscribe = subscribeOperatorSessionExpired(listener);
+    try {
+      const expiredFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ code: 'SESSION_EXPIRED', message: 'Session expired' }),
+      });
+      await expect(
+        requestApiJson('/studios/std_1/orders', {
+          credentials: 'include',
+          fetchImpl: expiredFetch as unknown as typeof fetch,
+        })
+      ).rejects.toMatchObject({ statusCode: 401 });
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      await expect(
+        requestApiJson('/auth/me', {
+          credentials: 'include',
+          fetchImpl: expiredFetch as unknown as typeof fetch,
+        })
+      ).rejects.toMatchObject({ statusCode: 401 });
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
+  });
 });
