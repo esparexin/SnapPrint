@@ -119,7 +119,7 @@ export async function createUser(db: Db, input: CreateUserInput): Promise<User> 
     email: validated.email,
     name: validated.name,
     passwordHash: validated.passwordHash ?? null,
-    phone: validated.phone ?? null,
+    ...(validated.phone ? { phone: validated.phone } : {}),
     status: validated.status,
     termsAcceptedVersion: validated.termsAcceptedVersion ?? null,
     termsAcceptedAt: validated.termsAcceptedAt ? new Date(validated.termsAcceptedAt) : null,

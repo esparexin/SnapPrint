@@ -191,7 +191,6 @@ describe('MSG91 End-to-End Email Workflows & Concurrency', () => {
     const regBody = {
       name: 'New Studio Owner',
       email: 'new-reg@snap.palnadu.dev',
-      phone: '+919876543210',
       termsAccepted: true,
       termsVersion: '2026.1',
       privacyPolicyAccepted: true,

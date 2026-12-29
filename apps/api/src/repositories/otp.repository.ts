@@ -15,7 +15,6 @@ export type OtpRecordStatus = 'pending' | 'consumed' | 'invalidated' | 'exhauste
 
 export interface EmailOtpRegistrationData extends LegalAcceptance {
   name: string;
-  phone: string;
 }
 
 export interface EmailOtpDocument {

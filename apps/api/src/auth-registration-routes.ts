@@ -98,7 +98,6 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
           expiresAt: calculateOtpExpiry(new Date(), config.otpTtlMinutes),
           registrationData: {
             name: parseResult.data.name,
-            phone: parseResult.data.phone,
             ...legalAcceptance,
           },
         });
@@ -185,7 +184,6 @@ export const authRegistrationRoutes: FastifyPluginAsync<AuthRegistrationRouteOpt
       id: userId,
       email: normalizedEmail,
       name: registrationData.name,
-      phone: registrationData.phone,
       termsAcceptedVersion: registrationData.termsVersion,
       termsAcceptedAt: registrationData.acceptedAt,
       privacyPolicyAcceptedVersion: registrationData.privacyVersion,

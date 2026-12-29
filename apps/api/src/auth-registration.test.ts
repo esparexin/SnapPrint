@@ -10,7 +10,6 @@ describe('Owner Registration & OTP Verification Handshake (Phase 4)', () => {
   const validPayload = {
     name: 'Alice Owner',
     email: 'Alice.Owner@Studio.com',
-    phone: '+919876543210',
     termsAccepted: true,
     termsVersion: CURRENT_TERMS_VERSION,
     privacyPolicyAccepted: true,
@@ -148,7 +147,7 @@ describe('Owner Registration & OTP Verification Handshake (Phase 4)', () => {
     const body = JSON.parse(verifyRes.payload);
     expect(body.user.email).toBe('alice.owner@studio.com');
     expect(body.user.name).toBe('Alice Owner');
-    expect(body.user.phone).toBe('+919876543210');
+    expect(body.user.phone).toBeUndefined();
     expect(body.user.termsAcceptedVersion).toBe(CURRENT_TERMS_VERSION);
     expect(body.user.privacyPolicyAcceptedVersion).toBe(CURRENT_PRIVACY_POLICY_VERSION);
     expect(body.user.termsAcceptedAt).toBe(emailOtps[0].registrationData?.acceptedAt);
