@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   AdminOverrideSubscriptionRequestSchema,
+  AdminOverrideSubscriptionResponseSchema,
   CreatePlatformAdminUserRequestSchema,
   ListPlatformStudiosQuerySchema,
   StudioIdSchema,
@@ -186,10 +187,12 @@ export const platformAdminRoutes: FastifyPluginAsync<PlatformAdminRoutesOptions>
         actorId
       );
 
-      return reply.status(200).send({
-        success: true,
-        subscription: updated,
-      });
+      return reply.status(200).send(
+        AdminOverrideSubscriptionResponseSchema.parse({
+          success: true,
+          subscription: updated,
+        })
+      );
     }
   );
 };

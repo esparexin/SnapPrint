@@ -19,6 +19,7 @@ import { createSessionRecord } from './repositories/session.repository.js';
 import {
   findStudioBySlug,
   findStudioDocumentBySlug,
+  pickValidPhone,
   toStudioContract,
 } from './repositories/studio.repository.js';
 import { getStudioSubscription } from './repositories/subscription.repository.js';
@@ -103,7 +104,7 @@ export const publicRoutes: FastifyPluginAsync<PublicRouteOptions> = async (app, 
       name: studio.name,
       status: studio.status,
       currency: studio.settings.currency,
-      contactPhone: doc.contactPhone ?? studio.settings.contactPhone,
+      contactPhone: studio.settings.contactPhone ?? pickValidPhone(doc.contactPhone),
       contactEmail: studio.settings.contactEmail,
       address: doc.location?.addressLine || undefined,
       isAcceptingOrders: avail.allowed,

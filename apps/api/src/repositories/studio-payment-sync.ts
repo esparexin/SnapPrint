@@ -130,3 +130,72 @@ export function prepareStudioSettingsPatch(
   if (Object.keys(patch).length === 0) return null;
   return buildSyncedPaymentAndSettingsOnSettingsPatch(currentDoc, patch);
 }
+
+export function buildStudioProfileUpdateOps(
+  current: StudioDocument,
+  fields: {
+    tagline?: string;
+    contactPhone?: string;
+    address?: string;
+    isAcceptingOrders?: boolean;
+    status?: StudioDocument['status'];
+    autoPrintMaxPages?: number;
+    isAutoPrintEnabled?: boolean;
+  }
+): { $set: Record<string, unknown>; $unset?: Record<string, ''> } {
+  const $set: Record<string, unknown> = { updatedAt: new Date() };
+  const $unset: Record<string, ''> = {};
+  if (fields.tagline !== undefined) {
+    const clean = fields.tagline.trim();
+    if (clean) $set.tagline = clean;
+    else $unset.tagline = '';
+  }
+  if (fields.status !== undefined) $set.status = fields.status;
+  if (fields.address !== undefined) {
+    const cleanAddr = fields.address.trim();
+    const loc = { ...current.location };
+    if (cleanAddr) loc.addressLine = cleanAddr;
+    else delete loc.addressLine;
+    $set.location = loc;
+  }
+  if (fields.contactPhone !== undefined || fields.isAcceptingOrders !== undefined) {
+    const nextSettings: StudioSettings = { ...current.settings };
+    if (fields.isAcceptingOrders !== undefined) {
+      nextSettings.isAcceptingOrders = fields.isAcceptingOrders;
+    }
+    if (fields.contactPhone !== undefined) {
+      const cleanPhone = fields.contactPhone.trim();
+      if (cleanPhone) {
+        $set.contactPhone = cleanPhone;
+        nextSettings.contactPhone =
+          cleanPhone.length >= 5 && cleanPhone.length <= 20 ? cleanPhone : undefined;
+      } else {
+        $unset.contactPhone = '';
+        delete nextSettings.contactPhone;
+      }
+    }
+    $set.settings = nextSettings;
+  }
+  if (fields.autoPrintMaxPages !== undefined || fields.isAutoPrintEnabled !== undefined) {
+    $set.capabilities = {
+      supportsColor: current.capabilities?.supportsColor ?? true,
+      supportsBlackAndWhite: current.capabilities?.supportsBlackAndWhite ?? true,
+      supportedPaperSizes: current.capabilities?.supportedPaperSizes?.length
+        ? current.capabilities.supportedPaperSizes
+        : ['A4'],
+      ...(current.capabilities?.autoPrintMaxPages !== undefined
+        ? { autoPrintMaxPages: current.capabilities.autoPrintMaxPages }
+        : {}),
+      ...(current.capabilities?.isAutoPrintEnabled !== undefined
+        ? { isAutoPrintEnabled: current.capabilities.isAutoPrintEnabled }
+        : {}),
+      ...(fields.autoPrintMaxPages !== undefined
+        ? { autoPrintMaxPages: fields.autoPrintMaxPages }
+        : {}),
+      ...(fields.isAutoPrintEnabled !== undefined
+        ? { isAutoPrintEnabled: fields.isAutoPrintEnabled }
+        : {}),
+    };
+  }
+  return Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
+}

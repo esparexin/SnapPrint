@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { EmailSchema } from './identity.js';
+import { ClearableIndianMobile10Schema, OptionalIndianMobile10Schema } from './phone.js';
 import {
   ShopPaymentSettings,
   ShopPaymentSettingsSchema,
@@ -125,13 +127,8 @@ export const CreateShopRequestSchema = z.object({
   name: StudioNameSchema,
   slug: StudioSlugSchema,
   tagline: z.string().trim().max(160).optional(),
-  contactPhone: z
-    .string()
-    .regex(/^[6-9]\d{9}$/, {
-      message: 'Contact phone must be a valid 10-digit Indian mobile number',
-    })
-    .optional(),
-  contactEmail: z.string().email().optional(),
+  contactPhone: OptionalIndianMobile10Schema,
+  contactEmail: EmailSchema.optional(),
   location: ShopLocationSchema,
   workingHours: ShopWorkingHoursSchema.optional().default({
     openTime: '09:00',
@@ -158,8 +155,8 @@ export const UpdateShopProfileRequestSchema = z.object({
   name: StudioNameSchema.optional(),
   slug: StudioSlugSchema.optional(),
   tagline: z.string().trim().max(160).optional(),
-  contactPhone: CreateShopRequestSchema.shape.contactPhone,
-  contactEmail: z.string().email().optional(),
+  contactPhone: ClearableIndianMobile10Schema,
+  contactEmail: EmailSchema.optional(),
   location: ShopLocationSchema.partial().optional(),
   workingHours: z.object(ShopWorkingHoursFields).partial().optional(),
   capabilities: z.object(ShopCapabilitiesFields).partial().optional(),
@@ -179,7 +176,7 @@ export const ShopActivationResponseSchema = z.object({
   studioId: z.string(),
   status: StudioStatusSchema,
   activatedAt: z.string().datetime(),
-  publicUrl: z.string().url(),
+  publicUrl: z.string().min(1),
 });
 export type ShopActivationResponse = z.infer<typeof ShopActivationResponseSchema>;
 
@@ -197,7 +194,7 @@ export type StudioReadiness = z.infer<typeof StudioReadinessSchema>;
 
 export const StudioOnboardingProfileSchema = StudioSchema.extend({
   contactPhone: z.string().trim().min(1).max(20).optional(),
-  contactEmail: z.string().email().optional(),
+  contactEmail: EmailSchema.optional(),
   location: ShopLocationSchema.optional(),
   workingHours: ShopWorkingHoursSchema.optional(),
   capabilities: ShopCapabilitiesConfigSchema.optional(),
