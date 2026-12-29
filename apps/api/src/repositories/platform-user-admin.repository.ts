@@ -176,11 +176,9 @@ export async function createPlatformAdminUser(
       updatedAt: now,
     });
   } else {
-    await db
-      .collection('user_memberships')
-      .updateOne(membershipFilter, {
-        $set: { status: 'active', studioId: 'platform_scope', updatedAt: now },
-      });
+    await db.collection('user_memberships').updateOne(membershipFilter, {
+      $set: { status: 'active', studioId: 'platform_scope', updatedAt: now },
+    });
   }
   await db.collection(AUDIT_LOGS_COLLECTION).insertOne({
     id: `audit_${Date.now()}_${randomBytes(6).toString('hex')}`,
