@@ -9,6 +9,11 @@ export interface ShopProfileFieldsProps {
   setContactPhone: (val: string) => void;
   address: string;
   setAddress: (val: string) => void;
+  contactPhoneError?: string | null;
+  addressError?: string | null;
+  contactPhoneRef?: React.Ref<HTMLInputElement>;
+  addressRef?: React.Ref<HTMLInputElement>;
+  onPhoneBlur?: () => void;
   disabled?: boolean;
 }
 
@@ -18,6 +23,11 @@ export function ShopProfileFields({
   setContactPhone,
   address,
   setAddress,
+  contactPhoneError,
+  addressError,
+  contactPhoneRef,
+  addressRef,
+  onPhoneBlur,
   disabled = false,
 }: ShopProfileFieldsProps) {
   return (
@@ -39,6 +49,9 @@ export function ShopProfileFields({
         disabled={disabled}
         value={contactPhone}
         onChange={setContactPhone}
+        onBlur={onPhoneBlur}
+        error={contactPhoneError}
+        inputRef={contactPhoneRef}
         hint="Shown on your customer storefront and order notices."
         enterKeyHint="next"
       />
@@ -53,6 +66,8 @@ export function ShopProfileFields({
         value={address}
         disabled={disabled}
         onChange={(e) => setAddress(e.target.value)}
+        error={addressError}
+        inputRef={addressRef}
         hint={`Shown on your customer storefront (max 2 lines, ${address.length}/140 characters).`}
         enterKeyHint="done"
       />

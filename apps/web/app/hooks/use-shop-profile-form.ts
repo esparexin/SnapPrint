@@ -3,11 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio } from '@snapprint/contracts';
 import { validateOptionalIndianMobile } from '@snapprint/domain';
-import { updateStudioProfile } from '../../src/workspace-client';
+import { type FieldErrorMap, focusFirstInvalidField } from '../../src/form-validation';
 import {
-  DEFAULT_PRINTS_ALLOWED,
-  validatePrintsAllowedInput,
-} from '../components/prints-allowed-field';
+  extractShopProfileApiError,
+  SHOP_PROFILE_FIELD_ORDER,
+  type ShopProfileFieldKey,
+  validateShopProfileDraft,
+} from '../../src/shop-profile-validation';
+import { updateStudioProfile } from '../../src/workspace-client';
+import { DEFAULT_PRINTS_ALLOWED } from '../components/prints-allowed-field';
 import { useAutoDismiss } from './use-auto-dismiss';
 
 export function useShopProfileForm({
@@ -33,13 +37,19 @@ export function useShopProfileForm({
     };
   }, [studio]);
 
-  const [contactPhone, setContactPhone] = useState(initial.contactPhone);
-  const [address, setAddress] = useState(initial.address);
-  const [limitEnabled, setLimitEnabled] = useState(initial.limitEnabled);
-  const [maxPrints, setMaxPrints] = useState(initial.maxPrints);
+  const [contactPhone, setContactPhoneState] = useState(initial.contactPhone);
+  const [address, setAddressState] = useState(initial.address);
+  const [limitEnabled, setLimitEnabledState] = useState(initial.limitEnabled);
+  const [maxPrints, setMaxPrintsState] = useState(initial.maxPrints);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<ShopProfileFieldKey>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const fieldRefs = {
+    contactPhone: useRef<HTMLInputElement | null>(null),
+    address: useRef<HTMLInputElement | null>(null),
+    autoPrintMaxPages: useRef<HTMLInputElement | null>(null),
+  };
 
   useAutoDismiss(savedNotice, () => setSavedNotice(false));
 
@@ -51,53 +61,52 @@ export function useShopProfileForm({
 
   const isDirtyRef = useRef(false);
   isDirtyRef.current = hasUnsavedChanges;
-
-  useEffect(() => {
-    if (!isDirtyRef.current) {
-      setContactPhone(initial.contactPhone);
-      setAddress(initial.address);
-      setLimitEnabled(initial.limitEnabled);
-      setMaxPrints(initial.maxPrints);
-    }
-  }, [initial]);
+  const clearField = (key: ShopProfileFieldKey) =>
+    setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   const resetDraft = () => {
-    setContactPhone(initial.contactPhone);
-    setAddress(initial.address);
-    setLimitEnabled(initial.limitEnabled);
-    setMaxPrints(initial.maxPrints);
+    setContactPhoneState(initial.contactPhone);
+    setAddressState(initial.address);
+    setLimitEnabledState(initial.limitEnabled);
+    setMaxPrintsState(initial.maxPrints);
+    setFieldErrors({});
     setError(null);
   };
 
+  useEffect(() => {
+    if (!isDirtyRef.current) resetDraft();
+  }, [initial]);
+
   const persistProfile = async (closeIfModal: boolean): Promise<boolean> => {
-    setSaving(true);
     setError(null);
     setSavedNotice(false);
-    const phoneError = validateOptionalIndianMobile(contactPhone);
-    if (phoneError) {
-      setError(phoneError);
-      setSaving(false);
+    const check = validateShopProfileDraft({ contactPhone, limitEnabled, maxPrints });
+    if (Object.keys(check.fieldErrors).length > 0) {
+      setFieldErrors(check.fieldErrors);
+      focusFirstInvalidField(SHOP_PROFILE_FIELD_ORDER, check.fieldErrors, fieldRefs);
       return false;
     }
-    const limitCheck = validatePrintsAllowedInput(limitEnabled, maxPrints);
-    if (!limitCheck.valid) {
-      setError(limitCheck.error);
-      setSaving(false);
-      return false;
-    }
+
+    setFieldErrors({});
+    setSaving(true);
     try {
       const res = await updateStudioProfile(studioId, {
         contactPhone: contactPhone.trim(),
         address: address.trim(),
         isAutoPrintEnabled: limitEnabled,
-        ...(limitCheck.limit !== undefined ? { autoPrintMaxPages: limitCheck.limit } : {}),
+        ...(check.limit !== undefined ? { autoPrintMaxPages: check.limit } : {}),
       });
       onUpdated(res.studio);
       if (inShell) setSavedNotice(true);
       else if (closeIfModal) onClose();
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update shop profile');
+      const mapped = extractShopProfileApiError(err);
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(SHOP_PROFILE_FIELD_ORDER, mapped.fieldErrors, fieldRefs);
+      }
+      setError(mapped.formError);
       return false;
     } finally {
       setSaving(false);
@@ -106,13 +115,19 @@ export function useShopProfileForm({
 
   return {
     contactPhone,
-    setContactPhone,
+    setContactPhone: (v: string) => (setContactPhoneState(v), clearField('contactPhone')),
+    onPhoneBlur: () => {
+      const msg = validateOptionalIndianMobile(contactPhone);
+      setFieldErrors((p) => ({ ...p, contactPhone: msg || undefined }));
+    },
     address,
-    setAddress,
+    setAddress: (v: string) => (setAddressState(v), clearField('address')),
     limitEnabled,
-    setLimitEnabled,
+    setLimitEnabled: (v: boolean) => (setLimitEnabledState(v), clearField('autoPrintMaxPages')),
     maxPrints,
-    setMaxPrints,
+    setMaxPrints: (v: string) => (setMaxPrintsState(v), clearField('autoPrintMaxPages')),
+    fieldErrors,
+    fieldRefs,
     saving,
     error,
     savedNotice,

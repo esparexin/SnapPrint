@@ -117,5 +117,52 @@ describe('User Profile UI & Accessibility', () => {
     expect(html).toContain('CLOSE MY ACCOUNT');
     expect(html).toContain('id="confirm-phrase-input"');
     expect(html).toContain('id="closure-reason-input"');
+    expect(html).not.toContain('sp-control--danger');
+  });
+
+  it('renders inline field errors on UserProfileFields and EmailChangeFlow', () => {
+    const profileErrHtml = renderToStaticMarkup(
+      React.createElement(UserProfileFields, {
+        name: '',
+        setName: vi.fn(),
+        email: sampleUser.email,
+        phone: '123',
+        setPhone: vi.fn(),
+        fieldErrors: {
+          name: 'Full name is required.',
+          phone: 'Enter a valid 10-digit Indian mobile number.',
+        },
+        saving: false,
+        onStartEmailChange: vi.fn(),
+        onOpenCloseModal: vi.fn(),
+      })
+    );
+    expect(profileErrHtml).toContain('id="user-profile-name-error"');
+    expect(profileErrHtml).toContain('id="user-profile-phone-error"');
+
+    const emailErrHtml = renderToStaticMarkup(
+      React.createElement(EmailChangeFlow, {
+        step: 'enter_new',
+        maskedCurrentEmail: 'o***r@studio.com',
+        newEmail: 'owner@studio.com',
+        setNewEmail: vi.fn(),
+        otpCode: '',
+        setOtpCode: vi.fn(),
+        newEmailError: 'New email must differ from current email.',
+        cooldown: 0,
+        submitting: false,
+        error: null,
+        warnings: [],
+        onResendCurrent: vi.fn(),
+        onVerifyCurrent: vi.fn(),
+        onSubmitNewEmail: vi.fn(),
+        onResendNew: vi.fn(),
+        onConfirmNew: vi.fn(),
+        onCancel: vi.fn(),
+        onReAuthenticate: vi.fn(),
+      })
+    );
+    expect(emailErrHtml).toContain('id="new-login-email-error"');
+    expect(emailErrHtml).toContain('aria-invalid="true"');
   });
 });

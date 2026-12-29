@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { getNoticeBoxStyle } from './operator-portal-styles';
+import { FormAlert } from './form';
 
 interface ShopProfileStatusBannersProps {
   studioLoading: boolean;
@@ -11,26 +11,6 @@ interface ShopProfileStatusBannersProps {
   formError: string | null;
   savedNotice: boolean;
 }
-
-const infoBoxStyle: React.CSSProperties = {
-  padding: '8px 12px',
-  borderRadius: '6px',
-  fontSize: '0.8125rem',
-  marginBottom: '12px',
-  backgroundColor: '#f1f5f9',
-  color: '#475569',
-};
-
-const retryBtnStyle: React.CSSProperties = {
-  minHeight: '44px',
-  padding: '6px 14px',
-  borderRadius: '6px',
-  border: '1px solid #fecaca',
-  backgroundColor: '#ffffff',
-  color: '#991b1b',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
 
 export function ShopProfileStatusBanners({
   studioLoading,
@@ -43,45 +23,32 @@ export function ShopProfileStatusBanners({
   return (
     <>
       {studioLoading && (
-        <div role="status" style={infoBoxStyle}>
-          Loading shop settings...
-        </div>
+        <FormAlert
+          variant="info"
+          message="Loading shop settings..."
+          style={{ marginBottom: '12px' }}
+        />
       )}
-      {studioError && (
-        <div
-          role="alert"
-          style={{
-            ...getNoticeBoxStyle('error'),
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <span>{studioError}</span>
-          {onRetryStudio && (
-            <button type="button" onClick={onRetryStudio} style={retryBtnStyle}>
-              Retry
-            </button>
-          )}
-        </div>
-      )}
+      <FormAlert
+        variant="error"
+        message={studioError}
+        onRetry={studioError ? onRetryStudio : undefined}
+        retryLabel="Retry"
+        style={{ marginBottom: '12px' }}
+      />
       {!canManageStudio && (
-        <div role="status" style={{ ...infoBoxStyle, border: '1px solid #cbd5e1' }}>
-          View-only access: only shop owners can update shop profile and order preferences.
-        </div>
+        <FormAlert
+          variant="info"
+          message="View-only access: only shop owners can update shop profile and order preferences."
+          style={{ marginBottom: '12px' }}
+        />
       )}
-      {formError && (
-        <div role="alert" style={getNoticeBoxStyle('error')}>
-          {formError}
-        </div>
-      )}
-      {savedNotice && (
-        <div role="status" style={getNoticeBoxStyle('saved')}>
-          ✓ Shop settings saved.
-        </div>
-      )}
+      <FormAlert variant="error" message={formError} style={{ marginBottom: '12px' }} />
+      <FormAlert
+        variant="success"
+        message={savedNotice ? 'Shop settings saved.' : null}
+        style={{ marginBottom: '12px' }}
+      />
     </>
   );
 }

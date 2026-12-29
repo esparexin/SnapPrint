@@ -9,11 +9,8 @@ import {
   useRegisterNavGuard,
   useUnsavedChangesGuard,
 } from '../hooks/use-unsaved-changes-guard';
-import {
-  getNoticeBoxStyle,
-  wizardBackBtnStyle,
-  wizardNextBtnStyle,
-} from './operator-portal-styles';
+import { FormAlert } from './form';
+import { wizardBackBtnStyle, wizardNextBtnStyle } from './operator-portal-styles';
 import { ShopPaymentMethodSelector } from './shop-payment-method-selector';
 import { ShopRazorpayForm } from './shop-razorpay-form';
 import { UnsavedChangesModal } from './unsaved-changes-modal';
@@ -65,9 +62,7 @@ export function ShopPaymentStep({
         ? 'Saving...'
         : 'Save Changes';
 
-  const primaryDisabled = isVerifyAction
-    ? form.saving || !form.keyId.trim() || !form.keySecret.trim()
-    : form.saving;
+  const primaryDisabled = form.saving;
 
   const handlePrimaryClick = async () => {
     if (isVerifyAction) {
@@ -91,6 +86,10 @@ export function ShopPaymentStep({
         isConfirmed={form.isConfirmed}
         keyId={form.keyId}
         keySecret={form.keySecret}
+        keyIdError={form.fieldErrors.keyId}
+        keySecretError={form.fieldErrors.keySecret}
+        keyIdRef={form.fieldRefs.keyId}
+        keySecretRef={form.fieldRefs.keySecret}
         verifying={form.saving}
         verifySuccess={form.notice?.kind === 'saved' ? form.notice.text : null}
         hideSubmitButton
@@ -99,11 +98,7 @@ export function ShopPaymentStep({
         onVerifyAndSave={form.verifyAndSave}
         onError={(msg) => form.setNotice(msg ? { kind: 'error', text: msg } : null)}
       />
-      {form.notice?.kind === 'error' && (
-        <div role="alert" style={getNoticeBoxStyle('error')}>
-          {form.notice.text}
-        </div>
-      )}
+      <FormAlert message={form.notice?.kind === 'error' ? form.notice.text : null} />
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
         <button type="button" onClick={onBack} style={wizardBackBtnStyle}>
           ← Back

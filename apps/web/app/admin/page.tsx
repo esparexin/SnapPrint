@@ -3,6 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { AuthApiError, fetchCurrentUser, signOutToHome } from '../../src/auth-client';
+import { subscribeOperatorSessionExpired } from '../../src/request-environment';
+import { resetAuthenticatedRequests } from '../../src/request-store';
+import { FormAlert } from '../components/form';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminNoAdminCard } from './admin-no-admin-card';
 import { AdminPortalView } from './admin-portal-view';
@@ -26,6 +29,14 @@ export default function PlatformAdminPage() {
 
   useEffect(() => {
     void loadSession();
+    return subscribeOperatorSessionExpired(() => {
+      resetAuthenticatedRequests(false);
+      setAuth((prev) => {
+        if (!prev) return prev;
+        setSessionError('Your session expired. Please sign in again.');
+        return null;
+      });
+    });
   }, [loadSession]);
 
   const handleLogout = async () => {
@@ -43,19 +54,24 @@ export default function PlatformAdminPage() {
   }
 
   if (!auth && sessionError) {
+    const expired = sessionError.toLowerCase().includes('expired');
     return (
       <div style={adminLayoutStyles.centeredScreen}>
         <div style={{ textAlign: 'center', maxWidth: '400px', padding: '1rem' }}>
-          <div role="alert" style={adminLayoutStyles.errorBanner}>
-            {sessionError}
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadSession()}
-            style={adminLayoutStyles.btnPrimary}
-          >
-            Retry Connection
-          </button>
+          <FormAlert message={sessionError} style={{ textAlign: 'left', marginBottom: '1rem' }} />
+          {expired ? (
+            <a href="/portal" style={{ ...adminLayoutStyles.btnPrimary, textDecoration: 'none' }}>
+              Sign In Again
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void loadSession()}
+              style={adminLayoutStyles.btnPrimary}
+            >
+              Retry Connection
+            </button>
+          )}
         </div>
       </div>
     );

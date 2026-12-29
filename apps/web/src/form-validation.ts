@@ -1,12 +1,16 @@
 import type React from 'react';
-import type { ApiValidationIssue } from '@snapprint/contracts';
 import { ApiClientError } from './api-client.js';
 import { revealElementInVisualViewport } from './viewport-keyboard.js';
 
 export type FieldErrorMap<K extends string> = Partial<Record<K, string>>;
 
+export interface IssueLike {
+  path: readonly PropertyKey[];
+  message: string;
+}
+
 export function mapIssuesToFieldErrors<K extends string>(
-  issues: readonly Pick<ApiValidationIssue, 'path' | 'message'>[],
+  issues: readonly IssueLike[],
   fieldMap: Readonly<Record<string, K>>,
   fallbackField?: K
 ): { fieldErrors: FieldErrorMap<K>; formError: string | null } {
@@ -31,7 +35,7 @@ export function validateWithSchema<K extends string, T>(
   schema: {
     safeParse: (
       input: unknown
-    ) => { success: true; data: T } | { success: false; error: { issues: ApiValidationIssue[] } };
+    ) => { success: true; data: T } | { success: false; error: { issues: readonly IssueLike[] } };
   },
   input: unknown,
   fieldMap: Readonly<Record<string, K>>,

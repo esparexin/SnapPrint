@@ -8,8 +8,8 @@ import {
   useRegisterNavGuard,
   useUnsavedChangesGuard,
 } from '../hooks/use-unsaved-changes-guard';
+import { FormAlert } from './form';
 import { ModalSheetShell } from './modal-sheet-shell';
-import { getNoticeBoxStyle } from './operator-portal-styles';
 import { ShopPaymentMethodSelector } from './shop-payment-method-selector';
 import { ShopPaymentModalHeader } from './shop-payment-modal-header';
 import { ShopRazorpayForm } from './shop-razorpay-form';
@@ -53,9 +53,7 @@ export function ShopPaymentModal({
     : form.saving
       ? 'Saving...'
       : 'Save Changes';
-  const submitDisabled = isVerifyAction
-    ? form.saving || !form.keyId.trim() || !form.keySecret.trim()
-    : form.saving;
+  const submitDisabled = form.saving;
 
   return (
     <>
@@ -73,14 +71,11 @@ export function ShopPaymentModal({
           onClose={inShell ? undefined : guardedClose}
         />
         <div style={{ padding: '20px', overflowY: inShell ? 'visible' : 'auto' }}>
-          {form.notice && (
-            <div
-              role={form.notice.kind === 'error' ? 'alert' : 'status'}
-              style={getNoticeBoxStyle(form.notice.kind)}
-            >
-              {form.notice.text}
-            </div>
-          )}
+          <FormAlert
+            variant={form.notice?.kind === 'saved' ? 'success' : 'error'}
+            message={form.notice?.text ?? null}
+            style={{ marginBottom: '12px' }}
+          />
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -99,6 +94,10 @@ export function ShopPaymentModal({
               isConfirmed={form.isConfirmed}
               keyId={form.keyId}
               keySecret={form.keySecret}
+              keyIdError={form.fieldErrors.keyId}
+              keySecretError={form.fieldErrors.keySecret}
+              keyIdRef={form.fieldRefs.keyId}
+              keySecretRef={form.fieldRefs.keySecret}
               verifying={form.saving}
               verifySuccess={null}
               submitLabel={submitLabel}

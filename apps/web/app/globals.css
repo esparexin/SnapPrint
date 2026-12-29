@@ -3261,16 +3261,6 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   box-sizing: border-box;
 }
 
-.portal-auth-alert {
-  padding: 0.75rem;
-  background-color: #fef2f2;
-  border: 1px solid #f87171;
-  color: #991b1b;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  margin-bottom: 1rem;
-}
-
 .portal-auth-label {
   display: block;
   font-size: 0.875rem;
@@ -4750,10 +4740,6 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   font-weight: 600;
   letter-spacing: 0.25rem;
   text-align: center;
-}
-
-.sp-control--danger {
-  border: 2px solid #f87171;
 }
 
 .sp-textarea {

@@ -95,8 +95,13 @@ export function ShopProfileSection({
               studioName={studio.name}
               contactPhone={form.contactPhone}
               setContactPhone={form.setContactPhone}
+              onPhoneBlur={form.onPhoneBlur}
               address={form.address}
               setAddress={form.setAddress}
+              contactPhoneError={form.fieldErrors.contactPhone}
+              addressError={form.fieldErrors.address}
+              contactPhoneRef={form.fieldRefs.contactPhone}
+              addressRef={form.fieldRefs.address}
               disabled={isBlocked}
             />
           </div>
@@ -106,6 +111,8 @@ export function ShopProfileSection({
           <PrintsAllowedField
             enabled={form.limitEnabled}
             value={form.maxPrints}
+            error={form.fieldErrors.autoPrintMaxPages}
+            inputRef={form.fieldRefs.autoPrintMaxPages}
             onToggleEnabled={form.setLimitEnabled}
             onValueChange={form.setMaxPrints}
             disabled={isBlocked}

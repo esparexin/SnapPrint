@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AuthResponse, OTP_LENGTH, OtpCode, OtpCodeSchema, z } from '@snapprint/contracts';
 import { AuthApiError } from '../../src/auth-client';
+import { focusFirstInvalidField } from '../../src/form-validation';
 
 export function extractAuthFormError(err: unknown, fallback: string): string {
   if (err instanceof AuthApiError) return err.message;
@@ -10,11 +11,20 @@ export function extractAuthFormError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function isOtpFieldFailure(err: unknown): boolean {
+  if (!(err instanceof AuthApiError)) return false;
+  if (err.code && /OTP|EXPIRED|INVALID_CODE/i.test(err.code)) return true;
+  if (err.statusCode >= 500 || err.statusCode === 429) return false;
+  return /otp|verification code|expired|invalid code|incorrect code/i.test(err.message);
+}
+
 export function useOtpStep() {
-  const [otpCode, setOtpCode] = useState('');
+  const [otpCode, setOtpCodeState] = useState('');
+  const [otpError, setOtpError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -22,9 +32,19 @@ export function useOtpStep() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  const setOtpCode = (next: string) => {
+    setOtpCodeState(next);
+    if (otpError) setOtpError(null);
+  };
+
   const resetOtpState = () => {
-    setOtpCode('');
+    setOtpCodeState('');
+    setOtpError(null);
     setErrorMessage(null);
+  };
+
+  const focusOtpInput = (message: string) => {
+    focusFirstInvalidField(['otp'], { otp: message }, { otp: otpInputRef });
   };
 
   const verifyWithOtp = async (
@@ -34,10 +54,13 @@ export function useOtpStep() {
   ) => {
     if (isSubmitting) return;
     setErrorMessage(null);
+    setOtpError(null);
 
     const parsedCode = OtpCodeSchema.safeParse(otpCode);
     if (!parsedCode.success) {
-      setErrorMessage(`Please enter a valid ${OTP_LENGTH}-digit verification code.`);
+      const msg = `Please enter a valid ${OTP_LENGTH}-digit verification code.`;
+      setOtpError(msg);
+      focusOtpInput(msg);
       return;
     }
 
@@ -46,7 +69,18 @@ export function useOtpStep() {
       const auth = await verifyRequest(parsedCode.data);
       onSuccess(auth);
     } catch (err) {
-      setErrorMessage(extractAuthFormError(err, fallbackError));
+      const extracted = extractAuthFormError(err, fallbackError);
+      if (isOtpFieldFailure(err)) {
+        const msg =
+          err instanceof AuthApiError &&
+          (err.code?.includes('EXPIRED') || /expired/i.test(extracted))
+            ? `${extracted} Please request a new code below.`
+            : extracted;
+        setOtpError(msg);
+        focusOtpInput(msg);
+      } else {
+        setErrorMessage(extracted);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -55,6 +89,9 @@ export function useOtpStep() {
   return {
     otpCode,
     setOtpCode,
+    otpError,
+    setOtpError,
+    otpInputRef,
     isSubmitting,
     setIsSubmitting,
     errorMessage,

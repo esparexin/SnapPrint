@@ -1,7 +1,9 @@
 'use client';
 
 import React from 'react';
-import { MobileNumberInput, TextInputField } from './form';
+import type { FieldErrorMap } from '../../src/form-validation';
+import type { ShopDetailsFieldKey } from '../../src/shop-wizard-dirty-helpers';
+import { FieldErrorMessage, MobileNumberInput, TextInputField } from './form';
 
 interface ShopDetailsFormFieldsProps {
   name: string;
@@ -11,11 +13,14 @@ interface ShopDetailsFormFieldsProps {
   tagline: string;
   isSlugTouched?: boolean;
   slugSanity: { valid: boolean; reason?: string } | null;
+  fieldErrors?: FieldErrorMap<ShopDetailsFieldKey>;
+  fieldRefs?: Partial<Record<ShopDetailsFieldKey, React.RefObject<HTMLInputElement | null>>>;
   onNameChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSlugChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onAutoGenerateSlug?: () => void;
   onCityChange: (val: string) => void;
   onPhoneChange: (val: string) => void;
+  onPhoneBlur?: () => void;
   onTaglineChange: (val: string) => void;
 }
 
@@ -26,15 +31,15 @@ export function ShopDetailsFormFields({
   phone,
   tagline,
   slugSanity,
+  fieldErrors = {},
+  fieldRefs = {},
   onNameChange,
   onCityChange,
   onPhoneChange,
+  onPhoneBlur,
   onTaglineChange,
 }: ShopDetailsFormFieldsProps) {
-  const phoneError =
-    phone.length > 0 && phone.length < 10
-      ? `Please enter a 10-digit mobile number (${phone.length}/10)`
-      : null;
+  const slugError = fieldErrors.slug || (slug && !slugSanity?.valid ? slugSanity?.reason : null);
 
   return (
     <>
@@ -47,6 +52,8 @@ export function ShopDetailsFormFields({
         enterKeyHint="next"
         value={name}
         onChange={onNameChange}
+        error={fieldErrors.name}
+        inputRef={fieldRefs.name}
         placeholder="e.g. Ramesh Xerox & Stationery"
       />
 
@@ -66,6 +73,8 @@ export function ShopDetailsFormFields({
             value={slug}
             readOnly
             aria-readonly="true"
+            aria-invalid={Boolean(slugError) || undefined}
+            aria-describedby={slugError ? 'shop-slug-error' : undefined}
             placeholder="ramesh-xerox"
             required
             className="sp-control"
@@ -73,11 +82,7 @@ export function ShopDetailsFormFields({
           />
         </div>
         <p className="sp-field-hint">Permanent store identifier (read-only, cannot be changed).</p>
-        {slug && !slugSanity?.valid && (
-          <p role="alert" className="sp-field-error">
-            {slugSanity?.reason}
-          </p>
-        )}
+        <FieldErrorMessage id="shop-slug-error" error={slugError} />
       </div>
 
       <TextInputField
@@ -89,6 +94,8 @@ export function ShopDetailsFormFields({
         enterKeyHint="next"
         value={city}
         onChange={(e) => onCityChange(e.target.value)}
+        error={fieldErrors.city}
+        inputRef={fieldRefs.city}
         placeholder="e.g. Hyderabad"
       />
 
@@ -98,7 +105,9 @@ export function ShopDetailsFormFields({
         optional
         value={phone}
         onChange={onPhoneChange}
-        error={phoneError}
+        onBlur={onPhoneBlur}
+        error={fieldErrors.phone}
+        inputRef={fieldRefs.phone}
         enterKeyHint="next"
       />
 
@@ -111,6 +120,8 @@ export function ShopDetailsFormFields({
         enterKeyHint="done"
         value={tagline}
         onChange={(e) => onTaglineChange(e.target.value)}
+        error={fieldErrors.tagline}
+        inputRef={fieldRefs.tagline}
         placeholder="e.g. Fast colour & B/W printing near Bus Stop"
       />
     </>

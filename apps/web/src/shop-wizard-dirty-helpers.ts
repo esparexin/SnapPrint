@@ -1,6 +1,17 @@
 import type { CSSProperties } from 'react';
-import { PaperSize, ShopCapabilitiesConfig } from '@snapprint/contracts';
+import {
+  CreateShopRequestSchema,
+  PaperSize,
+  ShopCapabilitiesConfig,
+  UpdateShopProfileRequestSchema,
+} from '@snapprint/contracts';
+import { validateOptionalIndianMobile } from '@snapprint/domain';
 import { DEFAULT_PRINTS_ALLOWED } from '../app/components/prints-allowed-field.js';
+import {
+  extractFormApiError,
+  type FieldErrorMap,
+  mapIssuesToFieldErrors,
+} from './form-validation.js';
 
 export const getWizardContainerStyle = (inShell: boolean): CSSProperties => ({
   background: '#ffffff',
@@ -95,5 +106,131 @@ export function isShopCapabilitiesDirty(
     draft.limitEnabled !== initial.limitEnabled ||
     (draft.limitEnabled && draft.autoPrintMaxPages.trim() !== initial.autoPrintMaxPages.trim()) ||
     key(draft.paperSizes) !== key(initial.paperSizes)
+  );
+}
+
+export type ShopDetailsFieldKey = 'name' | 'slug' | 'city' | 'phone' | 'tagline';
+
+export function validateShopDetailsDraft(params: {
+  name: string;
+  slug: string;
+  city: string;
+  phone: string;
+  tagline: string;
+  slugSanity: { valid: boolean; reason?: string } | null;
+  studioId?: string;
+  defaultCapabilities?: ShopCapabilitiesConfig;
+  defaultPayment?: {
+    enableCounterPayment: boolean;
+    enableOnlinePayment: boolean;
+    isRazorpayConfirmed: boolean;
+  };
+}): {
+  fieldErrors: FieldErrorMap<ShopDetailsFieldKey>;
+  formError: string | null;
+  payload: {
+    name: string;
+    slug: string;
+    tagline?: string;
+    contactPhone?: string;
+    location: { city: string };
+  } | null;
+} {
+  const { name, slug, city, phone, tagline, slugSanity, studioId } = params;
+  const fieldErrors: FieldErrorMap<ShopDetailsFieldKey> = {};
+  if (name.trim().length < 2) fieldErrors.name = 'Shop name must be at least 2 characters.';
+  if (!slugSanity?.valid) {
+    fieldErrors.slug =
+      slugSanity?.reason || 'Please provide a valid slug (lowercase, letters and numbers).';
+  }
+  if (city.trim().length < 2) fieldErrors.city = 'City is required to activate your shop.';
+  const phoneError = validateOptionalIndianMobile(phone);
+  if (phoneError) fieldErrors.phone = phoneError;
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { fieldErrors, formError: null, payload: null };
+  }
+
+  const payload = {
+    name: name.trim(),
+    slug: slug.trim(),
+    tagline: tagline.trim() || undefined,
+    contactPhone: phone.trim() || (studioId ? '' : undefined),
+    location: { city: city.trim() },
+  };
+  const check = studioId
+    ? UpdateShopProfileRequestSchema.safeParse(payload)
+    : CreateShopRequestSchema.safeParse({
+        ...payload,
+        capabilities: params.defaultCapabilities ?? SHOP_DETAILS_DEFAULT_PAYLOAD.capabilities,
+        payment: params.defaultPayment ?? SHOP_DETAILS_DEFAULT_PAYLOAD.payment,
+      });
+
+  if (!check.success) {
+    const mapped = mapIssuesToFieldErrors<ShopDetailsFieldKey>(check.error.issues, {
+      name: 'name',
+      slug: 'slug',
+      city: 'city',
+      'location.city': 'city',
+      contactPhone: 'phone',
+      tagline: 'tagline',
+    });
+    return {
+      fieldErrors: mapped.fieldErrors,
+      formError:
+        mapped.formError ||
+        (Object.keys(mapped.fieldErrors).length === 0 ? 'Invalid shop details.' : null),
+      payload: null,
+    };
+  }
+  return { fieldErrors: {}, formError: null, payload };
+}
+
+export const SHOP_DETAILS_DEFAULT_PAYLOAD = {
+  capabilities: {
+    autoPrintMaxPages: 30,
+    isAutoPrintEnabled: true,
+    supportsColor: true,
+    supportsBlackAndWhite: true,
+    supportedPaperSizes: ['A4'] as PaperSize[],
+  },
+  payment: { enableCounterPayment: true, enableOnlinePayment: false, isRazorpayConfirmed: false },
+};
+
+export const SHOP_DETAILS_FIELD_ORDER: readonly ShopDetailsFieldKey[] = [
+  'name',
+  'city',
+  'phone',
+  'tagline',
+];
+
+export const SHOP_CAPABILITIES_FIELD_ORDER: readonly ('printTypes' | 'autoPrintMaxPages')[] = [
+  'printTypes',
+  'autoPrintMaxPages',
+];
+
+export function extractShopDetailsApiError(err: unknown) {
+  return extractFormApiError<ShopDetailsFieldKey>(err, 'Failed to save shop details.', {
+    fieldMap: {
+      name: 'name',
+      slug: 'slug',
+      city: 'city',
+      'location.city': 'city',
+      contactPhone: 'phone',
+      tagline: 'tagline',
+    },
+  });
+}
+
+export function extractShopCapabilitiesApiError(err: unknown) {
+  return extractFormApiError<'printTypes' | 'autoPrintMaxPages'>(
+    err,
+    'Failed to update capabilities.',
+    {
+      fieldMap: {
+        'capabilities.autoPrintMaxPages': 'autoPrintMaxPages',
+        autoPrintMaxPages: 'autoPrintMaxPages',
+      },
+    }
   );
 }

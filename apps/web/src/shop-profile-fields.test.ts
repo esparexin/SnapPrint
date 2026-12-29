@@ -2,6 +2,9 @@ import React from 'react';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { ShopActivationStep } from '../app/components/shop-activation-step';
+import { ShopDetailsFormFields } from '../app/components/shop-details-form-fields';
+import { PrintsAllowedField } from '../app/components/prints-allowed-field';
 import { ShopProfileFields } from '../app/components/shop-profile-fields';
 import { ShopRazorpayForm } from '../app/components/shop-razorpay-form';
 
@@ -67,5 +70,55 @@ describe('ShopProfileFields Accessibility & Labels', () => {
     expect(html).not.toContain('Verify Gateway Handshake');
     expect(html).not.toContain('Save Payment Settings');
     expect(html).not.toContain('Unconfirmed (Cash-Only Mode)');
+  });
+
+  it('avoids premature <10 digit phone errors during active entry and renders inline errors cleanly', () => {
+    const typingHtml = renderToStaticMarkup(
+      React.createElement(ShopDetailsFormFields, {
+        name: 'Quick Print',
+        slug: 'quick-print',
+        city: 'Hyderabad',
+        phone: '9876',
+        tagline: '',
+        slugSanity: { valid: true },
+        onNameChange: vi.fn(),
+        onCityChange: vi.fn(),
+        onPhoneChange: vi.fn(),
+        onTaglineChange: vi.fn(),
+      })
+    );
+    expect(typingHtml).not.toContain('4/10');
+    expect(typingHtml).not.toContain('sp-field-error');
+
+    const limitErrHtml = renderToStaticMarkup(
+      React.createElement(PrintsAllowedField, {
+        enabled: true,
+        value: '0',
+        error: 'Enter a valid whole-number print limit between 1 and 500.',
+        onToggleEnabled: vi.fn(),
+        onValueChange: vi.fn(),
+      })
+    );
+    expect(limitErrHtml).toContain('id="auto-print-threshold-error"');
+    expect(limitErrHtml).toContain('aria-invalid="true"');
+
+    const activationHtml = renderToStaticMarkup(
+      React.createElement(ShopActivationStep, {
+        studio: {
+          id: 'std_1',
+          slug: 'quick-print',
+          name: 'Quick Print',
+          status: 'onboarding',
+          location: { city: 'Hyderabad' },
+          settings: { currency: 'INR', autoApproveOrders: false },
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        onActivated: vi.fn(),
+        onBack: vi.fn(),
+      })
+    );
+    expect(activationHtml).toContain('Activate Shop &amp; Go Live');
+    expect(activationHtml).not.toContain('🚀');
   });
 });

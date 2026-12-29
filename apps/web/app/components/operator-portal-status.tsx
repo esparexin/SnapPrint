@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AuthResponse } from '@snapprint/contracts';
+import { FormAlert } from './form';
 import { portalStyles } from './operator-portal-styles';
 import { PortalUnauthenticated } from './portal-unauthenticated';
 
@@ -31,8 +32,8 @@ export function OperatorPortalStatus({
   }
   if (sessionError) {
     return (
-      <div role="alert" className="portal-auth-card" style={{ textAlign: 'center' }}>
-        <div style={portalStyles.alert}>{sessionError}</div>
+      <div className="portal-auth-card" style={{ textAlign: 'center' }}>
+        <FormAlert message={sessionError} style={{ marginBottom: '1rem', textAlign: 'left' }} />
         <button type="button" onClick={onRetry} className="portal-auth-primary-btn">
           Retry Connection
         </button>

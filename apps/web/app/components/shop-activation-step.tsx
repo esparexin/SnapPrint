@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   canActivateShop,
   formatAcceptedPaymentModeSummary,
   resolveEffectiveOrderPrintLimit,
 } from '@snapprint/domain';
+import { focusFirstInvalidField } from '../../src/form-validation';
 import { activateStudio, StudioApiError, StudioOnboardingProfile } from '../../src/studio-client';
-import { CheckboxField } from './form';
+import { CheckboxField, FormAlert } from './form';
 
 interface ShopActivationStepProps {
   studio: StudioOnboardingProfile;
@@ -18,7 +19,9 @@ interface ShopActivationStepProps {
 export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivationStepProps) {
   const [confirmed, setConfirmed] = useState(false);
   const [activating, setActivating] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const confirmRef = useRef<HTMLInputElement | null>(null);
 
   const readiness = canActivateShop({
     name: studio.name,
@@ -27,11 +30,14 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
   });
 
   const handleActivate = async () => {
+    setError(null);
     if (!confirmed) {
-      setError('Please check the confirmation box to verify operational readiness.');
+      const msg = 'Please confirm operational readiness before activating your shop.';
+      setConfirmError(msg);
+      focusFirstInvalidField(['confirm'], { confirm: msg }, { confirm: confirmRef });
       return;
     }
-    setError(null);
+    setConfirmError(null);
     setActivating(true);
     try {
       const res = await activateStudio(studio.id, { confirmReady: true });
@@ -93,17 +99,7 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
       </div>
 
       {!readiness.canActivate ? (
-        <div
-          role="alert"
-          style={{
-            padding: '0.75rem',
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            borderRadius: '0.375rem',
-            color: '#991b1b',
-            fontSize: '0.8125rem',
-          }}
-        >
+        <FormAlert variant="error">
           <strong style={{ display: 'block', marginBottom: '0.25rem' }}>
             Shop is not ready for activation:
           </strong>
@@ -112,33 +108,25 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
               <li key={i}>{err}</li>
             ))}
           </ul>
-        </div>
+        </FormAlert>
       ) : (
         <CheckboxField
           id="shop-activation-confirm"
           alignTop
           checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
+          inputRef={confirmRef}
+          error={confirmError}
+          onChange={(e) => {
+            setConfirmed(e.target.checked);
+            if (confirmError) setConfirmError(null);
+          }}
           rowStyle={{ background: '#f0fdf4' }}
           labelStyle={{ fontSize: '0.875rem', color: '#166534', fontWeight: 500 }}
           label="I confirm my printing counter is operational, my hardware is ready, and I agree to process incoming print jobs."
         />
       )}
 
-      {error && (
-        <div
-          role="alert"
-          style={{
-            padding: '0.5rem',
-            background: '#fee2e2',
-            color: '#991b1b',
-            borderRadius: '0.25rem',
-            fontSize: '0.8125rem',
-          }}
-        >
-          {error}
-        </div>
-      )}
+      <FormAlert message={error} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
         <button
@@ -150,6 +138,7 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
             border: 'none',
             borderRadius: '0.375rem',
             cursor: 'pointer',
+            minHeight: '44px',
           }}
         >
           ← Back
@@ -157,18 +146,19 @@ export function ShopActivationStep({ studio, onActivated, onBack }: ShopActivati
         <button
           type="button"
           onClick={handleActivate}
-          disabled={activating || !readiness.canActivate || !confirmed}
+          disabled={activating || !readiness.canActivate}
           style={{
             padding: '0.5rem 1.5rem',
-            background: activating || !readiness.canActivate || !confirmed ? '#9ca3af' : '#16a34a',
+            background: activating || !readiness.canActivate ? '#9ca3af' : '#16a34a',
             color: '#ffffff',
             border: 'none',
             borderRadius: '0.375rem',
             fontWeight: 700,
-            cursor: activating || !readiness.canActivate || !confirmed ? 'not-allowed' : 'pointer',
+            cursor: activating || !readiness.canActivate ? 'not-allowed' : 'pointer',
+            minHeight: '44px',
           }}
         >
-          {activating ? 'Activating Shop...' : '🚀 Activate Shop & Go Live'}
+          {activating ? 'Activating Shop...' : 'Activate Shop & Go Live'}
         </button>
       </div>
     </div>

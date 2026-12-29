@@ -4,6 +4,7 @@ import {
   buildPaymentConfigForMode,
   resolveStudioPaymentFlags,
 } from '@snapprint/domain';
+import { focusFirstInvalidField } from './form-validation.js';
 import {
   StudioApiError,
   StudioOnboardingProfile,
@@ -115,6 +116,100 @@ export async function submitVerifyAndSavePayment(params: {
     });
   }
   return refreshSyncedStudio(params.studioId, params.studio, params.selectedMode, true, trimmedKey);
+}
+
+export function validateRazorpayCredentialFields(keyId: string, keySecret: string) {
+  const errors: { keyId?: string; keySecret?: string } = {};
+  if (!keyId.trim()) errors.keyId = 'Razorpay Key ID is required.';
+  if (!keySecret.trim()) errors.keySecret = 'Razorpay Key Secret is required.';
+  return errors;
+}
+
+type RazorpayNotice = { kind: 'error' | 'saved'; text: string } | null;
+type OnSyncedFn = (m: AcceptedPaymentMode, c: boolean, k: string, msg: string, s?: Studio) => void;
+
+interface RazorpayBaseActionParams {
+  studioId: string;
+  studio?: Studio;
+  saving: boolean;
+  setSaving: (v: boolean) => void;
+  setNotice: (n: RazorpayNotice) => void;
+  onSynced: OnSyncedFn;
+}
+
+async function runRazorpaySaveTask<T>(
+  ctx: Pick<RazorpayBaseActionParams, 'saving' | 'setSaving' | 'setNotice'>,
+  fallback: string,
+  fn: () => Promise<T>
+): Promise<T | null> {
+  if (ctx.saving) return null;
+  ctx.setNotice(null);
+  ctx.setSaving(true);
+  try {
+    return await fn();
+  } catch (err) {
+    ctx.setNotice({ kind: 'error', text: err instanceof StudioApiError ? err.message : fallback });
+    return null;
+  } finally {
+    ctx.setSaving(false);
+  }
+}
+
+export async function verifyAndSaveRazorpayAction(
+  params: RazorpayBaseActionParams & {
+    keyId: string;
+    keySecret: string;
+    selectedMode: AcceptedPaymentMode;
+    savedMode: AcceptedPaymentMode;
+    fieldRefs: {
+      keyId: { current: HTMLElement | null };
+      keySecret: { current: HTMLElement | null };
+    };
+    setFieldErrors: (e: { keyId?: string; keySecret?: string }) => void;
+  }
+): Promise<boolean> {
+  if (params.saving) return false;
+  const errs = validateRazorpayCredentialFields(params.keyId, params.keySecret);
+  if (errs.keyId || errs.keySecret) {
+    params.setFieldErrors(errs);
+    params.setNotice(null);
+    focusFirstInvalidField(['keyId', 'keySecret'], errs, params.fieldRefs);
+    return false;
+  }
+  params.setFieldErrors({});
+  const res = await runRazorpaySaveTask(params, 'Gateway handshake failed.', () =>
+    submitVerifyAndSavePayment(params)
+  );
+  if (!res) return false;
+  params.onSynced(
+    params.selectedMode,
+    true,
+    res.nextKey,
+    '✓ Razorpay credentials verified and saved.',
+    res.nextStudio
+  );
+  return true;
+}
+
+export async function savePaymentModeAction(
+  params: RazorpayBaseActionParams & {
+    mode: AcceptedPaymentMode;
+    isConfirmed: boolean;
+    keyId: string;
+  }
+): Promise<StudioOnboardingProfile | null> {
+  const res = await runRazorpaySaveTask(params, 'Failed to save payment settings.', () =>
+    submitSavePaymentMode(params)
+  );
+  if (!res) return null;
+  params.onSynced(
+    params.mode,
+    params.isConfirmed,
+    res.nextKey,
+    '✓ Payment settings saved.',
+    res.nextStudio
+  );
+  return res.profile;
 }
 
 export async function submitSavePaymentMode(params: {
