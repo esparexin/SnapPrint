@@ -8,11 +8,11 @@ import {
   getStoredCustomerSession,
   rotateCustomerSession,
 } from '../../../src/customer-client';
-
 import { customerRequestScope } from '../../../src/customer-requests';
 import { browserRequests } from '../../../src/request-store';
 import {
   fetchPublicStudioWithRecovery,
+  isTransientStorefrontError,
   resolveInitialStorefrontState,
 } from '../../../src/storefront-ssr-recovery';
 
@@ -36,19 +36,19 @@ export function useCustomerStudioSession(
   const [error, setError] = useState<CustomerApiError | null>(initialState.error);
   const mountedRef = useRef(true);
   const epochRef = useRef(0);
+  const inFlightRef = useRef(false);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    const seq = ++epochRef.current;
-
-    async function load() {
+  const loadStudio = useCallback(
+    async (forceRefresh = false) => {
+      if (inFlightRef.current) return;
+      const seq = ++epochRef.current;
       const cached = getStoredCustomerSession(slug);
       if (cached && mountedRef.current && seq === epochRef.current) {
         setSession(cached);
         setIsNewSession(false);
       }
 
-      if (initialStudio) {
+      if (initialStudio && !forceRefresh) {
         if (initialStudio.status === 'active' && !cached) {
           try {
             const fresh = await ensureCustomerSession(slug);
@@ -63,18 +63,19 @@ export function useCustomerStudioSession(
         return;
       }
 
-      if (initialState.skipClientFetch) {
-        return;
-      }
+      if (initialState.skipClientFetch && !forceRefresh) return;
 
+      inFlightRef.current = true;
       setLoading(true);
-      setError(null);
+      if (!forceRefresh) setError(null);
       try {
-        const studioData = await browserRequests.read(
-          [...customerRequestScope(slug), 'public-studio'],
-          (signal) => fetchPublicStudioWithRecovery(slug, fetch, signal)
+        const key = [...customerRequestScope(slug), 'public-studio'];
+        if (forceRefresh) browserRequests.invalidate(key);
+        const studioData = await browserRequests.read(key, (signal) =>
+          fetchPublicStudioWithRecovery(slug, fetch, signal)
         );
         if (!mountedRef.current || seq !== epochRef.current) return;
+        setError(null);
         setStudio(studioData);
         if (studioData.status === 'active' && !cached) {
           const fresh = await ensureCustomerSession(slug);
@@ -91,15 +92,25 @@ export function useCustomerStudioSession(
             : new CustomerApiError('Failed to load shop details', 500)
         );
       } finally {
+        inFlightRef.current = false;
         if (mountedRef.current && seq === epochRef.current) setLoading(false);
       }
-    }
+    },
+    [slug, initialStudio, initialState.skipClientFetch]
+  );
 
-    load();
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadStudio(false);
     return () => {
       mountedRef.current = false;
     };
-  }, [slug, initialStudio, initialState.skipClientFetch]);
+  }, [loadStudio]);
+
+  const retryStudioLookup = useCallback(() => {
+    if (!error || !isTransientStorefrontError(error.statusCode, error.code)) return;
+    void loadStudio(true);
+  }, [error, loadStudio]);
 
   const rotateSession = useCallback(async () => {
     const seq = ++epochRef.current;
@@ -129,6 +140,7 @@ export function useCustomerStudioSession(
     isNewSession,
     loading,
     error,
+    retryStudioLookup,
     rotateSession,
     handleSessionCreated,
   };

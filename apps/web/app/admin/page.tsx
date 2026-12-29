@@ -5,7 +5,7 @@ import { AuthResponse } from '@snapprint/contracts';
 import { AuthApiError, fetchCurrentUser, signOutToHome } from '../../src/auth-client';
 import { subscribeOperatorSessionExpired } from '../../src/request-environment';
 import { resetAuthenticatedRequests } from '../../src/request-store';
-import { FormAlert } from '../components/form';
+import { type SessionErrorInfo, SessionErrorView } from '../components/session-error-view';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminNoAdminCard } from './admin-no-admin-card';
 import { AdminPortalView } from './admin-portal-view';
@@ -13,7 +13,7 @@ import { AdminPortalView } from './admin-portal-view';
 export default function PlatformAdminPage() {
   const [auth, setAuth] = useState<AuthResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<SessionErrorInfo | null>(null);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -21,7 +21,11 @@ export default function PlatformAdminPage() {
     try {
       setAuth(await fetchCurrentUser());
     } catch (err) {
-      setSessionError(err instanceof AuthApiError ? err.message : 'Unable to verify session.');
+      setSessionError(
+        err instanceof AuthApiError
+          ? { message: err.message, statusCode: err.statusCode, code: err.code }
+          : { message: 'Unable to verify session.', statusCode: 0, code: 'NETWORK_ERROR' }
+      );
     } finally {
       setLoading(false);
     }
@@ -33,15 +37,15 @@ export default function PlatformAdminPage() {
       resetAuthenticatedRequests(false);
       setAuth((prev) => {
         if (!prev) return prev;
-        setSessionError('Your session expired. Please sign in again.');
+        setSessionError({
+          message: 'Your session expired. Please sign in again.',
+          statusCode: 401,
+          code: 'SESSION_EXPIRED',
+        });
         return null;
       });
     });
   }, [loadSession]);
-
-  const handleLogout = async () => {
-    await signOutToHome().catch(() => {});
-  };
 
   if (loading) {
     return (
@@ -54,26 +58,13 @@ export default function PlatformAdminPage() {
   }
 
   if (!auth && sessionError) {
-    const expired = sessionError.toLowerCase().includes('expired');
     return (
-      <div style={adminLayoutStyles.centeredScreen}>
-        <div style={{ textAlign: 'center', maxWidth: '400px', padding: '1rem' }}>
-          <FormAlert message={sessionError} style={{ textAlign: 'left', marginBottom: '1rem' }} />
-          {expired ? (
-            <a href="/portal" style={{ ...adminLayoutStyles.btnPrimary, textDecoration: 'none' }}>
-              Sign In Again
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void loadSession()}
-              style={adminLayoutStyles.btnPrimary}
-            >
-              Retry Connection
-            </button>
-          )}
-        </div>
-      </div>
+      <SessionErrorView
+        surface="admin"
+        sessionError={sessionError}
+        retryLabel="Retry Connection"
+        onRetry={() => void loadSession()}
+      />
     );
   }
 
@@ -81,19 +72,13 @@ export default function PlatformAdminPage() {
     (m) => m.role === 'platform_admin' && m.status === 'active'
   );
 
-  if (!auth || !isPlatformAdmin) {
-    return (
-      <div style={adminLayoutStyles.centeredScreen}>
-        <AdminNoAdminCard />
-      </div>
-    );
-  }
+  if (!auth || !isPlatformAdmin) return <AdminNoAdminCard />;
 
   return (
     <AdminPortalView
       auth={auth}
       onUserUpdated={(user) => setAuth((prev) => (prev ? { ...prev, user } : prev))}
-      onLogout={handleLogout}
+      onLogout={() => void signOutToHome().catch(() => {})}
     />
   );
 }
