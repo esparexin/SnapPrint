@@ -1,7 +1,12 @@
 import {
   CreateSubscriptionPlanRequest,
+  DeleteSubscriptionPlanResponse,
+  DeleteSubscriptionPlanResponseSchema,
   SubscriptionNotificationRequest,
-  SubscriptionPlanDefinition,
+  SubscriptionNotificationResponse,
+  SubscriptionNotificationResponseSchema,
+  SubscriptionPlanMutationResponse,
+  SubscriptionPlanMutationResponseSchema,
   SubscriptionPlansResponse,
   SubscriptionPlansResponseSchema,
   UpdateSubscriptionPlanRequest,
@@ -23,15 +28,15 @@ export function listPlatformSubscriptionPlans(
 
 export async function createPlatformSubscriptionPlan(
   payload: CreateSubscriptionPlanRequest
-): Promise<{ plan: SubscriptionPlanDefinition }> {
-  return adminRequestJson<{ plan: SubscriptionPlanDefinition }>(
+): Promise<SubscriptionPlanMutationResponse> {
+  return adminRequestJson<SubscriptionPlanMutationResponse>(
     '/admin/plans',
     {
       method: 'POST',
       body: JSON.stringify(payload),
     },
     fetch,
-    undefined,
+    SubscriptionPlanMutationResponseSchema,
     [adminRequestKey('plans')]
   );
 }
@@ -39,29 +44,29 @@ export async function createPlatformSubscriptionPlan(
 export async function updatePlatformSubscriptionPlan(
   planId: string,
   payload: UpdateSubscriptionPlanRequest
-): Promise<{ plan: SubscriptionPlanDefinition }> {
-  return adminRequestJson<{ plan: SubscriptionPlanDefinition }>(
+): Promise<SubscriptionPlanMutationResponse> {
+  return adminRequestJson<SubscriptionPlanMutationResponse>(
     `/admin/plans/${encodeURIComponent(planId)}`,
     {
       method: 'PUT',
       body: JSON.stringify(payload),
     },
     fetch,
-    undefined,
+    SubscriptionPlanMutationResponseSchema,
     [adminRequestKey('plans')]
   );
 }
 
 export async function deletePlatformSubscriptionPlan(
   planId: string
-): Promise<{ success: boolean; deletedId: string }> {
-  return adminRequestJson<{ success: boolean; deletedId: string }>(
+): Promise<DeleteSubscriptionPlanResponse> {
+  return adminRequestJson<DeleteSubscriptionPlanResponse>(
     `/admin/plans/${encodeURIComponent(planId)}`,
     {
       method: 'DELETE',
     },
     fetch,
-    undefined,
+    DeleteSubscriptionPlanResponseSchema,
     [adminRequestKey('plans')]
   );
 }
@@ -69,14 +74,14 @@ export async function deletePlatformSubscriptionPlan(
 export async function notifyStudioSubscription(
   studioId: string,
   payload?: SubscriptionNotificationRequest
-): Promise<{ success: boolean; delivered?: boolean; recipientEmail?: string; message: string }> {
-  return adminRequestJson<{
-    success: boolean;
-    delivered?: boolean;
-    recipientEmail?: string;
-    message: string;
-  }>(`/admin/studios/${encodeURIComponent(studioId)}/subscription/notify`, {
-    method: 'POST',
-    body: JSON.stringify(payload || { type: 'expiry_reminder' }),
-  });
+): Promise<SubscriptionNotificationResponse> {
+  return adminRequestJson<SubscriptionNotificationResponse>(
+    `/admin/studios/${encodeURIComponent(studioId)}/subscription/notify`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload || { type: 'expiry_reminder' }),
+    },
+    fetch,
+    SubscriptionNotificationResponseSchema
+  );
 }

@@ -1,6 +1,7 @@
 import {
   ActivateStudioTrialResponse,
   ActivateStudioTrialResponseSchema,
+  ApiValidationIssue,
   CreateSubscriptionOrderResponse,
   CreateSubscriptionOrderResponseSchema,
   StudioSubscriptionResponse,
@@ -20,14 +21,25 @@ export {
 } from './razorpay-checkout.js';
 
 export class SubscriptionApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'SubscriptionApiError';
   }
 }
 
-const createSubscriptionError: ErrorFactory<SubscriptionApiError> = (message, statusCode, code) =>
-  new SubscriptionApiError(message, statusCode, code);
+const createSubscriptionError: ErrorFactory<SubscriptionApiError> = (
+  message,
+  statusCode,
+  code,
+  errors,
+  issues
+) => new SubscriptionApiError(message, statusCode, code, errors, issues);
 
 async function requestJson<T>(
   endpoint: string,

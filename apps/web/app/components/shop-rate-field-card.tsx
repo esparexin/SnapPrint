@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ControlledNumericInput } from './controlled-numeric-input';
+import { buildFieldDescribedBy, FieldErrorMessage } from './form';
 
 interface ShopRateFieldCardProps {
   id: string;
@@ -37,12 +38,14 @@ export function ShopRateFieldCard({
   onChangeFirstPrint,
 }: ShopRateFieldCardProps) {
   const firstId = `${id}-first`;
-  const isRegularEmpty = regularMinor === undefined;
-  const hasFloorError =
+  const regularError = regularMinor === undefined ? 'Enter a price (0 or more).' : null;
+  const floorError =
     showFirstPrint &&
     regularMinor !== undefined &&
     firstPrintMinor !== undefined &&
-    firstPrintMinor < regularMinor;
+    firstPrintMinor < regularMinor
+      ? `Must be at least ₹${(regularMinor / 100).toFixed(2)}.`
+      : null;
   const labelColor = isColor ? '#86198f' : '#334155';
 
   return (
@@ -67,18 +70,15 @@ export function ShopRateFieldCard({
         min={0}
         style={{
           ...inputStyle,
-          borderColor: isRegularEmpty ? '#dc2626' : '#cbd5e1',
+          borderColor: regularError ? '#dc2626' : '#cbd5e1',
         }}
         value={regularMinor !== undefined ? regularMinor / 100 : ''}
         onChange={(val) => onChangeRegular(typeof val === 'number' ? val : undefined)}
         aria-label={ariaLabel}
-        aria-invalid={isRegularEmpty || undefined}
+        aria-invalid={Boolean(regularError) || undefined}
+        aria-describedby={buildFieldDescribedBy(id, false, Boolean(regularError))}
       />
-      {isRegularEmpty && (
-        <div role="alert" style={{ fontSize: '11px', color: '#dc2626', marginTop: '4px' }}>
-          Enter a price (0 or more).
-        </div>
-      )}
+      <FieldErrorMessage id={`${id}-error`} error={regularError} />
 
       {showFirstPrint && onChangeFirstPrint && (
         <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1' }}>
@@ -96,18 +96,18 @@ export function ShopRateFieldCard({
             placeholder="Regular price"
             style={{
               ...inputStyle,
-              borderColor: hasFloorError ? '#dc2626' : '#cbd5e1',
+              borderColor: floorError ? '#dc2626' : '#cbd5e1',
             }}
             value={firstPrintMinor !== undefined ? firstPrintMinor / 100 : ''}
             onChange={(val) => onChangeFirstPrint(typeof val === 'number' ? val : undefined)}
             aria-label={`${ariaLabel} first print price (optional)`}
+            aria-invalid={Boolean(floorError) || undefined}
+            aria-describedby={buildFieldDescribedBy(firstId, !floorError, Boolean(floorError))}
           />
-          {hasFloorError ? (
-            <div role="alert" style={{ fontSize: '11px', color: '#dc2626', marginTop: '4px' }}>
-              Must be at least ₹{(regularMinor / 100).toFixed(2)}.
-            </div>
+          {floorError ? (
+            <FieldErrorMessage id={`${firstId}-error`} error={floorError} />
           ) : (
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
+            <div id={`${firstId}-hint`} className="sp-field-hint">
               Leave empty to charge the regular price for every print.
             </div>
           )}

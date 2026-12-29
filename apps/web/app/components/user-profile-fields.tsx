@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import type { FieldErrorMap } from '../../src/form-validation';
+import type { UserProfileFieldKey } from '../../src/user-profile-validation';
 import { MobileNumberInput, TextInputField } from './form';
 import { profileStyles } from './user-profile-styles';
 
@@ -10,6 +12,8 @@ export interface UserProfileFieldsProps {
   email: string;
   phone: string;
   setPhone: (v: string) => void;
+  fieldErrors?: FieldErrorMap<UserProfileFieldKey>;
+  fieldRefs?: Partial<Record<UserProfileFieldKey, React.RefObject<HTMLInputElement | null>>>;
   saving: boolean;
   allowAccountClosure?: boolean;
   onStartEmailChange: () => void;
@@ -32,6 +36,8 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
             maxLength={120}
             value={props.name}
             onChange={(e) => props.setName(e.target.value)}
+            error={props.fieldErrors?.name}
+            inputRef={props.fieldRefs?.name}
             required
             disabled={props.saving}
           />
@@ -42,6 +48,8 @@ export function UserProfileFields(props: UserProfileFieldsProps) {
             disabled={props.saving}
             value={props.phone}
             onChange={props.setPhone}
+            error={props.fieldErrors?.phone}
+            inputRef={props.fieldRefs?.phone}
             enterKeyHint="done"
           />
           {props.formActions}

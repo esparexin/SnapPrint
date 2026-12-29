@@ -10,6 +10,7 @@ import {
 } from '../hooks/use-unsaved-changes-guard';
 import { useUserProfile } from '../hooks/use-user-profile';
 import { EmailChangeFlow } from './email-change-flow';
+import { FormAlert } from './form';
 import { UnsavedChangesModal } from './unsaved-changes-modal';
 import { UserAccountCloseModal } from './user-account-close-modal';
 import { UserProfileFields } from './user-profile-fields';
@@ -96,15 +97,11 @@ export function UserProfileSection({
           </h2>
         </div>
       )}
-      {!inEmailChange && (ec.error || p.error) && (
-        <div role="alert" style={profileStyles.errorBox}>
-          {ec.error || p.error}
-        </div>
-      )}
-      {!inEmailChange && p.successNotice && (
-        <div role="status" style={profileStyles.successBox}>
-          {p.successNotice}
-        </div>
+      {!inEmailChange && (
+        <>
+          <FormAlert message={ec.error || p.error} style={{ marginBottom: '12px' }} />
+          <FormAlert variant="success" message={p.successNotice} style={{ marginBottom: '12px' }} />
+        </>
       )}
       {inEmailChange ? (
         <EmailChangeFlow

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FormAlert } from './form';
 import { ownerLoginOtpStyles as s } from './owner-login-otp-styles';
 
 interface OwnerAuthShellProps {
@@ -13,7 +14,6 @@ interface OwnerAuthShellProps {
     onEdit: () => void;
   };
   errorMessage: string | null;
-  errorExtra?: React.ReactNode;
   footerPrompt: string;
   footerActionLabel: string;
   onFooterAction: () => void;
@@ -25,7 +25,6 @@ export function OwnerAuthShell({
   subtitle,
   otpStatus,
   errorMessage,
-  errorExtra,
   footerPrompt,
   footerActionLabel,
   onFooterAction,
@@ -59,12 +58,7 @@ export function OwnerAuthShell({
         subtitle && <p style={s.emailSubtitle}>{subtitle}</p>
       )}
 
-      {errorMessage && (
-        <div role="alert" style={s.alert}>
-          <div>{errorMessage}</div>
-          {errorExtra}
-        </div>
-      )}
+      <FormAlert message={errorMessage} style={{ marginBottom: '1rem' }} />
 
       {children}
 

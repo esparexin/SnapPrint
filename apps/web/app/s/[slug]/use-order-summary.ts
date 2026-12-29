@@ -11,10 +11,10 @@ import {
   isCompatibleSmartPaperQuote,
   SMART_PAPER_LAYOUT_CONFIRMATION_ERROR,
 } from '@snapprint/domain';
-import { requestPrintQuote, submitPrintOrder } from '../../../src/order-client';
+import { requestPrintQuote } from '../../../src/order-client';
 import * as draft from '../../../src/storefront-draft-storage';
 import { getPageSelectionValidationError } from './document-print-workflow-helpers';
-import { mapOrderSubmitError, validateOrderSubmissionPayload } from './order-summary-styles';
+import { buildValidatedOrderSubmission, dispatchCustomerOrder } from './order-summary-styles';
 
 type OrderOpts = {
   slug: string;
@@ -25,13 +25,15 @@ type OrderOpts = {
   smartPaperLayout?: SmartPaperLayout;
   onOrderSubmitted: (order: OrderRecord, method?: 'cash' | 'online') => void;
 };
-const activeOrderSubmissions = new Set<string>();
 export function useOrderSummary(opts: OrderOpts) {
   const { slug, sessionId, token, configs, pageCounts, smartPaperLayout, onOrderSubmitted } = opts;
   const [quoteState, setQuoteState] = useState<{ key: string; quote: QuoteResponse } | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ form: string | null; phone: string | null }>({
+    form: null,
+    phone: null,
+  });
   const [customerInfo, setCustomerInfo] = useState(() =>
     draft.getDraftCustomerInfo(slug, sessionId)
   );
@@ -46,11 +48,11 @@ export function useOrderSummary(opts: OrderOpts) {
   useEffect(() => setCustomerInfo(draft.getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
   useEffect(() => {
     let mounted = true;
-    const controller = new AbortController();
-    const clearQuote = (msg: string | null) => {
+    const ctrl = new AbortController();
+    const clearQuote = (form: string | null) => {
       setQuoteState(null);
       setLoadingQuote(false);
-      setError(msg);
+      setErrors((prev) => ({ ...prev, form }));
     };
     if (configs.length === 0 || !sessionId || !token) return clearQuote(null);
     const pageError = getPageSelectionValidationError(configs, pageCounts);
@@ -58,23 +60,22 @@ export function useOrderSummary(opts: OrderOpts) {
 
     async function loadQuote() {
       setLoadingQuote(true);
-      setError(null);
+      setErrors((prev) => ({ ...prev, form: null }));
       try {
-        const sig = controller.signal;
-        const nextQuote = await requestPrintQuote(
+        const q = await requestPrintQuote(
           slug,
           sessionId,
           token,
           configs,
-          sig,
+          ctrl.signal,
           smartPaperLayout
         );
-        if (mounted) setQuoteState({ key: requestKey, quote: nextQuote });
+        if (mounted) setQuoteState({ key: requestKey, quote: q });
       } catch (cause) {
-        if (controller.signal.aborted || !mounted) return;
-        clearQuote(cause instanceof Error ? cause.message : 'Failed to calculate quote');
+        if (!ctrl.signal.aborted && mounted)
+          clearQuote(cause instanceof Error ? cause.message : 'Failed to calculate quote');
       } finally {
-        if (mounted && !controller.signal.aborted) setLoadingQuote(false);
+        if (mounted && !ctrl.signal.aborted) setLoadingQuote(false);
       }
     }
 
@@ -82,59 +83,60 @@ export function useOrderSummary(opts: OrderOpts) {
     return () => {
       mounted = false;
       clearTimeout(timer);
-      controller.abort();
+      ctrl.abort();
     };
   }, [slug, sessionId, token, requestKey]);
+
   async function submitOrder(
     method: 'cash' | 'online' = 'cash',
     limitGuard?: { isOverLimit: boolean; reopenNotice: () => void }
   ) {
-    const lockKey = `${slug}:${sessionId}`;
-    if (configs.length === 0 || submitting || activeOrderSubmissions.has(lockKey)) return;
+    if (configs.length === 0 || submitting) return;
     if (!quote || !isCompat(quote)) {
       setSliderResetKey((k) => k + 1);
-      if (smartPaperLayout) setError(SMART_PAPER_LAYOUT_CONFIRMATION_ERROR);
+      if (smartPaperLayout)
+        setErrors((p) => ({ ...p, form: SMART_PAPER_LAYOUT_CONFIRMATION_ERROR }));
       return;
     }
     if (limitGuard?.isOverLimit) {
       limitGuard.reopenNotice();
       return setSliderResetKey((k) => k + 1);
     }
-    const payload = draft.buildDraftOrderSubmission(
+    const validated = buildValidatedOrderSubmission({
       slug,
       sessionId,
       configs,
       customerInfo,
-      smartPaperLayout
-    );
-    const validated = validateOrderSubmissionPayload(payload, customerInfo.phone);
+      smartPaperLayout,
+    });
     if (!validated.ok) {
       if (validated.focusPhone) setFocusPhoneSignal((n) => n + 1);
-      setSliderResetKey((k) => k + 1);
-      return setError(validated.error);
+      setErrors({
+        form: validated.focusPhone ? null : validated.error,
+        phone: validated.focusPhone ? validated.error : null,
+      });
+      return setSliderResetKey((k) => k + 1);
     }
-    activeOrderSubmissions.add(lockKey);
+    setErrors({ form: null, phone: null });
     setSubmitting(true);
-    setError(null);
-    try {
-      const order = await submitPrintOrder(slug, sessionId, token, validated.data);
-      draft.clearStoredDraftState(slug, sessionId);
-      onOrderSubmitted(order, method);
-    } catch (cause) {
-      setError(mapOrderSubmitError(cause, slug));
+    const res = await dispatchCustomerOrder({ slug, sessionId, token, data: validated.data });
+    setSubmitting(false);
+    if (res.ok) onOrderSubmitted(res.order, method);
+    else {
+      if (res.error) setErrors((p) => ({ ...p, form: res.error }));
       setSliderResetKey((k) => k + 1);
-    } finally {
-      activeOrderSubmissions.delete(lockKey);
-      setSubmitting(false);
     }
   }
-  const updateField = (field: 'customerName' | 'customerPhone', v: string) =>
+  const updateField = (field: 'customerName' | 'customerPhone', v: string) => {
+    if (field === 'customerPhone' && errors.phone) setErrors((p) => ({ ...p, phone: null }));
     draft.updateDraftCustomerField(slug, sessionId, field, v, setCustomerInfo);
+  };
   return {
     quote,
     loadingQuote,
     submitting,
-    error,
+    error: errors.form,
+    phoneError: errors.phone,
     customerName: customerInfo.name,
     customerPhone: customerInfo.phone,
     setCustomerName: (v: string) => updateField('customerName', v),

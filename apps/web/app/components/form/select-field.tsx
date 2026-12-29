@@ -16,6 +16,7 @@ export interface SelectFieldProps
   selectClassName?: string;
   wrapperClassName?: string;
   wrapperStyle?: React.CSSProperties;
+  inputRef?: React.Ref<HTMLSelectElement>;
 }
 
 export function SelectField({
@@ -31,6 +32,7 @@ export function SelectField({
   selectClassName,
   wrapperClassName,
   wrapperStyle,
+  inputRef,
   children,
   ...rest
 }: SelectFieldProps) {
@@ -61,6 +63,7 @@ export function SelectField({
       style={wrapperStyle}
     >
       <select
+        ref={inputRef}
         id={id}
         required={required}
         aria-invalid={hasError}

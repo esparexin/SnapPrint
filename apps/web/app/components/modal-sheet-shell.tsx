@@ -1,6 +1,6 @@
 'use client';
 
-import React, { CSSProperties, useEffect, useState } from 'react';
+import React, { CSSProperties, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../hooks/use-dialog';
 import { useMobileKeyboard } from '../hooks/use-mobile-keyboard';
@@ -46,6 +46,7 @@ export function ModalSheetShell(props: ModalSheetShellProps) {
     inShell = false,
   } = props;
   const [mounted, setMounted] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -56,6 +57,7 @@ export function ModalSheetShell(props: ModalSheetShellProps) {
   const { handleBackdropClick, swipeHandlers } = useDialog({
     isOpen: isOpen && !inShell,
     onClose,
+    containerRef: dialogRef,
     enableSwipeDown,
     closeOnEscape,
     closeOnBackdropClick,
@@ -103,6 +105,8 @@ export function ModalSheetShell(props: ModalSheetShellProps) {
       onClick={handleBackdropClick}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="dialog-content dialog-sheet"
         data-keyboard-open={isKeyboardOpen ? 'true' : undefined}
         style={{ maxWidth, ...shellLayoutStyle }}

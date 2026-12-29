@@ -6,6 +6,7 @@ import { OTP_LENGTH, z } from '@snapprint/contracts';
 import { OtpInputStep } from '../app/components/otp-input-step.js';
 import { OwnerAuthShell } from '../app/components/owner-auth-shell.js';
 import { OwnerLoginOtpForm } from '../app/components/owner-login-otp-form.js';
+import { OwnerRegisterDetailsStep } from '../app/components/owner-register-details-step.js';
 import { OwnerRegisterForm } from '../app/components/owner-register-form.js';
 import { extractAuthFormError } from '../app/hooks/use-otp-step.js';
 import { AuthApiError } from './auth-client.js';
@@ -171,5 +172,65 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
       })
     );
     expect(membershipHtml).toContain('min-height:44px');
+  });
+
+  it('renders centralized FormAlert in OwnerAuthShell and inline accessible field errors on OTP and registration steps', () => {
+    const shellHtml = renderHtml(
+      React.createElement(OwnerAuthShell, {
+        title: 'OTP Sign In',
+        errorMessage: 'Network unavailable.',
+        footerPrompt: 'New print store?',
+        footerActionLabel: 'Register',
+        onFooterAction: vi.fn(),
+        children: React.createElement('div', null),
+      })
+    );
+    expect(shellHtml).toContain('sp-alert sp-alert--error');
+    expect(shellHtml).toContain('Network unavailable.');
+
+    const otpErrHtml = renderHtml(
+      React.createElement(OtpInputStep, {
+        otpCode: '12',
+        onOtpCodeChange: vi.fn(),
+        error: 'Verification code expired. Please request a new code below.',
+        onSubmit: vi.fn(),
+        onBack: vi.fn(),
+        onResend: vi.fn(),
+        cooldown: 0,
+        isSubmitting: false,
+        submitLabel: 'Sign In with Code',
+      })
+    );
+    expect(otpErrHtml).toContain('id="otp-code-input-error"');
+    expect(otpErrHtml).toContain('aria-invalid="true"');
+    expect(otpErrHtml).toContain('aria-describedby="otp-code-input-error"');
+    expect(otpErrHtml).toContain('Please request a new code below.');
+    expect(otpErrHtml).not.toContain('disabled=""');
+
+    const regDetailsHtml = renderHtml(
+      React.createElement(OwnerRegisterDetailsStep, {
+        name: '',
+        setName: vi.fn(),
+        email: 'bad',
+        setEmail: vi.fn(),
+        termsAccepted: false,
+        setTermsAccepted: vi.fn(),
+        privacyAccepted: false,
+        setPrivacyAccepted: vi.fn(),
+        fieldErrors: {
+          name: 'Name must be at least 2 characters.',
+          email: 'Invalid email address.',
+          terms: 'Please accept the Terms of Service.',
+          privacy: 'Please accept the Privacy Policy.',
+        },
+        isSubmitting: false,
+        onSubmit: vi.fn(),
+      })
+    );
+    expect(regDetailsHtml).toContain('id="reg-name-error"');
+    expect(regDetailsHtml).toContain('id="reg-email-error"');
+    expect(regDetailsHtml).toContain('id="reg-terms-error"');
+    expect(regDetailsHtml).toContain('id="reg-privacy-error"');
+    expect(regDetailsHtml).toContain('sp-check-row--invalid');
   });
 });

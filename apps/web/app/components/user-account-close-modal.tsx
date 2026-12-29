@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { TextareaField, TextInputField } from './form';
+import React, { useRef, useState } from 'react';
+import { focusFirstInvalidField } from '../../src/form-validation';
+import { FormAlert, TextareaField, TextInputField } from './form';
 import { ModalSheetShell } from './modal-sheet-shell';
 import { profileStyles } from './user-profile-styles';
 
@@ -15,6 +16,8 @@ interface UserAccountCloseModalProps {
   onConfirm: (confirmPhrase: 'CLOSE MY ACCOUNT', reason?: string) => Promise<void>;
 }
 
+const CONFIRM_PHRASE = 'CLOSE MY ACCOUNT' as const;
+
 export function UserAccountCloseModal({
   isOpen,
   closing,
@@ -27,19 +30,40 @@ export function UserAccountCloseModal({
   const [phrase, setPhrase] = useState('');
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
-  const canSubmit = phrase === 'CLOSE MY ACCOUNT' && !closing;
+  const [phraseError, setPhraseError] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement | null>(null);
+  const phraseRef = useRef<HTMLInputElement | null>(null);
+  const canSubmit = phrase === CONFIRM_PHRASE && !closing;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedReason = reason.trim();
-    if (trimmedReason && trimmedReason.length < 3) {
-      setReasonError('If provided, reason must be at least 3 characters.');
+    const trimmed = reason.trim();
+    const nextErrors = {
+      reason: trimmed && trimmed.length < 3 ? 'Reason must be at least 3 characters.' : undefined,
+      phrase: phrase !== CONFIRM_PHRASE ? `Type ${CONFIRM_PHRASE} to confirm closure.` : undefined,
+    };
+    setReasonError(nextErrors.reason ?? null);
+    setPhraseError(nextErrors.phrase ?? null);
+    if (nextErrors.reason || nextErrors.phrase) {
+      focusFirstInvalidField(['reason', 'phrase'], nextErrors, {
+        reason: reasonRef,
+        phrase: phraseRef,
+      });
       return;
     }
-    setReasonError(null);
-    if (canSubmit) {
-      onConfirm('CLOSE MY ACCOUNT', trimmedReason || undefined);
-    }
+    if (!closing) onConfirm(CONFIRM_PHRASE, trimmed || undefined);
+  };
+
+  const submitBtnStyle: React.CSSProperties = {
+    minHeight: '44px',
+    padding: '8px 18px',
+    backgroundColor: canSubmit ? '#dc2626' : '#fca5a5',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '6px',
+    fontSize: '0.875rem',
+    fontWeight: 600,
+    cursor: canSubmit ? 'pointer' : 'not-allowed',
   };
 
   return (
@@ -65,17 +89,7 @@ export function UserAccountCloseModal({
             type="submit"
             form="close-account-form"
             disabled={!canSubmit}
-            style={{
-              minHeight: '44px',
-              padding: '8px 18px',
-              backgroundColor: canSubmit ? '#dc2626' : '#fca5a5',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: canSubmit ? 'pointer' : 'not-allowed',
-            }}
+            style={submitBtnStyle}
           >
             {closing ? 'Closing Account...' : 'Permanently Close Account'}
           </button>
@@ -89,13 +103,7 @@ export function UserAccountCloseModal({
         Closing your account will immediately suspend your print shops, unlink connected printer
         workstations, and revoke all active sessions. This action cannot be undone.
       </p>
-
-      {error && (
-        <div role="alert" style={profileStyles.errorBox}>
-          {error}
-        </div>
-      )}
-
+      <FormAlert message={error} style={{ marginBottom: '12px' }} />
       <form
         id="close-account-form"
         onSubmit={handleSubmit}
@@ -107,34 +115,32 @@ export function UserAccountCloseModal({
           label="Reason for closing"
           optional
           value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            if (reasonError) setReasonError(null);
-          }}
+          onChange={(e) => (setReason(e.target.value), reasonError && setReasonError(null))}
           error={reasonError}
+          inputRef={reasonRef}
           placeholder="Tell us why you are leaving..."
           rows={2}
           maxLength={500}
         />
-
         <TextInputField
           id="confirm-phrase-input"
           type="text"
           label={
             <>
-              Type <strong>CLOSE MY ACCOUNT</strong> to confirm
+              Type <strong>{CONFIRM_PHRASE}</strong> to confirm
             </>
           }
           required
           value={phrase}
-          onChange={(e) => setPhrase(e.target.value)}
-          placeholder="CLOSE MY ACCOUNT"
+          onChange={(e) => (setPhrase(e.target.value), phraseError && setPhraseError(null))}
+          error={phraseError}
+          inputRef={phraseRef}
+          placeholder={CONFIRM_PHRASE}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="characters"
           spellCheck={false}
           enterKeyHint="done"
-          inputClassName="sp-control--danger"
           wrapperStyle={{}}
         />
       </form>

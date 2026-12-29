@@ -3,7 +3,7 @@
 import React from 'react';
 import { ShopCapabilitiesConfigSchema } from '@snapprint/contracts';
 import { ControlledNumericInput } from './controlled-numeric-input';
-import { CheckboxField } from './form';
+import { buildFieldDescribedBy, CheckboxField, FieldErrorMessage } from './form';
 
 export const DEFAULT_PRINTS_ALLOWED = ShopCapabilitiesConfigSchema.parse({}).autoPrintMaxPages;
 
@@ -28,6 +28,8 @@ export interface PrintsAllowedFieldProps {
   value: string;
   onToggleEnabled: (enabled: boolean) => void;
   onValueChange: (val: string) => void;
+  error?: string | null;
+  inputRef?: React.Ref<HTMLInputElement>;
   inputId?: string;
   boxStyle?: React.CSSProperties;
   disabled?: boolean;
@@ -38,11 +40,15 @@ export function PrintsAllowedField({
   value,
   onToggleEnabled,
   onValueChange,
+  error,
+  inputRef,
   inputId = 'auto-print-threshold',
   boxStyle,
   disabled = false,
 }: PrintsAllowedFieldProps) {
   const toggleId = `${inputId}-toggle`;
+  const errorId = `${inputId}-error`;
+  const describedBy = buildFieldDescribedBy(inputId, false, Boolean(error));
   return (
     <div style={boxStyle}>
       <CheckboxField
@@ -59,27 +65,38 @@ export function PrintsAllowedField({
           : 'No limit active — customers can submit orders of any sheet count.'}
       </p>
       {enabled && (
-        <div
-          style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem 0.75rem' }}
-        >
-          <label
-            htmlFor={inputId}
-            style={{ fontWeight: 500, fontSize: '0.8125rem', color: '#334155' }}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem 0.75rem',
+            }}
           >
-            Max Sheets per Order:
-          </label>
-          <ControlledNumericInput
-            id={inputId}
-            allowDecimals={false}
-            min={1}
-            max={500}
-            required
-            disabled={disabled}
-            value={value}
-            onChange={(nextVal) => onValueChange(String(nextVal))}
-            className="sp-control sp-control--compact"
-            style={{ maxWidth: '160px' }}
-          />
+            <label
+              htmlFor={inputId}
+              style={{ fontWeight: 500, fontSize: '0.8125rem', color: '#334155' }}
+            >
+              Max Sheets per Order:
+            </label>
+            <ControlledNumericInput
+              id={inputId}
+              inputRef={inputRef}
+              allowDecimals={false}
+              min={1}
+              max={500}
+              required
+              disabled={disabled}
+              aria-invalid={Boolean(error) || undefined}
+              aria-describedby={describedBy}
+              value={value}
+              onChange={(nextVal) => onValueChange(String(nextVal))}
+              className="sp-control sp-control--compact"
+              style={{ maxWidth: '160px' }}
+            />
+          </div>
+          <FieldErrorMessage id={errorId} error={error} />
         </div>
       )}
     </div>

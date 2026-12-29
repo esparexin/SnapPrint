@@ -2,7 +2,10 @@ import {
   AdminOverrideSubscriptionRequest,
   AdminOverrideSubscriptionResponse,
   AdminOverrideSubscriptionResponseSchema,
+  ApiValidationIssue,
   CreatePlatformAdminUserRequest,
+  CreatePlatformAdminUserResponse,
+  CreatePlatformAdminUserResponseSchema,
   ListDeletedUsersQuery,
   ListDeletedUsersResponse,
   ListDeletedUsersResponseSchema,
@@ -17,10 +20,12 @@ import {
   PlatformMetricsResponseSchema,
   PlatformStudioDetailsResponse,
   PlatformStudioDetailsResponseSchema,
-  PlatformStudioItem,
-  PlatformUserItem,
   UpdatePlatformStudioStatusRequest,
+  UpdatePlatformStudioStatusResponse,
+  UpdatePlatformStudioStatusResponseSchema,
   UpdatePlatformUserStatusRequest,
+  UpdatePlatformUserStatusResponse,
+  UpdatePlatformUserStatusResponseSchema,
 } from '@snapprint/contracts';
 
 import {
@@ -37,8 +42,14 @@ import { browserRequests, RequestKey } from './request-store.js';
 export { getApiBaseUrl };
 
 export class PlatformAdminApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'PlatformAdminApiError';
   }
 }
@@ -46,8 +57,10 @@ export class PlatformAdminApiError extends ApiClientError {
 export const createPlatformAdminError: ErrorFactory<PlatformAdminApiError> = (
   message,
   statusCode,
-  code
-) => new PlatformAdminApiError(message, statusCode, code);
+  code,
+  errors,
+  issues
+) => new PlatformAdminApiError(message, statusCode, code, errors, issues);
 
 export async function adminRequestJson<T>(
   endpoint: string,
@@ -111,15 +124,12 @@ export async function updatePlatformStudioStatus(
   studioId: string,
   payload: UpdatePlatformStudioStatusRequest,
   customFetch: typeof fetch = fetch
-): Promise<{ studio: PlatformStudioItem }> {
-  return adminRequestJson<{ studio: PlatformStudioItem }>(
+): Promise<UpdatePlatformStudioStatusResponse> {
+  return adminRequestJson<UpdatePlatformStudioStatusResponse>(
     `/admin/studios/${encodeURIComponent(studioId)}/status`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    },
+    { method: 'PATCH', body: JSON.stringify(payload) },
     customFetch,
-    undefined,
+    UpdatePlatformStudioStatusResponseSchema,
     [
       adminRequestKey('studios'),
       adminRequestKey('metrics'),
@@ -158,15 +168,12 @@ export async function listPlatformUsers(
 export async function createPlatformAdminUser(
   payload: CreatePlatformAdminUserRequest,
   customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; user: PlatformUserItem }> {
-  return adminRequestJson<{ success: boolean; user: PlatformUserItem }>(
+): Promise<CreatePlatformAdminUserResponse> {
+  return adminRequestJson<CreatePlatformAdminUserResponse>(
     '/admin/users',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
+    { method: 'POST', body: JSON.stringify(payload) },
     customFetch,
-    undefined,
+    CreatePlatformAdminUserResponseSchema,
     [adminRequestKey('users'), adminRequestKey('audit')]
   );
 }
@@ -175,15 +182,12 @@ export async function updatePlatformUserStatus(
   userId: string,
   status: 'active' | 'suspended',
   customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; userId: string; status: 'active' | 'suspended' }> {
-  return adminRequestJson<{ success: boolean; userId: string; status: 'active' | 'suspended' }>(
+): Promise<UpdatePlatformUserStatusResponse> {
+  return adminRequestJson<UpdatePlatformUserStatusResponse>(
     `/admin/users/${encodeURIComponent(userId)}/status`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ status } satisfies UpdatePlatformUserStatusRequest),
-    },
+    { method: 'PATCH', body: JSON.stringify({ status } satisfies UpdatePlatformUserStatusRequest) },
     customFetch,
-    undefined,
+    UpdatePlatformUserStatusResponseSchema,
     [adminRequestKey('users'), adminRequestKey('audit')]
   );
 }

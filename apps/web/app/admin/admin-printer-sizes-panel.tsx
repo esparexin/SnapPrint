@@ -26,7 +26,7 @@ interface AdminPrinterSizesPanelProps {
     width: number;
     height: number;
     unit: 'mm' | 'in';
-  }) => Promise<void>;
+  }) => Promise<boolean | void>;
   onToggleCustomSize: (id: string, isEnabled: boolean) => Promise<void>;
   onDeleteCustomSize: (id: string) => Promise<void>;
 }

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { AuthApiError, fetchCurrentUser, signOutToHome } from '../../src/auth-client';
+import { subscribeOperatorSessionExpired } from '../../src/request-environment';
+import { resetAuthenticatedRequests } from '../../src/request-store';
 import { isActivePlatformAdmin } from '../../src/studio-authorization';
 
 export function useOperatorSession(onAuthChange?: (auth: AuthResponse | null) => void) {
@@ -77,8 +79,19 @@ export function useOperatorSession(onAuthChange?: (auth: AuthResponse | null) =>
   useEffect(() => {
     mountedRef.current = true;
     void verifySession();
+    const unsubscribe = subscribeOperatorSessionExpired(() => {
+      if (!mountedRef.current || !authRef.current) return;
+      resetAuthenticatedRequests(false);
+      sessionEpochRef.current += 1;
+      authRef.current = null;
+      setAuthState(null);
+      setSessionError(null);
+      setErrorBanner('Your session expired. Please sign in again.');
+      onAuthChangeRef.current?.(null);
+    });
     return () => {
       mountedRef.current = false;
+      unsubscribe();
     };
   }, [verifySession]);
 

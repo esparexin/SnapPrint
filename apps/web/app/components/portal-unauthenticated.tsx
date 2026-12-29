@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AuthResponse } from '@snapprint/contracts';
 import { useMobileKeyboard } from '../hooks/use-mobile-keyboard';
+import { FormAlert } from './form';
 import { OwnerLoginOtpForm } from './owner-login-otp-form';
 
 const OwnerRegisterForm = dynamic(
@@ -39,11 +40,7 @@ export function PortalUnauthenticated({
 
   return (
     <div className="portal-auth-card">
-      {errorBanner && (
-        <div role="alert" className="portal-auth-alert">
-          {errorBanner}
-        </div>
-      )}
+      <FormAlert message={errorBanner} style={{ marginBottom: '1rem' }} />
 
       {authMode === 'register' ? (
         <OwnerRegisterForm

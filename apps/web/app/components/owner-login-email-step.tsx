@@ -5,6 +5,8 @@ import { TextInputField } from './form';
 
 interface OwnerLoginEmailStepProps {
   email: string;
+  emailError?: string | null;
+  emailRef?: React.Ref<HTMLInputElement>;
   isSubmitting: boolean;
   onEmailChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -12,6 +14,8 @@ interface OwnerLoginEmailStepProps {
 
 export function OwnerLoginEmailStep({
   email,
+  emailError,
+  emailRef,
   isSubmitting,
   onEmailChange,
   onSubmit,
@@ -31,6 +35,8 @@ export function OwnerLoginEmailStep({
           required
           disabled={isSubmitting}
           placeholder="owner@printshop.com"
+          error={emailError}
+          inputRef={emailRef}
           inputClassName="portal-auth-input"
         />
       </div>

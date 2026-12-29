@@ -6,6 +6,7 @@ import {
   AdminUpdatePrinterRequest,
   StudioPrintRatesContract,
 } from '@snapprint/contracts';
+import { FormAlert } from '../components/form';
 import { ShopPrintRatesFields } from '../components/shop-print-rates-fields';
 import { UnsavedChangesModal } from '../components/unsaved-changes-modal';
 import {
@@ -19,7 +20,6 @@ import {
   adminBtnPrimary,
   adminFormStackStyle,
   adminHeaderBetweenStyle,
-  adminNoticeStyle,
   adminPrinterHeadingStyle,
 } from './admin-printer-styles';
 import { useAdminPrinterConfigForm } from './use-admin-printer-config-form';
@@ -33,7 +33,7 @@ interface AdminPrinterConfigPanelProps {
   onCreateCustomSize: (
     printerId: string,
     payload: { name: string; width: number; height: number; unit: 'mm' | 'in' }
-  ) => Promise<void>;
+  ) => Promise<boolean | void>;
   onToggleCustomSize: (id: string, isEnabled: boolean) => Promise<void>;
   onDeleteCustomSize: (id: string) => Promise<void>;
 }
@@ -77,11 +77,7 @@ export function AdminPrinterConfigPanel({
           </div>
         </div>
       </div>
-      {form.localError && (
-        <div role="alert" style={adminNoticeStyle('error')}>
-          {form.localError}
-        </div>
-      )}
+      <FormAlert message={form.localError} />
       <AdminPrinterSelectGrid
         printerId={printer.id}
         caps={form.caps}

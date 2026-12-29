@@ -128,9 +128,20 @@ export const UpdateUserProfileRequestSchema = z.object({
 
 export type UpdateUserProfileRequest = z.infer<typeof UpdateUserProfileRequestSchema>;
 
+export const UpdateUserProfileResponseSchema = z.object({
+  user: UserSchema,
+});
+export type UpdateUserProfileResponse = z.infer<typeof UpdateUserProfileResponseSchema>;
+
 export const CloseUserAccountRequestSchema = z.object({
   reason: z.string().trim().min(3).max(500).optional(),
   confirmPhrase: z.literal('CLOSE MY ACCOUNT'),
 });
 
 export type CloseUserAccountRequest = z.infer<typeof CloseUserAccountRequestSchema>;
+
+export const CloseUserAccountResponseSchema = z.object({
+  statusCode: z.number().int().optional(),
+  message: z.string(),
+});
+export type CloseUserAccountResponse = z.infer<typeof CloseUserAccountResponseSchema>;

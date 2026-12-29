@@ -1,4 +1,5 @@
 import {
+  ApiValidationIssue,
   StudioPrintJobsQuery,
   StudioPrintJobsResponse,
   StudioPrintJobsResponseSchema,
@@ -6,14 +7,25 @@ import {
 import { ApiClientError, ErrorFactory, getApiBaseUrl, requestApiJson } from './api-client.js';
 
 export class PrintQueueApiError extends ApiClientError {
-  constructor(message: string, statusCode: number, code?: string) {
-    super(message, statusCode, code);
+  constructor(
+    message: string,
+    statusCode: number,
+    code?: string,
+    errors?: string[],
+    issues?: ApiValidationIssue[]
+  ) {
+    super(message, statusCode, code, errors, issues);
     this.name = 'PrintQueueApiError';
   }
 }
 
-const createQueueError: ErrorFactory<PrintQueueApiError> = (message, statusCode, code) =>
-  new PrintQueueApiError(message, statusCode, code);
+const createQueueError: ErrorFactory<PrintQueueApiError> = (
+  message,
+  statusCode,
+  code,
+  errors,
+  issues
+) => new PrintQueueApiError(message, statusCode, code, errors, issues);
 
 export async function fetchStudioPrintJobs(
   studioId: string,

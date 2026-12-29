@@ -97,19 +97,25 @@ describe('Shared Frontend API Transport (api-client)', () => {
     const failFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 422,
-      json: async () => ({ message: 'Bad input', code: 'INVALID_INPUT', errors: ['field'] }),
+      json: async () => ({
+        message: 'Bad input',
+        code: 'INVALID_INPUT',
+        errors: ['field'],
+        issues: [{ path: ['phone'], message: 'Invalid phone', code: 'custom' }],
+      }),
     });
 
     await expect(
       requestApiJson('/items', {
         fetchImpl: failFetch as unknown as typeof fetch,
-        createError: (m, s, c, e) => new DomainError(m, s, c, e),
+        createError: (m, s, c, e, i) => new DomainError(m, s, c, e, i),
       })
     ).rejects.toMatchObject({
       message: 'Bad input',
       statusCode: 422,
       code: 'INVALID_INPUT',
       errors: ['field'],
+      issues: [{ path: ['phone'], message: 'Invalid phone', code: 'custom' }],
     });
   });
 

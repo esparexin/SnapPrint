@@ -1,20 +1,23 @@
 'use client';
 
-import React, { MutableRefObject, useMemo, useState } from 'react';
-import {
-  CreateShopRequestSchema,
-  PaperSize,
-  UpdateShopProfileRequestSchema,
-} from '@snapprint/contracts';
+import React, { MutableRefObject, useMemo, useRef, useState } from 'react';
 import {
   generateAutoSlug,
   validateOptionalIndianMobile,
   validateSlugSanity,
 } from '@snapprint/domain';
-import { buildShopDetailsBaseline, isShopDetailsDirty } from '../../src/shop-wizard-dirty-helpers';
+import { type FieldErrorMap, focusFirstInvalidField } from '../../src/form-validation';
+import {
+  buildShopDetailsBaseline,
+  extractShopDetailsApiError,
+  isShopDetailsDirty,
+  SHOP_DETAILS_DEFAULT_PAYLOAD,
+  SHOP_DETAILS_FIELD_ORDER,
+  type ShopDetailsFieldKey,
+  validateShopDetailsDraft,
+} from '../../src/shop-wizard-dirty-helpers';
 import {
   createStudio,
-  StudioApiError,
   StudioOnboardingProfile,
   updateStudioProfile,
 } from '../../src/studio-client';
@@ -23,19 +26,9 @@ import {
   useRegisterNavGuard,
   useUnsavedChangesGuard,
 } from '../hooks/use-unsaved-changes-guard';
+import { FormAlert } from './form';
 import { ShopDetailsFormFields } from './shop-details-form-fields';
 import { UnsavedChangesModal } from './unsaved-changes-modal';
-
-const DEFAULT_SHOP_PAYLOAD = {
-  capabilities: {
-    autoPrintMaxPages: 30,
-    isAutoPrintEnabled: true,
-    supportsColor: true,
-    supportsBlackAndWhite: true,
-    supportedPaperSizes: ['A4'] as PaperSize[],
-  },
-  payment: { enableCounterPayment: true, enableOnlinePayment: false, isRazorpayConfirmed: false },
-};
 
 interface ShopDetailsStepProps {
   studioId?: string;
@@ -63,8 +56,17 @@ export function ShopDetailsStep({
   const [phone, setPhone] = useState(initial.phone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<ShopDetailsFieldKey>>({});
+  const fieldRefs = {
+    name: useRef<HTMLInputElement | null>(null),
+    city: useRef<HTMLInputElement | null>(null),
+    phone: useRef<HTMLInputElement | null>(null),
+    tagline: useRef<HTMLInputElement | null>(null),
+  };
   const slugSanity = slug ? validateSlugSanity(slug) : null;
   const hasUnsavedChanges = isShopDetailsDirty({ name, slug, tagline, city, phone }, initial);
+  const clearField = (key: ShopDetailsFieldKey) =>
+    setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
   const resetDraft = () => {
     setName(initial.name);
@@ -73,48 +75,42 @@ export function ShopDetailsStep({
     setTagline(initial.tagline);
     setCity(initial.city);
     setPhone(initial.phone);
+    setFieldErrors({});
     setError(null);
   };
 
   const persistDetails = async (advanceOnSave: boolean): Promise<boolean> => {
     setError(null);
-    if (name.trim().length < 2) return setError('Shop name must be at least 2 characters.'), false;
-    if (!slugSanity?.valid)
-      return (
-        setError(
-          slugSanity?.reason || 'Please provide a valid slug (lowercase, letters and numbers).'
-        ),
-        false
-      );
-    if (city.trim().length < 2) return setError('City is required to activate your shop.'), false;
-    const phoneError = validateOptionalIndianMobile(phone);
-    if (phoneError) return setError(phoneError), false;
-
+    const check = validateShopDetailsDraft({
+      name,
+      slug,
+      city,
+      phone,
+      tagline,
+      slugSanity,
+      studioId,
+    });
+    if (!check.payload) {
+      setFieldErrors(check.fieldErrors);
+      setError(check.formError);
+      focusFirstInvalidField(SHOP_DETAILS_FIELD_ORDER, check.fieldErrors, fieldRefs);
+      return false;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
-      const common = {
-        name: name.trim(),
-        slug: slug.trim(),
-        tagline: tagline.trim() || undefined,
-        contactPhone: phone.trim() || (studioId ? '' : undefined),
-        location: { city: city.trim() },
-      };
-      if (studioId) {
-        const check = UpdateShopProfileRequestSchema.safeParse(common);
-        if (!check.success)
-          return setError(check.error.issues[0]?.message || 'Invalid details.'), false;
-      } else {
-        const check = CreateShopRequestSchema.safeParse({ ...common, ...DEFAULT_SHOP_PAYLOAD });
-        if (!check.success)
-          return setError(check.error.issues[0]?.message || 'Invalid details.'), false;
-      }
       const saved = studioId
-        ? await updateStudioProfile(studioId, common)
-        : await createStudio({ ...common, ...DEFAULT_SHOP_PAYLOAD });
+        ? await updateStudioProfile(studioId, check.payload)
+        : await createStudio({ ...check.payload, ...SHOP_DETAILS_DEFAULT_PAYLOAD });
       if (advanceOnSave) onSuccess(saved);
       return true;
     } catch (err) {
-      setError(err instanceof StudioApiError ? err.message : 'Failed to save shop details.');
+      const mapped = extractShopDetailsApiError(err);
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(SHOP_DETAILS_FIELD_ORDER, mapped.fieldErrors, fieldRefs);
+      }
+      setError(mapped.formError);
       return false;
     } finally {
       setLoading(false);
@@ -140,23 +136,31 @@ export function ShopDetailsStep({
         tagline={tagline}
         isSlugTouched={isSlugTouched}
         slugSanity={slugSanity}
-        onNameChange={(e) => (
-          setName(e.target.value), !studioId && setSlug(generateAutoSlug(e.target.value))
-        )}
-        onSlugChange={(e) =>
-          !studioId &&
-          (setIsSlugTouched(true), setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')))
-        }
+        fieldErrors={fieldErrors}
+        fieldRefs={fieldRefs}
+        onNameChange={(e) => {
+          setName(e.target.value);
+          clearField('name');
+          if (!studioId) {
+            setSlug(generateAutoSlug(e.target.value));
+            clearField('slug');
+          }
+        }}
+        onSlugChange={(e) => {
+          if (studioId) return;
+          setIsSlugTouched(true);
+          setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
+          clearField('slug');
+        }}
         onAutoGenerateSlug={() => setSlug(generateAutoSlug(name))}
-        onCityChange={setCity}
-        onPhoneChange={setPhone}
-        onTaglineChange={setTagline}
+        onCityChange={(v) => (setCity(v), clearField('city'))}
+        onPhoneChange={(v) => (setPhone(v), clearField('phone'))}
+        onPhoneBlur={() =>
+          setFieldErrors((p) => ({ ...p, phone: validateOptionalIndianMobile(phone) || undefined }))
+        }
+        onTaglineChange={(v) => (setTagline(v), clearField('tagline'))}
       />
-      {error && (
-        <div role="alert" className="sp-alert sp-alert--error">
-          {error}
-        </div>
-      )}
+      <FormAlert message={error} />
       <div
         style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}
       >
@@ -177,7 +181,7 @@ export function ShopDetailsStep({
         )}
         <button
           type="submit"
-          disabled={loading || (slug.length > 0 && !slugSanity?.valid)}
+          disabled={loading}
           style={{
             padding: '0.5rem 1.25rem',
             background: loading ? '#9ca3af' : '#0284c7',

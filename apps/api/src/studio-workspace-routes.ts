@@ -96,8 +96,8 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         return reply.status(400).send({
           statusCode: 400,
           code: 'VALIDATION_ERROR',
-          message: 'Invalid staff invitation payload',
-          errors: parseResult.error.flatten(),
+          message: parseResult.error.issues[0]?.message || 'Invalid staff invitation payload',
+          issues: parseResult.error.issues,
         });
       }
 
@@ -157,8 +157,8 @@ export const studioWorkspaceRoutes: FastifyPluginAsync<StudioWorkspaceRouteOptio
         return reply.status(400).send({
           statusCode: 400,
           code: 'VALIDATION_ERROR',
-          message: 'Invalid studio profile payload',
-          errors: parseResult.error.flatten(),
+          message: parseResult.error.issues[0]?.message || 'Invalid studio profile payload',
+          issues: parseResult.error.issues,
         });
       }
 

@@ -20,7 +20,6 @@ export const PlatformMetricsResponseSchema = z.object({
   totalPaidVolumeMinor: z.number().int().nonnegative(),
   currency: z.string().min(3).max(3).default('INR'),
 });
-
 export type PlatformMetricsResponse = z.infer<typeof PlatformMetricsResponseSchema>;
 
 export const PlatformStudioItemSchema = z.object({
@@ -48,7 +47,6 @@ export const PlatformStudioItemSchema = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
-
 export type PlatformStudioItem = z.infer<typeof PlatformStudioItemSchema>;
 
 export const ListPlatformStudiosQuerySchema = z.object({
@@ -57,14 +55,12 @@ export const ListPlatformStudiosQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50).optional(),
   skip: z.coerce.number().int().nonnegative().default(0).optional(),
 });
-
 export type ListPlatformStudiosQuery = z.infer<typeof ListPlatformStudiosQuerySchema>;
 
 export const ListPlatformStudiosResponseSchema = z.object({
   studios: z.array(PlatformStudioItemSchema),
   total: z.number().int().nonnegative(),
 });
-
 export type ListPlatformStudiosResponse = z.infer<typeof ListPlatformStudiosResponseSchema>;
 
 export const UpdatePlatformStudioStatusRequestSchema = z.object({
@@ -74,6 +70,13 @@ export const UpdatePlatformStudioStatusRequestSchema = z.object({
 
 export type UpdatePlatformStudioStatusRequest = z.infer<
   typeof UpdatePlatformStudioStatusRequestSchema
+>;
+
+export const UpdatePlatformStudioStatusResponseSchema = z.object({
+  studio: PlatformStudioItemSchema,
+});
+export type UpdatePlatformStudioStatusResponse = z.infer<
+  typeof UpdatePlatformStudioStatusResponseSchema
 >;
 
 export const PlatformAuditEntrySchema = z.object({
@@ -88,14 +91,12 @@ export const PlatformAuditEntrySchema = z.object({
   reason: z.string().max(500).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
-
 export type PlatformAuditEntry = z.infer<typeof PlatformAuditEntrySchema>;
 
 export const ListPlatformAuditLogsResponseSchema = z.object({
   auditLogs: z.array(PlatformAuditEntrySchema),
   total: z.number().int().nonnegative(),
 });
-
 export type ListPlatformAuditLogsResponse = z.infer<typeof ListPlatformAuditLogsResponseSchema>;
 
 export const PlatformUserItemSchema = z.object({
@@ -109,14 +110,12 @@ export const PlatformUserItemSchema = z.object({
   studioName: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
 });
-
 export type PlatformUserItem = z.infer<typeof PlatformUserItemSchema>;
 
 export const ListPlatformUsersResponseSchema = z.object({
   users: z.array(PlatformUserItemSchema),
   total: z.number().int().nonnegative(),
 });
-
 export type ListPlatformUsersResponse = z.infer<typeof ListPlatformUsersResponseSchema>;
 
 export const CreatePlatformAdminUserRequestSchema = z.object({
@@ -126,10 +125,25 @@ export const CreatePlatformAdminUserRequestSchema = z.object({
 });
 export type CreatePlatformAdminUserRequest = z.infer<typeof CreatePlatformAdminUserRequestSchema>;
 
+export const CreatePlatformAdminUserResponseSchema = z.object({
+  success: z.boolean(),
+  user: PlatformUserItemSchema,
+});
+export type CreatePlatformAdminUserResponse = z.infer<typeof CreatePlatformAdminUserResponseSchema>;
+
 export const UpdatePlatformUserStatusRequestSchema = z.object({
   status: z.enum(['active', 'suspended']),
 });
 export type UpdatePlatformUserStatusRequest = z.infer<typeof UpdatePlatformUserStatusRequestSchema>;
+
+export const UpdatePlatformUserStatusResponseSchema = z.object({
+  success: z.boolean(),
+  userId: z.string().min(1),
+  status: z.enum(['active', 'suspended']),
+});
+export type UpdatePlatformUserStatusResponse = z.infer<
+  typeof UpdatePlatformUserStatusResponseSchema
+>;
 
 export const AdminOverrideSubscriptionRequestSchema = z.object({
   plan: SubscriptionPlanIdSchema,

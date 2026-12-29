@@ -1,68 +1,46 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import {
+  focusInitialDialogTarget,
+  getActiveDialogStack,
+  getOpenDialogCount,
+  handleDialogTabTrap,
+  isTopDialog,
+  lockScroll,
+  popDialogFromStack,
+  pushDialogToStack,
+  resetDialogStateForTests,
+  restorePreviousFocus,
+  unlockScroll,
+} from '../../src/dialog-focus';
+
+export {
+  getActiveDialogStack,
+  getOpenDialogCount,
+  lockScroll,
+  popDialogFromStack,
+  pushDialogToStack,
+  resetDialogStateForTests,
+  unlockScroll,
+};
 
 export interface UseDialogOptions {
   isOpen: boolean;
   onClose: () => void;
   dialogId?: string;
+  containerRef?: React.RefObject<HTMLElement | null>;
   closeOnEscape?: boolean;
   closeOnBackdropClick?: boolean;
   enableSwipeDown?: boolean;
   swipeThreshold?: number;
 }
 
-// Module-level state for nested dialogs, LIFO stack, and scroll restoration
-let openDialogCount = 0;
-let preservedScrollY = 0;
-let previousBodyOverflow = '';
-let previousHtmlOverscroll = '';
-let activeDialogStack: string[] = [];
-
-export const getOpenDialogCount = (): number => openDialogCount;
-export const getActiveDialogStack = (): string[] => [...activeDialogStack];
-export const pushDialogToStack = (id: string): void => {
-  activeDialogStack.push(id);
-};
-export const popDialogFromStack = (id: string): void => {
-  const idx = activeDialogStack.lastIndexOf(id);
-  if (idx !== -1) activeDialogStack.splice(idx, 1);
-};
-
-export function resetDialogStateForTests(): void {
-  openDialogCount = 0;
-  preservedScrollY = 0;
-  previousBodyOverflow = '';
-  previousHtmlOverscroll = '';
-  activeDialogStack = [];
-}
-
-export function lockScroll(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (openDialogCount === 0) {
-    preservedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-    previousBodyOverflow = document.body.style.overflow;
-    previousHtmlOverscroll = document.documentElement.style.overscrollBehavior;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overscrollBehavior = 'contain';
-  }
-  openDialogCount += 1;
-}
-
-export function unlockScroll(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  openDialogCount = Math.max(0, openDialogCount - 1);
-  if (openDialogCount === 0) {
-    document.body.style.overflow = previousBodyOverflow;
-    document.documentElement.style.overscrollBehavior = previousHtmlOverscroll;
-    window.scrollTo({ top: preservedScrollY, left: 0, behavior: 'instant' as ScrollBehavior });
-  }
-}
-
 export function useDialog({
   isOpen,
   onClose,
   dialogId,
+  containerRef,
   closeOnEscape = true,
   closeOnBackdropClick = true,
   enableSwipeDown = false,
@@ -72,35 +50,44 @@ export function useDialog({
   const touchCurrentY = useRef<number | null>(null);
   const idRef = useRef<string>(dialogId || `dialog_${Math.random().toString(36).slice(2, 9)}`);
 
-  // 1. Background Scroll Lock, Restoration, and Stack Tracking
   useEffect(() => {
     if (!isOpen) return;
     const currentId = idRef.current;
+    const previousFocus =
+      typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
     pushDialogToStack(currentId);
     lockScroll();
+    const rafId =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(() => focusInitialDialogTarget(containerRef?.current ?? null))
+        : undefined;
     return () => {
+      if (rafId !== undefined && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
       popDialogFromStack(currentId);
       unlockScroll();
+      restorePreviousFocus(previousFocus);
     };
-  }, [isOpen]);
+  }, [isOpen, containerRef]);
 
-  // 2. Escape Key Dismissal (LIFO top-of-stack only)
   useEffect(() => {
-    if (!isOpen || !closeOnEscape || typeof window === 'undefined') return;
-
+    if (!isOpen || typeof window === 'undefined') return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      const isEscape = event.key === 'Escape' || event.key === 'Esc';
-      if (isEscape && activeDialogStack[activeDialogStack.length - 1] === idRef.current) {
+      if (!isTopDialog(idRef.current)) return;
+      if (event.key === 'Tab') {
+        handleDialogTabTrap(event, containerRef?.current ?? null);
+        return;
+      }
+      if (closeOnEscape && (event.key === 'Escape' || event.key === 'Esc')) {
         event.stopPropagation();
         onClose();
       }
     };
-
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, closeOnEscape, onClose]);
+  }, [isOpen, closeOnEscape, onClose, containerRef]);
 
-  // 3. Backdrop Click Handler
   const handleBackdropClick = (e: React.MouseEvent<HTMLElement>) => {
     if (closeOnBackdropClick && e.target === e.currentTarget) {
       e.stopPropagation();
@@ -108,7 +95,6 @@ export function useDialog({
     }
   };
 
-  // 4. Safe Swipe-Down Dismissal Handlers
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (!enableSwipeDown || e.touches.length !== 1) return;
     touchStartY.current = e.touches[0].clientY;
@@ -134,9 +120,5 @@ export function useDialog({
     onTouchEnd: handleTouchEnd,
   };
 
-  return {
-    handleBackdropClick,
-    swipeHandlers,
-    headerSwipeHandlers: swipeHandlers,
-  };
+  return { handleBackdropClick, swipeHandlers, headerSwipeHandlers: swipeHandlers };
 }

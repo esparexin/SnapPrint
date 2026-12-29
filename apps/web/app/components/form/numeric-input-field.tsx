@@ -16,6 +16,7 @@ export interface NumericInputFieldProps
   compact?: boolean;
   wrapperClassName?: string;
   wrapperStyle?: React.CSSProperties;
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 export function NumericInputField({
@@ -31,6 +32,7 @@ export function NumericInputField({
   className,
   wrapperClassName,
   wrapperStyle,
+  inputRef,
   ...rest
 }: NumericInputFieldProps) {
   const generatedId = useId();
@@ -55,6 +57,7 @@ export function NumericInputField({
       style={wrapperStyle}
     >
       <ControlledNumericInput
+        inputRef={inputRef}
         id={id}
         required={required}
         className={classes}

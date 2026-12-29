@@ -9,6 +9,7 @@ import {
   counterPaymentModalStyles as styles,
   getMethodBtnStyle as methodBtnStyle,
 } from './counter-payment-modal-styles.js';
+import { FormAlert } from './form';
 import { ModalSheetShell } from './modal-sheet-shell';
 
 interface CounterPaymentModalProps {
@@ -60,21 +61,23 @@ export function CounterPaymentModal(props: CounterPaymentModalProps) {
       }
     >
       <CounterPaymentBillCard order={p.liveOrder} formattedRemaining={p.formattedRemaining} />
-      {p.isCancelled && (
-        <div role="alert" style={styles.errorBox}>
-          Cannot collect payment: this order has already been cancelled.
-        </div>
-      )}
-      {!online && (
-        <div role="alert" style={styles.errorBox}>
-          You are offline. Reconnect to the internet before recording counter payments.
-        </div>
-      )}
-      {p.error && (
-        <div role="alert" style={styles.errorBox}>
-          {p.error}
-        </div>
-      )}
+      <FormAlert
+        variant="error"
+        message={
+          p.isCancelled ? 'Cannot collect payment: this order has already been cancelled.' : null
+        }
+        style={{ marginBottom: '12px' }}
+      />
+      <FormAlert
+        variant="warning"
+        message={
+          !online
+            ? 'You are offline. Reconnect to the internet before recording counter payments.'
+            : null
+        }
+        style={{ marginBottom: '12px' }}
+      />
+      <FormAlert variant="error" message={p.error} style={{ marginBottom: '12px' }} />
       <form
         id="counter-payment-form"
         onSubmit={(e) => {

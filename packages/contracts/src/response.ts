@@ -1,11 +1,20 @@
 import { z } from 'zod';
 import type { ApiResponse, ErrorResponse } from './schemas.js';
 
+export const ApiValidationIssueSchema = z
+  .object({
+    path: z.array(z.union([z.string(), z.number()])),
+    message: z.string(),
+    code: z.string().optional(),
+  })
+  .passthrough();
+export type ApiValidationIssue = z.infer<typeof ApiValidationIssueSchema>;
+
 export const StandardApiErrorResponseSchema = z.object({
   statusCode: z.number().int(),
   code: z.string(),
   message: z.string(),
-  issues: z.array(z.unknown()).optional(),
+  issues: z.array(ApiValidationIssueSchema).optional(),
   errors: z.array(z.string()).optional(),
 });
 export type StandardApiErrorResponse = z.infer<typeof StandardApiErrorResponseSchema>;

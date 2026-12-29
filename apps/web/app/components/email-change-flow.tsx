@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { EmailChangeStep } from '../hooks/use-email-change';
-import { TextInputField } from './form';
+import { FormAlert, TextInputField } from './form';
 import { OtpInputStep } from './otp-input-step';
 import { profileStyles } from './user-profile-styles';
 
@@ -13,6 +13,10 @@ export interface EmailChangeFlowProps {
   setNewEmail: (email: string) => void;
   otpCode: string;
   setOtpCode: (code: string) => void;
+  otpError?: string | null;
+  newEmailError?: string | null;
+  otpInputRef?: React.Ref<HTMLInputElement>;
+  newEmailRef?: React.Ref<HTMLInputElement>;
   cooldown: number;
   submitting: boolean;
   error: string | null;
@@ -29,11 +33,7 @@ export interface EmailChangeFlowProps {
 export function EmailChangeFlow(props: EmailChangeFlowProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {props.error && (
-        <div role="alert" style={profileStyles.errorBox}>
-          {props.error}
-        </div>
-      )}
+      <FormAlert message={props.error} />
 
       {props.step === 'verify_current' && (
         <div>
@@ -44,6 +44,8 @@ export function EmailChangeFlow(props: EmailChangeFlowProps) {
           <OtpInputStep
             otpCode={props.otpCode}
             onOtpCodeChange={props.setOtpCode}
+            error={props.otpError}
+            inputRef={props.otpInputRef}
             onSubmit={props.onVerifyCurrent}
             onBack={props.onCancel}
             onResend={props.onResendCurrent}
@@ -74,6 +76,8 @@ export function EmailChangeFlow(props: EmailChangeFlowProps) {
               disabled={props.submitting}
               value={props.newEmail}
               onChange={(e) => props.setNewEmail(e.target.value)}
+              error={props.newEmailError}
+              inputRef={props.newEmailRef}
               placeholder="new-email@example.com"
             />
           </div>
@@ -101,6 +105,8 @@ export function EmailChangeFlow(props: EmailChangeFlowProps) {
           <OtpInputStep
             otpCode={props.otpCode}
             onOtpCodeChange={props.setOtpCode}
+            error={props.otpError}
+            inputRef={props.otpInputRef}
             onSubmit={props.onConfirmNew}
             onBack={props.onCancel}
             onResend={props.onResendNew}

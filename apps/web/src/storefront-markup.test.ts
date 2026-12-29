@@ -224,19 +224,26 @@ describe('Storefront Markup, Accessibility & Helper Logic', () => {
     expect(error).toContain('not a supported document format');
   });
 
-  it('validates mobile number input inline and only displays errors when incomplete', () => {
+  it('avoids premature validation while typing mobile numbers and shows inline errors on submit or failure', () => {
     const cbs = { onChangeName: vi.fn(), onChangePhone: vi.fn() };
-    const phoneHtml = (n: string, p: string) =>
+    const phoneHtml = (n: string, p: string, focusPhoneSignal = 0) =>
       renderToStaticMarkup(
-        React.createElement(OrderCustomerForm, { ...cbs, customerName: n, customerPhone: p })
+        React.createElement(OrderCustomerForm, {
+          ...cbs,
+          customerName: n,
+          customerPhone: p,
+          focusPhoneSignal,
+        })
       );
-    for (const html of [phoneHtml('', ''), phoneHtml('Ravi', '9876543210')]) {
-      expect(html).not.toContain('role="alert"');
-      expect(html).not.toContain('Please enter a 10-digit mobile number');
-    }
-    const incompleteHtml = phoneHtml('Ravi', '98765');
-    expect(incompleteHtml).toContain('role="alert"');
-    expect(incompleteHtml).toContain('Please enter a 10-digit mobile number (5/10)');
-    expect(incompleteHtml).toContain('aria-invalid="true"');
+    [phoneHtml('', ''), phoneHtml('Ravi', '98765'), phoneHtml('Ravi', '9876543210')].forEach(
+      (html) => {
+        expect(html).not.toContain('role="alert"');
+        expect(html).not.toContain('aria-invalid="true"');
+      }
+    );
+    const incompleteSubmittedHtml = phoneHtml('Ravi', '98765', 1);
+    expect(incompleteSubmittedHtml).toContain('role="alert"');
+    expect(incompleteSubmittedHtml).toContain('Please enter a valid 10-digit mobile number.');
+    expect(incompleteSubmittedHtml).toContain('aria-invalid="true"');
   });
 });

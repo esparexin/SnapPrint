@@ -4,12 +4,19 @@ import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/s
 import { describe, expect, it, vi } from 'vitest';
 import {
   CheckboxField,
+  FormAlert,
   MobileNumberInput,
   NumericInputField,
   SelectField,
   TextInputField,
   TextareaField,
 } from '../app/components/form';
+import { ApiClientError } from './api-client';
+import {
+  extractFormApiError,
+  focusFirstInvalidField,
+  mapIssuesToFieldErrors,
+} from './form-validation';
 
 const renderToStaticMarkup = untypedRenderToStaticMarkup as (element: React.ReactElement) => string;
 
@@ -120,5 +127,87 @@ describe('Centralized Form Primitives', () => {
     expect(chkHtml).toContain('id="agree-chk"');
     expect(chkHtml).toContain('sp-check-row');
     expect(chkHtml).toContain('sp-check-input');
+    expect(chkHtml).toContain('aria-invalid="false"');
+
+    const chkErrHtml = renderToStaticMarkup(
+      React.createElement(CheckboxField, {
+        id: 'agree-err',
+        label: 'I agree',
+        checked: false,
+        error: 'Consent is required.',
+        onChange: vi.fn(),
+      })
+    );
+    expect(chkErrHtml).toContain('aria-invalid="true"');
+    expect(chkErrHtml).toContain('aria-describedby="agree-err-error"');
+    expect(chkErrHtml).toContain('sp-check-row--invalid');
+    expect(chkErrHtml).toContain('Consent is required.');
+
+    const alertHtml = renderToStaticMarkup(
+      React.createElement(FormAlert, {
+        variant: 'error',
+        message: 'Network error occurred.',
+        onRetry: vi.fn(),
+        onDismiss: vi.fn(),
+      })
+    );
+    expect(alertHtml).toContain('role="alert"');
+    expect(alertHtml).toContain('sp-alert--error');
+    expect(alertHtml).toContain('Retry');
+    expect(alertHtml).toContain('Dismiss message');
+
+    const successAlertHtml = renderToStaticMarkup(
+      React.createElement(FormAlert, {
+        variant: 'success',
+        message: 'Saved successfully.',
+      })
+    );
+    expect(successAlertHtml).toContain('role="status"');
+    expect(successAlertHtml).toContain('sp-alert--success');
+  });
+
+  it('maps API issues and focuses the first invalid field', () => {
+    const mapped = mapIssuesToFieldErrors(
+      [
+        { path: ['email'], message: 'Enter a valid email.' },
+        { path: ['location', 'city'], message: 'City is required.' },
+        { path: ['unknown'], message: 'General failure.' },
+      ],
+      { email: 'email', 'location.city': 'city' }
+    );
+    expect(mapped.fieldErrors).toEqual({
+      email: 'Enter a valid email.',
+      city: 'City is required.',
+    });
+    expect(mapped.formError).toBe('General failure.');
+
+    const apiErr = new ApiClientError('Validation failed', 400, 'VALIDATION_ERROR', undefined, [
+      { path: ['email'], message: 'Email already invalid.' },
+    ]);
+    expect(extractFormApiError(apiErr, 'Fallback', { fieldMap: { email: 'email' } })).toEqual({
+      fieldErrors: { email: 'Email already invalid.' },
+      formError: null,
+    });
+
+    const slugErr = new ApiClientError('Slug already taken.', 409, 'SLUG_ALREADY_EXISTS');
+    expect(
+      extractFormApiError(slugErr, 'Fallback', { codeToField: { SLUG_ALREADY_EXISTS: 'slug' } })
+    ).toEqual({
+      fieldErrors: { slug: 'Slug already taken.' },
+      formError: null,
+    });
+
+    const nameFocus = vi.fn();
+    const emailFocus = vi.fn();
+    focusFirstInvalidField(
+      ['name', 'email'],
+      { email: 'Invalid email' },
+      {
+        name: { current: { focus: nameFocus } as unknown as HTMLElement },
+        email: { current: { focus: emailFocus } as unknown as HTMLElement },
+      }
+    );
+    expect(nameFocus).not.toHaveBeenCalled();
+    expect(emailFocus).toHaveBeenCalledTimes(1);
   });
 });

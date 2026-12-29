@@ -1,7 +1,10 @@
 'use client';
 
 import React from 'react';
+import type { FieldErrorMap } from '../../src/form-validation';
 import { CheckboxField, TextInputField } from './form';
+
+export type OwnerRegisterFieldKey = 'name' | 'email' | 'terms' | 'privacy';
 
 interface OwnerRegisterDetailsStepProps {
   name: string;
@@ -12,6 +15,9 @@ interface OwnerRegisterDetailsStepProps {
   setTermsAccepted: (v: boolean) => void;
   privacyAccepted: boolean;
   setPrivacyAccepted: (v: boolean) => void;
+  fieldErrors?: FieldErrorMap<OwnerRegisterFieldKey>;
+  fieldRefs?: Partial<Record<OwnerRegisterFieldKey, React.RefObject<HTMLInputElement | null>>>;
+  onClearFieldError?: (field: OwnerRegisterFieldKey) => void;
   isSubmitting: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -25,6 +31,9 @@ export function OwnerRegisterDetailsStep({
   setTermsAccepted,
   privacyAccepted,
   setPrivacyAccepted,
+  fieldErrors = {},
+  fieldRefs = {},
+  onClearFieldError,
   isSubmitting,
   onSubmit,
 }: OwnerRegisterDetailsStepProps) {
@@ -42,7 +51,12 @@ export function OwnerRegisterDetailsStep({
         enterKeyHint="next"
         maxLength={120}
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value);
+          onClearFieldError?.('name');
+        }}
+        error={fieldErrors.name}
+        inputRef={fieldRefs.name}
         required
         disabled={isSubmitting}
         placeholder="e.g. Rajesh Kumar"
@@ -57,19 +71,29 @@ export function OwnerRegisterDetailsStep({
         enterKeyHint="done"
         maxLength={255}
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          onClearFieldError?.('email');
+        }}
+        error={fieldErrors.email}
+        inputRef={fieldRefs.email}
         required
         disabled={isSubmitting}
         placeholder="owner@printshop.com"
         inputClassName="portal-auth-input"
       />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
         <CheckboxField
           id="reg-terms"
           label="I agree to the Terms of Service"
           checked={termsAccepted}
           disabled={isSubmitting}
-          onChange={(e) => setTermsAccepted(e.target.checked)}
+          onChange={(e) => {
+            setTermsAccepted(e.target.checked);
+            onClearFieldError?.('terms');
+          }}
+          error={fieldErrors.terms}
+          inputRef={fieldRefs.terms}
           rowClassName="portal-auth-check-row"
         />
         <CheckboxField
@@ -77,7 +101,12 @@ export function OwnerRegisterDetailsStep({
           label="I agree to the Privacy Policy"
           checked={privacyAccepted}
           disabled={isSubmitting}
-          onChange={(e) => setPrivacyAccepted(e.target.checked)}
+          onChange={(e) => {
+            setPrivacyAccepted(e.target.checked);
+            onClearFieldError?.('privacy');
+          }}
+          error={fieldErrors.privacy}
+          inputRef={fieldRefs.privacy}
           rowClassName="portal-auth-check-row"
         />
       </div>

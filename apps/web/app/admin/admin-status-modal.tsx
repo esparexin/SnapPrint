@@ -1,16 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   PlatformStudioItem,
   StudioStatus,
   UpdatePlatformStudioStatusRequestSchema,
 } from '@snapprint/contracts';
+import {
+  extractFormApiError,
+  type FieldErrorMap,
+  focusFirstInvalidField,
+  mapIssuesToFieldErrors,
+} from '../../src/form-validation';
 import { updatePlatformStudioStatus } from '../../src/platform-admin-client';
-import { SelectField, TextareaField } from '../components/form';
+import { FormAlert, SelectField, TextareaField } from '../components/form';
 import { ModalSheetShell } from '../components/modal-sheet-shell';
-import { adminLayoutStyles } from './admin-layout-styles';
 import { AdminStatusActions } from './admin-status-actions';
+
+type StatusFieldKey = 'status' | 'reason';
 
 export interface AdminStatusModalProps {
   studio: PlatformStudioItem;
@@ -21,19 +28,23 @@ export interface AdminStatusModalProps {
 export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalProps) {
   const [selectedStatus, setSelectedStatus] = useState<StudioStatus>(studio.status);
   const [reason, setReason] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<StatusFieldKey>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedStatus === studio.status) {
-      onClose();
-      return;
-    }
+    setError(null);
+    if (selectedStatus === studio.status) return onClose();
 
     const requiresReason = selectedStatus === 'suspended' || selectedStatus === 'closed';
     if (requiresReason && reason.trim().length < 3) {
-      setError('Please provide a reason of at least 3 characters for suspension/closure.');
+      const next = {
+        reason: 'Please provide a reason of at least 3 characters for suspension/closure.',
+      };
+      setFieldErrors(next);
+      focusFirstInvalidField(['reason'], next, { reason: reasonRef });
       return;
     }
 
@@ -42,17 +53,30 @@ export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalPr
       reason: reason.trim() || undefined,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || 'Invalid status update.');
+      const mapped = mapIssuesToFieldErrors<StatusFieldKey>(parsed.error.issues, {
+        status: 'status',
+        reason: 'reason',
+      });
+      setFieldErrors(mapped.fieldErrors);
+      setError(mapped.formError);
+      focusFirstInvalidField(['reason'], mapped.fieldErrors, { reason: reasonRef });
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
-    setError(null);
     try {
       await updatePlatformStudioStatus(studio.id, parsed.data);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update studio status');
+      const mapped = extractFormApiError<StatusFieldKey>(err, 'Failed to update studio status', {
+        fieldMap: { status: 'status', reason: 'reason' },
+      });
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(['reason'], mapped.fieldErrors, { reason: reasonRef });
+      }
+      setError(mapped.formError);
     } finally {
       setSubmitting(false);
     }
@@ -71,13 +95,7 @@ export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalPr
           Updating status for <strong style={{ color: '#0f172a' }}>{studio.name}</strong> (/
           {studio.slug}).
         </p>
-
-        {error && (
-          <div role="alert" style={adminLayoutStyles.errorBanner}>
-            {error}
-          </div>
-        )}
-
+        <FormAlert message={error} style={{ marginBottom: '0.875rem' }} />
         <form
           onSubmit={handleSubmit}
           noValidate
@@ -87,14 +105,16 @@ export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalPr
             id="admin-studio-target-status"
             label="Target Status"
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value as StudioStatus)}
+            error={fieldErrors.status}
+            onChange={(e) => (
+              setSelectedStatus(e.target.value as StudioStatus), setFieldErrors({})
+            )}
           >
             <option value="active">Active (Operational &amp; Accepting Orders)</option>
             <option value="pending_review">Pending Review (Under Verification)</option>
             <option value="suspended">Suspended (Access Halted)</option>
             <option value="closed">Closed (Permanently Inactive)</option>
           </SelectField>
-
           <TextareaField
             id="admin-studio-status-reason"
             label="Audit Reason"
@@ -103,10 +123,14 @@ export function AdminStatusModal({ studio, isOpen, onClose }: AdminStatusModalPr
             rows={3}
             maxLength={500}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            error={fieldErrors.reason}
+            inputRef={reasonRef}
+            onChange={(e) => (
+              setReason(e.target.value),
+              fieldErrors.reason && setFieldErrors((p) => ({ ...p, reason: undefined }))
+            )}
             placeholder="Provide context for this administrative action..."
           />
-
           <AdminStatusActions submitting={submitting} onClose={onClose} />
         </form>
       </div>

@@ -71,7 +71,16 @@ describe('platform-plans-client', () => {
       .fn()
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ plan: { id: 'p1', name: 'Updated' } }),
+        json: async () => ({
+          plan: {
+            id: 'p1',
+            name: 'Updated',
+            durationDays: 30,
+            priceRupees: 499,
+            category: 'paid',
+            isActive: true,
+          },
+        }),
       } as unknown as Response)
       .mockResolvedValueOnce({
         ok: true,

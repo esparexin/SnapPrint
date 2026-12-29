@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
+import { FormAlert } from '../components/form';
 import { AdminSubscriptionNotifyModals } from './admin-subscription-notify-modals';
-import { SUBSCRIPTION_COLUMNS, subFilterStyles } from './admin-subscription-helpers';
+import { SUBSCRIPTION_COLUMNS } from './admin-subscription-helpers';
 import { AdminSubscriptionTierCards } from './admin-subscription-tier-cards';
 import { AdminSubscriptionsTableRow } from './admin-subscriptions-table-row';
 import { adminTableStyles } from './admin-table-styles';
@@ -60,11 +61,17 @@ export function AdminSubscriptionsView({
             </select>
           </div>
         </div>
-        {s.notifyMsg && (
-          <div role="status" style={{ ...subFilterStyles.notify, margin: '0.75rem 1.25rem 0' }}>
-            {s.notifyMsg}
-          </div>
-        )}
+        <FormAlert
+          variant="error"
+          message={s.notifyError}
+          onDismiss={s.clearNotifyError}
+          style={{ margin: '0.75rem 1.25rem 0' }}
+        />
+        <FormAlert
+          variant="success"
+          message={s.notifyMsg}
+          style={{ margin: '0.75rem 1.25rem 0' }}
+        />
         <div className="admin-table-wrap">
           <table style={adminTableStyles.table}>
             <thead style={adminTableStyles.thead}>

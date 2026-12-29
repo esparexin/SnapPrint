@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import {
+  focusInitialDialogTarget,
+  handleDialogTabTrap,
+  restorePreviousFocus,
+} from '../src/dialog-focus.js';
+import {
   lockScroll,
   unlockScroll,
   getOpenDialogCount,
@@ -115,5 +120,53 @@ describe('useDialog Scroll Locking & Restoration Logic', () => {
     pushDialogToStack('dialog-1');
     popDialogFromStack('non-existent');
     expect(getActiveDialogStack()).toEqual(['dialog-1']);
+  });
+
+  it('traps Tab focus within dialog focusables, focuses initial target, and restores focus', () => {
+    const firstBtn = {
+      focus: vi.fn(),
+      hasAttribute: () => false,
+      getAttribute: () => null,
+    } as unknown as HTMLElement;
+    const lastBtn = {
+      focus: vi.fn(),
+      hasAttribute: () => false,
+      getAttribute: () => null,
+    } as unknown as HTMLElement;
+    const container = {
+      focus: vi.fn(),
+      contains: () => false,
+      querySelector: () => null,
+      querySelectorAll: () => [firstBtn, lastBtn],
+    } as unknown as HTMLElement;
+
+    (document as unknown as { activeElement: unknown }).activeElement = null;
+    focusInitialDialogTarget(container);
+    expect(firstBtn.focus).toHaveBeenCalledTimes(1);
+
+    (container as unknown as { contains: () => boolean }).contains = () => true;
+    (document as unknown as { activeElement: unknown }).activeElement = lastBtn;
+    const tabEvent = {
+      key: 'Tab',
+      shiftKey: false,
+      preventDefault: vi.fn(),
+    } as unknown as KeyboardEvent;
+    expect(handleDialogTabTrap(tabEvent, container)).toBe(true);
+    expect(tabEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(firstBtn.focus).toHaveBeenCalledTimes(2);
+
+    (document as unknown as { activeElement: unknown }).activeElement = firstBtn;
+    const shiftTabEvent = {
+      key: 'Tab',
+      shiftKey: true,
+      preventDefault: vi.fn(),
+    } as unknown as KeyboardEvent;
+    expect(handleDialogTabTrap(shiftTabEvent, container)).toBe(true);
+    expect(shiftTabEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(lastBtn.focus).toHaveBeenCalledTimes(1);
+
+    const opener = { focus: vi.fn(), isConnected: true } as unknown as HTMLElement;
+    restorePreviousFocus(opener);
+    expect(opener.focus).toHaveBeenCalledTimes(1);
   });
 });

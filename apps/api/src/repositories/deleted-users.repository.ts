@@ -4,7 +4,9 @@ import {
   ListDeletedUsersQuery,
   ListDeletedUsersQuerySchema,
   ListDeletedUsersResponse,
+  ListDeletedUsersResponseSchema,
 } from '@snapprint/contracts';
+import { normalizeOptionalString } from './platform-admin.repository.js';
 import { USERS_COLLECTION, UserDocument } from './user.repository.js';
 
 function toIsoString(val: unknown): string {
@@ -127,7 +129,7 @@ export async function listDeletedUsers(
       id: doc.id,
       email: doc.email,
       name: doc.name,
-      phone: doc.phone ?? undefined,
+      phone: normalizeOptionalString(doc.phone),
       status: (doc.status === 'deleted' ? 'deleted' : 'closed') as 'deleted' | 'closed',
       role: (mem?.role || 'studio_owner') as 'platform_admin' | 'studio_owner' | 'studio_staff',
       studioId: sId,
@@ -135,10 +137,10 @@ export async function listDeletedUsers(
       deletedAt: toIsoString(doc.deletedAt ?? doc.updatedAt),
       deletedBy,
       deletedByLabel,
-      deletionReason: doc.deletionReason ?? undefined,
+      deletionReason: normalizeOptionalString(doc.deletionReason),
       createdAt: toIsoString(doc.createdAt),
     };
   });
 
-  return { users, total };
+  return ListDeletedUsersResponseSchema.parse({ users, total });
 }

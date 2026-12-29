@@ -7,6 +7,8 @@ import { TextInputField } from './form';
 interface OtpInputStepProps {
   otpCode: string;
   onOtpCodeChange: (code: string) => void;
+  error?: string | null;
+  inputRef?: React.Ref<HTMLInputElement>;
   onSubmit: (e: React.FormEvent) => void;
   onBack: () => void;
   onResend: () => void;
@@ -20,6 +22,8 @@ interface OtpInputStepProps {
 export function OtpInputStep({
   otpCode,
   onOtpCodeChange,
+  error,
+  inputRef,
   onSubmit,
   onBack,
   onResend,
@@ -59,12 +63,14 @@ export function OtpInputStep({
           autoFocus
           placeholder="123456"
           otp
+          error={error}
+          inputRef={inputRef}
           inputClassName="portal-auth-otp-input"
         />
       </div>
       <button
         type="submit"
-        disabled={isSubmitting || otpCode.length !== OTP_LENGTH}
+        disabled={isSubmitting}
         className="portal-auth-primary-btn portal-auth-primary-btn--verify"
       >
         {isSubmitting ? 'Verifying...' : submitLabel}

@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { focusFirstInvalidField } from '../../src/form-validation';
+import { validateRazorpayCredentialFields } from '../../src/razorpay-settings-helpers';
 import { StudioApiError, verifyStudioRazorpay } from '../../src/studio-client';
 import { TextInputField } from './form';
 
@@ -9,6 +11,10 @@ interface ShopRazorpayFormProps {
   isConfirmed: boolean;
   keyId: string;
   keySecret?: string;
+  keyIdError?: string | null;
+  keySecretError?: string | null;
+  keyIdRef?: React.RefObject<HTMLInputElement | null>;
+  keySecretRef?: React.RefObject<HTMLInputElement | null>;
   verifying?: boolean;
   verifySuccess?: string | null;
   hideSubmitButton?: boolean;
@@ -22,115 +28,114 @@ interface ShopRazorpayFormProps {
   onError: (err: string | null) => void;
 }
 
-export function ShopRazorpayForm({
-  studioId,
-  isConfirmed,
-  keyId,
-  keySecret: controlledSecret,
-  verifying: controlledVerifying,
-  verifySuccess: controlledVerifySuccess,
-  hideSubmitButton = false,
-  submitLabel,
-  submitDisabled,
-  onKeyIdChange,
-  onKeySecretChange,
-  onVerifyAndSave,
-  onPrimaryAction,
-  onVerificationSuccess,
-  onError,
-}: ShopRazorpayFormProps) {
+export function ShopRazorpayForm(p: ShopRazorpayFormProps) {
   const [internalSecret, setInternalSecret] = useState('');
   const [internalVerifying, setInternalVerifying] = useState(false);
   const [internalSuccess, setInternalSuccess] = useState<string | null>(null);
+  const [internalErrors, setInternalErrors] = useState<{ keyId?: string; keySecret?: string }>({});
+  const fallbackKeyIdRef = useRef<HTMLInputElement | null>(null);
+  const fallbackSecretRef = useRef<HTMLInputElement | null>(null);
 
-  const keySecret = controlledSecret ?? internalSecret;
-  const setKeySecret = onKeySecretChange ?? setInternalSecret;
-  const verifying = controlledVerifying ?? internalVerifying;
-  const verifySuccess =
-    controlledVerifySuccess !== undefined ? controlledVerifySuccess : internalSuccess;
+  const keySecret = p.keySecret ?? internalSecret;
+  const setKeySecret = p.onKeySecretChange ?? setInternalSecret;
+  const verifying = p.verifying ?? internalVerifying;
+  const verifySuccess = p.verifySuccess !== undefined ? p.verifySuccess : internalSuccess;
+  const keyIdRef = p.keyIdRef ?? fallbackKeyIdRef;
+  const secretRef = p.keySecretRef ?? fallbackSecretRef;
 
   const handleVerify = async () => {
-    if (onVerifyAndSave) {
-      await onVerifyAndSave();
-      return;
-    }
-    onError(null);
+    if (p.onVerifyAndSave) return void (await p.onVerifyAndSave());
+    p.onError(null);
     setInternalSuccess(null);
-    if (!keyId.trim() || !keySecret.trim()) {
-      onError('Please provide both Razorpay Key ID and Secret.');
+    const errs = validateRazorpayCredentialFields(p.keyId, keySecret);
+    if (errs.keyId || errs.keySecret) {
+      setInternalErrors(errs);
+      focusFirstInvalidField(['keyId', 'keySecret'], errs, {
+        keyId: keyIdRef,
+        keySecret: secretRef,
+      });
       return;
     }
+    setInternalErrors({});
     setInternalVerifying(true);
     try {
-      const res = await verifyStudioRazorpay(studioId, {
-        keyId: keyId.trim(),
+      const res = await verifyStudioRazorpay(p.studioId, {
+        keyId: p.keyId.trim(),
         keySecret: keySecret.trim(),
       });
       if (res.isConfirmed) {
         setInternalSuccess('✓ Razorpay gateway verified and saved. Online payments are enabled.');
         setKeySecret('');
-        onVerificationSuccess?.(res.message);
+        p.onVerificationSuccess?.(res.message);
       }
     } catch (err) {
-      onError(err instanceof StudioApiError ? err.message : 'Gateway handshake failed.');
+      p.onError(err instanceof StudioApiError ? err.message : 'Gateway handshake failed.');
     } finally {
       setInternalVerifying(false);
     }
   };
 
   return (
-    <div className={`rzp-card ${isConfirmed ? 'rzp-card--confirmed' : ''}`}>
+    <div className={`rzp-card ${p.isConfirmed ? 'rzp-card--confirmed' : ''}`}>
       <div className="rzp-header">
         <h3 className="rzp-title">Online Payment via Razorpay</h3>
-        <span className={`rzp-badge ${isConfirmed ? 'rzp-badge--confirmed' : ''}`}>
-          {isConfirmed ? '✓ Verified & Saved' : 'Optional — Not Configured'}
+        <span className={`rzp-badge ${p.isConfirmed ? 'rzp-badge--confirmed' : ''}`}>
+          {p.isConfirmed ? '✓ Verified & Saved' : 'Optional — Not Configured'}
         </span>
       </div>
       <p className="rzp-description">
-        {isConfirmed
+        {p.isConfirmed
           ? 'Your Razorpay credentials are verified. Leave Secret blank unless updating keys.'
           : 'Optional during onboarding. Configure and verify Razorpay to accept online payments.'}
       </p>
-      <div>
-        <div className="rzp-grid">
-          <TextInputField
-            id="rzp-key"
-            type="text"
-            label="Razorpay Key ID"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="next"
-            value={keyId}
-            onChange={(e) => onKeyIdChange(e.target.value)}
-            placeholder="rzp_test_..."
-            inputClassName="rzp-input"
-            wrapperClassName="rzp-field"
-          />
-          <TextInputField
-            id="rzp-secret"
-            type="password"
-            label="Razorpay Key Secret"
-            autoComplete="off"
-            enterKeyHint="done"
-            value={keySecret}
-            onChange={(e) => setKeySecret(e.target.value)}
-            placeholder={isConfirmed ? 'Leave blank to keep saved secret' : '••••••••••••'}
-            inputClassName="rzp-input"
-            wrapperClassName="rzp-field"
-          />
-        </div>
-        {!hideSubmitButton && (
-          <button
-            type="button"
-            onClick={() => (onPrimaryAction ? onPrimaryAction() : void handleVerify())}
-            disabled={submitDisabled ?? (verifying || !keyId.trim() || !keySecret.trim())}
-            className="rzp-verify-btn"
-          >
-            {submitLabel ?? (verifying ? 'Verifying & Saving...' : 'Verify & Save')}
-          </button>
-        )}
+      <div className="rzp-grid">
+        <TextInputField
+          id="rzp-key"
+          type="text"
+          label="Razorpay Key ID"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="next"
+          value={p.keyId}
+          error={p.keyIdError ?? internalErrors.keyId}
+          inputRef={keyIdRef}
+          onChange={(e) => (
+            p.onKeyIdChange(e.target.value),
+            internalErrors.keyId && setInternalErrors((x) => ({ ...x, keyId: undefined }))
+          )}
+          placeholder="rzp_test_..."
+          inputClassName="rzp-input"
+          wrapperClassName="rzp-field"
+        />
+        <TextInputField
+          id="rzp-secret"
+          type="password"
+          label="Razorpay Key Secret"
+          autoComplete="off"
+          enterKeyHint="done"
+          value={keySecret}
+          error={p.keySecretError ?? internalErrors.keySecret}
+          inputRef={secretRef}
+          onChange={(e) => (
+            setKeySecret(e.target.value),
+            internalErrors.keySecret && setInternalErrors((x) => ({ ...x, keySecret: undefined }))
+          )}
+          placeholder={p.isConfirmed ? 'Leave blank to keep saved secret' : '••••••••••••'}
+          inputClassName="rzp-input"
+          wrapperClassName="rzp-field"
+        />
       </div>
+      {!p.hideSubmitButton && (
+        <button
+          type="button"
+          onClick={() => (p.onPrimaryAction ? p.onPrimaryAction() : void handleVerify())}
+          disabled={p.submitDisabled ?? verifying}
+          className="rzp-verify-btn"
+        >
+          {p.submitLabel ?? (verifying ? 'Verifying & Saving...' : 'Verify & Save')}
+        </button>
+      )}
       {verifySuccess && <p className="rzp-success">{verifySuccess}</p>}
     </div>
   );

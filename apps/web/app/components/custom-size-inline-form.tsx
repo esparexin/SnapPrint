@@ -1,7 +1,13 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { CustomPaperUnit } from '@snapprint/contracts';
+import {
+  type CustomSizeFieldKey,
+  type FieldErrorMap,
+  focusFirstInvalidField,
+  validateCustomSizeFields,
+} from '../../src/form-validation';
 import type { CustomSizeDraftValues } from '../../src/printer-custom-size-sync';
 import { NumericInputField, SelectField, TextInputField } from './form';
 import { inlineCustomBoxStyle, inlineCustomBtnStyle } from './printer-custom-size-styles';
@@ -14,6 +20,8 @@ interface CustomSizeInlineFormProps {
   onSubmit: (values: CustomSizeDraftValues) => void;
 }
 
+const CUSTOM_SIZE_ORDER: readonly CustomSizeFieldKey[] = ['name', 'width', 'height'];
+
 export function CustomSizeInlineForm({
   initialValue,
   onCancel,
@@ -24,19 +32,26 @@ export function CustomSizeInlineForm({
   const [width, setWidth] = useState(initialValue ? String(initialValue.width) : '');
   const [height, setHeight] = useState(initialValue ? String(initialValue.height) : '');
   const [unit, setUnit] = useState<CustomPaperUnit>(initialValue?.unit ?? 'in');
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<CustomSizeFieldKey>>({});
+  const fieldRefs = {
+    name: useRef<HTMLInputElement | null>(null),
+    width: useRef<HTMLInputElement | null>(null),
+    height: useRef<HTMLInputElement | null>(null),
+  };
   const isEdit = Boolean(initialValue?.id);
 
+  const clearField = (key: CustomSizeFieldKey) =>
+    setFieldErrors((p) => (p[key] ? { ...p, [key]: undefined } : p));
+
   const handleApply = () => {
-    const trimmed = name.trim();
-    const w = parseFloat(width);
-    const h = parseFloat(height);
-    if (!trimmed) return setError('Enter a format name.');
-    if (!Number.isFinite(w) || w <= 0 || w > 2000 || !Number.isFinite(h) || h <= 0 || h > 2000) {
-      return setError('Width and height must be positive numbers up to 2000.');
+    const check = validateCustomSizeFields(name, width, height);
+    if (!check.ok) {
+      setFieldErrors(check.fieldErrors);
+      focusFirstInvalidField(CUSTOM_SIZE_ORDER, check.fieldErrors, fieldRefs);
+      return;
     }
-    setError(null);
-    onSubmit({ id: initialValue?.id, name: trimmed, width: w, height: h, unit });
+    setFieldErrors({});
+    onSubmit({ id: initialValue?.id, ...check.data, unit });
   };
 
   return (
@@ -44,12 +59,7 @@ export function CustomSizeInlineForm({
       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
         {isEdit ? 'Edit Custom Paper Size' : 'Custom Paper Size'}
       </div>
-      {error && (
-        <div role="alert" className="sp-alert sp-alert--error" style={{ marginBottom: '8px' }}>
-          {error}
-        </div>
-      )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-end' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-start' }}>
         <TextInputField
           id={`${idPrefix}-name`}
           type="text"
@@ -57,7 +67,9 @@ export function CustomSizeInlineForm({
           compact
           maxLength={64}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => (setName(e.target.value), clearField('name'))}
+          error={fieldErrors.name}
+          inputRef={fieldRefs.name}
           placeholder="12×18 Poster"
           wrapperStyle={{ flex: '1 1 150px', minWidth: '140px' }}
         />
@@ -69,9 +81,11 @@ export function CustomSizeInlineForm({
           min={0.1}
           max={2000}
           value={width}
-          onChange={(v) => setWidth(String(v))}
+          onChange={(v) => (setWidth(String(v)), clearField('width'))}
+          error={fieldErrors.width}
+          inputRef={fieldRefs.width}
           placeholder="12"
-          wrapperStyle={{ width: '82px' }}
+          wrapperStyle={{ width: '96px' }}
         />
         <NumericInputField
           id={`${idPrefix}-h`}
@@ -81,9 +95,11 @@ export function CustomSizeInlineForm({
           min={0.1}
           max={2000}
           value={height}
-          onChange={(v) => setHeight(String(v))}
+          onChange={(v) => (setHeight(String(v)), clearField('height'))}
+          error={fieldErrors.height}
+          inputRef={fieldRefs.height}
           placeholder="18"
-          wrapperStyle={{ width: '82px' }}
+          wrapperStyle={{ width: '96px' }}
         />
         <SelectField
           id={`${idPrefix}-unit`}
@@ -97,7 +113,7 @@ export function CustomSizeInlineForm({
           <option value="mm">Millimetres</option>
           <option value="cm">Centimetres</option>
         </SelectField>
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div style={{ display: 'flex', gap: '6px', paddingTop: '20px' }}>
           <button type="button" onClick={onCancel} style={inlineCustomBtnStyle(false)}>
             Cancel
           </button>

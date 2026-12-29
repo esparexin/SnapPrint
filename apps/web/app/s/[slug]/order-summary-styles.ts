@@ -2,7 +2,49 @@ import React from 'react';
 import { OrderSubmissionRequestSchema, type OrderSubmissionRequest } from '@snapprint/contracts';
 import { DOCUMENT_EXPIRED_PRINT_MESSAGE, validateOptionalIndianMobile } from '@snapprint/domain';
 import { clearStoredCustomerSession } from '../../../src/customer-client';
-import { OrderApiError } from '../../../src/order-client';
+import { OrderApiError, submitPrintOrder } from '../../../src/order-client';
+import * as draft from '../../../src/storefront-draft-storage';
+
+export function buildValidatedOrderSubmission(params: {
+  slug: string;
+  sessionId: string;
+  configs: import('@snapprint/contracts').DocumentPrintConfig[];
+  customerInfo: { name: string; phone: string };
+  smartPaperLayout?: import('@snapprint/contracts').SmartPaperLayout;
+}) {
+  const payload = draft.buildDraftOrderSubmission(
+    params.slug,
+    params.sessionId,
+    params.configs,
+    params.customerInfo,
+    params.smartPaperLayout
+  );
+  return validateOrderSubmissionPayload(payload, params.customerInfo.phone);
+}
+
+const activeOrderSubmissions = new Set<string>();
+
+export async function dispatchCustomerOrder(params: {
+  slug: string;
+  sessionId: string;
+  token: string;
+  data: OrderSubmissionRequest;
+}): Promise<
+  { ok: true; order: import('@snapprint/contracts').OrderRecord } | { ok: false; error: string }
+> {
+  const lockKey = `${params.slug}:${params.sessionId}`;
+  if (activeOrderSubmissions.has(lockKey)) return { ok: false, error: '' };
+  activeOrderSubmissions.add(lockKey);
+  try {
+    const order = await submitPrintOrder(params.slug, params.sessionId, params.token, params.data);
+    draft.clearStoredDraftState(params.slug, params.sessionId);
+    return { ok: true, order };
+  } catch (cause) {
+    return { ok: false, error: mapOrderSubmitError(cause, params.slug) };
+  } finally {
+    activeOrderSubmissions.delete(lockKey);
+  }
+}
 
 export function validateOrderSubmissionPayload(
   payload: unknown,

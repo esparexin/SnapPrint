@@ -15,6 +15,7 @@ export interface TextareaFieldProps
   textareaClassName?: string;
   wrapperClassName?: string;
   wrapperStyle?: React.CSSProperties;
+  inputRef?: React.Ref<HTMLTextAreaElement>;
 }
 
 export function TextareaField({
@@ -29,6 +30,7 @@ export function TextareaField({
   textareaClassName,
   wrapperClassName,
   wrapperStyle,
+  inputRef,
   rows = 3,
   ...rest
 }: TextareaFieldProps) {
@@ -52,6 +54,7 @@ export function TextareaField({
       style={wrapperStyle}
     >
       <textarea
+        ref={inputRef}
         id={id}
         rows={rows}
         required={required}

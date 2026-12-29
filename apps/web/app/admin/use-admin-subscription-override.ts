@@ -1,33 +1,56 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SubscriptionPlanId } from '@snapprint/contracts';
+import {
+  extractFormApiError,
+  type FieldErrorMap,
+  focusFirstInvalidField,
+} from '../../src/form-validation';
 import { overridePlatformStudioSubscription } from '../../src/platform-admin-client';
 import { useAdminPlanCatalog } from './use-admin-plan-catalog';
+
+export type OverrideFieldKey = 'plan' | 'durationDays' | 'reason';
+const FIELD_ORDER: readonly OverrideFieldKey[] = ['durationDays', 'reason'];
 
 export function useAdminSubscriptionOverride(studioId: string, onSuccess: () => void) {
   const plans = useAdminPlanCatalog().data?.plans ?? [];
   const [preferredPlan, setPlan] = useState<SubscriptionPlanId>('quarterly');
   const [durationDays, setDurationDays] = useState('');
   const [reason, setReason] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<OverrideFieldKey>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const durationRef = useRef<HTMLInputElement | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const plan = plans.some((candidate) => candidate.id === preferredPlan)
+  const plan = plans.some((c) => c.id === preferredPlan)
     ? preferredPlan
     : (plans[0]?.id ?? preferredPlan);
-
   const selectedPlan = plans.find((p) => p.id === plan);
+  const clearField = (k: OverrideFieldKey) =>
+    setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (reason.trim().length < 3) return setError('Audit reason (min 3 chars) is required.');
+    setError(null);
+    const nextErrors: FieldErrorMap<OverrideFieldKey> = {};
     const days = durationDays.trim() ? parseInt(durationDays.trim(), 10) : undefined;
     if (days !== undefined && (isNaN(days) || days <= 0 || days > 3650)) {
-      return setError('Duration must be between 1 and 3650 days.');
+      nextErrors.durationDays = 'Duration must be between 1 and 3650 days.';
     }
+    if (reason.trim().length < 3) nextErrors.reason = 'Audit reason (min 3 chars) is required.';
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      focusFirstInvalidField(FIELD_ORDER, nextErrors, {
+        durationDays: durationRef,
+        reason: reasonRef,
+      });
+      return;
+    }
+
+    setFieldErrors({});
     setSubmitting(true);
-    setError(null);
     try {
       await overridePlatformStudioSubscription(studioId, {
         plan,
@@ -36,7 +59,17 @@ export function useAdminSubscriptionOverride(studioId: string, onSuccess: () => 
       });
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to override subscription');
+      const mapped = extractFormApiError<OverrideFieldKey>(err, 'Failed to override subscription', {
+        fieldMap: { plan: 'plan', durationDays: 'durationDays', reason: 'reason' },
+      });
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(FIELD_ORDER, mapped.fieldErrors, {
+          durationDays: durationRef,
+          reason: reasonRef,
+        });
+      }
+      setError(mapped.formError);
     } finally {
       setSubmitting(false);
     }
@@ -45,12 +78,14 @@ export function useAdminSubscriptionOverride(studioId: string, onSuccess: () => 
   return {
     plans,
     plan,
-    setPlan,
+    setPlan: (p: SubscriptionPlanId) => (setPlan(p), clearField('plan')),
     selectedPlan,
     durationDays,
-    setDurationDays,
+    setDurationDays: (v: string) => (setDurationDays(v), clearField('durationDays')),
     reason,
-    setReason,
+    setReason: (v: string) => (setReason(v), clearField('reason')),
+    fieldErrors,
+    fieldRefs: { durationDays: durationRef, reason: reasonRef },
     submitting,
     error,
     handleSubmit,

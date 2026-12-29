@@ -8,6 +8,10 @@ export interface StaffInviteFormProps {
   setEmail: (val: string) => void;
   name: string;
   setName: (val: string) => void;
+  emailError?: string | null;
+  nameError?: string | null;
+  emailRef?: React.Ref<HTMLInputElement>;
+  nameRef?: React.Ref<HTMLInputElement>;
   inviting: boolean;
   onInvite: (e: React.FormEvent) => void;
 }
@@ -17,6 +21,10 @@ export function StaffInviteForm({
   setEmail,
   name,
   setName,
+  emailError,
+  nameError,
+  emailRef,
+  nameRef,
   inviting,
   onInvite,
 }: StaffInviteFormProps) {
@@ -63,6 +71,8 @@ export function StaffInviteForm({
           enterKeyHint="next"
           placeholder="staff@example.com"
           value={email}
+          error={emailError}
+          inputRef={emailRef}
           disabled={inviting}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -78,13 +88,15 @@ export function StaffInviteForm({
           enterKeyHint="done"
           placeholder="Name (Optional)"
           value={name}
+          error={nameError}
+          inputRef={nameRef}
           disabled={inviting}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
       <button
         type="submit"
-        disabled={inviting || !email.trim()}
+        disabled={inviting}
         style={{
           width: '100%',
           minHeight: '44px',

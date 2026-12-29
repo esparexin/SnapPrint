@@ -163,6 +163,19 @@ describe('Studio Workspace API (Issue #29)', () => {
       const roster = JSON.parse(rosterRes.body);
       expect(roster.length).toBeGreaterThanOrEqual(2);
 
+      // Invalid staff invite returns StandardApiErrorResponse with issues (never .flatten())
+      const invalidInvite = await ctx.app.inject({
+        method: 'POST',
+        url: '/studios/studio_alpha/staff/invite',
+        headers: { cookie: ownerCookie },
+        payload: { email: 'not-an-email' },
+      });
+      expect(invalidInvite.statusCode).toBe(400);
+      const invalidBody = JSON.parse(invalidInvite.body);
+      expect(invalidBody.code).toBe('VALIDATION_ERROR');
+      expect(Array.isArray(invalidBody.issues)).toBe(true);
+      expect(invalidBody.errors).toBeUndefined();
+
       // Owner revokes staff access immediately
       const revokeRes = await ctx.app.inject({
         method: 'DELETE',

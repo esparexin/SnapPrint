@@ -27,6 +27,31 @@ export function buildFieldDescribedBy(
   return ids.length > 0 ? ids.join(' ') : undefined;
 }
 
+export function FieldErrorMessage({ id, error }: { id: string; error?: string | null }) {
+  if (!error) return null;
+  return (
+    <div id={id} role="alert" className="sp-field-error">
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="sp-field-error-icon"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="12" />
+        <line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+      <span>{error}</span>
+    </div>
+  );
+}
+
 export function FormField({
   id,
   label,
@@ -60,11 +85,7 @@ export function FormField({
       {hintPosition === 'above' && hintNode}
       {children}
       {hintPosition === 'below' && hintNode}
-      {error && (
-        <div id={`${id}-error`} role="alert" className="sp-field-error">
-          {error}
-        </div>
-      )}
+      <FieldErrorMessage id={`${id}-error`} error={error} />
     </div>
   );
 }

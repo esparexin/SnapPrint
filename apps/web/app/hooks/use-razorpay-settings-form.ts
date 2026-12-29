@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio } from '@snapprint/contracts';
 import { AcceptedPaymentMode, isPaymentModeSelectable } from '@snapprint/domain';
+import { type FieldErrorMap } from '../../src/form-validation';
 import {
   resolveInitialRazorpayFormState,
-  submitSavePaymentMode,
-  submitVerifyAndSavePayment,
+  savePaymentModeAction,
+  verifyAndSaveRazorpayAction,
   type UseRazorpaySettingsOptions,
 } from '../../src/razorpay-settings-helpers';
-import { StudioApiError, StudioOnboardingProfile } from '../../src/studio-client';
 import { useAutoDismiss } from './use-auto-dismiss';
+
+type RazorpayFieldKey = 'keyId' | 'keySecret';
 
 export function useRazorpaySettingsForm(opts: UseRazorpaySettingsOptions) {
   const { studioId, studio, onStudioSynced } = opts;
@@ -25,119 +27,113 @@ export function useRazorpaySettingsForm(opts: UseRazorpaySettingsOptions) {
       studio?.settings,
     ]
   );
-  const { initialKeyId } = initial;
-  const [savedKeyId, setSavedKeyId] = useState(initialKeyId);
-  const [isConfirmed, setIsConfirmed] = useState(initial.isRazorpayConfirmed);
-  const [savedMode, setSavedMode] = useState<AcceptedPaymentMode>(initial.mode);
-  const [selectedMode, setSelectedModeState] = useState<AcceptedPaymentMode>(initial.mode);
-  const [keyId, setKeyId] = useState(initialKeyId);
-  const [keySecret, setKeySecret] = useState('');
+  const [synced, setSynced] = useState({
+    keyId: initial.initialKeyId,
+    isConfirmed: initial.isRazorpayConfirmed,
+    mode: initial.mode,
+  });
+  const [draft, setDraft] = useState({
+    keyId: initial.initialKeyId,
+    keySecret: '',
+    selectedMode: initial.mode,
+  });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<RazorpayFieldKey>>({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
+  const fieldRefs = {
+    keyId: useRef<HTMLInputElement | null>(null),
+    keySecret: useRef<HTMLInputElement | null>(null),
+  };
 
   useAutoDismiss(notice?.kind === 'saved' ? notice : null, () => setNotice(null));
 
-  const modeChanged = selectedMode !== savedMode;
-  const isDirty = keyId.trim() !== savedKeyId.trim() || keySecret.length > 0 || modeChanged;
+  const modeChanged = draft.selectedMode !== synced.mode;
+  const hasCredentialChanges =
+    draft.keyId.trim() !== synced.keyId.trim() || draft.keySecret.length > 0;
+  const isDirty = hasCredentialChanges || modeChanged;
   const isDirtyRef = useRef(false);
   isDirtyRef.current = isDirty;
 
   useEffect(() => {
-    setSavedKeyId(initialKeyId);
-    setIsConfirmed(initial.isRazorpayConfirmed);
-    setSavedMode(initial.mode);
-    if (!isDirtyRef.current) {
-      setKeyId(initialKeyId);
-      setSelectedModeState(initial.mode);
-    }
-  }, [initialKeyId, initial.isRazorpayConfirmed, initial.mode]);
+    setSynced({
+      keyId: initial.initialKeyId,
+      isConfirmed: initial.isRazorpayConfirmed,
+      mode: initial.mode,
+    });
+    if (!isDirtyRef.current)
+      setDraft((d) => ({ ...d, keyId: initial.initialKeyId, selectedMode: initial.mode }));
+  }, [initial]);
 
-  const setSelectedMode = (mode: AcceptedPaymentMode) => {
-    if (isPaymentModeSelectable(mode, isConfirmed)) setSelectedModeState(mode);
-  };
-  const resetDraft = () => (
-    setKeyId(savedKeyId), setKeySecret(''), setSelectedModeState(savedMode), setNotice(null)
-  );
   const applySynced = (
     mode: AcceptedPaymentMode,
-    confirmed: boolean,
-    nextKey: string,
+    isConfirmed: boolean,
+    keyId: string,
+    text: string,
     nextStudio?: Studio
   ) => {
-    setSavedKeyId(nextKey);
-    setKeyId(nextKey);
-    setKeySecret('');
-    setIsConfirmed(confirmed);
-    setSavedMode(mode);
-    setSelectedModeState(mode);
-    if (nextStudio) onStudioSynced?.(nextStudio, nextKey);
+    setSynced({ keyId, isConfirmed, mode });
+    setDraft({ keyId, keySecret: '', selectedMode: mode });
+    setNotice({ kind: 'saved', text });
+    if (nextStudio) onStudioSynced?.(nextStudio, keyId);
   };
 
-  const runSave = async <T>(fallback: string, fn: () => Promise<T>): Promise<T | null> => {
-    if (saving) return null;
-    setNotice(null);
-    setSaving(true);
-    try {
-      return await fn();
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof StudioApiError ? err.message : fallback });
-      return null;
-    } finally {
-      setSaving(false);
-    }
-  };
+  const verifyAndSave = () =>
+    verifyAndSaveRazorpayAction({
+      studioId,
+      studio,
+      saving,
+      ...draft,
+      savedMode: synced.mode,
+      fieldRefs,
+      setSaving,
+      setNotice,
+      setFieldErrors,
+      onSynced: applySynced,
+    });
 
-  const verifyAndSave = async (): Promise<boolean> => {
-    if (saving) return false;
-    if (!keyId.trim() || !keySecret.trim()) {
-      return (
-        setNotice({ kind: 'error', text: 'Please provide both Razorpay Key ID and Secret.' }), false
-      );
-    }
-    const res = await runSave('Gateway handshake failed.', () =>
-      submitVerifyAndSavePayment({ studioId, keyId, keySecret, selectedMode, savedMode, studio })
-    );
-    if (!res) return false;
-    applySynced(selectedMode, true, res.nextKey, res.nextStudio);
-    setNotice({ kind: 'saved', text: '✓ Razorpay credentials verified and saved.' });
-    return true;
-  };
+  const saveModeChanges = () =>
+    savePaymentModeAction({
+      studioId,
+      studio,
+      saving,
+      mode: draft.selectedMode,
+      isConfirmed: synced.isConfirmed,
+      keyId: synced.keyId || draft.keyId,
+      setSaving,
+      setNotice,
+      onSynced: applySynced,
+    });
 
-  const saveModeChanges = async (): Promise<StudioOnboardingProfile | null> => {
-    const res = await runSave('Failed to save payment settings.', () =>
-      submitSavePaymentMode({
-        studioId,
-        mode: selectedMode,
-        isConfirmed,
-        keyId: savedKeyId || keyId,
-        studio,
-      })
-    );
-    if (!res) return null;
-    applySynced(selectedMode, isConfirmed, res.nextKey, res.nextStudio);
-    setNotice({ kind: 'saved', text: '✓ Payment settings saved.' });
-    return res.profile;
-  };
-
-  const hasCredentialChanges = keyId.trim() !== savedKeyId.trim() || keySecret.length > 0;
   return {
-    isConfirmed,
-    savedMode,
-    selectedMode,
-    setSelectedMode,
-    keyId,
-    setKeyId,
-    keySecret,
-    setKeySecret,
+    isConfirmed: synced.isConfirmed,
+    savedMode: synced.mode,
+    ...draft,
+    fieldErrors,
+    fieldRefs,
     saving,
     notice,
     setNotice,
     hasCredentialChanges,
     hasModeChanges: modeChanged,
     hasUnsavedChanges: isDirty,
-    resetDraft,
     verifyAndSave,
     saveModeChanges,
+    setSelectedMode: (m: AcceptedPaymentMode) =>
+      isPaymentModeSelectable(m, synced.isConfirmed) &&
+      setDraft((d) => ({ ...d, selectedMode: m })),
+    setKeyId: (keyId: string) => {
+      setDraft((d) => ({ ...d, keyId }));
+      if (fieldErrors.keyId) setFieldErrors((p) => ({ ...p, keyId: undefined }));
+    },
+    setKeySecret: (keySecret: string) => {
+      setDraft((d) => ({ ...d, keySecret }));
+      if (fieldErrors.keySecret) setFieldErrors((p) => ({ ...p, keySecret: undefined }));
+    },
+    resetDraft: () => {
+      setDraft({ keyId: synced.keyId, keySecret: '', selectedMode: synced.mode });
+      setFieldErrors({});
+      setNotice(null);
+    },
     saveAllChanges: async () =>
       hasCredentialChanges ? verifyAndSave() : Boolean(await saveModeChanges()),
   };

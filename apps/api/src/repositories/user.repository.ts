@@ -121,12 +121,16 @@ export async function createUser(db: Db, input: CreateUserInput): Promise<User> 
     passwordHash: validated.passwordHash ?? null,
     ...(validated.phone ? { phone: validated.phone } : {}),
     status: validated.status,
-    termsAcceptedVersion: validated.termsAcceptedVersion ?? null,
-    termsAcceptedAt: validated.termsAcceptedAt ? new Date(validated.termsAcceptedAt) : null,
-    privacyPolicyAcceptedVersion: validated.privacyPolicyAcceptedVersion ?? null,
-    privacyPolicyAcceptedAt: validated.privacyPolicyAcceptedAt
-      ? new Date(validated.privacyPolicyAcceptedAt)
-      : null,
+    ...(validated.termsAcceptedVersion
+      ? { termsAcceptedVersion: validated.termsAcceptedVersion }
+      : {}),
+    ...(validated.termsAcceptedAt ? { termsAcceptedAt: new Date(validated.termsAcceptedAt) } : {}),
+    ...(validated.privacyPolicyAcceptedVersion
+      ? { privacyPolicyAcceptedVersion: validated.privacyPolicyAcceptedVersion }
+      : {}),
+    ...(validated.privacyPolicyAcceptedAt
+      ? { privacyPolicyAcceptedAt: new Date(validated.privacyPolicyAcceptedAt) }
+      : {}),
     createdAt: now,
     updatedAt: now,
     failedLoginAttempts: 0,
