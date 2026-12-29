@@ -63,7 +63,7 @@ export async function adminRequestJson<T>(
     credentials: 'include',
     cache: 'no-store',
     headers: {
-      'Content-Type': 'application/json',
+      ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...((options.headers as Record<string, string>) || {}),
     },
     fetchImpl: customFetch,

@@ -214,4 +214,21 @@ describe('Shared Frontend API Transport (api-client)', () => {
     });
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('omits Content-Type application/json when body is empty so Fastify accepts bodyless POST/DELETE', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    });
+
+    await requestApiJson('/studios/s1/subscription/trial', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+
+    const [, init] = mockFetch.mock.calls[0];
+    expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+    expect(init.body).toBeUndefined();
+  });
 });

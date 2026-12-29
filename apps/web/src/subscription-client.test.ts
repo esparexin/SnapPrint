@@ -46,7 +46,7 @@ describe('subscription-client', () => {
       },
     };
 
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       json: async () => mockRes,
     } as Response);
@@ -54,6 +54,10 @@ describe('subscription-client', () => {
     const res = await activateStudioTrial('studio-123');
     expect(res.subscription.plan).toBe('free');
     expect(res.subscription.status).toBe('active');
+    const [, init] = fetchSpy.mock.calls[0]!;
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBeUndefined();
+    expect((init?.headers as Record<string, string>)['Content-Type']).toBeUndefined();
   });
 
   it('creates subscription order successfully', async () => {
