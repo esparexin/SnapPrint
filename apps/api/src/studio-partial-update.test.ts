@@ -68,4 +68,26 @@ describe('PATCH /studios/:studioId Partial Update Preservation (PR 3)', () => {
     expect(afterDisabled.capabilities?.autoPrintMaxPages).toBe(75);
     expect(afterDisabled.capabilities?.supportedPaperSizes).toEqual(['A4', 'A5']);
   });
+
+  it('GET /studios/me handles owned studios with partial location (missing city) without throwing', async () => {
+    ctx = await createTestApp();
+    const { cookies } = await seedTestStudio(ctx, 'std_partial_loc_me');
+    const studio = ctx.studios.find((s) => s.id === 'std_partial_loc_me')!;
+    studio.ownerUserId = 'usr_std_partial_loc_me';
+    studio.status = 'onboarding';
+    studio.location = { addressLine: 'Main Road' } as never;
+
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: '/studios/me',
+      cookies,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.studios).toHaveLength(1);
+    expect(body.studios[0].id).toBe('std_partial_loc_me');
+    expect(body.studios[0].readiness.canActivate).toBe(false);
+    expect(body.studios[0].readiness.errors).toContain('Operational city/town is required');
+  });
 });
