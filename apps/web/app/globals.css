@@ -3038,6 +3038,66 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   color: #0f172a;
 }
 
+.portal-empty-card {
+  text-align: center;
+  padding: 2rem 1.25rem;
+  background-color: #f8fafc;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+}
+
+.portal-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 0.75rem;
+  border-radius: 12px;
+  background-color: #e0f2fe;
+  color: var(--color-primary-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.portal-empty-title {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.portal-empty-text {
+  margin: 0 auto 1.125rem;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  max-width: 360px;
+  line-height: 1.5;
+}
+
+.portal-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-touch-size);
+  padding: 0.625rem 1.25rem;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.portal-empty-cta:hover {
+  background-color: var(--color-primary-dark);
+}
+
+.portal-empty-cta:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .portal-signout-btn {
   display: inline-flex;
   align-items: center;
@@ -3609,6 +3669,15 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
     left: auto;
     right: 0;
     width: min(290px, calc(100vw - 24px));
+  }
+
+  .portal-empty-card {
+    padding: 1.5rem 1rem;
+  }
+
+  .portal-empty-cta {
+    width: 100%;
+    max-width: 280px;
   }
 }
 

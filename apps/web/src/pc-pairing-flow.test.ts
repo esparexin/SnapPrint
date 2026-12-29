@@ -163,10 +163,13 @@ describe('PC Agent Pairing Flow & Single Binding Governance', () => {
   });
 
   describe('EmptyPrinterState', () => {
-    it('shows "Generate Pairing Key" when unbound and "View Paired PC" when bound', () => {
+    it('renders simplified empty state and shows "Generate Pairing Key" when unbound or "View Paired PC" when bound', () => {
       const unboundHtml = renderToStaticMarkup(
         EmptyPrinterState({ onPairAgent: vi.fn(), isBound: false })
       );
+      expect(unboundHtml).toContain('portal-empty-card');
+      expect(unboundHtml).toContain('No Printers Connected');
+      expect(unboundHtml).not.toContain('Page Setup &amp; Rates Unavailable');
       expect(unboundHtml).toContain('Generate Pairing Key');
       expect(unboundHtml).not.toContain('View Paired PC');
 

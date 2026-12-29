@@ -1,5 +1,5 @@
 import { StandardApiErrorResponseSchema } from '@snapprint/contracts';
-import { parseValidatedResponse } from './api-response-validator.js';
+import { parseValidatedResponse, stripEmptyJsonContentType } from './api-response-validator.js';
 
 const DISALLOWED_HOST_RE =
   /^(?:localhost|.+\.localhost|\[::1\]|::1|0\.0\.0\.0|127(?:\.\d{1,3}){3})$/;
@@ -115,6 +115,8 @@ function buildRequestSpec<E extends Error>(
   if (json !== undefined) {
     if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
     requestBody = JSON.stringify(json);
+  } else {
+    stripEmptyJsonContentType(headers, requestBody);
   }
 
   const buildError = (createError ?? defaultErrorFactory) as ErrorFactory<Error>;

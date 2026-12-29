@@ -55,7 +55,7 @@ async function requestJson<T>(
     signal: options.signal ?? undefined,
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json',
+      ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...((options.headers as Record<string, string>) || {}),
     },
     fetchImpl: customFetch,

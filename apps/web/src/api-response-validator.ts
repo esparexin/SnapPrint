@@ -35,3 +35,18 @@ export function parseValidatedResponse<T, E extends Error>(
     throw err as E;
   }
 }
+
+export function stripEmptyJsonContentType(
+  headers: Record<string, string>,
+  requestBody: BodyInit | null | undefined
+): void {
+  if (requestBody !== undefined && requestBody !== null && requestBody !== '') return;
+  for (const key of Object.keys(headers)) {
+    if (
+      key.toLowerCase() === 'content-type' &&
+      headers[key]?.toLowerCase().includes('application/json')
+    ) {
+      delete headers[key];
+    }
+  }
+}
