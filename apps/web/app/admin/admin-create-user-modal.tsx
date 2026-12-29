@@ -1,10 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CreatePlatformAdminUserRequestSchema } from '@snapprint/contracts';
-import { formatIndianMobileE164, validateOptionalIndianMobile } from '@snapprint/domain';
+import React, { useRef, useState } from 'react';
+import {
+  CREATE_ADMIN_FIELD_ORDER,
+  type CreateAdminFieldKey,
+  extractCreateAdminError,
+  validateCreateAdminDraft,
+} from '../../src/admin-form-validation';
+import { type FieldErrorMap, focusFirstInvalidField } from '../../src/form-validation';
 import { createPlatformAdminUser } from '../../src/platform-admin-client';
-import { MobileNumberInput, TextInputField } from '../components/form';
+import { FormAlert, MobileNumberInput, TextInputField } from '../components/form';
 import { ModalSheetShell } from '../components/modal-sheet-shell';
 import { adminLayoutStyles } from './admin-layout-styles';
 
@@ -17,35 +22,38 @@ export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalPr
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<CreateAdminFieldKey>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fieldRefs = {
+    name: useRef<HTMLInputElement | null>(null),
+    email: useRef<HTMLInputElement | null>(null),
+    phone: useRef<HTMLInputElement | null>(null),
+  };
+  const clearField = (k: CreateAdminFieldKey) =>
+    setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const mobileErr = validateOptionalIndianMobile(phone);
-    if (mobileErr) {
-      setError(mobileErr);
-      return;
-    }
-
-    const candidate = {
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      phone: phone.trim() ? formatIndianMobileE164(phone) : undefined,
-    };
-    const parsed = CreatePlatformAdminUserRequestSchema.safeParse(candidate);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || 'Name and valid email are required.');
-      return;
-    }
-
-    setSubmitting(true);
     setError(null);
+    const checked = validateCreateAdminDraft(name, email, phone);
+    if (!checked.ok) {
+      setFieldErrors(checked.fieldErrors);
+      focusFirstInvalidField(CREATE_ADMIN_FIELD_ORDER, checked.fieldErrors, fieldRefs);
+      return;
+    }
+    setFieldErrors({});
+    setSubmitting(true);
     try {
-      await createPlatformAdminUser(parsed.data);
+      await createPlatformAdminUser(checked.data);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to provision platform admin user');
+      const mapped = extractCreateAdminError(err);
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(CREATE_ADMIN_FIELD_ORDER, mapped.fieldErrors, fieldRefs);
+      }
+      setError(mapped.formError);
     } finally {
       setSubmitting(false);
     }
@@ -63,13 +71,7 @@ export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalPr
         <p style={{ fontSize: '0.8125rem', color: '#475569', margin: '0 0 1rem', lineHeight: 1.4 }}>
           Provision an authorized administrator account with platform-wide governance privileges.
         </p>
-
-        {error && (
-          <div role="alert" style={adminLayoutStyles.errorBanner}>
-            {error}
-          </div>
-        )}
-
+        <FormAlert message={error} style={{ marginBottom: '0.875rem' }} />
         <form
           onSubmit={handleSubmit}
           noValidate
@@ -85,10 +87,14 @@ export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalPr
             enterKeyHint="next"
             disabled={submitting}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            error={fieldErrors.name}
+            inputRef={fieldRefs.name}
             placeholder="e.g. Anand Kumar"
+            onChange={(e) => {
+              setName(e.target.value);
+              clearField('name');
+            }}
           />
-
           <TextInputField
             id="admin-create-email"
             type="email"
@@ -100,20 +106,28 @@ export function AdminCreateUserModal({ isOpen, onClose }: AdminCreateUserModalPr
             enterKeyHint="next"
             disabled={submitting}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+            inputRef={fieldRefs.email}
             placeholder="admin@snapprint.in"
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clearField('email');
+            }}
           />
-
           <MobileNumberInput
             id="admin-create-phone"
             label="Phone Number"
             optional
             disabled={submitting}
             value={phone}
-            onChange={setPhone}
+            error={fieldErrors.phone}
+            inputRef={fieldRefs.phone}
             enterKeyHint="done"
+            onChange={(v) => {
+              setPhone(v);
+              clearField('phone');
+            }}
           />
-
           <div style={adminLayoutStyles.modalActions}>
             <button
               type="button"

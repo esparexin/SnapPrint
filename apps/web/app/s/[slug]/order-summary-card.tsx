@@ -10,6 +10,7 @@ import {
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
 import { resolveCustomerPaymentMethods } from '@snapprint/domain';
+import { FormAlert } from '../../components/form';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
 import { OrderPrintLimitNotice } from './order-print-limit-notice';
@@ -75,11 +76,7 @@ export function OrderSummaryCard({
         <h3 style={s.title}>Print Order</h3>
         {summary.loadingQuote && <span style={s.recalculating}>Recalculating...</span>}
       </div>
-      {summary.error && (
-        <div role="alert" style={s.errorBox}>
-          {summary.error}
-        </div>
-      )}
+      {summary.error && <FormAlert style={{ marginBottom: '10px' }}>{summary.error}</FormAlert>}
       {summary.quote && (
         <div>
           <OrderItemsBreakdown items={summary.quote.items} customPaperSizes={customPaperSizes} />
@@ -104,6 +101,7 @@ export function OrderSummaryCard({
           customerName={summary.customerName}
           customerPhone={summary.customerPhone}
           focusPhoneSignal={summary.focusPhoneSignal}
+          phoneError={summary.phoneError}
           onChangeName={summary.setCustomerName}
           onChangePhone={summary.setCustomerPhone}
         />

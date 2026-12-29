@@ -65,7 +65,7 @@ export function useAdminPrinterConfig(studioId: string | null) {
       runMutation(
         () => api.adminCreateCustomPaperSize(studioId!, printerId, payload).then(() => {}),
         `Custom size "${payload.name}" added.`
-      ).then(() => {}),
+      ),
     toggleCustomSize: (sizeId: string, isEnabled: boolean) =>
       runMutation(
         () => api.adminUpdateCustomPaperSize(studioId!, sizeId, { isEnabled }).then(() => {}),

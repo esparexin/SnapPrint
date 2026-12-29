@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { NumericInputField, SelectField, TextareaField } from '../components/form';
+import { FormAlert, NumericInputField, SelectField, TextareaField } from '../components/form';
 import { adminLayoutStyles } from './admin-layout-styles';
 import { formatPlanLabel } from './admin-subscription-helpers';
 import { useAdminSubscriptionOverride } from './use-admin-subscription-override';
@@ -26,6 +26,8 @@ export function AdminSubscriptionOverrideForm({
     setDurationDays,
     reason,
     setReason,
+    fieldErrors,
+    fieldRefs,
     submitting,
     error,
     handleSubmit,
@@ -37,15 +39,12 @@ export function AdminSubscriptionOverrideForm({
       noValidate
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
-      {error && (
-        <div role="alert" style={adminLayoutStyles.errorBanner}>
-          {error}
-        </div>
-      )}
+      <FormAlert message={error} />
       <SelectField
         id="override-target-plan"
         label="Target Plan"
         value={plan}
+        error={fieldErrors.plan}
         onChange={(e) => setPlan(e.target.value)}
       >
         {plans.length > 0 ? (
@@ -70,6 +69,8 @@ export function AdminSubscriptionOverrideForm({
             : 'Leave empty for catalog duration'
         }
         value={durationDays}
+        error={fieldErrors.durationDays}
+        inputRef={fieldRefs.durationDays}
         onChange={(val) => setDurationDays(String(val))}
       />
       <TextareaField
@@ -80,6 +81,8 @@ export function AdminSubscriptionOverrideForm({
         maxLength={500}
         placeholder="e.g., VIP onboarding partner, promotional grant, SLA compensation"
         value={reason}
+        error={fieldErrors.reason}
+        inputRef={fieldRefs.reason}
         onChange={(e) => setReason(e.target.value)}
       />
       <div style={adminLayoutStyles.modalActions}>

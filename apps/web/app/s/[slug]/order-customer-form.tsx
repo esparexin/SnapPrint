@@ -9,6 +9,7 @@ interface OrderCustomerFormProps {
   customerName: string;
   customerPhone: string;
   focusPhoneSignal?: number;
+  phoneError?: string | null;
   onChangeName: (val: string) => void;
   onChangePhone: (val: string) => void;
 }
@@ -17,6 +18,7 @@ export function OrderCustomerForm({
   customerName,
   customerPhone,
   focusPhoneSignal = 0,
+  phoneError: externalPhoneError = null,
   onChangeName,
   onChangePhone,
 }: OrderCustomerFormProps) {
@@ -33,12 +35,12 @@ export function OrderCustomerForm({
     }
   }, [focusPhoneSignal]);
 
+  const showPhoneValidation = phoneTouched || focusPhoneSignal > 0 || Boolean(externalPhoneError);
   const phoneError =
-    customerPhone.length > 0 && customerPhone.length < 10
-      ? `Please enter a 10-digit mobile number (${customerPhone.length}/10)`
-      : phoneTouched && customerPhone.length === 10
-        ? validateOptionalIndianMobile(customerPhone)
-        : null;
+    externalPhoneError ||
+    (showPhoneValidation && customerPhone.length > 0
+      ? validateOptionalIndianMobile(customerPhone)
+      : null);
 
   return (
     <div className="sf-customer-grid">

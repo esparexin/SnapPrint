@@ -2,7 +2,7 @@
 
 import React, { MutableRefObject } from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
-import { CheckboxField, NumericInputField, TextInputField } from '../components/form';
+import { CheckboxField, FormAlert, NumericInputField, TextInputField } from '../components/form';
 import { UnsavedChangesModal } from '../components/unsaved-changes-modal';
 import {
   type NavGuardFn,
@@ -38,11 +38,7 @@ export function AdminPlanForm({
       noValidate
       style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
     >
-      {form.error && (
-        <div role="alert" style={adminLayoutStyles.errorBanner}>
-          {form.error}
-        </div>
-      )}
+      <FormAlert message={form.error} />
       {!form.isEditing && (
         <TextInputField
           id="admin-plan-id"
@@ -55,6 +51,8 @@ export function AdminPlanForm({
           enterKeyHint="next"
           placeholder="e.g. starter_32"
           value={form.id}
+          error={form.fieldErrors.id}
+          inputRef={form.fieldRefs.id}
           onChange={(e) => form.setId(e.target.value)}
         />
       )}
@@ -66,6 +64,8 @@ export function AdminPlanForm({
         enterKeyHint="next"
         placeholder="e.g. 32-Day Free Trial"
         value={form.name}
+        error={form.fieldErrors.name}
+        inputRef={form.fieldRefs.name}
         onChange={(e) => form.setName(e.target.value)}
       />
       <div className="sp-form-grid-2">
@@ -76,6 +76,8 @@ export function AdminPlanForm({
           max={3650}
           required
           value={form.durationDays}
+          error={form.fieldErrors.durationDays}
+          inputRef={form.fieldRefs.durationDays}
           onChange={(val) => form.setDurationDays(String(val))}
         />
         <NumericInputField
@@ -85,6 +87,8 @@ export function AdminPlanForm({
           max={1000000}
           required
           value={form.priceRupees}
+          error={form.fieldErrors.priceRupees}
+          inputRef={form.fieldRefs.priceRupees}
           onChange={(val) => form.setPriceRupees(String(val))}
         />
       </div>

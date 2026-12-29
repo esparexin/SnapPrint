@@ -1,66 +1,85 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StaffMember } from '@snapprint/contracts';
+import {
+  extractStaffInviteApiError,
+  type FieldErrorMap,
+  focusFirstInvalidField,
+  type InviteFieldKey,
+  validateStaffInviteDraft,
+} from '../../src/form-validation';
 import { fetchStudioStaff, inviteStudioStaff, revokeStudioStaff } from '../../src/workspace-client';
+import { FormAlert } from './form';
 import { ModalSheetShell } from './modal-sheet-shell';
 import { StaffInviteForm } from './staff-invite-form';
 import { StaffManagementHeader } from './staff-management-header';
 import { StaffRosterList } from './staff-roster-list';
-
-interface StaffManagementModalProps {
-  studioId: string;
-  studioName?: string;
-  onClose: () => void;
-  inShell?: boolean;
-}
 
 export function StaffManagementModal({
   studioId,
   studioName,
   onClose,
   inShell = false,
-}: StaffManagementModalProps) {
+}: {
+  studioId: string;
+  studioName?: string;
+  onClose: () => void;
+  inShell?: boolean;
+}) {
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<InviteFieldKey>>({});
   const [inviting, setInviting] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
-
-  const loadStaff = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchStudioStaff(studioId);
-      setStaff(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load staff roster');
-    } finally {
-      setLoading(false);
-    }
+  const fieldRefs = {
+    email: useRef<HTMLInputElement | null>(null),
+    name: useRef<HTMLInputElement | null>(null),
   };
 
   useEffect(() => {
-    loadStaff();
+    let active = true;
+    setLoading(true);
+    setError(null);
+    fetchStudioStaff(studioId)
+      .then((data) => active && setStaff(data))
+      .catch(
+        (err) =>
+          active && setError(err instanceof Error ? err.message : 'Failed to load staff roster')
+      )
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
   }, [studioId]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    setInviting(true);
     setError(null);
+    const checked = validateStaffInviteDraft(email, name);
+    if (!checked.ok) {
+      setFieldErrors(checked.fieldErrors);
+      setError(checked.formError);
+      focusFirstInvalidField(['email', 'name'], checked.fieldErrors, fieldRefs);
+      return;
+    }
+    setFieldErrors({});
+    setInviting(true);
     try {
-      const res = await inviteStudioStaff(studioId, {
-        email: email.trim(),
-        name: name.trim() || undefined,
-      });
+      const res = await inviteStudioStaff(studioId, checked.data);
       setStaff((prev) => [...prev.filter((s) => s.userId !== res.staff.userId), res.staff]);
       setEmail('');
       setName('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to invite staff');
+      const mapped = extractStaffInviteApiError(err);
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(['email', 'name'], mapped.fieldErrors, fieldRefs);
+      }
+      setError(mapped.formError);
     } finally {
       setInviting(false);
     }
@@ -85,37 +104,28 @@ export function StaffManagementModal({
       titleId="staff-modal-title"
       maxWidth="520px"
       inShell={inShell}
-      hideCloseButton={true}
+      hideCloseButton
       contentStyle={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
     >
       <StaffManagementHeader studioName={studioName} onClose={inShell ? undefined : onClose} />
-
       <div style={{ padding: '20px', overflowY: inShell ? 'visible' : 'auto' }}>
-        {error && (
-          <div
-            role="alert"
-            style={{
-              padding: '8px 12px',
-              backgroundColor: '#fef2f2',
-              color: '#b91c1c',
-              borderRadius: '6px',
-              fontSize: '0.8125rem',
-              marginBottom: '16px',
-            }}
-          >
-            {error}
-          </div>
-        )}
-
+        <FormAlert message={error} style={{ marginBottom: '16px' }} />
         <StaffInviteForm
           email={email}
-          setEmail={setEmail}
           name={name}
-          setName={setName}
+          emailError={fieldErrors.email}
+          nameError={fieldErrors.name}
+          emailRef={fieldRefs.email}
+          nameRef={fieldRefs.name}
           inviting={inviting}
           onInvite={handleInvite}
+          setEmail={(v) => (
+            setEmail(v), fieldErrors.email && setFieldErrors((p) => ({ ...p, email: undefined }))
+          )}
+          setName={(v) => (
+            setName(v), fieldErrors.name && setFieldErrors((p) => ({ ...p, name: undefined }))
+          )}
         />
-
         <span
           style={{
             fontSize: '0.8125rem',
@@ -127,7 +137,6 @@ export function StaffManagementModal({
         >
           Active Staff Roster ({staff.length})
         </span>
-
         <StaffRosterList
           staff={staff}
           loading={loading}

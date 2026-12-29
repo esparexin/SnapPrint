@@ -1,4 +1,5 @@
 import type React from 'react';
+import { InviteStaffRequestSchema } from '@snapprint/contracts';
 import { ApiClientError } from './api-client.js';
 import { revealElementInVisualViewport } from './viewport-keyboard.js';
 
@@ -93,4 +94,49 @@ export function focusFirstInvalidField<K extends string>(
     revealElementInVisualViewport(el);
     return;
   }
+}
+
+export type CustomSizeFieldKey = 'name' | 'width' | 'height';
+
+export function validateCustomSizeFields(
+  name: string,
+  width: string,
+  height: string
+):
+  | { ok: true; data: { name: string; width: number; height: number } }
+  | { ok: false; fieldErrors: FieldErrorMap<CustomSizeFieldKey> } {
+  const trimmed = name.trim();
+  const w = parseFloat(width);
+  const h = parseFloat(height);
+  const fieldErrors: FieldErrorMap<CustomSizeFieldKey> = {};
+
+  if (!trimmed) fieldErrors.name = 'Enter a format name.';
+  if (!Number.isFinite(w) || w <= 0 || w > 2000) {
+    fieldErrors.width = 'Enter a width between 0.1 and 2000.';
+  }
+  if (!Number.isFinite(h) || h <= 0 || h > 2000) {
+    fieldErrors.height = 'Enter a height between 0.1 and 2000.';
+  }
+
+  if (fieldErrors.name || fieldErrors.width || fieldErrors.height) {
+    return { ok: false, fieldErrors };
+  }
+  return { ok: true, data: { name: trimmed, width: w, height: h } };
+}
+
+export type InviteFieldKey = 'email' | 'name';
+
+export function extractStaffInviteApiError(err: unknown) {
+  return extractFormApiError<InviteFieldKey>(err, 'Failed to invite staff', {
+    fieldMap: { email: 'email', name: 'name' },
+  });
+}
+
+export function validateStaffInviteDraft(email: string, name: string) {
+  return validateWithSchema(
+    InviteStaffRequestSchema,
+    { email: email.trim(), name: name.trim() || undefined },
+    { email: 'email', name: 'name' },
+    'email'
+  );
 }

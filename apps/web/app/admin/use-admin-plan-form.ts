@@ -1,11 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { SubscriptionPlanDefinition } from '@snapprint/contracts';
 import {
-  CreateSubscriptionPlanRequestSchema,
-  SubscriptionPlanDefinition,
-  UpdateSubscriptionPlanRequestSchema,
-} from '@snapprint/contracts';
+  type AdminPlanFieldKey,
+  buildInitialAdminPlanState,
+  extractAdminPlanApiError,
+  PLAN_FIELD_ORDER,
+  validateAdminPlanDraft,
+} from '../../src/admin-form-validation';
+import { type FieldErrorMap, focusFirstInvalidField } from '../../src/form-validation';
 import {
   createPlatformSubscriptionPlan,
   updatePlatformSubscriptionPlan,
@@ -19,19 +23,7 @@ export function useAdminPlanForm({
   onSaved: () => void;
 }) {
   const isEditing = Boolean(plan);
-  const initial = useMemo(
-    () => ({
-      id: plan?.id || '',
-      name: plan?.name || '',
-      durationDays: plan?.durationDays ? String(plan.durationDays) : '30',
-      priceRupees: plan ? String(plan.priceRupees) : '0',
-      category: (plan?.category || 'paid') as 'free' | 'paid',
-      intervalMonths: plan?.intervalMonths ? String(plan.intervalMonths) : '1',
-      isActive: plan ? plan.isActive : true,
-    }),
-    [plan]
-  );
-
+  const initial = useMemo(() => buildInitialAdminPlanState(plan), [plan]);
   const [id, setId] = useState(initial.id);
   const [name, setName] = useState(initial.name);
   const [durationDays, setDurationDays] = useState(initial.durationDays);
@@ -39,8 +31,15 @@ export function useAdminPlanForm({
   const [category, setCategory] = useState<'free' | 'paid'>(initial.category);
   const [intervalMonths, setIntervalMonths] = useState(initial.intervalMonths);
   const [isActive, setIsActive] = useState(initial.isActive);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<AdminPlanFieldKey>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fieldRefs = {
+    id: useRef<HTMLInputElement | null>(null),
+    name: useRef<HTMLInputElement | null>(null),
+    durationDays: useRef<HTMLInputElement | null>(null),
+    priceRupees: useRef<HTMLInputElement | null>(null),
+  };
 
   const hasUnsavedChanges =
     id !== initial.id ||
@@ -51,6 +50,9 @@ export function useAdminPlanForm({
     intervalMonths !== initial.intervalMonths ||
     isActive !== initial.isActive;
 
+  const clearField = (k: AdminPlanFieldKey) =>
+    setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
+
   const resetDraft = () => {
     setId(initial.id);
     setName(initial.name);
@@ -59,78 +61,86 @@ export function useAdminPlanForm({
     setCategory(initial.category);
     setIntervalMonths(initial.intervalMonths);
     setIsActive(initial.isActive);
+    setFieldErrors({});
     setError(null);
   };
 
   const persistPlan = async (): Promise<boolean> => {
-    const days = parseInt(durationDays, 10);
-    const price = parseInt(priceRupees, 10);
-    if (!name.trim()) return setError('Plan name is required.'), false;
-    if (isNaN(days) || days <= 0 || days > 3650)
-      return setError('Duration must be between 1 and 3650 days.'), false;
-    if (isNaN(price) || price < 0 || price > 1000000)
-      return setError('Price must be between ₹0 and ₹10,00,000.'), false;
-    if (!isEditing && !id.trim()) return setError('Plan identifier is required.'), false;
-
-    const payload = {
-      name: name.trim(),
-      durationDays: days,
-      priceRupees: price,
-      category,
-      intervalMonths: intervalMonths ? parseInt(intervalMonths, 10) : undefined,
-      isActive,
-    };
-    const check = isEditing
-      ? UpdateSubscriptionPlanRequestSchema.safeParse(payload)
-      : CreateSubscriptionPlanRequestSchema.safeParse({
-          ...payload,
-          id: id.trim().toLowerCase(),
-        });
-    if (!check.success) {
-      return setError(check.error.issues[0]?.message || 'Invalid plan details.'), false;
-    }
-
-    setLoading(true);
     setError(null);
+    const checked = validateAdminPlanDraft({
+      isEditing,
+      id,
+      name,
+      durationDays,
+      priceRupees,
+      category,
+      intervalMonths,
+      isActive,
+    });
+    if (!checked.ok) {
+      setFieldErrors(checked.fieldErrors);
+      setError(checked.formError);
+      focusFirstInvalidField(PLAN_FIELD_ORDER, checked.fieldErrors, fieldRefs);
+      return false;
+    }
+    setFieldErrors({});
+    setLoading(true);
     try {
-      if (isEditing) await updatePlatformSubscriptionPlan(plan!.id, payload);
-      else await createPlatformSubscriptionPlan({ ...payload, id: id.trim().toLowerCase() });
+      if (isEditing) await updatePlatformSubscriptionPlan(plan!.id, checked.payload);
+      else await createPlatformSubscriptionPlan({ ...checked.payload, id: checked.createId });
       onSaved();
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save plan');
+      const mapped = extractAdminPlanApiError(err);
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        focusFirstInvalidField(PLAN_FIELD_ORDER, mapped.fieldErrors, fieldRefs);
+      }
+      setError(mapped.formError);
       return false;
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void persistPlan();
-  };
-
   return {
     isEditing,
     id,
-    setId,
     name,
-    setName,
     durationDays,
-    setDurationDays,
     priceRupees,
-    setPriceRupees,
     category,
-    setCategory,
     intervalMonths,
-    setIntervalMonths,
     isActive,
-    setIsActive,
+    fieldErrors,
+    fieldRefs,
     loading,
     error,
     hasUnsavedChanges,
     resetDraft,
     persistPlan,
-    handleSubmit,
+    setId: (v: string) => {
+      setId(v);
+      clearField('id');
+    },
+    setName: (v: string) => {
+      setName(v);
+      clearField('name');
+    },
+    setDurationDays: (v: string) => {
+      setDurationDays(v);
+      clearField('durationDays');
+    },
+    setPriceRupees: (v: string) => {
+      setPriceRupees(v);
+      clearField('priceRupees');
+    },
+    setCategory,
+    setIntervalMonths,
+    setIsActive,
+    handleSubmit: (e: React.FormEvent) => {
+      e.preventDefault();
+      void persistPlan();
+    },
   };
 }
