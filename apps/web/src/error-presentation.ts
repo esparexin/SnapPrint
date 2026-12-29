@@ -1,3 +1,9 @@
+import {
+  type ErrorPresentation,
+  getSafeClientDetail,
+  getSurfacePreservationNote,
+} from './error-presentation-copy';
+
 export type ErrorIllustrationKind =
   | 'missing-paper'
   | 'paper-jam'
@@ -9,15 +15,7 @@ export type ErrorBadgeTone = 'error' | 'warning' | 'info' | 'neutral';
 
 export type ErrorSurface = 'public' | 'storefront' | 'operator' | 'admin';
 
-export interface ErrorPresentation {
-  statusLabel: string;
-  title: string;
-  description: string;
-  contextNote: string;
-  illustration: ErrorIllustrationKind;
-  badgeTone: ErrorBadgeTone;
-  retryable: boolean;
-}
+export type { ErrorPresentation };
 
 export interface ResolveErrorPresentationInput {
   statusCode?: number;
@@ -30,33 +28,6 @@ export interface ResolveErrorPresentationInput {
 
 const TRANSIENT_CODES = new Set(['NETWORK_ERROR', 'RATE_LIMIT_EXCEEDED', 'SERVICE_UNAVAILABLE']);
 
-function getSurfacePreservationNote(surface: ErrorSurface): string {
-  switch (surface) {
-    case 'storefront':
-      return 'This is a web or server issue, not a physical printer fault. Any uploaded files, print settings, or placed orders in your active session remain saved.';
-    case 'operator':
-      return 'This is a web portal or server issue, not a physical printer fault. Active shop orders, payments, and paired printer queues are unaffected.';
-    case 'admin':
-      return 'This is an application or connection issue, not a printer hardware fault. Tenant configurations, orders, and billing records remain safe.';
-    default:
-      return 'This is a web application or connection issue, not a physical printer fault. Your documents, orders, and account data remain safe.';
-  }
-}
-
-function getSafeClientDetail(rawMessage?: string): string | null {
-  if (!rawMessage) return null;
-  const trimmed = rawMessage.trim();
-  if (!trimmed || trimmed.length > 180) return null;
-  if (
-    /mongodb|econnrefused|stack|trace|error:|typeerror|referenceerror|localhost|127\.0\.0\.1/i.test(
-      trimmed
-    )
-  ) {
-    return null;
-  }
-  return trimmed;
-}
-
 /**
  * Classifies 4xx, 5xx, network, and boundary failures into safe, consistent
  * printer-metaphor UI copy and recovery metadata without leaking internal details.
@@ -65,14 +36,15 @@ export function resolveErrorPresentation(input: ResolveErrorPresentationInput): 
   const { statusCode, code, surface = 'public', slug, rawMessage, isGlobalCrash } = input;
   const normalizedCode = code?.trim().toUpperCase();
   const safeDetail = getSafeClientDetail(rawMessage);
+  const note = getSurfacePreservationNote(surface);
 
   if (isGlobalCrash) {
     return {
       statusLabel: '500 • Application Error',
-      title: 'Application shell needs a reset',
+      title: 'Fatal Application Error',
       description:
-        'A critical rendering error interrupted the SnapPrint interface. Refreshing or retrying will reload the workspace cleanly.',
-      contextNote: getSurfacePreservationNote(surface),
+        'A critical error occurred in the application shell. Please attempt to recover by re-initializing or reloading SnapPrint.',
+      contextNote: note,
       illustration: 'maintenance',
       badgeTone: 'error',
       retryable: true,
@@ -181,7 +153,7 @@ export function resolveErrorPresentation(input: ResolveErrorPresentationInput): 
       title: 'Too many requests right now',
       description:
         'SnapPrint received several rapid requests from this connection. Wait a few seconds and retry safely.',
-      contextNote: getSurfacePreservationNote(surface),
+      contextNote: note,
       illustration: 'paper-jam',
       badgeTone: 'warning',
       retryable: true,
@@ -189,14 +161,13 @@ export function resolveErrorPresentation(input: ResolveErrorPresentationInput): 
   }
 
   if (statusCode === 409 || statusCode === 413 || statusCode === 400) {
-    const label = statusCode ? `${statusCode} • Request Rejected` : '400 • Request Rejected';
     return {
-      statusLabel: label,
+      statusLabel: statusCode ? `${statusCode} • Request Rejected` : '400 • Request Rejected',
       title: statusCode === 413 ? 'File exceeds upload limit' : 'Request could not be completed',
       description:
         safeDetail ??
         'The submitted request could not be validated. Review your selection and try again.',
-      contextNote: getSurfacePreservationNote(surface),
+      contextNote: note,
       illustration: 'paper-jam',
       badgeTone: 'warning',
       retryable: false,
@@ -214,7 +185,7 @@ export function resolveErrorPresentation(input: ResolveErrorPresentationInput): 
       title: 'Unable to reach SnapPrint services',
       description:
         'Your browser could not establish a stable connection to SnapPrint. Check your internet connection and retry.',
-      contextNote: getSurfacePreservationNote(surface),
+      contextNote: note,
       illustration: 'connection-failure',
       badgeTone: 'info',
       retryable: true,
@@ -233,7 +204,7 @@ export function resolveErrorPresentation(input: ResolveErrorPresentationInput): 
       title: 'Service temporarily unavailable',
       description:
         'SnapPrint cloud services are temporarily busy or undergoing maintenance. Wait a moment and retry.',
-      contextNote: getSurfacePreservationNote(surface),
+      contextNote: note,
       illustration: 'maintenance',
       badgeTone: 'warning',
       retryable: true,
@@ -245,7 +216,7 @@ export function resolveErrorPresentation(input: ResolveErrorPresentationInput): 
     title: 'Something went wrong',
     description:
       'An unexpected application error occurred while loading this view. You can safely retry or return to a working page.',
-    contextNote: getSurfacePreservationNote(surface),
+    contextNote: note,
     illustration: 'maintenance',
     badgeTone: 'error',
     retryable: true,

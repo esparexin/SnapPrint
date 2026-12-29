@@ -1,6 +1,31 @@
 import React from 'react';
 import Link from 'next/link';
 
+function NavTarget({
+  href,
+  isRawHtml,
+  className,
+  children,
+}: {
+  href: string;
+  isRawHtml: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (isRawHtml) {
+    return (
+      <a href={href} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function ErrorHeader({
   actionHref,
   actionText,
@@ -10,100 +35,24 @@ export function ErrorHeader({
   actionText?: string;
   isRawHtml?: boolean;
 }) {
-  const brandContent = (
-    <>
-      <img
-        src="/favicon.png"
-        alt="SnapPrint"
-        style={{ width: '30px', height: '30px', borderRadius: '8px', display: 'block' }}
-      />
-      <span
-        style={{
-          fontSize: '1.25rem',
-          fontWeight: 800,
-          color: '#0f172a',
-          letterSpacing: '-0.025em',
-        }}
-      >
-        SnapPrint
-      </span>
-    </>
-  );
-
   return (
-    <header
-      style={{
-        borderBottom: '1px solid #e2e8f0',
-        backgroundColor: '#ffffff',
-        position: 'sticky',
-        top: 0,
-        zIndex: 30,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: '1100px',
-          margin: '0 auto',
-          padding: '0.85rem 1.5rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        {isRawHtml ? (
-          <a
-            href="/"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textDecoration: 'none' }}
-          >
-            {brandContent}
-          </a>
-        ) : (
-          <Link
-            href="/"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textDecoration: 'none' }}
-          >
-            {brandContent}
-          </Link>
-        )}
+    <header className="sp-error-header">
+      <div className="sp-error-header-inner">
+        <NavTarget href="/" isRawHtml={isRawHtml} className="sp-error-brand">
+          <img src="/favicon.png" alt="SnapPrint" className="sp-error-brand-logo" />
+          <span className="sp-error-brand-name">SnapPrint</span>
+        </NavTarget>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          {isRawHtml ? (
-            <a
-              href="/"
-              style={{
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                color: '#475569',
-                textDecoration: 'none',
-              }}
-            >
-              Home
-            </a>
-          ) : (
-            <Link
-              href="/"
-              style={{
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                color: '#475569',
-                textDecoration: 'none',
-              }}
-            >
-              Home
-            </Link>
+        <nav aria-label="Error navigation" className="sp-error-nav">
+          <NavTarget href="/" isRawHtml={isRawHtml} className="sp-error-nav-link">
+            Home
+          </NavTarget>
+          {actionHref && actionText && (
+            <NavTarget href={actionHref} isRawHtml={isRawHtml} className="sp-error-nav-cta">
+              {actionText}
+            </NavTarget>
           )}
-          {actionHref &&
-            actionText &&
-            (isRawHtml ? (
-              <a href={actionHref} style={primaryActionStyle}>
-                {actionText}
-              </a>
-            ) : (
-              <Link href={actionHref} style={primaryActionStyle}>
-                {actionText}
-              </Link>
-            ))}
-        </div>
+        </nav>
       </div>
     </header>
   );
@@ -111,42 +60,18 @@ export function ErrorHeader({
 
 export function ErrorFooter({ isRawHtml = false }: { isRawHtml?: boolean }) {
   return (
-    <footer
-      style={{
-        borderTop: '1px solid #e2e8f0',
-        backgroundColor: '#ffffff',
-        padding: '1.25rem 1.5rem',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: '1100px',
-          margin: '0 auto',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          fontSize: '0.85rem',
-          color: '#64748b',
-        }}
-      >
+    <footer className="sp-error-footer">
+      <div className="sp-error-footer-inner">
         <span>© 2026 SnapPrint Technologies</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          {isRawHtml ? (
-            <a href="/" style={{ color: '#64748b', textDecoration: 'none' }}>
-              Home
-            </a>
-          ) : (
-            <Link href="/" style={{ color: '#64748b', textDecoration: 'none' }}>
-              Home
-            </Link>
-          )}
+        <div className="sp-error-footer-links">
+          <NavTarget href="/" isRawHtml={isRawHtml} className="sp-error-nav-link">
+            Home
+          </NavTarget>
           <a
             href="https://www.palnadu.dev"
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}
+            className="sp-error-footer-credit"
           >
             Developed by Palnadu.dev
           </a>
@@ -155,14 +80,3 @@ export function ErrorFooter({ isRawHtml = false }: { isRawHtml?: boolean }) {
     </footer>
   );
 }
-
-const primaryActionStyle: React.CSSProperties = {
-  padding: '0.45rem 1.1rem',
-  borderRadius: '99px',
-  backgroundColor: '#0284c7',
-  color: '#ffffff',
-  fontSize: '0.875rem',
-  fontWeight: 700,
-  textDecoration: 'none',
-  boxShadow: '0 2px 8px rgba(2, 132, 199, 0.25)',
-};
