@@ -5021,7 +5021,8 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
 }
 
 .sp-error-page {
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
   background-color: var(--sp-surface-page);
