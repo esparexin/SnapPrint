@@ -9,6 +9,7 @@ import { ShopSetupWizard } from './shop-setup-wizard';
 export interface SetupWizardModalProps {
   studioId?: string;
   onComplete: (saved: StudioOnboardingProfile | null) => void;
+  onStudioCreated?: (saved: StudioOnboardingProfile) => void;
   onClose: () => void;
   inShell?: boolean;
   navGuardRef?: MutableRefObject<NavGuardFn | null>;
@@ -17,6 +18,7 @@ export interface SetupWizardModalProps {
 export function SetupWizardModal({
   studioId,
   onComplete,
+  onStudioCreated,
   onClose,
   inShell = false,
   navGuardRef,
@@ -37,6 +39,7 @@ export function SetupWizardModal({
     >
       <ShopSetupWizard
         initialStudio={studioId ? { id: studioId } : undefined}
+        onStudioCreated={onStudioCreated}
         onComplete={onComplete}
         onCancel={inShell ? undefined : onClose}
         inShell={inShell}

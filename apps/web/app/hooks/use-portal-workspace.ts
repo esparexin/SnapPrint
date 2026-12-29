@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { fetchCurrentUser } from '../../src/auth-client';
+import { clearStudioCache } from '../../src/workspace-client';
 import { OperatorView } from '../components/operator-portal-styles';
 import { useMobileKeyboard } from './use-mobile-keyboard';
 
@@ -46,6 +47,7 @@ export function usePortalWorkspace(p: UsePortalWorkspaceParams) {
 
   const refreshAndSelectStudio = async (saved?: { id?: string } | null) => {
     pushView('orders');
+    if (saved?.id) clearStudioCache(saved.id);
     const fresh = await fetchCurrentUser().catch(() => null);
     if (fresh) setAuth(fresh);
     if (saved?.id) setSelectedStudioId(saved.id);
