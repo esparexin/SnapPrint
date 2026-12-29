@@ -1,15 +1,13 @@
 'use client';
 
 import React from 'react';
-import { CheckboxField, MobileNumberInput, TextInputField } from './form';
+import { CheckboxField, TextInputField } from './form';
 
 interface OwnerRegisterDetailsStepProps {
   name: string;
   setName: (v: string) => void;
   email: string;
   setEmail: (v: string) => void;
-  phone: string;
-  setPhone: (v: string) => void;
   termsAccepted: boolean;
   setTermsAccepted: (v: boolean) => void;
   privacyAccepted: boolean;
@@ -23,8 +21,6 @@ export function OwnerRegisterDetailsStep({
   setName,
   email,
   setEmail,
-  phone,
-  setPhone,
   termsAccepted,
   setTermsAccepted,
   privacyAccepted,
@@ -58,7 +54,7 @@ export function OwnerRegisterDetailsStep({
         label="Business Email"
         inputMode="email"
         autoComplete="email"
-        enterKeyHint="next"
+        enterKeyHint="done"
         maxLength={255}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
@@ -66,15 +62,6 @@ export function OwnerRegisterDetailsStep({
         disabled={isSubmitting}
         placeholder="owner@printshop.com"
         inputClassName="portal-auth-input"
-      />
-      <MobileNumberInput
-        id="reg-phone"
-        label="Mobile Number"
-        required
-        disabled={isSubmitting}
-        value={phone}
-        onChange={setPhone}
-        enterKeyHint="done"
       />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
         <CheckboxField

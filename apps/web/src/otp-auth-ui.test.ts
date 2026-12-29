@@ -106,8 +106,13 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
     expect(loginHtml).toContain('Send Login Code');
     expect(registerHtml).toContain('/brand/snapprint-icon.png');
     expect(registerHtml).toContain('Shop Registration');
+    expect(registerHtml).toContain('Your Full Name');
+    expect(registerHtml).toContain('Business Email');
     expect(registerHtml).toContain('new@shop.in');
     expect(registerHtml).toContain('Already registered?');
+    expect(registerHtml).not.toContain('Mobile Number');
+    expect(registerHtml).not.toContain('reg-phone');
+    expect(registerHtml).not.toContain('+91');
   });
 
   it('extracts AuthApiError, ZodError, and fallback error messages consistently', () => {
