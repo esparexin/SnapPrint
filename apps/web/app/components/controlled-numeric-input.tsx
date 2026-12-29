@@ -18,6 +18,7 @@ export interface ControlledNumericInputProps {
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 export function normalizeLeadingNumericZeros(raw: string, allowDecimals: boolean): string {
@@ -81,6 +82,7 @@ export function ControlledNumericInput({
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedby,
   'aria-invalid': ariaInvalid,
+  inputRef,
 }: ControlledNumericInputProps) {
   const [text, setText] = useState<string>(() => {
     if (value === undefined || value === null || value === '') return '';
@@ -113,6 +115,7 @@ export function ControlledNumericInput({
 
   return (
     <input
+      ref={inputRef}
       id={id}
       type="text"
       inputMode={allowDecimals ? 'decimal' : 'numeric'}
