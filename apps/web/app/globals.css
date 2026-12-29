@@ -3298,35 +3298,6 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   text-align: center;
 }
 
-.portal-auth-phone-row {
-  display: flex;
-  align-items: stretch;
-}
-
-.portal-auth-phone-prefix {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0.75rem;
-  background-color: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-right: none;
-  border-top-left-radius: 0.375rem;
-  border-bottom-left-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #475569;
-  user-select: none;
-  box-sizing: border-box;
-}
-
-.portal-auth-phone-input {
-  flex: 1;
-  min-width: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
 .portal-auth-check-row {
   display: flex;
   align-items: center;
@@ -3335,13 +3306,6 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   font-size: 0.875rem;
   color: #374151;
   cursor: pointer;
-}
-
-.portal-auth-checkbox {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  margin: 0;
 }
 
 .portal-auth-primary-btn {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Studio } from '@snapprint/contracts';
-import { validateOptionalIndianMobile } from '../../src/mobile-validator';
+import { validateOptionalIndianMobile } from '@snapprint/domain';
 import { updateStudioProfile } from '../../src/workspace-client';
 import {
   DEFAULT_PRINTS_ALLOWED,

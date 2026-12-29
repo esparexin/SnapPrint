@@ -6,8 +6,8 @@ import {
   CURRENT_PRIVACY_POLICY_VERSION,
   CURRENT_TERMS_VERSION,
 } from '@snapprint/contracts';
+import { formatIndianMobileE164, validateIndianMobile } from '@snapprint/domain';
 import { requestOwnerRegistrationOtp, verifyOwnerRegistrationOtp } from '../../src/auth-client';
-import { formatIndianMobileE164, validateIndianMobile } from '../../src/mobile-validator';
 import { extractAuthFormError, useOtpStep } from '../hooks/use-otp-step';
 import { OtpInputStep } from './otp-input-step';
 import { OwnerAuthShell } from './owner-auth-shell';

@@ -8,17 +8,6 @@ export const inlineCustomBoxStyle: React.CSSProperties = {
   backgroundColor: '#f8fafc',
 };
 
-export const inlineCustomFieldStyle: React.CSSProperties = {
-  width: '100%',
-  minHeight: '44px',
-  padding: '0 8px',
-  borderRadius: '6px',
-  border: '1px solid #cbd5e1',
-  fontSize: '0.8125rem',
-  backgroundColor: '#fff',
-  boxSizing: 'border-box',
-};
-
 export const inlineCustomBtnStyle = (primary: boolean): React.CSSProperties => ({
   minHeight: '44px',
   padding: primary ? '0 12px' : '0 10px',

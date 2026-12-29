@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { validatePrintsAllowedInput } from '../app/components/prints-allowed-field';
-import { ShopProfileModal } from '../app/components/shop-profile-modal';
+import { ShopProfileSection } from '../app/components/shop-profile-section';
 import { OrderPrintLimitNotice } from '../app/s/[slug]/order-print-limit-notice';
 import { OrderSummaryCard } from '../app/s/[slug]/order-summary-card';
 
@@ -21,7 +21,7 @@ describe('Prints Allowed UI & Storefront Over-Limit Notice (Issue #205)', () => 
     expect(validatePrintsAllowedInput(true, '').valid).toBe(false);
   });
 
-  it('renders editable Prints Allowed controls in ShopProfileModal reflecting saved and legacy states', () => {
+  it('renders editable Prints Allowed controls in ShopProfileSection reflecting saved and legacy states', () => {
     const baseStudio = {
       id: 'std_1',
       slug: 'std-1',
@@ -33,7 +33,7 @@ describe('Prints Allowed UI & Storefront Over-Limit Notice (Issue #205)', () => 
     };
 
     const withLimitHtml = renderToStaticMarkup(
-      React.createElement(ShopProfileModal, {
+      React.createElement(ShopProfileSection, {
         studioId: 'std_1',
         studio: {
           ...baseStudio,
@@ -48,7 +48,7 @@ describe('Prints Allowed UI & Storefront Over-Limit Notice (Issue #205)', () => 
     expect(withLimitHtml).toContain('value="75"');
 
     const legacyHtml = renderToStaticMarkup(
-      React.createElement(ShopProfileModal, {
+      React.createElement(ShopProfileSection, {
         studioId: 'std_1',
         studio: baseStudio,
         onClose: vi.fn(),
