@@ -52,7 +52,9 @@ export function OperatorPortal(props: OperatorPortalProps = {}) {
   const showStudioWorkspace = Boolean(
     authState && authState.uiState === 'ready' && !isPlatformScope && activeStudioId
   );
-  const safeView = resolveAuthorizedPortalView(activeView, authState?.can);
+  const safeView = resolveAuthorizedPortalView(activeView, authState?.can, {
+    allowStandaloneSetup: authState?.uiState === 'no_memberships',
+  });
   const isPcBound = usePcAgentStatus(activeStudioId);
   const live = useStudioLiveSync(
     showStudioWorkspace && authState?.can('view_orders') ? activeStudioId : undefined,

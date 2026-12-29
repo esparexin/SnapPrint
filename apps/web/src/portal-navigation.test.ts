@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
@@ -115,5 +117,25 @@ describe('Phase 1 Portal Navigation, RBAC & Mobile Responsiveness', () => {
       })
     );
     expect(profileHubHtml).toContain('portal-kpi-grid portal-kpi-desktop-only');
+  });
+
+  it('allows standalone shop setup for no_memberships operators while keeping studio-scoped RBAC intact', () => {
+    const staffCan = (p: Parameters<typeof hasPermission>[1]) => hasPermission('studio_staff', p);
+    const noMembershipCan = () => false;
+
+    expect(resolveAuthorizedPortalView('setup', staffCan)).toBe('orders');
+    expect(resolveAuthorizedPortalView('setup', noMembershipCan)).toBe('profile');
+    expect(
+      resolveAuthorizedPortalView('setup', noMembershipCan, { allowStandaloneSetup: true })
+    ).toBe('setup');
+    expect(
+      resolveAuthorizedPortalView('orders', noMembershipCan, { allowStandaloneSetup: true })
+    ).toBe('profile');
+
+    const portalSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'apps/web/app/components/operator-portal.tsx'),
+      'utf8'
+    );
+    expect(portalSource).toContain("allowStandaloneSetup: authState?.uiState === 'no_memberships'");
   });
 });

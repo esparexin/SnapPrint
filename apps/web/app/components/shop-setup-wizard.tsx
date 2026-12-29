@@ -1,8 +1,11 @@
 'use client';
 
-import React, { MutableRefObject, useEffect, useRef, useState } from 'react';
-import { fetchMyStudios, StudioOnboardingProfile } from '../../src/studio-client';
+import React, { MutableRefObject } from 'react';
+import { getWizardContainerStyle } from '../../src/shop-wizard-dirty-helpers';
+import { StudioOnboardingProfile } from '../../src/studio-client';
+import { SHOP_WIZARD_STEPS, useShopSetupState } from '../hooks/use-shop-setup-state';
 import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
+import { getNoticeBoxStyle } from './operator-portal-styles';
 import { ShopActivatedCard } from './shop-activated-card';
 import { ShopActivationStep } from './shop-activation-step';
 import { ShopCapabilitiesStep } from './shop-capabilities-step';
@@ -13,6 +16,7 @@ import { ShopSetupStepper } from './shop-setup-stepper';
 
 interface ShopSetupWizardProps {
   initialStudio?: StudioOnboardingProfile | { id: string };
+  onStudioCreated?: (studio: StudioOnboardingProfile) => void;
   onComplete: (activatedStudio: StudioOnboardingProfile | null) => void;
   onCancel?: () => void;
   inShell?: boolean;
@@ -21,115 +25,79 @@ interface ShopSetupWizardProps {
 
 export function ShopSetupWizard({
   initialStudio,
+  onStudioCreated,
   onComplete,
   onCancel,
   inShell = false,
   navGuardRef,
 }: ShopSetupWizardProps) {
-  const [currentStep, setCurrentStep] = useState<number>(initialStudio ? 2 : 1);
-  const [studio, setStudio] = useState<StudioOnboardingProfile | null>(
-    initialStudio && 'name' in initialStudio ? (initialStudio as StudioOnboardingProfile) : null
-  );
-  const localGuardRef = useRef<NavGuardFn | null>(null);
-  const activeGuardRef = navGuardRef || localGuardRef;
-  const runGuarded = (fn: () => void) =>
-    activeGuardRef.current ? activeGuardRef.current(fn) : fn();
+  const s = useShopSetupState({ initialStudio, onStudioCreated, navGuardRef });
 
-  useEffect(() => {
-    if (!initialStudio || 'name' in initialStudio) return;
-    let mounted = true;
-    fetchMyStudios()
-      .then((res) => {
-        const match = res.studios.find((s) => s.id === initialStudio.id);
-        if (mounted && match) setStudio(match);
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, [initialStudio]);
-  const [activatedResult, setActivatedResult] = useState<{
-    studioId: string;
-    status: string;
-    publicUrl: string;
-  } | null>(null);
-
-  const steps = [
-    { num: 1, title: 'Shop Details' },
-    { num: 2, title: 'Capabilities' },
-    { num: 3, title: 'Payment Modes' },
-    { num: 4, title: 'Activation' },
-  ];
-
-  if (activatedResult) {
+  if (s.activatedResult) {
     return (
       <ShopActivatedCard
-        publicUrl={activatedResult.publicUrl}
-        onGoToDashboard={() => onComplete(studio)}
+        publicUrl={s.activatedResult.publicUrl}
+        onGoToDashboard={() => (s.markCompleted(), onComplete(s.studio))}
       />
     );
   }
 
   return (
-    <div
-      style={{
-        background: '#ffffff',
-        borderRadius: inShell ? '0' : '0.75rem',
-        padding: '1.25rem',
-        border: inShell ? 'none' : '1px solid #e5e7eb',
-        boxShadow: inShell ? 'none' : '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-        maxHeight: inShell ? 'none' : 'min(90vh, calc(100dvh - 2rem))',
-        overflowY: inShell ? 'visible' : 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        boxSizing: 'border-box',
-        width: '100%',
-      }}
-    >
-      <ShopSetupHeader onCancel={onCancel ? () => runGuarded(onCancel) : undefined} />
-      <ShopSetupStepper currentStep={currentStep} steps={steps} />
-      {currentStep === 1 && (
+    <div style={getWizardContainerStyle(inShell)}>
+      <ShopSetupHeader onCancel={onCancel ? () => s.runGuarded(onCancel) : undefined} />
+      <ShopSetupStepper currentStep={s.currentStep} steps={SHOP_WIZARD_STEPS} />
+      {s.loadingStudio && !s.studio && (
+        <p role="status" style={{ margin: '0.5rem 0', fontSize: '0.875rem', color: '#64748b' }}>
+          Loading shop setup...
+        </p>
+      )}
+      {s.loadError && !s.studio && (
+        <div role="alert" style={getNoticeBoxStyle('error')}>
+          {s.loadError}
+        </div>
+      )}
+      {s.currentStep === 1 && (
         <ShopDetailsStep
-          studioId={studio?.id}
+          studioId={s.studio?.id}
           initialValues={{
-            name: studio?.name,
-            slug: studio?.slug,
-            tagline: studio?.tagline,
-            city: studio?.location?.city,
-            phone: studio?.contactPhone,
+            name: s.studio?.name,
+            slug: s.studio?.slug,
+            tagline: s.studio?.tagline,
+            city: s.studio?.location?.city,
+            phone: s.studio?.contactPhone,
           }}
           inShell={inShell}
-          navGuardRef={activeGuardRef}
-          onSuccess={(saved) => (setStudio(saved), setCurrentStep(2))}
-          onCancel={onCancel ? () => runGuarded(onCancel) : undefined}
+          navGuardRef={s.activeGuardRef}
+          onSuccess={(saved) => (s.markCreated(saved), s.setStudio(saved), s.setCurrentStep(2))}
+          onCancel={onCancel ? () => s.runGuarded(onCancel) : undefined}
         />
       )}
-      {currentStep === 2 && studio && (
+      {s.currentStep === 2 && s.studio && (
         <ShopCapabilitiesStep
-          studioId={studio.id}
-          initialCapabilities={studio.capabilities}
+          studioId={s.studio.id}
+          initialCapabilities={s.studio.capabilities}
           inShell={inShell}
-          navGuardRef={activeGuardRef}
-          onSuccess={(saved) => (setStudio(saved), setCurrentStep(3))}
-          onBack={() => runGuarded(() => setCurrentStep(1))}
+          navGuardRef={s.activeGuardRef}
+          onSuccess={(saved) => (s.setStudio(saved), s.setCurrentStep(3))}
+          onBack={() => s.runGuarded(() => s.setCurrentStep(1))}
         />
       )}
-      {currentStep === 3 && studio && (
+      {s.currentStep === 3 && s.studio && (
         <ShopPaymentStep
-          studioId={studio.id}
-          initialPayment={studio.payment}
-          initialSettings={studio.settings}
+          studioId={s.studio.id}
+          initialPayment={s.studio.payment}
+          initialSettings={s.studio.settings}
           inShell={inShell}
-          navGuardRef={activeGuardRef}
-          onSuccess={(saved) => (setStudio(saved), setCurrentStep(4))}
-          onBack={() => runGuarded(() => setCurrentStep(2))}
+          navGuardRef={s.activeGuardRef}
+          onSuccess={(saved) => (s.setStudio(saved), s.setCurrentStep(4))}
+          onBack={() => s.runGuarded(() => s.setCurrentStep(2))}
         />
       )}
-      {currentStep === 4 && studio && (
+      {s.currentStep === 4 && s.studio && (
         <ShopActivationStep
-          studio={studio}
-          onActivated={(res) => setActivatedResult(res)}
-          onBack={() => setCurrentStep(3)}
+          studio={s.studio}
+          onActivated={(res) => s.setActivatedResult(res)}
+          onBack={() => s.setCurrentStep(3)}
         />
       )}
     </div>

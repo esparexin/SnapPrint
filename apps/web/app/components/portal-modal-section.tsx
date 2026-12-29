@@ -62,6 +62,7 @@ export function PortalModalSection({
         studioId={studioId}
         inShell={inShell}
         navGuardRef={printerNavGuardRef}
+        onStudioCreated={(saved) => onSetupComplete(saved)}
         onComplete={(saved) => (onSetupComplete(saved), onClose())}
         onClose={onClose}
       />

@@ -33,10 +33,16 @@ export function getVisiblePortalTabs(can?: (permission: Permission) => boolean):
   return SHOP_MENU_TABS.filter((tab) => !tab.permission || can(tab.permission));
 }
 
+export interface ResolvePortalViewOptions {
+  allowStandaloneSetup?: boolean;
+}
+
 export function resolveAuthorizedPortalView(
   view: OperatorView,
-  can?: (permission: Permission) => boolean
+  can?: (permission: Permission) => boolean,
+  options?: ResolvePortalViewOptions
 ): OperatorView {
+  if (view === 'setup' && options?.allowStandaloneSetup) return 'setup';
   if (isPortalViewAuthorized(view, can)) return view;
   const visible = getVisiblePortalTabs(can);
   return visible[0]?.id ?? 'profile';

@@ -24,16 +24,18 @@ export function toStudioOnboardingProfile(
   const base = toStudioContract(doc);
   const contactPhone = cleanOpt(doc.contactPhone) ?? base.settings.contactPhone;
   const contactEmail = cleanOpt(doc.contactEmail) ?? base.settings.contactEmail;
-  const location = doc.location
-    ? {
-        city: doc.location.city,
-        ...(cleanOpt(doc.location.state) ? { state: cleanOpt(doc.location.state) } : {}),
-        ...(cleanOpt(doc.location.pincode) ? { pincode: cleanOpt(doc.location.pincode) } : {}),
-        ...(cleanOpt(doc.location.addressLine)
-          ? { addressLine: cleanOpt(doc.location.addressLine) }
-          : {}),
-      }
-    : undefined;
+  const city = cleanOpt(doc.location?.city);
+  const location =
+    doc.location && city && city.length >= 2
+      ? {
+          city,
+          ...(cleanOpt(doc.location.state) ? { state: cleanOpt(doc.location.state) } : {}),
+          ...(cleanOpt(doc.location.pincode) ? { pincode: cleanOpt(doc.location.pincode) } : {}),
+          ...(cleanOpt(doc.location.addressLine)
+            ? { addressLine: cleanOpt(doc.location.addressLine) }
+            : {}),
+        }
+      : undefined;
 
   return StudioOnboardingProfileSchema.parse({
     ...base,
