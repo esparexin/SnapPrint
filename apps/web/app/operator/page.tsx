@@ -4,12 +4,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { AuthApiError, fetchCurrentUser } from '../../src/auth-client';
 import { adminLayoutStyles } from '../admin/admin-layout-styles';
+import { type SessionErrorInfo, SessionErrorView } from '../components/session-error-view';
 import { OperatorNoOperatorCard } from './operator-no-operator-card';
 
 export default function OperatorPage() {
   const [auth, setAuth] = useState<AuthResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<SessionErrorInfo | null>(null);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -35,7 +36,11 @@ export default function OperatorPage() {
       }
       setAuth(user);
     } catch (err) {
-      setSessionError(err instanceof AuthApiError ? err.message : 'Unable to verify session.');
+      setSessionError(
+        err instanceof AuthApiError
+          ? { message: err.message, statusCode: err.statusCode, code: err.code }
+          : { message: 'Unable to verify session.', statusCode: 0, code: 'NETWORK_ERROR' }
+      );
     } finally {
       if (!redirecting) setLoading(false);
     }
@@ -57,20 +62,12 @@ export default function OperatorPage() {
 
   if (!auth && sessionError) {
     return (
-      <div style={adminLayoutStyles.centeredScreen}>
-        <div style={{ textAlign: 'center', maxWidth: '400px', padding: '1rem' }}>
-          <div role="alert" style={adminLayoutStyles.errorBanner}>
-            {sessionError}
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadSession()}
-            style={adminLayoutStyles.btnPrimary}
-          >
-            Retry Connection
-          </button>
-        </div>
-      </div>
+      <SessionErrorView
+        surface="operator"
+        sessionError={sessionError}
+        retryLabel="Retry Connection"
+        onRetry={() => void loadSession()}
+      />
     );
   }
 
@@ -78,13 +75,7 @@ export default function OperatorPage() {
     (m) => (m.role === 'studio_owner' || m.role === 'studio_staff') && m.status === 'active'
   );
 
-  if (!auth || !isOperator) {
-    return (
-      <div style={adminLayoutStyles.centeredScreen}>
-        <OperatorNoOperatorCard />
-      </div>
-    );
-  }
+  if (!auth || !isOperator) return <OperatorNoOperatorCard />;
 
   return (
     <div style={adminLayoutStyles.centeredScreen}>

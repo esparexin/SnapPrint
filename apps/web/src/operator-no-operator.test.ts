@@ -1,41 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { AuthResponse } from '@snapprint/contracts';
 import {
   CONTACT_OPERATOR_URL,
   OperatorNoOperatorCard,
 } from '../app/operator/operator-no-operator-card';
 
-type ElementProps = {
-  children?: React.ReactNode;
-  href?: string;
-  target?: string;
-  rel?: string;
-  'data-testid'?: string;
-};
+const renderHtml = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
 
 describe('OperatorNoOperatorCard & Operator Access Gatecheck', () => {
   it('defines the correct contact URL for operator access', () => {
     expect(CONTACT_OPERATOR_URL).toBe('https://www.linkedin.com/in/kalyansmv/');
   });
 
-  it('renders the expected minimal copy and elements', () => {
-    const element = OperatorNoOperatorCard();
-    const rootProps = element.props as ElementProps;
-    expect(rootProps['data-testid']).toBe('no-operator-card');
-
-    const children = React.Children.toArray(
-      rootProps.children
-    ) as React.ReactElement<ElementProps>[];
-    const [emojiEl, titleEl, subtitleEl, linkEl] = children;
-
-    expect(emojiEl.props.children).toBe('🙂');
-    expect(titleEl.props.children).toBe('No Operator');
-    expect(subtitleEl.props.children).toBe('Please reach out to Kalyan V Medaboina for access.');
-    expect(linkEl.props.href).toBe('https://www.linkedin.com/in/kalyansmv/');
-    expect(linkEl.props.target).toBe('_blank');
-    expect(linkEl.props.rel).toBe('noopener noreferrer');
-    expect(linkEl.props.children).toBe('Contact Administrator ↗');
+  it('renders the branded printer-themed restricted access card without casual emojis', () => {
+    const html = renderHtml(React.createElement(OperatorNoOperatorCard));
+    expect(html).toContain('data-testid="no-operator-card"');
+    expect(html).toContain('<svg');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('🙂');
+    expect(html).toContain('403 • Access Restricted');
+    expect(html).toContain('No Operator');
+    expect(html).toContain('Please reach out to Kalyan V Medaboina for access.');
+    expect(html).toContain('href="https://www.linkedin.com/in/kalyansmv/"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('Contact Administrator ↗');
   });
 
   describe('isOperator authorization logic', () => {

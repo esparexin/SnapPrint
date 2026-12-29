@@ -28,19 +28,36 @@ export function CustomerStudioView({
   initialErrorStatus,
   initialErrorCode,
 }: CustomerStudioViewProps) {
-  const { studio, session, isNewSession, loading, error, rotateSession, handleSessionCreated } =
-    useCustomerStudioSession(
-      slug,
-      initialStudio,
-      initialError,
-      initialErrorStatus,
-      initialErrorCode
-    );
+  const {
+    studio,
+    session,
+    isNewSession,
+    loading,
+    error,
+    retryStudioLookup,
+    rotateSession,
+    handleSessionCreated,
+  } = useCustomerStudioSession(
+    slug,
+    initialStudio,
+    initialError,
+    initialErrorStatus,
+    initialErrorCode
+  );
 
   const isKeyboardOpen = useMobileKeyboard();
 
-  if (loading) return <CustomerStudioLoading />;
-  if (error || !studio) return <CustomerStudioError slug={slug} error={error} />;
+  if (loading && !error) return <CustomerStudioLoading />;
+  if (error || !studio) {
+    return (
+      <CustomerStudioError
+        slug={slug}
+        error={error}
+        onRetry={retryStudioLookup}
+        retrying={loading}
+      />
+    );
+  }
   if (studio.status !== 'active') return <CustomerStudioInactive studio={studio} />;
 
   return (

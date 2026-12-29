@@ -161,7 +161,7 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
       })
     );
     expect(retryHtml).toContain('Retry Connection');
-    expect(retryHtml).toContain('portal-auth-primary-btn');
+    expect(retryHtml).toContain('sp-error-btn--primary');
     expect(retryHtml).not.toContain('portal-signout-btn');
 
     const membershipHtml = renderHtml(
@@ -171,7 +171,7 @@ describe('Unified OTP Verification UI/UX (PR 2)', () => {
         onResetStudio: vi.fn(),
       })
     );
-    expect(membershipHtml).toContain('min-height:44px');
+    expect(membershipHtml).toContain('sp-error-btn--primary');
   });
 
   it('renders centralized FormAlert in OwnerAuthShell and inline accessible field errors on OTP and registration steps', () => {

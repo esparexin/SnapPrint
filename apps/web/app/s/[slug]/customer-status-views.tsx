@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { PublicStudio } from '@snapprint/contracts';
 import { CustomerApiError } from '../../../src/customer-client';
+import { resolveErrorPresentation } from '../../../src/error-presentation';
+import { ErrorPageView } from '../../components/error-page-view';
 
 export function CustomerStudioLoading() {
   return (
@@ -21,67 +23,67 @@ export function CustomerStudioLoading() {
 interface CustomerStudioErrorProps {
   slug: string;
   error: CustomerApiError | null;
+  onRetry?: () => void;
+  retrying?: boolean;
 }
 
-export function CustomerStudioError({ slug, error }: CustomerStudioErrorProps) {
-  const is404 = error?.statusCode === 404;
+export function CustomerStudioError({ slug, error, onRetry, retrying }: CustomerStudioErrorProps) {
+  const presentation = resolveErrorPresentation({
+    statusCode: error?.statusCode ?? 500,
+    code: error?.code,
+    surface: 'storefront',
+    slug,
+    rawMessage: error?.message,
+  });
+  const canRetry = Boolean(presentation.retryable && onRetry);
+
   return (
-    <div style={{ maxWidth: '640px', margin: '0 auto', padding: '48px 24px', textAlign: 'center' }}>
-      <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>
-        {is404 ? 'Studio Not Found' : 'Unable to Connect'}
-      </h1>
-      <p style={{ color: '#64748b', fontSize: '15px', marginTop: '12px', lineHeight: 1.6 }}>
-        {is404
-          ? `The studio '${slug}' could not be located. Please check the URL or scan an updated counter QR code.`
-          : error?.message || 'An unexpected error occurred while connecting to the studio.'}
-      </p>
-      <div style={{ marginTop: '24px' }}>
-        <Link
-          href="/"
-          style={{
-            display: 'inline-block',
-            padding: '10px 20px',
-            backgroundColor: '#0284c7',
-            color: '#ffffff',
-            borderRadius: '6px',
-            textDecoration: 'none',
-            fontWeight: 600,
-          }}
-        >
-          Return Home
-        </Link>
-      </div>
-    </div>
+    <ErrorPageView
+      statusLabel={presentation.statusLabel}
+      title={presentation.title}
+      description={presentation.description}
+      contextNote={presentation.contextNote}
+      illustration={presentation.illustration}
+      badgeTone={presentation.badgeTone}
+      primaryAction={
+        canRetry
+          ? {
+              kind: 'button',
+              label: 'Retry Connection',
+              busy: retrying,
+              busyLabel: 'Reconnecting...',
+              onClick: onRetry!,
+            }
+          : { kind: 'link', label: 'Return to Home', href: '/' }
+      }
+      secondaryAction={canRetry ? { kind: 'link', label: 'Return to Home', href: '/' } : undefined}
+    />
   );
 }
 
 export function CustomerStudioInactive({ studio }: { studio: PublicStudio }) {
+  const phoneLine = studio.contactPhone ? ` Shop contact: ${studio.contactPhone}.` : '';
   return (
-    <div style={{ maxWidth: '640px', margin: '0 auto', padding: '48px 24px', textAlign: 'center' }}>
-      <h1 style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a' }}>{studio.name}</h1>
-      <div
-        style={{
-          margin: '24px auto',
-          padding: '16px 20px',
-          borderRadius: '8px',
-          backgroundColor: '#fffbeb',
-          border: '1px solid #fef3c7',
-          color: '#b45309',
-          fontSize: '15px',
-          fontWeight: 500,
-        }}
-      >
-        This studio is currently unavailable and not accepting orders.
-      </div>
-      <p style={{ color: '#64748b', fontSize: '14px', lineHeight: 1.6 }}>
-        Please contact the studio directly for assistance.
-        {studio.contactPhone && (
-          <span style={{ display: 'block', marginTop: '8px', fontWeight: 600 }}>
-            Phone: {studio.contactPhone}
-          </span>
-        )}
-      </p>
-    </div>
+    <ErrorPageView
+      statusLabel="Shop Offline"
+      title={studio.name}
+      description="This studio is currently unavailable and not accepting orders."
+      contextNote={`Please contact the studio directly for assistance.${phoneLine}`}
+      illustration="maintenance"
+      badgeTone="warning"
+      primaryAction={
+        studio.contactPhone
+          ? {
+              kind: 'link',
+              label: `Call ${studio.contactPhone}`,
+              href: `tel:${studio.contactPhone}`,
+            }
+          : { kind: 'link', label: 'Return to Home', href: '/' }
+      }
+      secondaryAction={
+        studio.contactPhone ? { kind: 'link', label: 'Return to Home', href: '/' } : undefined
+      }
+    />
   );
 }
 

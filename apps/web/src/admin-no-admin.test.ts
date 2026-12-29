@@ -1,38 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
+// @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
+import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { AuthResponse } from '@snapprint/contracts';
 import { AdminNoAdminCard, CONTACT_ADMIN_URL } from '../app/admin/admin-no-admin-card';
 
-type ElementProps = {
-  children?: React.ReactNode;
-  href?: string;
-  target?: string;
-  rel?: string;
-  'data-testid'?: string;
-};
+const renderHtml = untypedRenderToStaticMarkup as (el: React.ReactElement) => string;
 
 describe('AdminNoAdminCard & Platform Admin Access Gatecheck', () => {
   it('defines the correct contact URL for administrator access', () => {
     expect(CONTACT_ADMIN_URL).toBe('https://www.linkedin.com/in/kalyansmv/');
   });
 
-  it('renders the expected minimal copy and elements', () => {
-    const element = AdminNoAdminCard();
-    const rootProps = element.props as ElementProps;
-    expect(rootProps['data-testid']).toBe('no-admin-card');
-
-    const children = React.Children.toArray(
-      rootProps.children
-    ) as React.ReactElement<ElementProps>[];
-    const [emojiEl, titleEl, subtitleEl, linkEl] = children;
-
-    expect(emojiEl.props.children).toBe('🙂');
-    expect(titleEl.props.children).toBe('No Admin');
-    expect(subtitleEl.props.children).toBe('Please reach out to Kalyan V Medaboina for access.');
-    expect(linkEl.props.href).toBe('https://www.linkedin.com/in/kalyansmv/');
-    expect(linkEl.props.target).toBe('_blank');
-    expect(linkEl.props.rel).toBe('noopener noreferrer');
-    expect(linkEl.props.children).toBe('Contact Administrator ↗');
+  it('renders the branded printer-themed restricted access card without casual emojis', () => {
+    const html = renderHtml(React.createElement(AdminNoAdminCard));
+    expect(html).toContain('data-testid="no-admin-card"');
+    expect(html).toContain('<svg');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('🙂');
+    expect(html).toContain('403 • Access Restricted');
+    expect(html).toContain('No Admin');
+    expect(html).toContain('Please reach out to Kalyan V Medaboina for access.');
+    expect(html).toContain('href="https://www.linkedin.com/in/kalyansmv/"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('Contact Administrator ↗');
   });
 
   describe('isPlatformAdmin authorization logic', () => {
