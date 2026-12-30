@@ -18,9 +18,7 @@ export function InfoModal({ title, onClose, children, maxWidth = '540px' }: Info
       title={title}
       maxWidth={maxWidth}
     >
-      <div style={{ padding: '1.5rem', fontSize: '0.92rem', lineHeight: 1.6, color: '#334155' }}>
-        {children}
-      </div>
+      <div style={{ fontSize: '0.92rem', lineHeight: 1.6, color: '#334155' }}>{children}</div>
     </ModalSheetShell>
   );
 }

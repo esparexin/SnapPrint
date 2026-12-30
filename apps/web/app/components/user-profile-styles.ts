@@ -8,8 +8,18 @@ export const profileStyles: Record<string, CSSProperties> = {
     alignItems: 'center',
     marginBottom: '16px',
   },
-  title: { fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' },
-  dangerTitle: { fontSize: '1.25rem', fontWeight: 700, color: '#991b1b', margin: '0 0 8px' },
+  title: {
+    fontSize: '1.25rem',
+    fontWeight: 700,
+    margin: '0 2.25rem 0 0',
+    color: '#0f172a',
+  },
+  dangerTitle: {
+    fontSize: '1.25rem',
+    fontWeight: 700,
+    color: '#991b1b',
+    margin: '0 2.25rem 8px 0',
+  },
   sectionTitle: { fontSize: '0.9375rem', fontWeight: 700, margin: '0 0 10px', color: '#0f172a' },
   subtext: { fontSize: '0.875rem', color: '#475569', margin: '0 0 16px', lineHeight: 1.5 },
   errorBox: {

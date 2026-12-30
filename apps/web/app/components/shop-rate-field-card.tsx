@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { formatCurrencyMinor } from '@snapprint/domain';
 import { ControlledNumericInput } from './controlled-numeric-input';
 import { buildFieldDescribedBy, FieldErrorMessage } from './form';
 
@@ -18,11 +19,7 @@ interface ShopRateFieldCardProps {
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '8px 10px',
   fontSize: '16px', // Prevents iOS mobile auto-zoom
-  border: '1px solid #cbd5e1',
-  borderRadius: '6px',
-  boxSizing: 'border-box',
   marginTop: '4px',
 };
 
@@ -44,7 +41,7 @@ export function ShopRateFieldCard({
     regularMinor !== undefined &&
     firstPrintMinor !== undefined &&
     firstPrintMinor < regularMinor
-      ? `Must be at least ₹${(regularMinor / 100).toFixed(2)}.`
+      ? `Must be at least ${formatCurrencyMinor(regularMinor)}.`
       : null;
   const labelColor = isColor ? '#86198f' : '#334155';
 
@@ -65,6 +62,7 @@ export function ShopRateFieldCard({
       </label>
       <ControlledNumericInput
         id={id}
+        className="sp-control sp-control--compact"
         allowDecimals
         maxDecimalPlaces={2}
         min={0}
@@ -90,6 +88,7 @@ export function ShopRateFieldCard({
           </label>
           <ControlledNumericInput
             id={firstId}
+            className="sp-control sp-control--compact"
             allowDecimals
             maxDecimalPlaces={2}
             min={0}

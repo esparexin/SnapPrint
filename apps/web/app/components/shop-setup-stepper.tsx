@@ -16,7 +16,7 @@ export function ShopSetupStepper({ currentStep, steps }: ShopSetupStepperProps) 
   return (
     <nav
       aria-label="Setup steps"
-      style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}
+      style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.5rem' }}
     >
       {steps.map((s) => {
         const isActive = currentStep === s.num;
@@ -25,7 +25,8 @@ export function ShopSetupStepper({ currentStep, steps }: ShopSetupStepperProps) 
           <div
             key={s.num}
             style={{
-              flex: 1,
+              flex: '1 1 72px',
+              minWidth: 0,
               padding: '0.5rem 0.25rem',
               borderBottom: `3px solid ${isActive ? '#0284c7' : isDone ? '#10b981' : '#e5e7eb'}`,
               textAlign: 'center',

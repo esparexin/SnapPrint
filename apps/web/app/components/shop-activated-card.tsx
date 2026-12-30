@@ -19,7 +19,34 @@ export function ShopActivatedCard({ publicUrl, onGoToDashboard }: ShopActivatedC
         textAlign: 'center',
       }}
     >
-      <div style={{ fontSize: '3rem', margin: '0 0 0.5rem' }}>🎉</div>
+      <div
+        aria-hidden="true"
+        style={{
+          width: '48px',
+          height: '48px',
+          borderRadius: '9999px',
+          backgroundColor: '#f0fdf4',
+          border: '1px solid #bbf7d0',
+          color: '#15803d',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 0.75rem',
+        }}
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      </div>
       <h2
         id="wizard-success-heading"
         style={{ fontSize: '1.5rem', fontWeight: 700, color: '#15803d', margin: '0 0 0.5rem' }}

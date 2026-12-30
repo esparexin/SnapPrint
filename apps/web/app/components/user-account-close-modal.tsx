@@ -74,7 +74,7 @@ export function UserAccountCloseModal({
       maxWidth="480px"
       inShell={inShell}
       isNested={isNested}
-      contentStyle={{ padding: '20px' }}
+      contentStyle={inShell ? { padding: '20px' } : undefined}
       footer={
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button

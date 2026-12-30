@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import Link from 'next/link';
+import { useDialog } from '../hooks/use-dialog';
 import { publicNavStyles as s } from './public-nav-styles';
 
 export interface PublicMobileNavProps {
@@ -21,19 +22,14 @@ const navLinks = [
 ];
 
 export function PublicMobileNav({ isOpen, onClose, isLoggedIn, onLogout }: PublicMobileNavProps) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const orig = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = orig;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [isOpen, onClose]);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const { handleBackdropClick } = useDialog({
+    isOpen,
+    onClose,
+    containerRef: paneRef,
+    enableSwipeDown: false,
+    dialogId: 'public-mobile-nav',
+  });
 
   if (!isOpen) return null;
 
@@ -42,10 +38,11 @@ export function PublicMobileNav({ isOpen, onClose, isLoggedIn, onLogout }: Publi
       role="dialog"
       aria-modal="true"
       aria-label="Navigation Menu"
+      onClick={handleBackdropClick}
       style={{ position: 'fixed', inset: 0, zIndex: 999, display: 'flex' }}
     >
       <div onClick={onClose} style={s.drawerBackdrop} />
-      <div style={s.drawerPane}>
+      <div ref={paneRef} tabIndex={-1} style={s.drawerPane} onClick={(e) => e.stopPropagation()}>
         <div
           style={{
             display: 'flex',

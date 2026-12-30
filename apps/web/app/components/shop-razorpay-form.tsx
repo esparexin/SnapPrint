@@ -105,7 +105,7 @@ export function ShopRazorpayForm(p: ShopRazorpayFormProps) {
             internalErrors.keyId && setInternalErrors((x) => ({ ...x, keyId: undefined }))
           )}
           placeholder="rzp_test_..."
-          inputClassName="rzp-input"
+          inputClassName="sp-control rzp-input"
           wrapperClassName="rzp-field"
         />
         <TextInputField
@@ -122,7 +122,7 @@ export function ShopRazorpayForm(p: ShopRazorpayFormProps) {
             internalErrors.keySecret && setInternalErrors((x) => ({ ...x, keySecret: undefined }))
           )}
           placeholder={p.isConfirmed ? 'Leave blank to keep saved secret' : '••••••••••••'}
-          inputClassName="rzp-input"
+          inputClassName="sp-control rzp-input"
           wrapperClassName="rzp-field"
         />
       </div>

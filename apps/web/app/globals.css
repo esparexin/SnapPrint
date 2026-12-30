@@ -3968,10 +3968,16 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   padding: 6px 10px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: #0f172a;
   background-color: #ffffff;
   box-sizing: border-box;
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  .rzp-input {
+    font-size: 0.875rem;
+  }
 }
 
 .rzp-input:not([aria-invalid='true']):focus {
