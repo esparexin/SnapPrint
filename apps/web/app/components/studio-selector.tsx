@@ -61,6 +61,16 @@ export function StudioSelector({
       <select
         id="studio-select"
         value={selectedStudioId || ''}
+        title={
+          selectedStudioId
+            ? formatStudioOptionLabel(
+                activeMemberships.find(
+                  (m) => (m.studioId || 'platform_scope') === selectedStudioId
+                ) ?? { studioId: selectedStudioId },
+                studioNames
+              )
+            : undefined
+        }
         onChange={(e) => onSelectStudio(e.target.value)}
         className="sp-control sp-control--compact sp-select"
         style={{ width: 'auto', maxWidth: '100%' }}

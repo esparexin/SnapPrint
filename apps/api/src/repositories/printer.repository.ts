@@ -7,11 +7,13 @@ import {
   StudioPrintersResponse,
   StudioPrintersResponseSchema,
 } from '@snapprint/contracts';
+import { normalizeStudioPrintRates } from '@snapprint/domain';
 import {
   normalizePrinterDocument,
   PRINTERS_COLLECTION,
   StudioPrinterDocument,
 } from './printer-liveness.repository.js';
+import { optionalNonEmptyText } from './printer-sync-diff.js';
 import { updateStudioPrinterConfiguration } from './printer-config.repository.js';
 
 export * from './printer-liveness.repository.js';
@@ -127,34 +129,39 @@ export function toOperatorPrinterListResponse(
     );
   const parsed = StudioPrintersResponseSchema.parse({
     allowance,
-    printers: printers.map((p) => ({
-      id: p.id,
-      studioId: p.studioId,
-      name: p.name,
-      driverName: p.driverName,
-      role: p.role,
-      printMode: p.printMode,
-      isColorSupported: p.isColorSupported,
-      supportedPaperSizes: p.supportedPaperSizes,
-      duplexSupport: p.duplexSupport || 'unknown',
-      supportedDuplexSizes: p.supportedDuplexSizes || [],
-      capabilityProvenance: p.capabilityProvenance || 'unverified',
-      status: p.status,
-      isDefaultOsPrinter: p.isDefaultOsPrinter,
-      isOsInstalled: p.isOsInstalled !== false,
-      isEnabled: p.isEnabled !== false,
-      portName: p.portName,
-      manufacturer: p.manufacturer,
-      model: p.model,
-      telemetry: p.telemetry,
-      assignmentType: p.assignmentType || 'agent_discovered',
-      deviceId: p.deviceId,
-      deviceHostname: p.deviceHostname,
-      lastSeenAt: p.lastSeenAt.toISOString(),
-      ...(p.printRates !== undefined && !hasLegacyFlatRates(p.printRates)
-        ? { printRates: p.printRates }
-        : {}),
-    })),
+    printers: printers.map((p) => {
+      const isLegacy = hasLegacyFlatRates(p.printRates);
+      const normalizedRates =
+        p.printRates !== undefined && !isLegacy
+          ? normalizeStudioPrintRates(p.printRates)
+          : undefined;
+      return {
+        id: p.id,
+        studioId: p.studioId,
+        name: p.name,
+        driverName: p.driverName,
+        role: p.role,
+        printMode: p.printMode,
+        isColorSupported: p.isColorSupported,
+        supportedPaperSizes: p.supportedPaperSizes,
+        duplexSupport: p.duplexSupport || 'unknown',
+        supportedDuplexSizes: p.supportedDuplexSizes || [],
+        capabilityProvenance: p.capabilityProvenance || 'unverified',
+        status: p.status,
+        isDefaultOsPrinter: p.isDefaultOsPrinter,
+        isOsInstalled: p.isOsInstalled !== false,
+        isEnabled: p.isEnabled !== false,
+        portName: optionalNonEmptyText(p.portName),
+        manufacturer: optionalNonEmptyText(p.manufacturer),
+        model: optionalNonEmptyText(p.model),
+        telemetry: p.telemetry ?? undefined,
+        assignmentType: p.assignmentType || 'agent_discovered',
+        deviceId: optionalNonEmptyText(p.deviceId),
+        deviceHostname: optionalNonEmptyText(p.deviceHostname),
+        lastSeenAt: p.lastSeenAt.toISOString(),
+        ...(normalizedRates !== undefined ? { printRates: normalizedRates } : {}),
+      };
+    }),
   });
   return {
     ...parsed,
@@ -164,6 +171,30 @@ export function toOperatorPrinterListResponse(
         ? ({ ...parsedPrinter, printRates: rawRates } as (typeof parsed.printers)[number])
         : parsedPrinter;
     }),
+  };
+}
+
+export function toOperatorPrinterResponse(updated: StudioPrinterDocument) {
+  const rates =
+    updated.printRates !== undefined ? normalizeStudioPrintRates(updated.printRates) : undefined;
+  return {
+    id: updated.id,
+    studioId: updated.studioId,
+    name: updated.name,
+    driverName: updated.driverName,
+    role: updated.role,
+    printMode: updated.printMode,
+    isColorSupported: updated.isColorSupported,
+    supportedPaperSizes: updated.supportedPaperSizes,
+    duplexSupport: updated.duplexSupport || 'unknown',
+    supportedDuplexSizes: updated.supportedDuplexSizes || [],
+    capabilityProvenance: updated.capabilityProvenance || 'unverified',
+    status: updated.status,
+    isDefaultOsPrinter: updated.isDefaultOsPrinter,
+    isEnabled: updated.isEnabled !== false,
+    deviceId: optionalNonEmptyText(updated.deviceId),
+    lastSeenAt: updated.lastSeenAt.toISOString(),
+    ...(rates !== undefined ? { printRates: rates } : {}),
   };
 }
 

@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { ListDeletedUsersQuerySchema } from '@snapprint/contracts';
+import { ListDeletedUsersQuerySchema, ListDeletedUsersResponseSchema } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requirePlatformAdminAuth } from './plugins/authorization.js';
 import { listDeletedUsers } from './repositories/deleted-users.repository.js';
@@ -29,6 +29,6 @@ export const platformAdminDeletedUsersRoutes: FastifyPluginAsync<
     }
 
     const result = await listDeletedUsers(db, parsedQuery.data);
-    return reply.status(200).send(result);
+    return reply.status(200).send(ListDeletedUsersResponseSchema.parse(result));
   });
 };

@@ -58,12 +58,6 @@ export function validateOrderSubmissionPayload(
     : { ok: false, error: parsed.error.issues[0]?.message || 'Invalid order details.' };
 }
 
-export const fallbackPaymentSettings = {
-  enableCounterPayment: true,
-  enableOnlinePayment: false,
-  isRazorpayConfirmed: false,
-};
-
 export function mapOrderSubmitError(err: unknown, slug: string): string {
   if (err instanceof OrderApiError) {
     if (

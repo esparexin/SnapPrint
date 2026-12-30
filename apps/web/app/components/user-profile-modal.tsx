@@ -40,7 +40,7 @@ export function UserProfileModal({
       inShell={inShell}
       hideCloseButton={inShell}
     >
-      <div style={profileStyles.container}>
+      <div style={inShell ? profileStyles.container : undefined}>
         <UserProfileSection
           user={user}
           onClose={onClose}

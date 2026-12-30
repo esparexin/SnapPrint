@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
-import { adminTableStyles } from './admin-table-styles';
 
 export function AdminPlansTableRow({
   plan: p,
@@ -14,11 +13,9 @@ export function AdminPlansTableRow({
   onDelete: (plan: SubscriptionPlanDefinition) => void;
 }) {
   return (
-    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-      <td style={adminTableStyles.tdBold}>
-        <div>{p.name}</div>
-      </td>
-      <td style={adminTableStyles.td}>
+    <tr>
+      <td className="admin-td admin-td--bold">{p.name}</td>
+      <td className="admin-td">
         <span
           className={`admin-badge ${
             p.category === 'free' ? 'admin-badge--info' : 'admin-badge--purple'
@@ -27,24 +24,17 @@ export function AdminPlansTableRow({
           {p.category === 'free' ? 'Free Plan' : 'Paid Plan'}
         </span>
       </td>
-      <td style={adminTableStyles.td}>{p.durationDays} Days</td>
-      <td style={adminTableStyles.td}>{p.priceRupees === 0 ? 'Free' : `₹${p.priceRupees}`}</td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td">{p.durationDays} Days</td>
+      <td className="admin-td">{p.priceRupees === 0 ? 'Free' : `₹${p.priceRupees}`}</td>
+      <td className="admin-td">
         <span
           className={`admin-badge ${p.isActive ? 'admin-badge--success' : 'admin-badge--neutral'}`}
         >
           {p.isActive ? 'Active' : 'Inactive'}
         </span>
       </td>
-      <td style={adminTableStyles.tdRight}>
-        <div
-          style={{
-            display: 'inline-flex',
-            gap: '0.35rem',
-            justifyContent: 'flex-end',
-            flexWrap: 'wrap',
-          }}
-        >
+      <td className="admin-td admin-td--right">
+        <div className="admin-row-actions">
           <button
             type="button"
             onClick={() => onEdit(p)}

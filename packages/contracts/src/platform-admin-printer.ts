@@ -9,7 +9,13 @@ import {
   PrinterRoleSchema,
   PrinterStatusSchema,
 } from './printer.js';
-import { StudioIdSchema, StudioPrintRatesSchema, StudioStatusSchema } from './tenant.js';
+import {
+  StudioIdSchema,
+  StudioPrintRatesSchema,
+  StudioSettingsSchema,
+  StudioStatusSchema,
+} from './tenant.js';
+import { createPaginatedQueryShape } from './pagination.js';
 export { PrinterAssignmentTypeSchema, type PrinterAssignmentType } from './printer.js';
 
 import { OrderRecordSchema } from './document-print.js';
@@ -163,18 +169,36 @@ export const AdminStudioPrintSettingsRequestSchema = z.object({
 });
 export type AdminStudioPrintSettingsRequest = z.infer<typeof AdminStudioPrintSettingsRequestSchema>;
 
+export const AdminUpdatePrinterResponseSchema = z.object({
+  success: z.boolean(),
+  printer: AdminPrinterConfigItemSchema,
+});
+export type AdminUpdatePrinterResponse = z.infer<typeof AdminUpdatePrinterResponseSchema>;
+
+export const DeleteCustomPaperSizeResponseSchema = z.object({
+  success: z.boolean(),
+  id: z.string().min(1),
+});
+export type DeleteCustomPaperSizeResponse = z.infer<typeof DeleteCustomPaperSizeResponseSchema>;
+
+export const AdminStudioPrintSettingsResponseSchema = z.object({
+  success: z.boolean(),
+  settings: StudioSettingsSchema,
+});
+export type AdminStudioPrintSettingsResponse = z.infer<
+  typeof AdminStudioPrintSettingsResponseSchema
+>;
+
 export const AdminStudioOrdersReportQuerySchema = z.object({
   status: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(20).optional(),
-  skip: z.coerce.number().int().nonnegative().default(0).optional(),
+  ...createPaginatedQueryShape(20),
 });
 export type AdminStudioOrdersReportQuery = z.infer<typeof AdminStudioOrdersReportQuerySchema>;
 
 export const AdminStudioJobsReportQuerySchema = z.object({
   printerId: z.string().optional(),
   status: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(20).optional(),
-  skip: z.coerce.number().int().nonnegative().default(0).optional(),
+  ...createPaginatedQueryShape(20),
 });
 export type AdminStudioJobsReportQuery = z.infer<typeof AdminStudioJobsReportQuerySchema>;
 

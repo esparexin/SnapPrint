@@ -113,7 +113,7 @@ export function CustomSizeInlineForm({
           <option value="mm">Millimetres</option>
           <option value="cm">Centimetres</option>
         </SelectField>
-        <div style={{ display: 'flex', gap: '6px', paddingTop: '20px' }}>
+        <div style={{ display: 'flex', gap: '6px', marginTop: '1.375rem' }}>
           <button type="button" onClick={onCancel} style={inlineCustomBtnStyle(false)}>
             Cancel
           </button>

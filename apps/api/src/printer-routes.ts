@@ -1,7 +1,9 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import {
+  AgentPairingKeyResponseSchema,
   DeletePrinterResponseSchema,
+  RequeuePrintJobResponseSchema,
   UpdatePrinterRoleRequestSchema,
   UpdatePrinterRoleResponseSchema,
 } from '@snapprint/contracts';
@@ -64,12 +66,14 @@ export async function printerRoutes(
         expiresAt,
         request.operator?.user.id
       );
-      return reply.status(201).send({
-        code: created.code,
-        studioId: created.studioId,
-        expiresAt: created.expiresAt.toISOString(),
-        status: created.status,
-      });
+      return reply.status(201).send(
+        AgentPairingKeyResponseSchema.parse({
+          code: created.code,
+          studioId: created.studioId,
+          expiresAt: created.expiresAt.toISOString(),
+          status: created.status,
+        })
+      );
     }
   );
 
@@ -111,11 +115,16 @@ export async function printerRoutes(
       const updated = await updateStudioPrinterConfiguration(db, studioId, printerId, {
         role: body.data.role,
       });
-      if (updated) {
-        return reply.send(
-          UpdatePrinterRoleResponseSchema.parse({ success: true, printerId, role: updated.role })
-        );
+      if (!updated) {
+        return reply.status(404).send({
+          statusCode: 404,
+          code: 'PRINTER_NOT_FOUND',
+          message: 'Printer not found in this studio.',
+        });
       }
+      return reply.send(
+        UpdatePrinterRoleResponseSchema.parse({ success: true, printerId, role: updated.role })
+      );
     }
   );
 
@@ -158,7 +167,9 @@ export async function printerRoutes(
         jobId,
         jobStatus: requeued.status,
       });
-      return reply.send({ success: true, jobId, status: requeued.status });
+      return reply.send(
+        RequeuePrintJobResponseSchema.parse({ success: true, jobId, status: requeued.status })
+      );
     }
   );
 

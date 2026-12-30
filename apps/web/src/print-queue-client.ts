@@ -1,5 +1,7 @@
 import {
   ApiValidationIssue,
+  RequeuePrintJobResponse,
+  RequeuePrintJobResponseSchema,
   StudioPrintJobsQuery,
   StudioPrintJobsResponse,
   StudioPrintJobsResponseSchema,
@@ -35,6 +37,7 @@ export async function fetchStudioPrintJobs(
 ): Promise<StudioPrintJobsResponse> {
   const params = new URLSearchParams();
   if (query.status) params.set('status', query.status);
+  if (query.search) params.set('search', query.search);
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   if (query.skip !== undefined) params.set('skip', String(query.skip));
   const qs = params.toString();
@@ -58,8 +61,8 @@ export async function requeueStudioPrintJob(
   studioId: string,
   jobId: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; jobId: string; status: string }> {
-  return requestApiJson<{ success: boolean; jobId: string; status: string }, PrintQueueApiError>(
+): Promise<RequeuePrintJobResponse> {
+  return requestApiJson<RequeuePrintJobResponse, PrintQueueApiError>(
     `/studios/${encodeURIComponent(studioId)}/jobs/${encodeURIComponent(jobId)}/requeue`,
     {
       method: 'POST',
@@ -68,6 +71,7 @@ export async function requeueStudioPrintJob(
       fetchImpl,
       createError: createQueueError,
       fallbackMessage: (status) => `Failed to requeue print job (HTTP ${status})`,
+      schema: RequeuePrintJobResponseSchema,
     }
   );
 }

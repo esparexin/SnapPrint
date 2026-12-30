@@ -76,12 +76,14 @@ export function PrinterRowStatusControls(props: PrinterRowStatusControlsProps) {
         <select
           id={`printer-role-${printer.id}`}
           aria-label={`Role for ${printer.name}`}
+          title={role === 'primary' ? 'Primary printer' : 'Backup printer'}
           value={role}
           disabled={controlsDisabled}
           onChange={(e) => onConfigPatch?.(printer.id, { role: e.target.value as PrinterRole })}
           className="sp-control sp-control--compact sp-select"
           style={{
             width: 'auto',
+            maxWidth: '140px',
             ...getPrinterStatusSelectStyle(roleTheme.bg, roleTheme.color),
           }}
         >

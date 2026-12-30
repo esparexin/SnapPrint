@@ -14,7 +14,7 @@ import {
   loadRazorpayCheckoutScript,
   verifySubscriptionPayment,
 } from '../../src/subscription-client';
-import { formatPlanLabel } from '../admin/admin-subscription-helpers';
+import { resolveSubscriptionPlanLabel } from '@snapprint/domain';
 import { useAutoDismiss } from '../hooks/use-auto-dismiss';
 
 export interface UseStudioSubscriptionReturn {
@@ -93,7 +93,7 @@ export function useStudioSubscription(studioId: string): UseStudioSubscriptionRe
       const orderRes = await createSubscriptionOrder(studioId, plan);
       await loadRazorpayCheckoutScript();
       if (typeof window !== 'undefined' && window.Razorpay) {
-        const label = formatPlanLabel(plan, plans);
+        const label = resolveSubscriptionPlanLabel(plan, plans);
         const rzp = new window.Razorpay({
           key: orderRes.keyId,
           amount: orderRes.amountMinor,

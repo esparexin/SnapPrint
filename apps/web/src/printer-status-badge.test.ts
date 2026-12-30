@@ -169,6 +169,6 @@ describe('Printer Status Badge & Troubleshooting Help', () => {
       })
     );
     expect(html).toContain('online');
-    expect(html).toContain('background-color:#ecfdf5');
+    expect(html).toContain('admin-badge admin-badge--success');
   });
 });

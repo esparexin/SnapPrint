@@ -3,12 +3,6 @@ import type { CSSProperties } from 'react';
 export const posterControlStyles = {
   select: {
     width: '100%',
-    minHeight: '44px',
-    padding: '8px 10px',
-    borderRadius: '8px',
-    border: '1px solid #cbd5e1',
-    backgroundColor: '#ffffff',
-    color: '#0f172a',
     fontSize: '16px',
     boxSizing: 'border-box',
   } satisfies CSSProperties,

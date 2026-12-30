@@ -18,6 +18,22 @@ import {
 } from '@snapprint/contracts';
 import { OrderDocument } from './order.repository.js';
 
+export function buildOrderSearchFilter(
+  studioId: string,
+  status?: string,
+  search?: string,
+  openStatuses?: readonly string[]
+): Record<string, unknown> {
+  const filter: Record<string, unknown> = { studioId };
+  if (status) filter.status = status === 'open' && openStatuses ? { $in: openStatuses } : status;
+  if (search?.trim()) {
+    const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = { $regex: escaped, $options: 'i' };
+    filter.$or = [{ orderNumber: regex }, { 'items.filename': regex }, { customerName: regex }];
+  }
+  return filter;
+}
+
 const VALID_STATUSES: Set<OrderStatus> = new Set([
   'submitted',
   'processing',

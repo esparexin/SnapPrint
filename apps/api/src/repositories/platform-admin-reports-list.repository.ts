@@ -1,7 +1,9 @@
 import { Db } from 'mongodb';
 import {
-  AdminStudioOrdersReportResponse,
   AdminStudioJobsReportResponse,
+  AdminStudioJobsReportResponseSchema,
+  AdminStudioOrdersReportResponse,
+  AdminStudioOrdersReportResponseSchema,
 } from '@snapprint/contracts';
 import { ORDERS_COLLECTION, OrderDocument, toOrderContract } from './order.repository.js';
 import {
@@ -113,10 +115,15 @@ export function reduceJobAggRows(jobRows: readonly JobAggRow[]) {
 export async function listAdminStudioOrders(
   db: Db,
   studioId: string,
-  opts: { status?: string; limit?: number; skip?: number }
+  opts: { status?: string; search?: string; limit?: number; skip?: number }
 ): Promise<AdminStudioOrdersReportResponse> {
   const filter: Record<string, unknown> = { studioId };
   if (opts.status && opts.status !== 'all') filter.status = opts.status;
+  if (opts.search?.trim()) {
+    const escaped = opts.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = { $regex: escaped, $options: 'i' };
+    filter.$or = [{ orderNumber: regex }, { 'items.filename': regex }];
+  }
   const limit = Math.min(Math.max(1, opts.limit ?? 20), 100);
   const skip = Math.max(0, opts.skip ?? 0);
 
@@ -124,7 +131,7 @@ export async function listAdminStudioOrders(
     db
       .collection<OrderDocument>(ORDERS_COLLECTION)
       .find(filter, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, orderId: 1 })
       .skip(skip)
       .limit(limit)
       .toArray(),
@@ -139,17 +146,22 @@ export async function listAdminStudioOrders(
       /* skip corrupt record */
     }
   }
-  return { orders, total };
+  return AdminStudioOrdersReportResponseSchema.parse({ orders, total });
 }
 
 export async function listAdminStudioPrintJobs(
   db: Db,
   studioId: string,
-  opts: { printerId?: string; status?: string; limit?: number; skip?: number }
+  opts: { printerId?: string; status?: string; search?: string; limit?: number; skip?: number }
 ): Promise<AdminStudioJobsReportResponse> {
   const filter: Record<string, unknown> = { studioId };
   if (opts.printerId && opts.printerId !== 'all') filter.targetPrinterId = opts.printerId;
   if (opts.status && opts.status !== 'all') filter.status = opts.status;
+  if (opts.search?.trim()) {
+    const escaped = opts.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = { $regex: escaped, $options: 'i' };
+    filter.$or = [{ filename: regex }, { printerName: regex }];
+  }
   const limit = Math.min(Math.max(1, opts.limit ?? 20), 100);
   const skip = Math.max(0, opts.skip ?? 0);
 
@@ -157,12 +169,12 @@ export async function listAdminStudioPrintJobs(
     db
       .collection<PrintJobDocument>(PRINT_JOBS_COLLECTION)
       .find(filter, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, jobId: 1 })
       .skip(skip)
       .limit(limit)
       .toArray(),
     db.collection(PRINT_JOBS_COLLECTION).countDocuments(filter),
   ]);
 
-  return { jobs: docs.map(toPrintJobRecord), total };
+  return AdminStudioJobsReportResponseSchema.parse({ jobs: docs.map(toPrintJobRecord), total });
 }

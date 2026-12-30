@@ -51,11 +51,13 @@ export async function closeDb(): Promise<void> {
 }
 
 export async function ensureIndexes(db: Db): Promise<void> {
-  // 1. Studios collection: immutable studio ID and unique public slug
+  // 1. Studios collection: immutable studio ID, unique public slug, and directory sorting
   await db.collection('studios').createIndexes([
     { key: { id: 1 }, unique: true, name: 'uid_studio_id' },
     { key: { slug: 1 }, unique: true, name: 'uid_studio_slug' },
     { key: { status: 1 }, name: 'idx_studio_status' },
+    { key: { createdAt: -1, id: 1 }, name: 'idx_studio_created_id' },
+    { key: { name: 1, id: 1 }, name: 'idx_studio_name_id' },
   ]);
 
   // 2. User memberships: compound unique on user + studio
@@ -83,10 +85,11 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { key: { deletionLockUntil: 1 }, sparse: true, name: 'idx_asset_deletion_lock' },
   ]);
 
-  // 5. Users collection: unique ID and unique normalized email
+  // 5. Users collection: unique ID, unique normalized email, and directory sorting
   await db.collection('users').createIndexes([
     { key: { id: 1 }, unique: true, name: 'uid_user_id' },
     { key: { email: 1 }, unique: true, name: 'uid_user_email' },
+    { key: { status: 1, createdAt: -1, id: 1 }, name: 'idx_user_status_created_id' },
   ]);
 
   // 6. Operator sessions collection: unique session ID, user-status scoping, and TTL auto-cleanup
@@ -200,9 +203,10 @@ export async function ensureIndexes(db: Db): Promise<void> {
     },
   ]);
 
-  // 17. Platform audit logs: chronological query and target resource lookup
+  // 17. Platform audit logs: chronological query with tie-breaker and target resource lookup
   await db.collection('platform_audit_logs').createIndexes([
     { key: { timestamp: -1 }, name: 'idx_platform_audit_log_timestamp' },
+    { key: { timestamp: -1, id: 1 }, name: 'idx_platform_audit_log_timestamp_id' },
     { key: { targetId: 1 }, name: 'idx_platform_audit_log_target' },
   ]);
 

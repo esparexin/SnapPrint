@@ -1,6 +1,9 @@
 import { Db } from 'mongodb';
 import {
+  ListPlatformAuditLogsQuery,
+  ListPlatformAuditLogsQuerySchema,
   ListPlatformAuditLogsResponse,
+  ListPlatformAuditLogsResponseSchema,
   PlatformAuditEntry,
   PlatformStudioItem,
   StudioStatus,
@@ -71,16 +74,40 @@ function pickMetaLabel(metadata?: Record<string, unknown>): string | undefined {
 
 export async function listPlatformAuditLogs(
   db: Db,
-  limit = 50
+  queryInput: number | Partial<ListPlatformAuditLogsQuery> = {}
 ): Promise<ListPlatformAuditLogsResponse> {
+  const normalized = typeof queryInput === 'number' ? { limit: queryInput } : queryInput;
+  const query = ListPlatformAuditLogsQuerySchema.parse(normalized);
+  const limit = query.limit ?? 50;
+  const skip = query.skip ?? 0;
+
+  const filter: Record<string, unknown> = {};
+  if (query.action && query.action !== 'all') filter.action = query.action;
+  if (query.targetType && query.targetType !== 'all') filter.targetType = query.targetType;
+  if (query.search) {
+    const escaped = query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = { $regex: escaped, $options: 'i' };
+    filter.$or = [
+      { action: regex },
+      { targetId: regex },
+      { targetType: regex },
+      { reason: regex },
+      { 'metadata.studioName': regex },
+      { 'metadata.name': regex },
+      { 'metadata.email': regex },
+      { 'metadata.planName': regex },
+    ];
+  }
+
   const [logs, total] = await Promise.all([
     db
       .collection(AUDIT_LOGS_COLLECTION)
-      .find({}, { projection: { _id: 0 } })
-      .sort({ timestamp: -1 })
+      .find(filter, { projection: { _id: 0 } })
+      .sort({ timestamp: -1, id: 1 })
+      .skip(skip)
       .limit(limit)
       .toArray() as unknown as Promise<PlatformAuditLogDocument[]>,
-    db.collection(AUDIT_LOGS_COLLECTION).countDocuments({}),
+    db.collection(AUDIT_LOGS_COLLECTION).countDocuments(filter),
   ]);
 
   const userIds = new Set<string>();
@@ -179,5 +206,5 @@ export async function listPlatformAuditLogs(
     };
   });
 
-  return { auditLogs, total };
+  return ListPlatformAuditLogsResponseSchema.parse({ auditLogs, total });
 }

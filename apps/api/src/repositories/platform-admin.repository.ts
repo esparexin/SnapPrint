@@ -10,6 +10,7 @@ import {
   SubscriptionStatus,
 } from '@snapprint/contracts';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
+import { buildStudioDirectoryFilter } from './platform-admin-directory-query.repository.js';
 
 export { getPlatformStudioDetails } from './platform-studio-details.repository.js';
 export {
@@ -145,22 +146,21 @@ export async function listPlatformStudios(
   db: Db,
   query: ListPlatformStudiosQuery
 ): Promise<ListPlatformStudiosResponse> {
-  const rawStudios = (await db
-    .collection(STUDIOS_COLLECTION)
-    .find(query.status ? { status: query.status } : {}, { projection: { _id: 0 } })
-    .toArray()) as unknown as StudioDocument[];
+  const filter = await buildStudioDirectoryFilter(db, query);
+  const limit = Math.min(Math.max(1, query.limit ?? 50), 100);
+  const skip = Math.max(0, query.skip ?? 0);
+  const sortOrder = query.sortDir === 'asc' ? 1 : -1;
 
-  let filtered = rawStudios;
-  if (query.search) {
-    const term = query.search.trim().toLowerCase();
-    filtered = filtered.filter(
-      (s) => s.name.toLowerCase().includes(term) || s.slug.toLowerCase().includes(term)
-    );
-  }
-
-  filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  const total = filtered.length;
-  const paginated = filtered.slice(query.skip ?? 0, (query.skip ?? 0) + (query.limit ?? 50));
+  const [paginated, total] = await Promise.all([
+    db
+      .collection(STUDIOS_COLLECTION)
+      .find(filter, { projection: { _id: 0 } })
+      .sort({ createdAt: sortOrder, id: 1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray() as unknown as Promise<StudioDocument[]>,
+    db.collection(STUDIOS_COLLECTION).countDocuments(filter),
+  ]);
 
   const ownerUserIds = Array.from(
     new Set(paginated.map((s) => s.ownerUserId).filter(Boolean))

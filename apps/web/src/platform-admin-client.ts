@@ -1,97 +1,51 @@
 import {
   AdminOverrideSubscriptionRequest,
+  AdminOverrideSubscriptionRequestSchema,
   AdminOverrideSubscriptionResponse,
   AdminOverrideSubscriptionResponseSchema,
-  ApiValidationIssue,
   CreatePlatformAdminUserRequest,
+  CreatePlatformAdminUserRequestSchema,
   CreatePlatformAdminUserResponse,
   CreatePlatformAdminUserResponseSchema,
-  ListDeletedUsersQuery,
-  ListDeletedUsersResponse,
-  ListDeletedUsersResponseSchema,
-  ListPlatformAuditLogsResponse,
-  ListPlatformAuditLogsResponseSchema,
   ListPlatformStudiosQuery,
   ListPlatformStudiosResponse,
   ListPlatformStudiosResponseSchema,
-  ListPlatformUsersResponse,
-  ListPlatformUsersResponseSchema,
   PlatformMetricsResponse,
   PlatformMetricsResponseSchema,
   PlatformStudioDetailsResponse,
   PlatformStudioDetailsResponseSchema,
   UpdatePlatformStudioStatusRequest,
+  UpdatePlatformStudioStatusRequestSchema,
   UpdatePlatformStudioStatusResponse,
   UpdatePlatformStudioStatusResponseSchema,
   UpdatePlatformUserStatusRequest,
+  UpdatePlatformUserStatusRequestSchema,
   UpdatePlatformUserStatusResponse,
   UpdatePlatformUserStatusResponseSchema,
 } from '@snapprint/contracts';
-
-import {
-  ApiClientError,
-  ErrorFactory,
-  getApiBaseUrl,
-  requestApiJson,
-  SchemaParser,
-} from './api-client.js';
-
 import { adminRequestKey } from './admin-requests.js';
-import { browserRequests, RequestKey } from './request-store.js';
+import {
+  adminRequestJson,
+  buildAdminQueryString as buildQs,
+  createPlatformAdminError,
+  getApiBaseUrl,
+  PlatformAdminApiError,
+} from './platform-admin-transport.js';
 
-export { getApiBaseUrl };
+export { adminRequestJson, createPlatformAdminError, getApiBaseUrl, PlatformAdminApiError };
+export {
+  listDeletedUsers,
+  listPlatformAuditLogs,
+  listPlatformStudioOptions,
+  listPlatformSubscriptions,
+  listPlatformUsers,
+} from './platform-admin-directory-client.js';
 
-export class PlatformAdminApiError extends ApiClientError {
-  constructor(
-    message: string,
-    statusCode: number,
-    code?: string,
-    errors?: string[],
-    issues?: ApiValidationIssue[]
-  ) {
-    super(message, statusCode, code, errors, issues);
-    this.name = 'PlatformAdminApiError';
-  }
-}
-
-export const createPlatformAdminError: ErrorFactory<PlatformAdminApiError> = (
-  message,
-  statusCode,
-  code,
-  errors,
-  issues
-) => new PlatformAdminApiError(message, statusCode, code, errors, issues);
-
-export async function adminRequestJson<T>(
-  endpoint: string,
-  options: RequestInit = {},
-  customFetch: typeof fetch = fetch,
-  schema?: SchemaParser<T>,
-  invalidates: readonly RequestKey[] = []
-): Promise<T> {
-  const result = await requestApiJson<T, PlatformAdminApiError>(endpoint, {
-    method: options.method,
-    body: options.body,
-    signal: options.signal ?? undefined,
-    schema,
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...((options.headers as Record<string, string>) || {}),
-    },
-    fetchImpl: customFetch,
-    createError: createPlatformAdminError,
-  });
-  for (const key of invalidates) browserRequests.invalidate(key);
-  return result;
-}
-
-export async function getPlatformMetrics(
+export function getPlatformMetrics(
   customFetch: typeof fetch = fetch,
   signal?: AbortSignal
 ): Promise<PlatformMetricsResponse> {
-  return adminRequestJson<PlatformMetricsResponse>(
+  return adminRequestJson(
     '/admin/metrics',
     { method: 'GET', signal },
     customFetch,
@@ -99,39 +53,41 @@ export async function getPlatformMetrics(
   );
 }
 
-export async function listPlatformStudios(
+export function listPlatformStudios(
   query: ListPlatformStudiosQuery = {},
   customFetch: typeof fetch = fetch,
   signal?: AbortSignal
 ): Promise<ListPlatformStudiosResponse> {
-  const params = new URLSearchParams();
-  if (query.status) params.set('status', query.status);
-  if (query.search) params.set('search', query.search);
-  if (query.limit) params.set('limit', String(query.limit));
-  if (query.skip) params.set('skip', String(query.skip));
-
-  const qs = params.toString();
-  const endpoint = qs ? `/admin/studios?${qs}` : '/admin/studios';
-  return adminRequestJson<ListPlatformStudiosResponse>(
-    endpoint,
+  const qs = buildQs({
+    status: query.status,
+    search: query.search,
+    sortDir: query.sortDir,
+    limit: query.limit || undefined,
+    skip: query.skip || undefined,
+  });
+  return adminRequestJson(
+    `/admin/studios${qs}`,
     { method: 'GET', signal },
     customFetch,
     ListPlatformStudiosResponseSchema
   );
 }
 
-export async function updatePlatformStudioStatus(
+export function updatePlatformStudioStatus(
   studioId: string,
   payload: UpdatePlatformStudioStatusRequest,
   customFetch: typeof fetch = fetch
 ): Promise<UpdatePlatformStudioStatusResponse> {
-  return adminRequestJson<UpdatePlatformStudioStatusResponse>(
+  const validated = UpdatePlatformStudioStatusRequestSchema.parse(payload);
+  return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/status`,
-    { method: 'PATCH', body: JSON.stringify(payload) },
+    { method: 'PATCH', body: JSON.stringify(validated) },
     customFetch,
     UpdatePlatformStudioStatusResponseSchema,
     [
       adminRequestKey('studios'),
+      adminRequestKey('studio-options'),
+      adminRequestKey('subscriptions'),
       adminRequestKey('metrics'),
       adminRequestKey('audit'),
       adminRequestKey('studio-details', studioId),
@@ -139,65 +95,43 @@ export async function updatePlatformStudioStatus(
   );
 }
 
-export async function listPlatformAuditLogs(
-  limit = 50,
-  customFetch: typeof fetch = fetch,
-  signal?: AbortSignal
-): Promise<ListPlatformAuditLogsResponse> {
-  return adminRequestJson<ListPlatformAuditLogsResponse>(
-    `/admin/audit-logs?limit=${encodeURIComponent(limit)}`,
-    { method: 'GET', signal },
-    customFetch,
-    ListPlatformAuditLogsResponseSchema
-  );
-}
-
-export async function listPlatformUsers(
-  limit = 50,
-  customFetch: typeof fetch = fetch,
-  signal?: AbortSignal
-): Promise<ListPlatformUsersResponse> {
-  return adminRequestJson<ListPlatformUsersResponse>(
-    `/admin/users?limit=${encodeURIComponent(limit)}`,
-    { method: 'GET', signal },
-    customFetch,
-    ListPlatformUsersResponseSchema
-  );
-}
-
-export async function createPlatformAdminUser(
+export function createPlatformAdminUser(
   payload: CreatePlatformAdminUserRequest,
   customFetch: typeof fetch = fetch
 ): Promise<CreatePlatformAdminUserResponse> {
-  return adminRequestJson<CreatePlatformAdminUserResponse>(
+  const validated = CreatePlatformAdminUserRequestSchema.parse(payload);
+  return adminRequestJson(
     '/admin/users',
-    { method: 'POST', body: JSON.stringify(payload) },
+    { method: 'POST', body: JSON.stringify(validated) },
     customFetch,
     CreatePlatformAdminUserResponseSchema,
     [adminRequestKey('users'), adminRequestKey('audit')]
   );
 }
 
-export async function updatePlatformUserStatus(
+export function updatePlatformUserStatus(
   userId: string,
   status: 'active' | 'suspended',
   customFetch: typeof fetch = fetch
 ): Promise<UpdatePlatformUserStatusResponse> {
-  return adminRequestJson<UpdatePlatformUserStatusResponse>(
+  const validated = UpdatePlatformUserStatusRequestSchema.parse({
+    status,
+  } satisfies UpdatePlatformUserStatusRequest);
+  return adminRequestJson(
     `/admin/users/${encodeURIComponent(userId)}/status`,
-    { method: 'PATCH', body: JSON.stringify({ status } satisfies UpdatePlatformUserStatusRequest) },
+    { method: 'PATCH', body: JSON.stringify(validated) },
     customFetch,
     UpdatePlatformUserStatusResponseSchema,
     [adminRequestKey('users'), adminRequestKey('audit')]
   );
 }
 
-export async function getPlatformStudioDetails(
+export function getPlatformStudioDetails(
   studioId: string,
   customFetch: typeof fetch = fetch,
   signal?: AbortSignal
 ): Promise<PlatformStudioDetailsResponse> {
-  return adminRequestJson<PlatformStudioDetailsResponse>(
+  return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/details`,
     { method: 'GET', signal },
     customFetch,
@@ -205,44 +139,22 @@ export async function getPlatformStudioDetails(
   );
 }
 
-export async function overridePlatformStudioSubscription(
+export function overridePlatformStudioSubscription(
   studioId: string,
   payload: AdminOverrideSubscriptionRequest,
   customFetch: typeof fetch = fetch
 ): Promise<AdminOverrideSubscriptionResponse> {
-  return adminRequestJson<AdminOverrideSubscriptionResponse>(
+  const validated = AdminOverrideSubscriptionRequestSchema.parse(payload);
+  return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/subscription`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
+    { method: 'POST', body: JSON.stringify(validated) },
     customFetch,
     AdminOverrideSubscriptionResponseSchema,
     [
       adminRequestKey('studios'),
+      adminRequestKey('subscriptions'),
       adminRequestKey('studio-details', studioId),
       adminRequestKey('audit'),
     ]
-  );
-}
-
-export async function listDeletedUsers(
-  query?: ListDeletedUsersQuery,
-  customFetch: typeof fetch = fetch,
-  signal?: AbortSignal
-): Promise<ListDeletedUsersResponse> {
-  const params = new URLSearchParams();
-  if (query?.search) params.set('search', query.search);
-  if (query?.limit) params.set('limit', String(query.limit));
-  if (query?.skip) params.set('skip', String(query.skip));
-
-  const qs = params.toString();
-  const endpoint = qs ? `/admin/deleted-users?${qs}` : '/admin/deleted-users';
-
-  return adminRequestJson<ListDeletedUsersResponse>(
-    endpoint,
-    { method: 'GET', signal },
-    customFetch,
-    ListDeletedUsersResponseSchema
   );
 }

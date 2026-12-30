@@ -138,7 +138,14 @@ export const studioRoutes: FastifyPluginAsync<StudioRouteOptions> = async (app, 
 
       try {
         const updated = await updateStudioSettings(db, request.studioId!, parseResult.data);
-        return reply.status(200).send(updated ? StudioSchema.parse(updated) : null);
+        if (!updated) {
+          return reply.status(404).send({
+            statusCode: 404,
+            code: 'STUDIO_NOT_FOUND',
+            message: 'Studio not found.',
+          });
+        }
+        return reply.status(200).send(StudioSchema.parse(updated));
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {
           return reply.status(400).send({

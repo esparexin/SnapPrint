@@ -2,13 +2,13 @@
 
 import React, { useState } from 'react';
 import { SubscriptionPlanDefinition } from '@snapprint/contracts';
+import { FormAlert } from '../components/form';
 import { deletePlatformSubscriptionPlan } from '../../src/platform-plans-client';
-import { useAdminPlanCatalog } from './use-admin-plan-catalog';
-import { adminLayoutStyles } from './admin-layout-styles';
+import { PlusIcon } from './admin-icons';
 import { AdminPlanModal } from './admin-plan-modal';
 import { AdminPlanRetireModal } from './admin-plan-retire-modal';
 import { AdminPlansTableRow } from './admin-plans-table-row';
-import { adminTableStyles } from './admin-table-styles';
+import { useAdminPlanCatalog } from './use-admin-plan-catalog';
 
 const HEADERS = ['PLAN NAME', 'CATEGORY', 'DURATION', 'PRICE', 'STATUS'];
 
@@ -38,7 +38,7 @@ export function AdminPlansView() {
   return (
     <section aria-label="Subscription Plans Catalog" className="admin-card">
       <div className="admin-card-header">
-        <div>
+        <div className="admin-card-heading">
           <h2 className="admin-card-title">Subscription Plans Catalog</h2>
           <p className="admin-card-subtext">
             Configure plan durations and pricing for tenant tiers
@@ -49,38 +49,35 @@ export function AdminPlansView() {
           onClick={() => setSelectedPlan('new')}
           className="admin-btn admin-btn--primary"
         >
-          + Add New Plan
+          <PlusIcon size={14} />
+          <span>Add New Plan</span>
         </button>
       </div>
 
-      {error && (
-        <div role="alert" style={{ ...adminLayoutStyles.errorBanner, margin: '0.75rem 1.25rem 0' }}>
-          {error}
-        </div>
-      )}
+      <FormAlert variant="error" message={error} style={{ margin: '0.75rem 1.125rem 0' }} />
 
       <div className="admin-table-wrap">
-        <table style={adminTableStyles.table}>
-          <thead style={adminTableStyles.thead}>
+        <table className="admin-table">
+          <thead>
             <tr>
               {HEADERS.map((h) => (
-                <th key={h} style={adminTableStyles.th}>
+                <th key={h} className="admin-th">
                   {h}
                 </th>
               ))}
-              <th style={adminTableStyles.thRight}>ACTIONS</th>
+              <th className="admin-th admin-th--right">ACTIONS</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} style={adminTableStyles.emptyCell}>
+                <td colSpan={6} className="admin-empty-cell">
                   Loading plans catalog...
                 </td>
               </tr>
             ) : plans.length === 0 ? (
               <tr>
-                <td colSpan={6} style={adminTableStyles.emptyCell}>
+                <td colSpan={6} className="admin-empty-cell">
                   No plans configured.
                 </td>
               </tr>

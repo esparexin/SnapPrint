@@ -46,6 +46,7 @@ export function OwnerLoginOtpForm({ onSuccess, onSwitchToRegister }: OwnerLoginO
 
     otp.setIsSubmitting(true);
     try {
+      setEmail(validated.data.email);
       const res = await requestOwnerLoginOtp(validated.data);
       otp.setCooldown(res.retryAfterSeconds);
       setStep('otp');
@@ -73,8 +74,9 @@ export function OwnerLoginOtpForm({ onSuccess, onSwitchToRegister }: OwnerLoginO
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    const canonicalEmail = email.trim().toLowerCase();
     await otp.verifyWithOtp(
-      (code) => verifyOwnerLoginOtp({ email, code }),
+      (code) => verifyOwnerLoginOtp({ email: canonicalEmail, code }),
       onSuccess,
       'Invalid verification code.'
     );
@@ -86,7 +88,7 @@ export function OwnerLoginOtpForm({ onSuccess, onSwitchToRegister }: OwnerLoginO
     otp.setErrorMessage(null);
     otp.setOtpError(null);
     try {
-      const res = await requestOwnerLoginOtp({ email });
+      const res = await requestOwnerLoginOtp({ email: email.trim().toLowerCase() });
       otp.setCooldown(res.retryAfterSeconds);
     } catch (err) {
       otp.setErrorMessage(extractAuthFormError(err, 'Failed to resend code.'));

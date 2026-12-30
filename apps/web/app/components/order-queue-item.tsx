@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { OrderRecord, OrderStatus, QuoteItemBreakdown } from '@snapprint/contracts';
+import { formatCurrencyMinor } from '@snapprint/domain';
 import { OrderQueueActions } from './order-queue-actions';
 import { OrderQueueDocumentRow } from './order-queue-document-row';
 import { SmartPaperOrderSummary } from './smart-paper-order-summary';
@@ -92,13 +93,13 @@ export function OrderQueueItem({
       </td>
 
       <td style={orderTableStyles.td}>
-        <div style={orderItemStyles.total}>₹{(order.totalAmountMinor / 100).toFixed(2)}</div>
+        <div style={orderItemStyles.total}>{formatCurrencyMinor(order.totalAmountMinor)}</div>
         <div style={orderItemStyles.sheets}>
           {order.totalSheets} {order.totalSheets === 1 ? 'sheet' : 'sheets'}
           {(order.paidAmountMinor ?? 0) > 0 && paymentStatus !== 'PAID' && (
             <span style={orderItemStyles.paid}>
               {' '}
-              · Paid: ₹{((order.paidAmountMinor ?? 0) / 100).toFixed(2)}
+              · Paid: {formatCurrencyMinor(order.paidAmountMinor ?? 0)}
             </span>
           )}
         </div>

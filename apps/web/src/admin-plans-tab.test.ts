@@ -13,7 +13,7 @@ describe('Admin Plans Tab & Modal View', () => {
   it('renders plans catalog container with centralized button and table classes', () => {
     const html = renderToStaticMarkup(React.createElement(AdminPlansView));
     expect(html).toContain('Subscription Plans Catalog');
-    expect(html).toContain('+ Add New Plan');
+    expect(html).toContain('Add New Plan');
     expect(html).toContain('class="admin-btn admin-btn--primary"');
     expect(html).toContain('class="admin-table-wrap"');
     expect(html).toContain('PLAN NAME');

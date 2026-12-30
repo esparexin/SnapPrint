@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { AdminPrinterConfigItem } from '@snapprint/contracts';
-import { adminGridStyle } from './admin-printer-styles';
 
 interface AdminPrinterFleetPanelProps {
   printers: AdminPrinterConfigItem[];
@@ -10,56 +9,27 @@ interface AdminPrinterFleetPanelProps {
   onSelectPrinter: (id: string) => void;
 }
 
-const getPrinterCardBtn = (active: boolean): React.CSSProperties => ({
-  minHeight: '56px',
-  padding: '10px 12px',
-  borderRadius: '8px',
-  border: `1.5px solid ${active ? '#0284c7' : '#cbd5e1'}`,
-  backgroundColor: active ? '#f0f9ff' : '#ffffff',
-  textAlign: 'left',
-  cursor: 'pointer',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4px',
-});
-
 export function AdminPrinterFleetPanel({
   printers,
   selectedPrinterId,
   onSelectPrinter,
 }: AdminPrinterFleetPanelProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '8px',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
-          Assigned Printers ({printers.length})
-        </h3>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      <h3 className="admin-section-title" style={{ margin: 0 }}>
+        Assigned Printers ({printers.length})
+      </h3>
 
       {printers.length === 0 ? (
         <div
-          style={{
-            padding: '16px',
-            backgroundColor: '#f8fafc',
-            border: '1px dashed #cbd5e1',
-            borderRadius: '8px',
-            fontSize: '0.875rem',
-            color: '#64748b',
-          }}
+          className="admin-subpanel"
+          style={{ borderStyle: 'dashed', fontSize: '0.8125rem', color: 'var(--color-muted)' }}
         >
           No printers registered for this studio yet. Waiting for the Operator&rsquo;s workstation
           agent to register and sync hardware.
         </div>
       ) : (
-        <div role="tablist" aria-label="Studio Printers" style={adminGridStyle(220)}>
+        <div role="tablist" aria-label="Studio Printers" className="admin-printer-fleet-grid">
           {printers.map((p) => {
             const active = p.id === selectedPrinterId;
             return (
@@ -69,19 +39,23 @@ export function AdminPrinterFleetPanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectPrinter(p.id)}
-                style={getPrinterCardBtn(active)}
+                className={`admin-printer-card${active ? ' admin-printer-card--active' : ''}`}
               >
                 <div
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    gap: '6px',
+                    gap: '0.5rem',
                     width: '100%',
                   }}
                 >
                   <strong
-                    style={{ fontSize: '0.875rem', color: '#0f172a', overflowWrap: 'anywhere' }}
+                    style={{
+                      fontSize: '0.8125rem',
+                      color: 'var(--color-text)',
+                      overflowWrap: 'anywhere',
+                    }}
                   >
                     {p.name}
                   </strong>
@@ -93,8 +67,8 @@ export function AdminPrinterFleetPanel({
                     {p.isEnabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  {p.status} &bull; {p.isColorSupported ? 'Color' : 'B&W'} &bull;{' '}
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)' }}>
+                  {p.status} &middot; {p.isColorSupported ? 'Color' : 'B&W'} &middot;{' '}
                   {p.supportedPaperSizes.length} size(s)
                 </div>
               </button>

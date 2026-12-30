@@ -21,6 +21,7 @@ import { studioSettingsRoutes } from './studio-settings-routes.js';
 import { studioWorkspaceRoutes } from './studio-workspace-routes.js';
 import { printerRoutes } from './printer-routes.js';
 import { platformAdminRoutes } from './platform-admin-routes.js';
+import { platformAdminSubscriptionsRoutes } from './platform-admin-subscriptions-routes.js';
 import { platformAdminPlansRoutes } from './platform-admin-plans-routes.js';
 import { platformAdminPrinterRoutes } from './platform-admin-printer-routes.js';
 import { platformAdminPaperRoutes } from './platform-admin-paper-routes.js';
@@ -92,6 +93,7 @@ export async function createTestApp(
   await app.register(paymentRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(operatorPaymentRoutes, { db: mock.db, config: testConfig, gateway });
   await app.register(platformAdminRoutes, { getCustomDb: () => mock.db });
+  await app.register(platformAdminSubscriptionsRoutes, { getCustomDb: () => mock.db });
   await app.register(platformAdminPlansRoutes, {
     getCustomDb: () => mock.db,
     config: testConfig,

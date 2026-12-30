@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
+import { formatSubscriptionDaysRemaining, resolveSubscriptionPlanLabel } from '@snapprint/domain';
 import { AdminTenantPrintVolumeCard } from './admin-tenant-print-volume-card';
 
 interface AdminTenantStatsSectionProps {
@@ -9,13 +10,6 @@ interface AdminTenantStatsSectionProps {
   printStats?: PlatformStudioDetailsResponse['printStats'];
   onOverrideSubscription?: () => void;
 }
-
-const PLAN_LABELS: Record<string, string> = {
-  free: 'Free Trial (30 Days)',
-  quarterly: 'Quarterly Plan (90 Days)',
-  half_yearly: 'Half-Yearly Plan (180 Days)',
-  yearly: 'Yearly Plan (365 Days)',
-};
 
 const cardStyle: React.CSSProperties = {
   padding: '0.875rem',
@@ -32,19 +26,12 @@ export function AdminTenantStatsSection({
 }: AdminTenantStatsSectionProps) {
   const isSubActive = subscription?.status === 'active';
   const planName = subscription?.plan
-    ? PLAN_LABELS[subscription.plan] || subscription.plan
+    ? resolveSubscriptionPlanLabel(subscription.plan)
     : 'No Plan Assigned';
 
-  let countdown = '';
-  if (subscription?.expiresAt) {
-    const diff = new Date(subscription.expiresAt).getTime() - Date.now();
-    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-    countdown = isSubActive
-      ? days > 0
-        ? `(${days} days remaining)`
-        : '(expires today)'
-      : `(${Math.abs(days)} days ago)`;
-  }
+  const countdown = subscription?.expiresAt
+    ? `(${formatSubscriptionDaysRemaining(subscription.expiresAt, isSubActive)})`
+    : '';
 
   const expiresText = subscription?.expiresAt
     ? new Date(subscription.expiresAt).toLocaleDateString('en-IN', {

@@ -222,25 +222,3 @@ export function buildSyncedPrinterFields(
     updatedAt: now,
   };
 }
-
-export function toOperatorPrinterResponse(updated: StudioPrinterDocument) {
-  return {
-    id: updated.id,
-    studioId: updated.studioId,
-    name: updated.name,
-    driverName: updated.driverName,
-    role: updated.role,
-    printMode: updated.printMode,
-    isColorSupported: updated.isColorSupported,
-    supportedPaperSizes: updated.supportedPaperSizes,
-    duplexSupport: updated.duplexSupport || 'unknown',
-    supportedDuplexSizes: updated.supportedDuplexSizes || [],
-    capabilityProvenance: updated.capabilityProvenance || 'unverified',
-    status: updated.status,
-    isDefaultOsPrinter: updated.isDefaultOsPrinter,
-    isEnabled: updated.isEnabled !== false,
-    deviceId: updated.deviceId,
-    lastSeenAt: updated.lastSeenAt.toISOString(),
-    printRates: updated.printRates,
-  };
-}

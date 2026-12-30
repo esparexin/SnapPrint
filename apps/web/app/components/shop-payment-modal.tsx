@@ -63,7 +63,12 @@ export function ShopPaymentModal({
         maxWidth="520px"
         inShell={inShell}
         hideCloseButton
-        contentStyle={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        contentStyle={{
+          padding: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
       >
         <ShopPaymentModalHeader
           studioName={studio.name}

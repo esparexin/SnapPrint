@@ -7,6 +7,7 @@ export interface OrderQueuePaginationProps {
   pageSize: number;
   totalCount: number;
   loading?: boolean;
+  itemLabel?: string;
   onPageChange: (page: number) => void;
 }
 
@@ -28,6 +29,7 @@ export function OrderQueuePagination({
   pageSize,
   totalCount,
   loading = false,
+  itemLabel = 'orders',
   onPageChange,
 }: OrderQueuePaginationProps) {
   if (totalCount === 0) return null;
@@ -40,7 +42,8 @@ export function OrderQueuePagination({
 
   return (
     <nav
-      aria-label="Orders pagination"
+      aria-label={itemLabel === 'orders' ? 'Orders pagination' : `${itemLabel} pagination`}
+      className="portal-orders-pagination"
       style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -53,7 +56,7 @@ export function OrderQueuePagination({
       }}
     >
       <span style={{ fontSize: '12px', color: '#64748b' }}>
-        Showing {start}–{end} of {totalCount} orders
+        Showing {start}–{end} of {totalCount} {itemLabel}
       </span>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <button

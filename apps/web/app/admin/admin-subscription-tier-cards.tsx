@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { adminTableStyles } from './admin-table-styles';
 
 export interface TierCounts {
   total: number;
@@ -25,8 +24,10 @@ export function AdminSubscriptionTierCards({ counts }: { counts: TierCounts }) {
     <div className="admin-kpi-grid admin-kpi-grid--compact">
       {cards.map((c) => (
         <div key={c.label} className="admin-kpi-card">
-          <div style={adminTableStyles.kpiTitle}>{c.label}</div>
-          <div style={{ ...adminTableStyles.kpiValue, color: c.color }}>{c.value}</div>
+          <div className="admin-kpi-title">{c.label}</div>
+          <div className="admin-kpi-value" style={{ color: c.color }}>
+            {c.value}
+          </div>
         </div>
       ))}
     </div>

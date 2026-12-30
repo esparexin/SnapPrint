@@ -126,3 +126,9 @@ export const PhotoAssetListResponseSchema = z.object({
 });
 
 export type PhotoAssetListResponse = z.infer<typeof PhotoAssetListResponseSchema>;
+
+export const AssetDeletionResponseSchema = z.object({
+  success: z.boolean(),
+  assetId: z.string().min(1),
+});
+export type AssetDeletionResponse = z.infer<typeof AssetDeletionResponseSchema>;

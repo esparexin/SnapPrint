@@ -6,11 +6,6 @@ import { resolveCompactPaperSizeLabel } from '@snapprint/domain';
 import { PaperSizeTile } from '../components/paper-size-tile';
 import { compactSizeGridStyle } from '../components/printer-compact-styles';
 import { AdminCustomSizeForm } from './admin-custom-size-form';
-import {
-  adminChipBtnStyle,
-  adminMiniBtnStyle,
-  adminSectionTitleStyle,
-} from './admin-printer-styles';
 
 interface AdminPrinterSizesPanelProps {
   printerId: string;
@@ -49,13 +44,13 @@ export function AdminPrinterSizesPanel({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '14px',
-        borderTop: '1px solid #e2e8f0',
-        paddingTop: '14px',
+        gap: '0.875rem',
+        borderTop: '1px solid var(--admin-border, #e2e8f0)',
+        paddingTop: '0.875rem',
       }}
     >
       <div>
-        <div style={adminSectionTitleStyle}>Standard Paper Sizes</div>
+        <div className="admin-section-title">Standard Paper Sizes</div>
         <div style={compactSizeGridStyle}>
           {STANDARD_PAPER_CATALOGUE.map((s) => {
             const size = s.id as PaperSize;
@@ -75,11 +70,15 @@ export function AdminPrinterSizesPanel({
       </div>
 
       <div>
-        <div style={adminSectionTitleStyle}>Custom Paper Sizes (This Printer Only)</div>
+        <div className="admin-section-title">Custom Paper Sizes (This Printer Only)</div>
         {customSizes.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.5rem' }}>
             {customSizes.map((c) => (
-              <div key={c.id} style={{ ...adminChipBtnStyle(c.isEnabled), cursor: 'default' }}>
+              <div
+                key={c.id}
+                className={`admin-chip-btn${c.isEnabled ? ' admin-chip-btn--active' : ''}`}
+                style={{ cursor: 'default' }}
+              >
                 <span>
                   {c.name} ({c.width}x{c.height} {c.unit})
                 </span>
@@ -87,7 +86,7 @@ export function AdminPrinterSizesPanel({
                   type="button"
                   disabled={saving}
                   onClick={() => onToggleCustomSize(c.id, !c.isEnabled)}
-                  style={adminMiniBtnStyle(false)}
+                  className="admin-btn admin-btn--sm admin-btn--secondary"
                 >
                   {c.isEnabled ? 'Disable' : 'Enable'}
                 </button>
@@ -96,7 +95,7 @@ export function AdminPrinterSizesPanel({
                   disabled={saving}
                   onClick={() => onDeleteCustomSize(c.id)}
                   aria-label={`Delete ${c.name}`}
-                  style={adminMiniBtnStyle(true)}
+                  className="admin-btn admin-btn--sm admin-btn--danger"
                 >
                   Delete
                 </button>
@@ -113,10 +112,10 @@ export function AdminPrinterSizesPanel({
 
       {isDuplexSupported && (
         <div>
-          <div style={adminSectionTitleStyle}>
+          <div className="admin-section-title">
             Duplex-Enabled Paper Sizes (leave empty to allow all enabled sizes)
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             {selectedSizes.map((size) => {
               const active = selectedDuplexSizes.includes(size);
               return (
@@ -125,7 +124,7 @@ export function AdminPrinterSizesPanel({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleDuplexSize(size)}
-                  style={adminChipBtnStyle(active)}
+                  className={`admin-chip-btn${active ? ' admin-chip-btn--active' : ''}`}
                 >
                   <span>{resolveCompactPaperSizeLabel(size, customSizes)}</span>
                   <span style={{ fontSize: '0.7rem' }}>{active ? 'Duplex On' : 'Auto'}</span>

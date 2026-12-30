@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { PlatformMetricsResponse, StudioStatus } from '@snapprint/contracts';
-import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminKpiGridProps {
   metrics: PlatformMetricsResponse | null;
@@ -98,21 +97,18 @@ export function AdminKpiGrid({
                 onSelectFilter?.(card.filter);
               }
             }}
-            className="admin-kpi-card"
+            className={`admin-kpi-card${isClickable ? ' admin-kpi-card--interactive' : ''}`}
             style={{
-              cursor: isClickable ? 'pointer' : 'default',
-              borderColor: isSelected ? card.accentColor : '#e2e8f0',
-              boxShadow: isSelected
-                ? `0 0 0 2px ${card.accentColor}20`
-                : '0 1px 2px rgba(15, 23, 42, 0.04)',
+              borderColor: isSelected ? card.accentColor : undefined,
+              boxShadow: isSelected ? `0 0 0 2px ${card.accentColor}20` : undefined,
             }}
           >
-            <div style={adminTableStyles.kpiHeader}>
-              <span style={adminTableStyles.kpiTitle}>{card.title}</span>
+            <div className="admin-kpi-header">
+              <span className="admin-kpi-title">{card.title}</span>
               {isSelected && <span className="admin-badge admin-badge--info">Filtered</span>}
             </div>
-            <div style={adminTableStyles.kpiValue}>{card.value}</div>
-            <p style={adminTableStyles.kpiSubtext}>{card.subtext}</p>
+            <div className="admin-kpi-value">{card.value}</div>
+            <p className="admin-kpi-subtext">{card.subtext}</p>
           </div>
         );
       })}

@@ -2,11 +2,9 @@
 
 import React, { useRef, useState } from 'react';
 import { AuthResponse, User } from '@snapprint/contracts';
+import { FormAlert } from '../components/form';
 import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { AdminKpiGrid } from './admin-kpi-grid';
-import { adminLayoutStyles } from './admin-layout-styles';
-import { AdminPortalHeader } from './admin-portal-header';
-import { AdminShopTable } from './admin-shop-table';
 import {
   AdminAuditTable,
   AdminDeletedUsersView,
@@ -16,6 +14,8 @@ import {
   AdminSubscriptionsView,
   AdminUserTable,
 } from './admin-lazy-views';
+import { AdminPortalHeader } from './admin-portal-header';
+import { AdminShopTable } from './admin-shop-table';
 import { useAdminPortalData } from './use-admin-portal-data';
 
 export function AdminPortalView({
@@ -44,11 +44,7 @@ export function AdminPortalView({
         onLogout={() => guardNav(onLogout)}
       />
       <main className="portal-container admin-main">
-        {d.error && (
-          <div role="alert" style={adminLayoutStyles.errorBanner}>
-            {d.error}
-          </div>
-        )}
+        <FormAlert variant="error" message={d.error} />
         {d.activeTab === 'overview' && (
           <>
             <AdminKpiGrid
@@ -76,7 +72,6 @@ export function AdminPortalView({
         )}
         {d.activeTab === 'printers_pricing' && (
           <AdminPrinterPricingView
-            studios={d.studios}
             selectedStudioId={d.printerConfigStudioId}
             navGuardRef={activeNavGuardRef}
             onSelectStudioId={d.setPrinterConfigStudioId}
@@ -84,8 +79,6 @@ export function AdminPortalView({
         )}
         {d.activeTab === 'subscriptions' && (
           <AdminSubscriptionsView
-            studios={d.studios}
-            loading={d.loading}
             onInspect={d.setInspectStudio}
             onManageSubscription={d.setOverrideSubStudio}
           />
@@ -93,16 +86,36 @@ export function AdminPortalView({
         {d.activeTab === 'plans' && <AdminPlansView />}
         {d.activeTab === 'users' && (
           <AdminUserTable
-            users={d.users}
-            loading={d.loading}
+            users={d.usersState.users}
+            counts={d.usersState.counts}
+            scope={d.usersState.scope}
+            searchTerm={d.usersState.searchTerm}
+            page={d.usersState.page}
+            totalPages={d.usersState.totalPages}
+            totalUsers={d.usersState.total}
+            loading={d.usersState.loading}
             currentUserId={auth.user.id}
-            togglingUserId={d.togglingUserId}
+            togglingUserId={d.usersState.togglingUserId}
+            onScopeChange={d.usersState.setScope}
+            onSearchChange={d.usersState.setSearchTerm}
+            onPageChange={d.usersState.setPage}
             onOpenCreateAdmin={() => d.setShowCreateAdmin(true)}
-            onToggleStatus={d.handleToggleStatus}
+            onToggleStatus={d.usersState.handleToggleStatus}
           />
         )}
         {d.activeTab === 'deleted_users' && <AdminDeletedUsersView />}
-        {d.activeTab === 'audit' && <AdminAuditTable logs={d.auditLogs} loading={d.loading} />}
+        {d.activeTab === 'audit' && (
+          <AdminAuditTable
+            logs={d.auditState.logs}
+            loading={d.auditState.loading}
+            page={d.auditState.page}
+            totalPages={d.auditState.totalPages}
+            totalLogs={d.auditState.total}
+            searchTerm={d.auditState.searchTerm}
+            onSearchChange={d.auditState.setSearchTerm}
+            onPageChange={d.auditState.setPage}
+          />
+        )}
         <AdminPortalModals
           selectedStudio={d.selectedStudio}
           inspectStudio={d.inspectStudio}

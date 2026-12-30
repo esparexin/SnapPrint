@@ -1,5 +1,4 @@
 import { CSSProperties } from 'react';
-import { adminModalStyles } from './admin-modal-styles';
 
 export const adminLayoutStyles: Record<string, CSSProperties> = {
   centeredScreen: {
@@ -33,20 +32,6 @@ export const adminLayoutStyles: Record<string, CSSProperties> = {
     color: 'var(--color-muted)',
     margin: '0.15rem 0 0',
   },
-  btnPrimary: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: '36px',
-    padding: '0.4rem 0.9rem',
-    borderRadius: '0.5rem',
-    fontSize: '0.8125rem',
-    fontWeight: 600,
-    backgroundColor: 'var(--color-primary)',
-    color: '#ffffff',
-    border: 'none',
-    cursor: 'pointer',
-  },
   errorBanner: {
     padding: '0.75rem 1rem',
     backgroundColor: '#fef2f2',
@@ -56,6 +41,16 @@ export const adminLayoutStyles: Record<string, CSSProperties> = {
     marginBottom: '1rem',
     fontSize: '0.8125rem',
   },
-  modalTitle: adminModalStyles.modalTitle,
-  modalActions: adminModalStyles.modalActions,
+  modalTitle: {
+    fontSize: '1.125rem',
+    fontWeight: 700,
+    margin: 0,
+    color: '#0f172a',
+  },
+  modalActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '0.75rem',
+    paddingTop: '0.5rem',
+  },
 };

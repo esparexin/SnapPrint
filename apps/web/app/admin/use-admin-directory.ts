@@ -2,25 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { StudioStatusSchema } from '@snapprint/contracts';
-import { ADMIN_STALE_MS, ADMIN_DIRECTORY_PAGE_SIZE } from '../../src/admin-requests';
+import { ADMIN_DIRECTORY_PAGE_SIZE, ADMIN_STALE_MS } from '../../src/admin-requests';
 import { adminStudioDirectoryRequest } from '../../src/admin-studio-directory';
+import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { useServerRequest } from '../hooks/use-server-request';
 import { AdminTabType } from './admin-tab-route';
-
-const DIRECTORY_SEARCH_DELAY_MS = 250;
 
 export function useAdminDirectory(tab: AdminTabType, enabled: boolean) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const overview = tab === 'overview';
-  const pending = overview && searchTerm.trim() !== search;
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchTerm.trim()), DIRECTORY_SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
+  const { debouncedValue: search, pending: searchPending } = useDebouncedValue(searchTerm);
+  const pending = overview && searchPending;
 
   const status = StudioStatusSchema.safeParse(statusFilter);
   const request = adminStudioDirectoryRequest(
@@ -50,6 +44,7 @@ export function useAdminDirectory(tab: AdminTabType, enabled: boolean) {
     page,
     setPage,
     loading: pending || response.loading,
+    fetching: response.fetching,
     error: response.error,
     statusFilter,
     searchTerm,

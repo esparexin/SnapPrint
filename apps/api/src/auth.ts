@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { AuthResponseSchema, LoginRequestSchema } from '@snapprint/contracts';
+import { AuthResponseSchema, LoginRequestSchema, LogoutResponseSchema } from '@snapprint/contracts';
 import { verifyPassword } from '@snapprint/domain/server';
 import {
   checkCsrfOrigin,
@@ -145,7 +145,9 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = async (app, opts
     }
 
     clearOperatorSessionCookie(reply, Boolean(config.cookieSecure));
-    return reply.status(200).send({ statusCode: 200, message: 'Logged out successfully' });
+    return reply
+      .status(200)
+      .send(LogoutResponseSchema.parse({ statusCode: 200, message: 'Logged out successfully' }));
   });
 
   // GET /auth/me - Retrieve current authenticated operator profile

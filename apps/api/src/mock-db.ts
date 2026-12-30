@@ -115,9 +115,16 @@ export function createMockDb(): { db: Db } & MockCollections {
           const cursor = {
             sort: (spec?: Record<string, 1 | -1>) => {
               if (spec) {
-                const [key, dir] = Object.entries(spec)[0] ?? [];
-                if (key)
-                  matched.sort((a, b) => compareSortValues(a[key], b[key]) * (dir === -1 ? -1 : 1));
+                const entries = Object.entries(spec);
+                if (entries.length > 0) {
+                  matched.sort((a, b) => {
+                    for (const [key, dir] of entries) {
+                      const cmp = compareSortValues(a[key], b[key]);
+                      if (cmp !== 0) return cmp * (dir === -1 ? -1 : 1);
+                    }
+                    return 0;
+                  });
+                }
               }
               return cursor;
             },

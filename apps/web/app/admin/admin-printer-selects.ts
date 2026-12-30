@@ -85,8 +85,8 @@ export function buildAdminPrinterSelects(
       value: caps.isEnabled ? 'enabled' : 'disabled',
       onChange: (v: string) => onChange({ isEnabled: v === 'enabled' }),
       opts: [
-        { v: 'enabled', l: 'Enabled (Active in Fleet)' },
-        { v: 'disabled', l: 'Disabled (Hidden from Customers)' },
+        { v: 'enabled', l: 'Enabled (Active)' },
+        { v: 'disabled', l: 'Disabled (Hidden)' },
       ],
     },
     {
@@ -106,7 +106,7 @@ export function buildAdminPrinterSelects(
       onChange: (v: string) =>
         onChange({ isColor: v === 'color', printMode: v === 'color' ? caps.printMode : 'bw_only' }),
       opts: [
-        { v: 'mono', l: 'Monochrome Hardware (B&W)' },
+        { v: 'mono', l: 'Mono Hardware (B&W)' },
         { v: 'color', l: 'Color Hardware' },
       ],
     },
@@ -118,7 +118,7 @@ export function buildAdminPrinterSelects(
       opts: [
         { v: 'bw_only', l: 'B&W Only' },
         { v: 'color_only', l: 'Colour Only', disabled: !caps.isColor },
-        { v: 'both', l: 'Both (B&W & Colour)', disabled: !caps.isColor },
+        { v: 'both', l: 'B&W & Colour', disabled: !caps.isColor },
       ],
     },
     {
@@ -128,7 +128,7 @@ export function buildAdminPrinterSelects(
       onChange: (v: string) => onChange({ duplexSupport: v as DuplexSupport }),
       opts: [
         { v: 'unsupported', l: 'Single-Sided Only' },
-        { v: 'supported', l: 'Duplex Supported (Two-Sided)' },
+        { v: 'supported', l: 'Two-Sided (Duplex)' },
         { v: 'unknown', l: 'Unverified' },
       ],
     },

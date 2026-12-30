@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PlatformStudioDetailsResponse } from '@snapprint/contracts';
+import { formatCurrencyMinor } from '@snapprint/domain';
 
 interface AdminTenantPrintVolumeCardProps {
   printStats?: PlatformStudioDetailsResponse['printStats'];
@@ -81,13 +82,13 @@ export function AdminTenantPrintVolumeCard({ printStats }: AdminTenantPrintVolum
           }}
         >
           <span>
-            Charges: <strong>₹{(printStats.totalChargesMinor / 100).toFixed(2)}</strong>
+            Charges: <strong>{formatCurrencyMinor(printStats.totalChargesMinor)}</strong>
           </span>
           <span>
-            Paid: <strong>₹{((printStats.totalPaidMinor ?? 0) / 100).toFixed(2)}</strong>
+            Paid: <strong>{formatCurrencyMinor(printStats.totalPaidMinor ?? 0)}</strong>
           </span>
           <span>
-            Pending: <strong>₹{((printStats.pendingPaymentMinor ?? 0) / 100).toFixed(2)}</strong>
+            Pending: <strong>{formatCurrencyMinor(printStats.pendingPaymentMinor ?? 0)}</strong>
           </span>
         </div>
       )}

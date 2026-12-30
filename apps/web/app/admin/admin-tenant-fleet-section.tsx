@@ -71,10 +71,6 @@ export function AdminTenantFleetSection({
                         ? 'admin-badge--success'
                         : 'admin-badge--danger'
                     }`}
-                    style={{
-                      backgroundColor:
-                        p.status === 'online' || p.status === 'idle' ? '#ecfdf5' : '#fef2f2',
-                    }}
                   >
                     {p.status}
                   </span>

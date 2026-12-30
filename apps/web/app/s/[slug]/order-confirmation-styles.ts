@@ -1,6 +1,9 @@
 import React from 'react';
 import { CustomPaperSizeSummary, OrderRecord } from '@snapprint/contracts';
+import { formatCurrencyMinor } from '@snapprint/domain';
 import { resolveFormatLabel } from './format-size-label';
+
+export { formatCurrencyMinor };
 
 export function formatPrintSettingsSummary(
   item: OrderRecord['items'][number],
@@ -16,10 +19,6 @@ export function formatPrintSettingsSummary(
 export function formatQuantitySummary(item: OrderRecord['items'][number]): string {
   const sheets = `${item.sheetsCount} ${item.sheetsCount === 1 ? 'sheet' : 'sheets'}`;
   return `${item.copies} (${sheets})`;
-}
-
-export function formatCurrencyMinor(amountMinor: number): string {
-  return `₹${(amountMinor / 100).toFixed(2)}`;
 }
 
 export function getOrderStatusLabel(status: string): string {

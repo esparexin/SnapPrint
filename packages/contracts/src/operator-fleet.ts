@@ -9,6 +9,7 @@ import {
   PrinterPrintModeSchema,
   PrinterRoleSchema,
 } from './printer-core.js';
+import { PrintJobStatusSchema } from './printer-agent.js';
 
 export const StudioFleetAllowanceSchema = z.object({
   registeredCount: z.number().int().nonnegative(),
@@ -84,3 +85,42 @@ export const DeletePrinterResponseSchema = z.object({
   printerId: z.string(),
 });
 export type DeletePrinterResponse = z.infer<typeof DeletePrinterResponseSchema>;
+
+export const ConfirmPrinterCapabilityResponseSchema = z.object({
+  success: z.boolean(),
+  printerId: z.string(),
+  duplexSupport: z.enum(['supported', 'unsupported']),
+  capabilityProvenance: CapabilityProvenanceSchema,
+});
+export type ConfirmPrinterCapabilityResponse = z.infer<
+  typeof ConfirmPrinterCapabilityResponseSchema
+>;
+
+export const UnbindDeviceResponseSchema = z.object({
+  success: z.boolean(),
+  deviceId: z.string(),
+  status: z.literal('unbound'),
+});
+export type UnbindDeviceResponse = z.infer<typeof UnbindDeviceResponseSchema>;
+
+export const ToggleCustomPaperSizeResponseSchema = z.object({
+  success: z.boolean(),
+  id: z.string(),
+  isEnabled: z.boolean(),
+});
+export type ToggleCustomPaperSizeResponse = z.infer<typeof ToggleCustomPaperSizeResponseSchema>;
+
+export const RequeuePrintJobResponseSchema = z.object({
+  success: z.boolean(),
+  jobId: z.string(),
+  status: PrintJobStatusSchema,
+});
+export type RequeuePrintJobResponse = z.infer<typeof RequeuePrintJobResponseSchema>;
+
+export const PrinterConfigurationUpdateResponseSchema = z.object({
+  success: z.boolean(),
+  printer: StudioPrinterSchema,
+});
+export type PrinterConfigurationUpdateResponse = z.infer<
+  typeof PrinterConfigurationUpdateResponseSchema
+>;

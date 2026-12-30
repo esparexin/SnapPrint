@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { CustomPaperSizeSummary, QuoteItemBreakdown } from '@snapprint/contracts';
+import { formatCurrencyMinor } from '@snapprint/domain';
 import { resolveFormatLabel } from './format-size-label';
 
 interface OrderItemsBreakdownProps {
@@ -70,7 +71,7 @@ export function OrderItemsBreakdown({ items, customPaperSizes }: OrderItemsBreak
                 whiteSpace: 'nowrap',
               }}
             >
-              ₹{(item.subtotalMinor / 100).toFixed(2)}
+              {formatCurrencyMinor(item.subtotalMinor)}
             </div>
           </div>
           <div

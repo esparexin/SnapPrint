@@ -102,10 +102,15 @@ describe('Printer Capability Client (apps/web)', () => {
         ok: true,
         json: async () => ({
           id: 'cps_123',
+          studioId,
+          printerId: 'prn_1',
           name: '12x18 Poster',
           width: 12,
           height: 18,
           unit: 'in',
+          isEnabled: true,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
         }),
       })
       .mockResolvedValueOnce({
@@ -154,8 +159,14 @@ describe('Printer Capability Client (apps/web)', () => {
         success: true,
         printer: {
           id: 'prn_1',
+          studioId,
           name: 'HP LaserJet',
+          driverName: 'HP Driver',
+          role: 'primary',
+          isColorSupported: false,
           supportedPaperSizes: ['A4', 'legal'],
+          status: 'online',
+          lastSeenAt: '2026-12-01T00:00:00.000Z',
         },
       }),
     });

@@ -95,13 +95,28 @@ function enrichJobDoc(
 export async function listEnrichedPrintJobsByStudio(
   db: Db,
   studioId: string,
-  options: { status?: StudioPrintJobsFilter; limit?: number; skip?: number } = {}
+  options: { status?: StudioPrintJobsFilter; search?: string; limit?: number; skip?: number } = {}
 ): Promise<{ jobs: PrintQueueJobItem[]; totalCount: number; limit: number; skip: number }> {
   const limit = Math.min(Math.max(1, options.limit ?? 25), 100);
   const skip = Math.max(0, options.skip ?? 0);
   const filter: Record<string, unknown> = { studioId, ...resolveJobStatusFilter(options.status) };
+  if (options.search?.trim()) {
+    const escaped = options.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = { $regex: escaped, $options: 'i' };
+    const matchingOrders = await db
+      .collection<OrderDocument>(ORDERS_COLLECTION)
+      .find({ studioId, orderNumber: regex }, { projection: { _id: 0, orderId: 1 } })
+      .limit(100)
+      .toArray();
+    const orderIds = matchingOrders.map((o) => o.orderId).filter(Boolean);
+    filter.$or = [
+      { filename: regex },
+      { printerName: regex },
+      ...(orderIds.length > 0 ? [{ orderId: { $in: orderIds } }] : []),
+    ];
+  }
   const col = db.collection<PrintJobDocument>(PRINT_JOBS_COLLECTION);
-  const cursor = col.find(filter, { projection: { _id: 0 } }).sort({ createdAt: -1 });
+  const cursor = col.find(filter, { projection: { _id: 0 } }).sort({ createdAt: -1, jobId: 1 });
   if (skip > 0) cursor.skip(skip);
 
   const [docs, totalCount] = await Promise.all([

@@ -40,7 +40,9 @@ export function buildAdminTabUrl(
 export function getTabFetchRequirements(tab: AdminTabType) {
   return {
     needsMetrics: tab === 'overview',
-    needsStudios: tab === 'overview' || tab === 'subscriptions' || tab === 'printers_pricing',
+    needsStudios: tab === 'overview',
+    needsStudioOptions: tab === 'printers_pricing',
+    needsSubscriptions: tab === 'subscriptions',
     needsAudit: tab === 'audit',
     needsUsers: tab === 'users',
   };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AdminSearchQuerySchema } from './pagination.js';
 import { OrderStatusSchema } from './document-print.js';
 import { OrderPaymentStatusSchema } from './payment.js';
 import { PrintJobRecordSchema, PrintJobStatusSchema } from './printer-agent.js';
@@ -22,6 +23,7 @@ export type StudioPrintJobsFilter = z.infer<typeof StudioPrintJobsFilterSchema>;
 
 export const StudioPrintJobsQuerySchema = z.object({
   status: StudioPrintJobsFilterSchema.optional(),
+  search: AdminSearchQuerySchema.optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   skip: z.coerce.number().int().nonnegative().optional(),
 });

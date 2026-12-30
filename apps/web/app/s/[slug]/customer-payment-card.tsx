@@ -2,7 +2,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { OrderRecord, PublicPaymentSettings } from '@snapprint/contracts';
-import { resolveCustomerPaymentMethods } from '@snapprint/domain';
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  formatCurrencyMinor,
+  resolveCustomerPaymentMethods,
+} from '@snapprint/domain';
 import { triggerOnlineCheckout } from './customer-payment-helpers';
 import { customerPaymentStyles as styles } from './customer-payment-styles';
 import { BanknoteIcon, CreditCardIcon, ZapIcon } from './storefront-icons';
@@ -16,12 +20,6 @@ interface CustomerPaymentCardProps {
   initialPaymentMethod?: 'cash' | 'online';
   onPaymentSuccess: () => void;
 }
-
-const fallbackSettings = {
-  enableCounterPayment: true,
-  enableOnlinePayment: false,
-  isRazorpayConfirmed: false,
-};
 
 export function CustomerPaymentCard({
   order,
@@ -37,7 +35,7 @@ export function CustomerPaymentCard({
   const inFlightRef = useRef(false);
   const autoTriggeredRef = useRef(false);
 
-  const methods = resolveCustomerPaymentMethods(payment ?? fallbackSettings);
+  const methods = resolveCustomerPaymentMethods(payment ?? DEFAULT_PAYMENT_SETTINGS);
   const enableCounter = methods.includes('counter_cash');
   const enableOnline = methods.includes('razorpay');
   const paidAmount = order.paidAmountMinor ?? 0;
@@ -96,7 +94,7 @@ export function CustomerPaymentCard({
               Payment Completed (PAID)
             </div>
             <div style={{ fontSize: '11.5px', color: '#15803d', lineHeight: 1.3 }}>
-              Full amount of ₹{(paidAmount / 100).toFixed(2)} received
+              Full amount of {formatCurrencyMinor(paidAmount)} received
             </div>
           </div>
         </div>

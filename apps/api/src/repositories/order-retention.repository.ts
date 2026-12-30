@@ -46,9 +46,9 @@ function applyAssetRetentionToOrder(
       uploadedAt: asset.createdAt,
       expiresAt,
       deletionStatus: state,
-      deletionReason: asset.deletionReason ?? item.deletionReason,
+      deletionReason: asset.deletionReason ?? item.deletionReason ?? undefined,
       isDeleted: state === 'deleted',
-      deletedAt: asset.deletedAt ?? item.deletedAt,
+      deletedAt: asset.deletedAt ?? item.deletedAt ?? undefined,
     };
   });
   return { ...order, items };
