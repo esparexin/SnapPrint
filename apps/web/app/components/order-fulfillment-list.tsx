@@ -54,6 +54,7 @@ export function OrderFulfillmentList({
               type="button"
               onClick={onDismissError}
               aria-label="Dismiss error"
+              className="portal-dismiss-btn"
               style={{ ...orderTableStyles.dismissBtn, color: '#b91c1c' }}
             >
               ✕
@@ -79,6 +80,7 @@ export function OrderFulfillmentList({
               type="button"
               onClick={onDismissSuccess}
               aria-label="Dismiss message"
+              className="portal-dismiss-btn"
               style={{ ...orderTableStyles.dismissBtn, color: '#15803d' }}
             >
               ✕

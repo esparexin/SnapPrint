@@ -3,7 +3,9 @@
 import React from 'react';
 import { StudioPrintJobsFilter } from '@snapprint/contracts';
 import { usePrintQueue } from '../hooks/use-print-queue';
+import { OrderQueuePagination } from './order-queue-pagination';
 import { PrintQueueRow } from './print-queue-row';
+import { SearchInput } from './search-input';
 
 interface PrintQueuePanelProps {
   studioId: string;
@@ -20,8 +22,7 @@ const FILTERS: { id: StudioPrintJobsFilter; label: string }[] = [
 ];
 
 export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
-  const { filter, setFilter, jobs, totalCount, loading, error, busyJobId, handleRequeue } =
-    usePrintQueue(studioId, live);
+  const q = usePrintQueue(studioId, live);
 
   return (
     <div>
@@ -43,16 +44,16 @@ export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
               key={f.id}
               type="button"
               className="portal-chip-btn"
-              onClick={() => setFilter(f.id)}
+              onClick={() => q.setFilter(f.id)}
               style={{
                 padding: '5px 12px',
                 borderRadius: '16px',
                 fontSize: '12px',
                 fontWeight: 600,
                 border: '1px solid',
-                borderColor: filter === f.id ? '#0284c7' : '#cbd5e1',
-                backgroundColor: filter === f.id ? '#e0f2fe' : '#ffffff',
-                color: filter === f.id ? '#0369a1' : '#475569',
+                borderColor: q.filter === f.id ? '#0284c7' : '#cbd5e1',
+                backgroundColor: q.filter === f.id ? '#e0f2fe' : '#ffffff',
+                color: q.filter === f.id ? '#0369a1' : '#475569',
                 cursor: 'pointer',
               }}
             >
@@ -60,9 +61,18 @@ export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
             </button>
           ))}
         </div>
-        <span style={{ fontSize: '12px', color: '#64748b' }}>{totalCount} jobs</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <SearchInput
+            id="operator-print-queue-search"
+            ariaLabel="Search print jobs by order number, customer, file, or printer"
+            placeholder="Search order, file, printer..."
+            value={q.searchTerm}
+            onChange={q.setSearchTerm}
+          />
+          <span style={{ fontSize: '12px', color: '#64748b' }}>{q.totalCount} jobs</span>
+        </div>
       </div>
-      {error && (
+      {q.error && (
         <div
           role="alert"
           style={{
@@ -75,16 +85,16 @@ export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
             fontSize: '13px',
           }}
         >
-          {error}
+          {q.error}
         </div>
       )}
-      {loading ? (
+      {q.loading ? (
         <div
           style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b', fontSize: '14px' }}
         >
           Loading print queue...
         </div>
-      ) : jobs.length === 0 ? (
+      ) : q.jobs.length === 0 ? (
         <div
           style={{ textAlign: 'center', padding: '36px 16px', color: '#64748b', fontSize: '14px' }}
         >
@@ -108,18 +118,26 @@ export function PrintQueuePanel({ studioId, live }: PrintQueuePanelProps) {
               </tr>
             </thead>
             <tbody>
-              {jobs.map((job) => (
+              {q.jobs.map((job) => (
                 <PrintQueueRow
                   key={job.jobId}
                   job={job}
-                  busy={busyJobId === job.jobId}
-                  onRequeue={handleRequeue}
+                  busy={q.busyJobId === job.jobId}
+                  onRequeue={q.handleRequeue}
                 />
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <OrderQueuePagination
+        page={q.page}
+        pageSize={q.pageSize}
+        totalCount={q.totalCount}
+        loading={q.loading}
+        itemLabel="jobs"
+        onPageChange={q.setPage}
+      />
     </div>
   );
 }

@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuthResponse } from '@snapprint/contracts';
 import { AuthApiError, fetchCurrentUser } from '../../src/auth-client';
-import { adminLayoutStyles } from '../admin/admin-layout-styles';
 import { type SessionErrorInfo, SessionErrorView } from '../components/session-error-view';
 import { OperatorNoOperatorCard } from './operator-no-operator-card';
 
@@ -52,9 +51,9 @@ export default function OperatorPage() {
 
   if (loading) {
     return (
-      <div style={adminLayoutStyles.centeredScreen}>
+      <div className="sp-centered-screen">
         <div style={{ textAlign: 'center' }}>
-          <div style={adminLayoutStyles.spinner} />
+          <div className="sp-spinner" />
         </div>
       </div>
     );
@@ -78,9 +77,9 @@ export default function OperatorPage() {
   if (!auth || !isOperator) return <OperatorNoOperatorCard />;
 
   return (
-    <div style={adminLayoutStyles.centeredScreen}>
+    <div className="sp-centered-screen">
       <div style={{ textAlign: 'center' }}>
-        <div style={adminLayoutStyles.spinner} />
+        <div className="sp-spinner" />
       </div>
     </div>
   );

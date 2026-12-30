@@ -2996,7 +2996,7 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  overflow: hidden;
+  overflow: visible;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px));
 }
@@ -4280,8 +4280,9 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   .order-queue-table tbody td:last-child button,
   .order-queue-table [role='menu'] button,
   .print-queue-table button,
+  .portal-orders-card .portal-orders-pagination button,
   .portal-orders-card nav[aria-label='Orders pagination'] button,
-  .portal-orders-card button,
+  .portal-orders-card button:not(.portal-dismiss-btn),
   .portal-printer-controls select,
   .portal-printer-controls button,
   .portal-touch-btn,
@@ -4293,6 +4294,21 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
     right: auto !important;
     left: 0 !important;
     max-width: calc(100vw - 48px) !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) and (pointer: coarse) {
+  .order-queue-table tbody td:last-child button,
+  .order-queue-table [role='menu'] button,
+  .print-queue-table button,
+  .portal-orders-card .portal-orders-pagination button,
+  .portal-orders-card nav[aria-label='Orders pagination'] button,
+  .portal-orders-card button:not(.portal-dismiss-btn),
+  .portal-printer-controls select,
+  .portal-printer-controls button,
+  .portal-touch-btn,
+  .portal-chip-btn {
+    min-height: 44px !important;
   }
 }
 
@@ -4495,6 +4511,7 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   min-width: 0;
 }
 
+.sp-search-wrap,
 .admin-search-wrap {
   position: relative;
   display: flex;
@@ -4504,6 +4521,7 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   flex: 1 1 200px;
 }
 
+.sp-search-icon,
 .admin-search-icon {
   position: absolute;
   left: 0.625rem;
@@ -4514,8 +4532,61 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   justify-content: center;
 }
 
+.sp-search-input,
 .admin-search-input {
   padding-inline-start: 2rem !important;
+}
+
+.sp-centered-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--sp-surface-page, #f8fafc);
+  padding: 1rem;
+  font-family: var(--font-family);
+}
+
+.sp-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 4px solid var(--color-primary);
+  border-top-color: transparent;
+  border-radius: 50%;
+  margin: 0 auto 0.75rem;
+  animation: sp-spin 0.8s linear infinite;
+}
+
+@keyframes sp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sp-badge--success {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.sp-badge--danger {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.sp-badge--neutral {
+  background-color: #f1f5f9;
+  color: #475569;
 }
 
 .admin-filter-select {

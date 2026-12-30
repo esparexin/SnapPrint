@@ -2,11 +2,7 @@
 
 import React from 'react';
 import { StudioSubscriptionRecord, SubscriptionPlanDefinition } from '@snapprint/contracts';
-import {
-  formatDaysRemaining,
-  formatPlanLabel,
-  getSubscriptionBadgeStyle,
-} from '../admin/admin-subscription-helpers';
+import { formatSubscriptionDaysRemaining, resolveSubscriptionPlanLabel } from '@snapprint/domain';
 
 interface StatusCardProps {
   subscription: StudioSubscriptionRecord | null;
@@ -47,16 +43,18 @@ export function StudioSubscriptionStatusCard({
               marginTop: '0.125rem',
             }}
           >
-            {formatPlanLabel(subscription?.plan, plans)}
+            {resolveSubscriptionPlanLabel(subscription?.plan, plans)}
             {isTrial && ' (Free Trial)'}
           </div>
         </div>
-        <span style={getSubscriptionBadgeStyle(isActive)}>{isActive ? 'Active' : 'Expired'}</span>
+        <span className={isActive ? 'sp-badge sp-badge--success' : 'sp-badge sp-badge--danger'}>
+          {isActive ? 'Active' : 'Expired'}
+        </span>
       </div>
 
       <div style={{ fontSize: '0.8125rem', color: '#475569', marginTop: '0.5rem' }}>
         {subscription?.expiresAt
-          ? `${formatDaysRemaining(subscription.expiresAt, isActive)} · Expires ${new Date(
+          ? `${formatSubscriptionDaysRemaining(subscription.expiresAt, isActive)} · Expires ${new Date(
               subscription.expiresAt
             ).toLocaleDateString()}`
           : canActivateTrial

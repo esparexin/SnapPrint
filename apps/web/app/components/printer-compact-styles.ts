@@ -52,7 +52,8 @@ export const getPrinterRemoveBtnStyle = (disabled: boolean): React.CSSProperties
 });
 
 export const getPrinterStatusSelectStyle = (bg: string, color: string): React.CSSProperties => ({
-  padding: '4px 8px',
+  paddingBlock: '4px',
+  paddingInlineStart: '10px',
   borderRadius: '6px',
   border: '1px solid #cbd5e1',
   fontSize: '0.75rem',

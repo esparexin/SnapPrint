@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { PrintQueueJobItem } from '@snapprint/contracts';
-import { resolveFormatLabel } from '@snapprint/domain';
+import { getPrintJobStatusLabel, resolveFormatLabel } from '@snapprint/domain';
 import { useOnlineStatus } from '../hooks/use-portal-pwa';
 
 interface PrintQueueRowProps {
@@ -11,18 +11,19 @@ interface PrintQueueRowProps {
   onRequeue: (jobId: string) => void;
 }
 
-const JOB_LABELS: Record<string, { text: string; bg: string; fg: string }> = {
-  pending: { text: 'Queued', bg: '#f0fdf4', fg: '#15803d' },
-  processing: { text: 'Printing', bg: '#eff6ff', fg: '#1d4ed8' },
-  completed: { text: 'Printed', bg: '#f0fdf4', fg: '#166534' },
-  failed: { text: 'Failed', bg: '#fef2f2', fg: '#b91c1c' },
-  stalled: { text: 'Stalled', bg: '#fffbeb', fg: '#b45309' },
+const JOB_COLORS: Record<string, { bg: string; fg: string }> = {
+  pending: { bg: '#f0fdf4', fg: '#15803d' },
+  processing: { bg: '#eff6ff', fg: '#1d4ed8' },
+  completed: { bg: '#f0fdf4', fg: '#166534' },
+  failed: { bg: '#fef2f2', fg: '#b91c1c' },
+  stalled: { bg: '#fffbeb', fg: '#b45309' },
 };
 
 export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
   const online = useOnlineStatus();
   const requeueDisabled = busy || !online;
-  const badge = JOB_LABELS[job.status] || JOB_LABELS.pending;
+  const badgeColor = JOB_COLORS[job.status] || JOB_COLORS.pending;
+  const badgeText = getPrintJobStatusLabel(job.status);
   const isPaid = job.paymentStatus === 'PAID';
   const canRequeue = job.status === 'failed' || job.status === 'stalled';
   const sizeLabel = resolveFormatLabel(job.paperSize, undefined, job.paperSizeMeta);
@@ -68,11 +69,11 @@ export function PrintQueueRow({ job, busy, onRequeue }: PrintQueueRowProps) {
             borderRadius: '9999px',
             fontSize: '11px',
             fontWeight: 700,
-            backgroundColor: badge.bg,
-            color: badge.fg,
+            backgroundColor: badgeColor.bg,
+            color: badgeColor.fg,
           }}
         >
-          {badge.text}
+          {badgeText}
         </span>
       </td>
       <td style={{ padding: '10px 16px', textAlign: 'right' }}>

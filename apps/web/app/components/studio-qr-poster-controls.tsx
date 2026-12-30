@@ -52,6 +52,7 @@ export function StudioQrPosterControls(p: StudioQrPosterControlsProps) {
             id="qr-poster-paper-size"
             value={p.paperId}
             onChange={(e) => p.onPaperIdChange(e.target.value)}
+            className="sp-control sp-select"
             style={posterControlStyles.select}
           >
             {POSTER_PAPER_CATEGORIES_ORDER.map((category) => (
@@ -119,6 +120,7 @@ export function StudioQrPosterControls(p: StudioQrPosterControlsProps) {
             id="qr-poster-sheet-target"
             value={p.sheetTarget}
             onChange={(e) => p.onSheetTargetChange(e.target.value as PosterSheetTarget)}
+            className="sp-control sp-select"
             style={posterControlStyles.select}
           >
             {p.sheetOptions.map((opt) => (
