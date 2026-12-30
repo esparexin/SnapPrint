@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
-import { PhotoAssetListResponseSchema, UploadIntentResponseSchema } from '@snapprint/contracts';
+import {
+  AssetDeletionResponseSchema,
+  PhotoAssetListResponseSchema,
+  UploadIntentResponseSchema,
+} from '@snapprint/contracts';
 import {
   authenticateCustomerSession,
   listAccessibleSessionAssets,
@@ -167,7 +171,9 @@ export const assetRoutes: FastifyPluginAsync<AssetRouteOptions> = async (app, op
           .send({ statusCode: delRes.statusCode, code: delRes.code, message: delRes.message });
       }
 
-      return reply.status(200).send({ success: true, assetId: asset.assetId });
+      return reply
+        .status(200)
+        .send(AssetDeletionResponseSchema.parse({ success: true, assetId: asset.assetId }));
     }
   );
 };

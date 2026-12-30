@@ -1,8 +1,9 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
-  AdminPrinterConfigItemSchema,
+  AdminStudioPrintersResponseSchema,
   AdminUpdatePrinterRequestSchema,
+  AdminUpdatePrinterResponseSchema,
   PrinterIdSchema,
   StudioIdSchema,
 } from '@snapprint/contracts';
@@ -47,7 +48,7 @@ export const platformAdminPrinterRoutes: FastifyPluginAsync<
           .status(404)
           .send({ statusCode: 404, code: 'STUDIO_NOT_FOUND', message: 'Studio not found.' });
       }
-      return reply.status(200).send(view);
+      return reply.status(200).send(AdminStudioPrintersResponseSchema.parse(view));
     }
   );
 
@@ -103,10 +104,12 @@ export const platformAdminPrinterRoutes: FastifyPluginAsync<
           body.data,
           req.operator?.user.id || 'system'
         );
-        return reply.status(200).send({
-          success: true,
-          printer: AdminPrinterConfigItemSchema.parse(updated),
-        });
+        return reply.status(200).send(
+          AdminUpdatePrinterResponseSchema.parse({
+            success: true,
+            printer: updated,
+          })
+        );
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {
           return reply.status(400).send({

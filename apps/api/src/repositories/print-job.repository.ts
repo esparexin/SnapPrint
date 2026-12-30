@@ -43,6 +43,14 @@ export interface PrintJobDocument {
   completedAt?: Date;
 }
 
+function optString(val: unknown): string | undefined {
+  return typeof val === 'string' && val.trim().length > 0 ? val : undefined;
+}
+
+function optNumber(val: unknown): number | undefined {
+  return typeof val === 'number' && Number.isFinite(val) ? val : undefined;
+}
+
 export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
   return {
     jobId: doc.jobId,
@@ -52,7 +60,7 @@ export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
     assetId: doc.assetId,
     targetPrinterId: doc.targetPrinterId,
     printerName: doc.printerName,
-    deviceId: doc.deviceId,
+    deviceId: optString(doc.deviceId),
     colorMode: doc.colorMode,
     paperSize: doc.paperSize,
     ...(doc.paperSizeMeta ? { paperSizeMeta: doc.paperSizeMeta } : {}),
@@ -62,13 +70,13 @@ export function toPrintJobRecord(doc: PrintJobDocument): PrintJobRecord {
     ...(doc.isPrecomposedOutput ? { isPrecomposedOutput: true } : {}),
     copies: doc.copies,
     filename: doc.filename,
-    pageRange: doc.pageRange,
+    pageRange: optString(doc.pageRange),
     status: doc.status,
-    claimedByDeviceId: doc.claimedByDeviceId,
-    pagesPrinted: doc.pagesPrinted,
-    totalPages: doc.totalPages,
+    claimedByDeviceId: optString(doc.claimedByDeviceId),
+    pagesPrinted: optNumber(doc.pagesPrinted),
+    totalPages: optNumber(doc.totalPages),
     leaseExpiresAt: doc.leaseExpiresAt ? new Date(doc.leaseExpiresAt).toISOString() : undefined,
-    errorMessage: doc.errorMessage,
+    errorMessage: optString(doc.errorMessage),
     createdAt: new Date(doc.createdAt).toISOString(),
     completedAt: doc.completedAt ? new Date(doc.completedAt).toISOString() : undefined,
   };

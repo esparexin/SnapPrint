@@ -46,7 +46,7 @@ describe('Database Indexes & Connection State', () => {
 
     // Verify users collection indexes
     expect(createdIndexes['users']).toBeDefined();
-    expect(createdIndexes['users']).toHaveLength(2);
+    expect(createdIndexes['users']).toHaveLength(3);
     expect(createdIndexes['users']).toContainEqual({
       key: { id: 1 },
       unique: true,
@@ -56,6 +56,10 @@ describe('Database Indexes & Connection State', () => {
       key: { email: 1 },
       unique: true,
       name: 'uid_user_email',
+    });
+    expect(createdIndexes['users']).toContainEqual({
+      key: { status: 1, createdAt: -1, id: 1 },
+      name: 'idx_user_status_created_id',
     });
 
     // Verify operator_sessions collection indexes

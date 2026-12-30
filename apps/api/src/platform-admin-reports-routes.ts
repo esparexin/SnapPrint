@@ -2,7 +2,10 @@ import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   AdminStudioJobsReportQuerySchema,
+  AdminStudioJobsReportResponseSchema,
   AdminStudioOrdersReportQuerySchema,
+  AdminStudioOrdersReportResponseSchema,
+  AdminStudioPrintReportSummarySchema,
   StudioIdSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
@@ -45,7 +48,7 @@ export const platformAdminReportsRoutes: FastifyPluginAsync<
         });
       }
 
-      return reply.status(200).send(summary);
+      return reply.status(200).send(AdminStudioPrintReportSummarySchema.parse(summary));
     }
   );
 
@@ -72,7 +75,7 @@ export const platformAdminReportsRoutes: FastifyPluginAsync<
       }
 
       const data = await listAdminStudioOrders(getActiveDb(), sId.data, query.data);
-      return reply.status(200).send(data);
+      return reply.status(200).send(AdminStudioOrdersReportResponseSchema.parse(data));
     }
   );
 
@@ -99,7 +102,7 @@ export const platformAdminReportsRoutes: FastifyPluginAsync<
       }
 
       const data = await listAdminStudioPrintJobs(getActiveDb(), sId.data, query.data);
-      return reply.status(200).send(data);
+      return reply.status(200).send(AdminStudioJobsReportResponseSchema.parse(data));
     }
   );
 };

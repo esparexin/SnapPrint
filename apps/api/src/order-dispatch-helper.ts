@@ -4,12 +4,17 @@ import { Db } from 'mongodb';
 import {
   ORDER_AUDIT_ACTIONS,
   OrderAuditEvent,
+  OrderListQuery,
   OrderListResponseSchema,
   OrderRecord,
   OrderStatus,
 } from '@snapprint/contracts';
 import { resolvePrinterForJob } from '@snapprint/domain';
-import { updateOrderStatus } from './repositories/order.repository.js';
+import {
+  countOrdersByStudio,
+  listOrdersByStudio,
+  updateOrderStatus,
+} from './repositories/order.repository.js';
 import {
   enrichOrderWithAssetRetention,
   enrichOrdersWithAssetRetention,
@@ -37,6 +42,21 @@ export async function buildEnrichedOrderListResponse(
     skip,
     serverTime: now.toISOString(),
   });
+}
+
+export async function listEnrichedOrdersPage(db: Db, studioId: string, query: OrderListQuery) {
+  const limit = Math.min(Math.max(1, query.limit ?? 50), 100);
+  const skip = Math.max(0, query.skip ?? 0);
+  const [orders, totalCount] = await Promise.all([
+    listOrdersByStudio(db, studioId, {
+      status: query.status,
+      search: query.search,
+      limit,
+      skip,
+    }),
+    countOrdersByStudio(db, studioId, query.status, query.search),
+  ]);
+  return buildEnrichedOrderListResponse(db, studioId, orders, totalCount, limit, skip);
 }
 
 export { enrichOrderWithAssetRetention };

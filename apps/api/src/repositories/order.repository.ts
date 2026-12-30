@@ -11,7 +11,7 @@ import {
   SmartPaperLayoutSnapshot,
 } from '@snapprint/contracts';
 import { OPEN_ORDER_STATUSES } from '@snapprint/domain';
-import { sanitizeOrderDocument } from './order-sanitizer.js';
+import { buildOrderSearchFilter, sanitizeOrderDocument } from './order-sanitizer.js';
 
 export const ORDERS_COLLECTION = 'orders';
 
@@ -121,13 +121,9 @@ export async function findOrderBySessionAndId(
   return doc ? toOrderContract(doc) : null;
 }
 
-function resolveStatusMongoFilter(status?: OrderQueueFilter): unknown {
-  if (!status) return undefined;
-  return status === 'open' ? { $in: OPEN_ORDER_STATUSES } : status;
-}
-
 export interface ListOrdersOptions {
   status?: OrderQueueFilter;
+  search?: string;
   limit?: number;
   skip?: number;
 }
@@ -135,12 +131,12 @@ export interface ListOrdersOptions {
 export async function countOrdersByStudio(
   db: Db,
   studioId: string,
-  status?: OrderQueueFilter
+  status?: OrderQueueFilter,
+  search?: string
 ): Promise<number> {
-  const filter: Record<string, unknown> = { studioId };
-  const statusFilter = resolveStatusMongoFilter(status);
-  if (statusFilter) filter.status = statusFilter;
-  return db.collection(ORDERS_COLLECTION).countDocuments(filter);
+  return db
+    .collection(ORDERS_COLLECTION)
+    .countDocuments(buildOrderSearchFilter(studioId, status, search, OPEN_ORDER_STATUSES));
 }
 
 export async function listOrdersByStudio(
@@ -150,15 +146,17 @@ export async function listOrdersByStudio(
 ): Promise<OrderRecord[]> {
   const limit = typeof opts === 'number' ? opts : (opts?.limit ?? 50);
   const skip = typeof opts === 'object' ? (opts?.skip ?? 0) : 0;
-  const filter: Record<string, unknown> = { studioId };
-  if (typeof opts === 'object' && opts?.status) {
-    filter.status = resolveStatusMongoFilter(opts.status);
-  }
+  const filter = buildOrderSearchFilter(
+    studioId,
+    typeof opts === 'object' ? opts?.status : undefined,
+    typeof opts === 'object' ? opts?.search : undefined,
+    OPEN_ORDER_STATUSES
+  );
 
   const cursor = db
     .collection<OrderDocument>(ORDERS_COLLECTION)
     .find(filter, { projection: { _id: 0 } })
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1, orderId: 1 });
 
   if (skip > 0) cursor.skip(skip);
   const docs = await cursor.limit(Math.min(limit, 100)).toArray();

@@ -7,10 +7,10 @@ import {
   ListPlatformStudiosResponseSchema,
   PlatformAuditEntrySchema,
   PlatformMetricsResponseSchema,
-  PlatformStudioDetailsResponseSchema,
   PlatformStudioItemSchema,
   UpdatePlatformStudioStatusRequestSchema,
 } from './platform-admin.js';
+import { PlatformStudioDetailsResponseSchema } from './platform-admin-details.js';
 
 describe('platform-admin contracts', () => {
   it('validates PlatformMetricsResponseSchema', () => {

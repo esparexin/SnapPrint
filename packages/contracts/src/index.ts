@@ -1,4 +1,5 @@
 export * from './schemas.js';
+export * from './pagination.js';
 export * from './phone.js';
 export * from './response.js';
 export * from './tenant.js';
@@ -20,6 +21,8 @@ export * from './printer-registration.js';
 export * from './print-queue.js';
 export * from './workspace.js';
 export * from './platform-admin.js';
+export * from './platform-admin-details.js';
+export * from './platform-admin-subscriptions.js';
 export * from './platform-admin-printer.js';
 export * from './deleted-users.js';
 export * from './subscription.js';

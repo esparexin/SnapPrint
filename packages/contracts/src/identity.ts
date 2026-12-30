@@ -145,3 +145,9 @@ export const CloseUserAccountResponseSchema = z.object({
   message: z.string(),
 });
 export type CloseUserAccountResponse = z.infer<typeof CloseUserAccountResponseSchema>;
+
+export const LogoutResponseSchema = z.object({
+  statusCode: z.number().int(),
+  message: z.string(),
+});
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;

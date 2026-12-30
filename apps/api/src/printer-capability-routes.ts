@@ -2,11 +2,16 @@ import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import {
   ConfirmPrinterCapabilityRequestSchema,
+  ConfirmPrinterCapabilityResponseSchema,
   CreateCustomPaperSizeRequestSchema,
+  CustomPaperSizeSchema,
+  DeleteCustomPaperSizeResponseSchema,
   STANDARD_PAPER_CATALOGUE,
   StudioPaperSizesResponseSchema,
   ToggleCustomPaperSizeRequestSchema,
+  ToggleCustomPaperSizeResponseSchema,
   UnbindDeviceRequestSchema,
+  UnbindDeviceResponseSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
 import { requireStudioPermission } from './plugins/authorization.js';
@@ -72,12 +77,14 @@ export async function registerPrinterCapabilityRoutes(
       );
       if (!updated)
         return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
-      return reply.send({
-        success: true,
-        printerId: request.params.printerId,
-        duplexSupport: body.data.duplexSupport,
-        capabilityProvenance: 'manual_verified',
-      });
+      return reply.send(
+        ConfirmPrinterCapabilityResponseSchema.parse({
+          success: true,
+          printerId: request.params.printerId,
+          duplexSupport: body.data.duplexSupport,
+          capabilityProvenance: 'manual_verified',
+        })
+      );
     }
   );
 
@@ -97,7 +104,13 @@ export async function registerPrinterCapabilityRoutes(
           'DEVICE_NOT_FOUND',
           'Device not found in this studio or already unbound.'
         );
-      return reply.send({ success: true, deviceId: request.params.deviceId, status: 'unbound' });
+      return reply.send(
+        UnbindDeviceResponseSchema.parse({
+          success: true,
+          deviceId: request.params.deviceId,
+          status: 'unbound',
+        })
+      );
     }
   );
 
@@ -139,7 +152,7 @@ export async function registerPrinterCapabilityRoutes(
         return notFound(reply, 'PRINTER_NOT_FOUND', 'Printer not found in this studio.');
 
       const created = await createCustomPaperSize(db, request.params.studioId, body.data);
-      return reply.status(201).send(created);
+      return reply.status(201).send(CustomPaperSizeSchema.parse(created));
     }
   );
 
@@ -155,7 +168,7 @@ export async function registerPrinterCapabilityRoutes(
         return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       const deleted = await deleteCustomPaperSize(db, studioId, id);
       if (!deleted) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
-      return reply.send({ success: true, id });
+      return reply.send(DeleteCustomPaperSizeResponseSchema.parse({ success: true, id }));
     }
   );
 
@@ -174,7 +187,13 @@ export async function registerPrinterCapabilityRoutes(
         return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
       const toggled = await toggleCustomPaperSize(db, studioId, id, body.data.isEnabled);
       if (!toggled) return notFound(reply, 'PAPER_SIZE_NOT_FOUND', 'Custom paper size not found.');
-      return reply.send({ success: true, id, isEnabled: body.data.isEnabled });
+      return reply.send(
+        ToggleCustomPaperSizeResponseSchema.parse({
+          success: true,
+          id,
+          isEnabled: body.data.isEnabled,
+        })
+      );
     }
   );
 }

@@ -20,6 +20,14 @@ export const AgentPairingKeySchema = z.object({
 });
 export type AgentPairingKey = z.infer<typeof AgentPairingKeySchema>;
 
+export const AgentPairingKeyResponseSchema = AgentPairingKeySchema.pick({
+  code: true,
+  studioId: true,
+  expiresAt: true,
+  status: true,
+});
+export type AgentPairingKeyResponse = z.infer<typeof AgentPairingKeyResponseSchema>;
+
 export const AgentEnrollmentRequestSchema = z.object({
   pairingCode: z
     .string()

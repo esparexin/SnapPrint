@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createPaginatedQueryShape } from './pagination.js';
 
 export const DeletedUserItemSchema = z.object({
   id: z.string().min(1),
@@ -19,9 +20,7 @@ export const DeletedUserItemSchema = z.object({
 export type DeletedUserItem = z.infer<typeof DeletedUserItemSchema>;
 
 export const ListDeletedUsersQuerySchema = z.object({
-  search: z.string().trim().max(100).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50).optional(),
-  skip: z.coerce.number().int().nonnegative().default(0).optional(),
+  ...createPaginatedQueryShape(50),
 });
 
 export type ListDeletedUsersQuery = z.infer<typeof ListDeletedUsersQuerySchema>;

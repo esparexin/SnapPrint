@@ -2,10 +2,12 @@ import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
   AdminStudioPrintSettingsRequestSchema,
+  AdminStudioPrintSettingsResponseSchema,
   CreateCustomPaperSizeRequestSchema,
+  CustomPaperSizeSchema,
+  DeleteCustomPaperSizeResponseSchema,
   PrinterIdSchema,
   StudioIdSchema,
-  StudioSettingsSchema,
   UpdateCustomPaperSizeRequestSchema,
 } from '@snapprint/contracts';
 import { getDb } from './db.js';
@@ -59,7 +61,7 @@ export const platformAdminPaperRoutes: FastifyPluginAsync<PlatformAdminPaperRout
           .status(404)
           .send({ statusCode: 404, code: 'PRINTER_NOT_FOUND', message: 'Printer not found.' });
       }
-      return reply.status(201).send(created);
+      return reply.status(201).send(CustomPaperSizeSchema.parse(created));
     }
   );
 
@@ -94,7 +96,7 @@ export const platformAdminPaperRoutes: FastifyPluginAsync<PlatformAdminPaperRout
           message: 'Paper size not found.',
         });
       }
-      return reply.status(200).send(updated);
+      return reply.status(200).send(CustomPaperSizeSchema.parse(updated));
     }
   );
 
@@ -122,7 +124,9 @@ export const platformAdminPaperRoutes: FastifyPluginAsync<PlatformAdminPaperRout
           message: 'Paper size not found.',
         });
       }
-      return reply.status(200).send({ success: true, id });
+      return reply
+        .status(200)
+        .send(DeleteCustomPaperSizeResponseSchema.parse({ success: true, id }));
     }
   );
 
@@ -154,10 +158,12 @@ export const platformAdminPaperRoutes: FastifyPluginAsync<PlatformAdminPaperRout
             .status(404)
             .send({ statusCode: 404, code: 'STUDIO_NOT_FOUND', message: 'Studio not found.' });
         }
-        return reply.status(200).send({
-          success: true,
-          settings: StudioSettingsSchema.parse(updated.settings),
-        });
+        return reply.status(200).send(
+          AdminStudioPrintSettingsResponseSchema.parse({
+            success: true,
+            settings: updated.settings,
+          })
+        );
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {
           return reply.status(400).send({

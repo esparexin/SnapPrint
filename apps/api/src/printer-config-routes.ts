@@ -1,7 +1,8 @@
 import { FastifyInstance } from 'fastify';
 import { Db } from 'mongodb';
 import {
-  StudioPrinterSchema,
+  CustomPaperSizeSchema,
+  PrinterConfigurationUpdateResponseSchema,
   UpdateCustomPaperSizeRequestSchema,
   UpdatePrinterConfigurationRequestSchema,
 } from '@snapprint/contracts';
@@ -113,10 +114,12 @@ export async function registerPrinterConfigRoutes(
           body.data
         );
 
-        return reply.send({
-          success: true,
-          printer: StudioPrinterSchema.parse(toOperatorPrinterResponse(updated!)),
-        });
+        return reply.send(
+          PrinterConfigurationUpdateResponseSchema.parse({
+            success: true,
+            printer: toOperatorPrinterResponse(updated!),
+          })
+        );
       } catch (err) {
         if (err instanceof PrintRatesValidationError) {
           return reply.status(400).send({
@@ -170,7 +173,7 @@ export async function registerPrinterConfigRoutes(
           message: 'Custom paper size not found.',
         });
       }
-      return reply.send(updated);
+      return reply.send(CustomPaperSizeSchema.parse(updated));
     }
   );
 }

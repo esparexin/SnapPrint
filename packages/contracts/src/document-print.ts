@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DocumentDeletionReasonSchema, DocumentDeletionStatusSchema } from './assets.js';
+import { AdminSearchQuerySchema } from './pagination.js';
 import { OptionalIndianMobile10Schema } from './phone.js';
 import { StudioIdSchema } from './tenant.js';
 import { OrderPaymentStatusSchema } from './payment.js';
@@ -223,9 +224,7 @@ export const DocumentDeletionResponseSchema = z.object({
 });
 export type DocumentDeletionResponse = z.infer<typeof DocumentDeletionResponseSchema>;
 
-export const OrderCancellationRequestSchema = z.object({
-  reason: z.string().min(1).max(500),
-});
+export const OrderCancellationRequestSchema = z.object({ reason: z.string().min(1).max(500) });
 export type OrderCancellationRequest = z.infer<typeof OrderCancellationRequestSchema>;
 
 export const OrderQueueFilterSchema = z.union([OrderStatusSchema, z.literal('open')]);
@@ -233,6 +232,7 @@ export type OrderQueueFilter = z.infer<typeof OrderQueueFilterSchema>;
 
 export const OrderListQuerySchema = z.object({
   status: OrderQueueFilterSchema.optional(),
+  search: AdminSearchQuerySchema.optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   skip: z.coerce.number().int().nonnegative().optional(),
 });

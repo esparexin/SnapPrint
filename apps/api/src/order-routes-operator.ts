@@ -1,7 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { Db } from 'mongodb';
 import {
-  OrderQueueFilterSchema,
+  OrderListQuerySchema,
   OrderRecordSchema,
   OrderStatusUpdateRequestSchema,
 } from '@snapprint/contracts';
@@ -15,17 +15,15 @@ import { operatorDocumentRoutes } from './order-document-routes.js';
 import { operatorRetryRoutes } from './order-retry-routes.js';
 import { requireStudioPermission } from './plugins/authorization.js';
 import {
-  countOrdersByStudio,
   findOrderById,
-  listOrdersByStudio,
   updateOrderStatus,
 } from './repositories/order.repository.js';
 import { enforceOrderItemsNotExpiredForPrint } from './repositories/print-job-retention.repository.js';
 import {
-  buildEnrichedOrderListResponse,
   buildOrderStatusAuditEvent,
   dispatchPaidOrderPrintJobsWithDiagnostic,
   enrichOrderWithAssetRetention,
+  listEnrichedOrdersPage,
 } from './order-dispatch-helper.js';
 import { processOrderCancellationRefund } from './order-refund-helper.js';
 import { PaymentGatewayService } from './payment/gateway-service.js';
@@ -48,23 +46,22 @@ export const operatorOrderRoutes: FastifyPluginAsync<OperatorOrderRouteOptions> 
 
   app.get<{
     Params: { studioId: string };
-    Querystring: { status?: string; limit?: string; skip?: string };
+    Querystring: { status?: string; search?: string; limit?: string; skip?: string };
   }>(
     '/studios/:studioId/orders',
     { preHandler: [requireStudioPermission('view_orders', getEffectiveDb)] },
     async (request, reply) => {
-      const db = getEffectiveDb();
-      const limit = Math.min(Math.max(1, parseInt(request.query.limit || '50', 10) || 50), 100);
-      const skip = Math.max(0, parseInt(request.query.skip || '0', 10) || 0);
-      const status = OrderQueueFilterSchema.optional().safeParse(request.query.status || undefined);
-      const [orders, totalCount] = status.success
-        ? await Promise.all([
-            listOrdersByStudio(db, request.studioId!, { status: status.data, limit, skip }),
-            countOrdersByStudio(db, request.studioId!, status.data),
-          ])
-        : ([[], 0] as const);
+      const parsed = OrderListQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          statusCode: 400,
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid order list query parameters.',
+          issues: parsed.error.issues,
+        });
+      }
       return reply.send(
-        await buildEnrichedOrderListResponse(db, request.studioId!, orders, totalCount, limit, skip)
+        await listEnrichedOrdersPage(getEffectiveDb(), request.studioId!, parsed.data)
       );
     }
   );
