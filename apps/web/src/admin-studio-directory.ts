@@ -1,6 +1,8 @@
 import {
   ListPlatformAuditLogsQuery,
   ListPlatformAuditLogsQuerySchema,
+  ListPlatformStudioOptionsQuery,
+  ListPlatformStudioOptionsQuerySchema,
   ListPlatformStudiosQuery,
   ListPlatformStudiosQuerySchema,
   ListPlatformSubscriptionsQuery,
@@ -11,10 +13,28 @@ import {
 import { adminRequestKey } from './admin-requests';
 import {
   listPlatformAuditLogs,
+  listPlatformStudioOptions,
   listPlatformStudios,
   listPlatformSubscriptions,
   listPlatformUsers,
 } from './platform-admin-client';
+
+export function adminStudioOptionsRequest(input: ListPlatformStudioOptionsQuery) {
+  const query = ListPlatformStudioOptionsQuerySchema.safeParse(input);
+  const key = adminRequestKey(
+    'studio-options',
+    input.search?.trim() ?? '',
+    query.data?.limit ?? 0,
+    query.data?.skip ?? 0
+  );
+  return {
+    key,
+    load: (signal: AbortSignal) => {
+      if (!query.success) return Promise.reject(query.error);
+      return listPlatformStudioOptions(query.data, fetch, signal);
+    },
+  };
+}
 
 export function adminStudioDirectoryRequest(input: ListPlatformStudiosQuery) {
   const query = ListPlatformStudiosQuerySchema.safeParse(input);

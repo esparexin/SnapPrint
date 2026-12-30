@@ -14,6 +14,8 @@ export {
 };
 
 export const ADMIN_STALE_MS = 30_000;
+export const ADMIN_REFERENCE_STALE_MS = 60_000;
+export const ADMIN_RETAIN_MS = 300_000;
 
 export function adminRequestKey(...parts: RequestKey) {
   return authenticatedRequestKey('admin', ...parts);
