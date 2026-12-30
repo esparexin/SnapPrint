@@ -2,7 +2,11 @@
 
 import React from 'react';
 import { OrderRecord, QuoteItemBreakdown } from '@snapprint/contracts';
-import { resolveDocumentDeletionState, resolveFormatLabel } from '@snapprint/domain';
+import {
+  formatCurrencyMinor,
+  resolveDocumentDeletionState,
+  resolveFormatLabel,
+} from '@snapprint/domain';
 import { DocumentRetentionBadge } from './document-retention-badge';
 import { nameWrapStyle, rowStyle } from './order-document-preview-label';
 
@@ -75,7 +79,7 @@ export function OrderQueueDocumentRow({
           {order.items.length > 1 && (
             <span style={{ color: '#334155', fontWeight: 500 }}>
               {' '}
-              · ₹{(item.subtotalMinor / 100).toFixed(2)}
+              · {formatCurrencyMinor(item.subtotalMinor)}
             </span>
           )}
         </div>

@@ -2,6 +2,7 @@
 
 import React, { useCallback } from 'react';
 import { QuoteResponse } from '@snapprint/contracts';
+import { formatCurrencyMinor } from '@snapprint/domain';
 import { SlideToPay } from '../../../components/ui/slide-to-pay';
 import { AlertIcon } from './storefront-icons';
 
@@ -32,7 +33,7 @@ export function OrderStickyCtaBar({
 }: OrderStickyCtaBarProps) {
   const disabled =
     submitting || !quote || loadingQuote || isAcceptingOrders === false || limitBlocked;
-  const amountFormatted = quote ? `₹${(quote.totalAmountMinor / 100).toFixed(2)}` : '₹0.00';
+  const amountFormatted = formatCurrencyMinor(quote ? quote.totalAmountMinor : 0);
 
   const handleCash = useCallback(() => onSubmit('cash'), [onSubmit]);
   const handleOnline = useCallback(() => onSubmit('online'), [onSubmit]);

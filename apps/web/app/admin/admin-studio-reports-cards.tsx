@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { AdminStudioPrintReportSummary } from '@snapprint/contracts';
+import { formatCurrencyMinor } from '@snapprint/domain';
 
-const formatRs = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
+const formatRs = formatCurrencyMinor;
 
 export function AdminStudioReportsCards({ report }: { report: AdminStudioPrintReportSummary }) {
   const kpis = [

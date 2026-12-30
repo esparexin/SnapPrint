@@ -1481,7 +1481,7 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: calc(50% - 28px);
+  width: calc(50% - 36px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1550,6 +1550,13 @@ html:has(.sf-main):has(.sf-shell[data-keyboard-open='true']) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (max-width: 380px) {
+  .sf-slide-single-label {
+    font-size: 12px;
+    padding: 0 10px 0 50px;
+  }
 }
 
 .sf-slider-handle {

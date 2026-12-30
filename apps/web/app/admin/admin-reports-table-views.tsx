@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { OrderRecord, PrintJobRecord } from '@snapprint/contracts';
-import { resolveFormatLabel } from '@snapprint/domain';
+import { formatCurrencyMinor, resolveFormatLabel } from '@snapprint/domain';
 
 export function AdminOrdersReportTable({ orders }: { orders: OrderRecord[] }) {
   return (
@@ -32,8 +32,8 @@ export function AdminOrdersReportTable({ orders }: { orders: OrderRecord[] }) {
               <td className="admin-td">{o.status}</td>
               <td className="admin-td">{o.paymentStatus || 'UNPAID'}</td>
               <td className="admin-td">{o.totalSheets}</td>
-              <td className="admin-td">₹{(o.totalAmountMinor / 100).toFixed(2)}</td>
-              <td className="admin-td">₹{((o.paidAmountMinor ?? 0) / 100).toFixed(2)}</td>
+              <td className="admin-td">{formatCurrencyMinor(o.totalAmountMinor)}</td>
+              <td className="admin-td">{formatCurrencyMinor(o.paidAmountMinor ?? 0)}</td>
               <td className="admin-td admin-td--muted">
                 {new Date(o.createdAt).toLocaleDateString()}
               </td>

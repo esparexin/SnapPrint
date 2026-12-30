@@ -9,7 +9,11 @@ import {
   SmartPaperLayout,
   StudioPublicCapabilities,
 } from '@snapprint/contracts';
-import { resolveCustomerPaymentMethods } from '@snapprint/domain';
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  formatCurrencyMinor,
+  resolveCustomerPaymentMethods,
+} from '@snapprint/domain';
 import { FormAlert } from '../../components/form';
 import { OrderCustomerForm } from './order-customer-form';
 import { OrderItemsBreakdown } from './order-items-breakdown';
@@ -17,7 +21,7 @@ import { OrderPrintLimitNotice } from './order-print-limit-notice';
 import { PricingTierBreakdownList } from './pricing-tier-breakdown-list';
 import { useOrderPrintLimit } from './use-order-print-limit';
 import { OrderStickyCtaBar } from './order-sticky-cta-bar';
-import { orderSummaryStyles as s, fallbackPaymentSettings } from './order-summary-styles';
+import { orderSummaryStyles as s } from './order-summary-styles';
 import { useOrderSummary } from './use-order-summary';
 
 interface OrderSummaryCardProps {
@@ -65,7 +69,7 @@ export function OrderSummaryCard({
     capabilities,
     smartPaperLayout
   );
-  const methods = resolveCustomerPaymentMethods(payment ?? fallbackPaymentSettings);
+  const methods = resolveCustomerPaymentMethods(payment ?? DEFAULT_PAYMENT_SETTINGS);
   const enableCounter = methods.includes('counter_cash');
   const enableOnline = methods.includes('razorpay');
 
@@ -92,7 +96,7 @@ export function OrderSummaryCard({
                 {summary.quote.totalSheets === 1 ? 'sheet' : 'sheets'}
               </div>
             </div>
-            <div style={s.totalAmount}>₹{(summary.quote.totalAmountMinor / 100).toFixed(2)}</div>
+            <div style={s.totalAmount}>{formatCurrencyMinor(summary.quote.totalAmountMinor)}</div>
           </div>
         </div>
       )}

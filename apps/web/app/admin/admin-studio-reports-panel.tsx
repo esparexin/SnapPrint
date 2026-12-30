@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { formatCurrencyMinor } from '@snapprint/domain';
 import { FormAlert } from '../components/form';
 import {
   adminGridStyle,
@@ -11,7 +12,7 @@ import { AdminStudioReportsCards } from './admin-studio-reports-cards';
 import { AdminStudioReportsTables } from './admin-studio-reports-tables';
 import { useAdminStudioReports } from './use-admin-studio-reports';
 
-const formatRs = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
+const formatRs = formatCurrencyMinor;
 
 export function AdminStudioReportsPanel({ studioId }: { studioId: string | null }) {
   const { report, orders, jobs, orderSkip, jobSkip, setOrderSkip, setJobSkip, error } =

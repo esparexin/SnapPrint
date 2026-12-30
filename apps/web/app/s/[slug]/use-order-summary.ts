@@ -45,7 +45,9 @@ export function useOrderSummary(opts: OrderOpts) {
   const quote =
     quoteState?.key === requestKey && isCompat(quoteState.quote) ? quoteState.quote : null;
 
-  useEffect(() => setCustomerInfo(draft.getDraftCustomerInfo(slug, sessionId)), [slug, sessionId]);
+  useEffect(() => {
+    if (sessionId) setCustomerInfo(draft.getDraftCustomerInfo(slug, sessionId));
+  }, [slug, sessionId]);
   useEffect(() => {
     let mounted = true;
     const ctrl = new AbortController();
@@ -58,9 +60,10 @@ export function useOrderSummary(opts: OrderOpts) {
     const pageError = getPageSelectionValidationError(configs, pageCounts);
     if (pageError) return clearQuote(pageError);
 
+    setLoadingQuote(true);
+    setErrors((prev) => ({ ...prev, form: null }));
+
     async function loadQuote() {
-      setLoadingQuote(true);
-      setErrors((prev) => ({ ...prev, form: null }));
       try {
         const q = await requestPrintQuote(
           slug,
@@ -92,16 +95,14 @@ export function useOrderSummary(opts: OrderOpts) {
     limitGuard?: { isOverLimit: boolean; reopenNotice: () => void }
   ) {
     if (configs.length === 0 || submitting) return;
-    if (!quote || !isCompat(quote)) {
+    const fail = (form: string | null, phone: string | null = null) => {
+      if (form !== null || phone !== null) setErrors({ form, phone });
       setSliderResetKey((k) => k + 1);
-      if (smartPaperLayout)
-        setErrors((p) => ({ ...p, form: SMART_PAPER_LAYOUT_CONFIRMATION_ERROR }));
-      return;
+    };
+    if (!quote || !isCompat(quote)) {
+      return fail(smartPaperLayout ? SMART_PAPER_LAYOUT_CONFIRMATION_ERROR : null);
     }
-    if (limitGuard?.isOverLimit) {
-      limitGuard.reopenNotice();
-      return setSliderResetKey((k) => k + 1);
-    }
+    if (limitGuard?.isOverLimit) return limitGuard.reopenNotice(), fail(null);
     const validated = buildValidatedOrderSubmission({
       slug,
       sessionId,
@@ -111,21 +112,17 @@ export function useOrderSummary(opts: OrderOpts) {
     });
     if (!validated.ok) {
       if (validated.focusPhone) setFocusPhoneSignal((n) => n + 1);
-      setErrors({
-        form: validated.focusPhone ? null : validated.error,
-        phone: validated.focusPhone ? validated.error : null,
-      });
-      return setSliderResetKey((k) => k + 1);
+      return fail(
+        validated.focusPhone ? null : validated.error,
+        validated.focusPhone ? validated.error : null
+      );
     }
     setErrors({ form: null, phone: null });
     setSubmitting(true);
     const res = await dispatchCustomerOrder({ slug, sessionId, token, data: validated.data });
     setSubmitting(false);
     if (res.ok) onOrderSubmitted(res.order, method);
-    else {
-      if (res.error) setErrors((p) => ({ ...p, form: res.error }));
-      setSliderResetKey((k) => k + 1);
-    }
+    else fail(res.error || null);
   }
   const updateField = (field: 'customerName' | 'customerPhone', v: string) => {
     if (field === 'customerPhone' && errors.phone) setErrors((p) => ({ ...p, phone: null }));

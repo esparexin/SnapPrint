@@ -56,8 +56,10 @@ export function useCustomerStudioSession(
               setSession(fresh);
               setIsNewSession(true);
             }
-          } catch {
-            /* ignore */
+          } catch (err) {
+            const msg = 'Unable to start customer session. Please refresh.';
+            if (mountedRef.current && seq === epochRef.current)
+              setError(err instanceof CustomerApiError ? err : new CustomerApiError(msg, 503));
           }
         }
         return;
