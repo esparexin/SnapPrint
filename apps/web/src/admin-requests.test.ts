@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { adminRequestKey, ADMIN_STALE_MS } from './admin-requests';
-import { adminStudioDirectoryRequest } from './admin-studio-directory';
+import {
+  adminRequestKey,
+  ADMIN_REFERENCE_STALE_MS,
+  ADMIN_RETAIN_MS,
+  ADMIN_STALE_MS,
+} from './admin-requests';
+import { adminStudioDirectoryRequest, adminStudioOptionsRequest } from './admin-studio-directory';
 import { listDeletedUsers, updatePlatformStudioStatus } from './platform-admin-client';
 import { browserRequests, resetAuthenticatedRequests } from './request-store';
 
@@ -76,4 +81,77 @@ it('invalidates affected active reads after a studio update without loading clos
     'GET /admin/studios',
   ]);
   unsubscribe();
+});
+
+it('normalizes studio-options queries with search/skip and reuses retained tab cache across revisits', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
+  const fetchMock = vi.fn(async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    const search = url.searchParams.get('search') ?? '';
+    const skip = Number(url.searchParams.get('skip') ?? 0);
+    return Response.json({
+      studios: search
+        ? [
+            {
+              id: 'std_999',
+              slug: 'zeta-print',
+              name: 'Zeta Print',
+              status: 'active',
+              printerCount: 1,
+            },
+          ]
+        : [
+            {
+              id: `std_${skip}`,
+              slug: `shop-${skip}`,
+              name: `Shop ${skip}`,
+              status: 'active',
+              printerCount: 0,
+            },
+          ],
+      total: search ? 1 : 300,
+    });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+
+  const page1 = adminStudioOptionsRequest({ limit: 250, skip: 0 });
+  const page2 = adminStudioOptionsRequest({ limit: 250, skip: 250 });
+  const searched = adminStudioOptionsRequest({ search: ' Zeta ', limit: 250, skip: 0 });
+  const equivalentSearch = adminStudioOptionsRequest({ search: 'Zeta', limit: 250 });
+
+  const unsub1 = browserRequests.subscribe(
+    page1.key,
+    page1.load,
+    {
+      staleMs: ADMIN_REFERENCE_STALE_MS,
+      retainMs: ADMIN_RETAIN_MS,
+    },
+    vi.fn()
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  unsub1();
+
+  // Revisiting tab within retainMs + staleMs uses cache with 0 extra fetches
+  await vi.advanceTimersByTimeAsync(ADMIN_REFERENCE_STALE_MS - 5_000);
+  const res1 = await browserRequests.read(page1.key, page1.load, {
+    staleMs: ADMIN_REFERENCE_STALE_MS,
+    retainMs: ADMIN_RETAIN_MS,
+  });
+  const res2 = await browserRequests.read(page2.key, page2.load, {
+    staleMs: ADMIN_REFERENCE_STALE_MS,
+    retainMs: ADMIN_RETAIN_MS,
+  });
+  const [s1, s2] = await Promise.all([
+    browserRequests.read(searched.key, searched.load, { staleMs: ADMIN_REFERENCE_STALE_MS }),
+    browserRequests.read(equivalentSearch.key, equivalentSearch.load, {
+      staleMs: ADMIN_REFERENCE_STALE_MS,
+    }),
+  ]);
+
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(res1.total).toBe(300);
+  expect(res2.studios[0]?.id).toBe('std_250');
+  expect(s1.studios[0]?.slug).toBe('zeta-print');
+  expect(s2.studios[0]?.slug).toBe('zeta-print');
 });

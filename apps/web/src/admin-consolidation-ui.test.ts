@@ -87,8 +87,26 @@ describe('Admin Dashboard Consolidation & UI Consistency (Issue #228)', () => {
     );
 
     expect(kpiHtml).toContain('Total Studios');
-    expect(kpiHtml).toContain('Filtered');
+    expect(kpiHtml).not.toContain('Filtered');
     expect(kpiHtml).not.toContain('>KPI<');
+
+    const filteredKpiHtml = renderToStaticMarkup(
+      React.createElement(AdminKpiGrid, {
+        metrics: {
+          totalStudios: 4,
+          activeStudios: 2,
+          onboardingStudios: 1,
+          suspendedStudios: 1,
+          totalOrdersCount: 120,
+          totalPaidVolumeMinor: 450000,
+          currency: 'INR',
+        },
+        loading: false,
+        selectedFilter: 'pending_onboarding',
+        onSelectFilter: vi.fn(),
+      })
+    );
+    expect(filteredKpiHtml).toContain('Filtered');
 
     const studios: PlatformStudioItem[] = [
       {
