@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { DeletedUserItem } from '@snapprint/contracts';
 import { AdminDeletedUsersRow } from './admin-deleted-users-row';
+import { AdminSearchInput } from './admin-search-input';
 import { AdminTablePagination } from './admin-table-pagination';
-import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminDeletedUsersTableProps {
   users: DeletedUserItem[];
@@ -37,24 +37,19 @@ export function AdminDeletedUsersTable({
   return (
     <section aria-label="Deleted and Closed Accounts" className="admin-card">
       <div className="admin-card-header">
-        <div>
+        <div className="admin-card-heading">
           <h2 className="admin-card-title">Deleted &amp; Closed Accounts ({total})</h2>
           <p className="admin-card-subtext">
             Historical registry of deactivated operators and platform staff
           </p>
         </div>
         <form onSubmit={handleSearchSubmit} className="admin-filter-row" noValidate>
-          <label htmlFor="admin-deleted-search" className="sr-only">
-            Search deleted users
-          </label>
-          <input
+          <AdminSearchInput
             id="admin-deleted-search"
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            ariaLabel="Search deleted users"
             placeholder="Search email or name..."
-            className="sp-control sp-control--compact"
-            style={{ flex: '1 1 200px', minWidth: '180px' }}
+            value={searchInput}
+            onChange={setSearchInput}
           />
           <button type="submit" className="admin-btn admin-btn--primary">
             Search
@@ -63,27 +58,27 @@ export function AdminDeletedUsersTable({
       </div>
 
       <div className="admin-table-wrap">
-        <table style={adminTableStyles.table}>
-          <thead style={adminTableStyles.thead}>
+        <table className="admin-table">
+          <thead>
             <tr>
-              <th style={adminTableStyles.th}>Account / Contact</th>
-              <th style={adminTableStyles.th}>Role</th>
-              <th style={adminTableStyles.th}>Scope / Studio</th>
-              <th style={adminTableStyles.th}>Status</th>
-              <th style={adminTableStyles.th}>Closed At</th>
-              <th style={adminTableStyles.th}>Reason</th>
+              <th className="admin-th">Account / Contact</th>
+              <th className="admin-th">Role</th>
+              <th className="admin-th">Scope / Studio</th>
+              <th className="admin-th">Status</th>
+              <th className="admin-th">Closed At</th>
+              <th className="admin-th">Reason</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} style={adminTableStyles.emptyCell}>
+                <td colSpan={6} className="admin-empty-cell">
                   Loading deleted accounts...
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={6} style={adminTableStyles.emptyCell}>
+                <td colSpan={6} className="admin-empty-cell">
                   No deleted or closed accounts found.
                 </td>
               </tr>
@@ -98,6 +93,7 @@ export function AdminDeletedUsersTable({
         currentPage={page}
         totalPages={totalPages}
         totalItems={total}
+        itemLabel="accounts"
         onPageChange={onPageChange}
       />
     </section>

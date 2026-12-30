@@ -9,7 +9,6 @@ import {
   getSubscriptionStatusLabel,
   SubscriptionBadgeState,
 } from './admin-subscription-helpers';
-import { adminTableStyles } from './admin-table-styles';
 
 export function AdminSubscriptionsTableRow({
   studio,
@@ -35,12 +34,9 @@ export function AdminSubscriptionsTableRow({
   const category = formatPlanCategory(sub?.plan);
 
   return (
-    <tr
-      style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
-      onClick={() => onInspect(studio)}
-    >
-      <td style={adminTableStyles.tdBold}>{studio.name}</td>
-      <td style={adminTableStyles.td}>
+    <tr className="admin-table-row--clickable" onClick={() => onInspect(studio)}>
+      <td className="admin-td admin-td--bold">{studio.name}</td>
+      <td className="admin-td">
         <span
           className={`admin-badge ${
             category === 'free'
@@ -53,7 +49,7 @@ export function AdminSubscriptionsTableRow({
           {category === 'free' ? 'Free Plan' : category === 'paid' ? 'Paid Plan' : 'Not Enrolled'}
         </span>
       </td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td">
         {isEnrolled ? (
           <div
             style={{
@@ -63,7 +59,7 @@ export function AdminSubscriptionsTableRow({
               alignItems: 'flex-start',
             }}
           >
-            <span style={{ fontWeight: 600, color: '#0f172a' }}>
+            <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>
               {formatPlanLabel(sub?.plan, plans)}
             </span>
             <span
@@ -75,28 +71,20 @@ export function AdminSubscriptionsTableRow({
             </span>
           </div>
         ) : (
-          <span style={{ color: '#94a3b8' }}>None</span>
+          <span className="admin-td--muted">None</span>
         )}
       </td>
-      <td style={adminTableStyles.tdMuted}>
+      <td className="admin-td admin-td--muted">
         {sub?.startsAt ? new Date(sub.startsAt).toLocaleDateString() : '—'}
       </td>
-      <td style={adminTableStyles.tdMuted}>
+      <td className="admin-td admin-td--muted">
         {sub?.expiresAt ? new Date(sub.expiresAt).toLocaleDateString() : '—'}
       </td>
-      <td style={adminTableStyles.tdMuted}>
+      <td className="admin-td admin-td--muted">
         {formatDaysRemaining(sub?.expiresAt, badgeState === 'active')}
       </td>
-      <td style={adminTableStyles.tdRight} onClick={(e) => e.stopPropagation()}>
-        <div
-          style={{
-            display: 'inline-flex',
-            gap: '0.35rem',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            flexWrap: 'wrap',
-          }}
-        >
+      <td className="admin-td admin-td--right" onClick={(e) => e.stopPropagation()}>
+        <div className="admin-row-actions">
           <button
             type="button"
             onClick={() => onManageSubscription(studio)}
@@ -110,7 +98,7 @@ export function AdminSubscriptionsTableRow({
             <button
               type="button"
               onClick={() => onNotify(studio)}
-              title="Queue subscription notice email"
+              aria-label={`Send subscription email to ${studio.name}`}
               className="admin-btn admin-btn--sm admin-btn--secondary"
             >
               Email

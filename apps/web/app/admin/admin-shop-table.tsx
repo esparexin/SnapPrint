@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
+import { AdminSearchInput } from './admin-search-input';
 import { AdminShopTableRow } from './admin-shop-table-row';
 import { AdminTablePagination } from './admin-table-pagination';
-import { adminTableStyles } from './admin-table-styles';
 
 export interface AdminShopTableProps {
   studios: PlatformStudioItem[];
@@ -43,28 +43,24 @@ export function AdminShopTable({
   return (
     <section aria-label="Tenants Directory" className="admin-card">
       <div className="admin-card-header">
-        <div>
+        <div className="admin-card-heading">
           <h2 className="admin-card-title">Tenants Directory</h2>
           <p className="admin-card-subtext">
             Registered print studios, subscriptions, and operational status
           </p>
         </div>
         <div className="admin-filter-row">
-          <input
-            type="search"
-            aria-label="Search studios by name, slug, or owner"
+          <AdminSearchInput
+            ariaLabel="Search studios by name, slug, or owner"
             placeholder="Search by name, slug, or owner..."
             value={searchTerm}
-            onChange={(e) => onSearch(e.target.value)}
-            className="sp-control sp-control--compact"
-            style={{ flex: '1 1 200px', minWidth: '180px' }}
+            onChange={onSearch}
           />
           <select
             aria-label="Filter studios by status"
             value={statusFilter}
             onChange={(e) => onStatus(e.target.value)}
-            className="sp-control sp-control--compact sp-select"
-            style={{ width: 'auto' }}
+            className="sp-control sp-control--compact sp-select admin-filter-select"
           >
             <option value="all">All Statuses</option>
             <option value="active">Active</option>
@@ -77,29 +73,29 @@ export function AdminShopTable({
       </div>
 
       <div className="admin-table-wrap">
-        <table style={adminTableStyles.table}>
-          <thead style={adminTableStyles.thead}>
+        <table className="admin-table">
+          <thead>
             <tr>
-              <th style={adminTableStyles.th}>Studio Name</th>
-              <th style={adminTableStyles.th}>Storefront Slug</th>
-              <th style={adminTableStyles.th}>Status</th>
-              <th style={adminTableStyles.th}>Subscription</th>
-              <th style={adminTableStyles.th}>Printers &amp; Payments</th>
-              <th style={adminTableStyles.th}>Owner &amp; Contact</th>
-              <th style={adminTableStyles.th}>Created</th>
-              <th style={adminTableStyles.thRight}>Actions</th>
+              <th className="admin-th">Studio Name</th>
+              <th className="admin-th">Storefront Slug</th>
+              <th className="admin-th">Status</th>
+              <th className="admin-th">Subscription</th>
+              <th className="admin-th">Printers &amp; Payments</th>
+              <th className="admin-th">Owner &amp; Contact</th>
+              <th className="admin-th">Created</th>
+              <th className="admin-th admin-th--right">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} style={adminTableStyles.emptyCell}>
+                <td colSpan={8} className="admin-empty-cell">
                   Loading tenants directory...
                 </td>
               </tr>
             ) : studios.length === 0 ? (
               <tr>
-                <td colSpan={8} style={adminTableStyles.emptyCell}>
+                <td colSpan={8} className="admin-empty-cell">
                   No studios found matching the criteria.
                 </td>
               </tr>
@@ -122,6 +118,7 @@ export function AdminShopTable({
         currentPage={currentPage}
         totalPages={totalPages}
         totalItems={totalStudios}
+        itemLabel="studios"
         onPageChange={onPageChange}
       />
     </section>

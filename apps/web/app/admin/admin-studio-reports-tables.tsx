@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { OrderRecord, PrintJobRecord } from '@snapprint/contracts';
 import { ADMIN_REPORT_PAGE_SIZE } from '../../src/admin-requests';
-import { adminCardStyle, adminTabBtn } from './admin-printer-styles';
 import { AdminJobsReportTable, AdminOrdersReportTable } from './admin-reports-table-views';
+import { AdminTablePagination } from './admin-table-pagination';
 
 interface AdminStudioReportsTablesProps {
   orders: { items: OrderRecord[]; total: number };
@@ -27,19 +27,35 @@ export function AdminStudioReportsTables({
   const isOrders = view === 'orders';
   const curSkip = isOrders ? orderSkip : jobSkip;
   const curTotal = isOrders ? orders.total : jobs.total;
+  const currentPage = Math.floor(curSkip / ADMIN_REPORT_PAGE_SIZE) + 1;
+  const totalPages = Math.max(1, Math.ceil(curTotal / ADMIN_REPORT_PAGE_SIZE));
 
   return (
-    <div style={adminCardStyle}>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-        <button type="button" onClick={() => setView('orders')} style={adminTabBtn(isOrders)}>
-          Orders History ({orders.total})
-        </button>
-        <button type="button" onClick={() => setView('jobs')} style={adminTabBtn(!isOrders)}>
-          Print Jobs History ({jobs.total})
-        </button>
+    <section aria-label="Studio Print Activity History" className="admin-card">
+      <div className="admin-card-header">
+        <div role="tablist" aria-label="Report History Views" className="admin-tab-group">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isOrders}
+            onClick={() => setView('orders')}
+            className="admin-tab-pill"
+          >
+            Orders History ({orders.total})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isOrders}
+            onClick={() => setView('jobs')}
+            className="admin-tab-pill"
+          >
+            Print Jobs History ({jobs.total})
+          </button>
+        </div>
       </div>
 
-      <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+      <div className="admin-table-wrap">
         {isOrders ? (
           <AdminOrdersReportTable orders={orders.items} />
         ) : (
@@ -47,47 +63,17 @@ export function AdminStudioReportsTables({
         )}
       </div>
 
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginTop: '10px',
-          gap: '8px',
-          flexWrap: 'wrap',
+      <AdminTablePagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={curTotal}
+        itemLabel={isOrders ? 'orders' : 'print jobs'}
+        onPageChange={(nextPage) => {
+          const nextSkip = (nextPage - 1) * ADMIN_REPORT_PAGE_SIZE;
+          if (isOrders) onLoadOrdersPage(nextSkip);
+          else onLoadJobsPage(nextSkip);
         }}
-      >
-        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-          Showing {isOrders ? orders.items.length : jobs.items.length} of {curTotal}{' '}
-          {isOrders ? 'orders' : 'print jobs'}
-        </span>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            type="button"
-            disabled={curSkip === 0}
-            onClick={() =>
-              isOrders
-                ? onLoadOrdersPage(Math.max(0, orderSkip - ADMIN_REPORT_PAGE_SIZE))
-                : onLoadJobsPage(Math.max(0, jobSkip - ADMIN_REPORT_PAGE_SIZE))
-            }
-            style={adminTabBtn(false)}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            disabled={curSkip + ADMIN_REPORT_PAGE_SIZE >= curTotal}
-            onClick={() =>
-              isOrders
-                ? onLoadOrdersPage(orderSkip + ADMIN_REPORT_PAGE_SIZE)
-                : onLoadJobsPage(jobSkip + ADMIN_REPORT_PAGE_SIZE)
-            }
-            style={adminTabBtn(false)}
-          >
-            Next
-          </button>
-        </div>
-      </div>
-    </div>
+      />
+    </section>
   );
 }

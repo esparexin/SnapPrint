@@ -3,11 +3,12 @@
 import React from 'react';
 import { PlatformStudioItem } from '@snapprint/contracts';
 import { FormAlert } from '../components/form';
+import { SortIcon } from './admin-icons';
+import { AdminSearchInput } from './admin-search-input';
 import { AdminSubscriptionNotifyModals } from './admin-subscription-notify-modals';
 import { SUBSCRIPTION_COLUMNS } from './admin-subscription-helpers';
 import { AdminSubscriptionTierCards } from './admin-subscription-tier-cards';
 import { AdminSubscriptionsTableRow } from './admin-subscriptions-table-row';
-import { adminTableStyles } from './admin-table-styles';
 import { useAdminSubscriptions } from './use-admin-subscriptions';
 
 export interface AdminSubscriptionsViewProps {
@@ -26,32 +27,28 @@ export function AdminSubscriptionsView({
   const s = useAdminSubscriptions(studios);
 
   return (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <AdminSubscriptionTierCards counts={s.counts} />
       <section aria-label="Tenant Subscriptions" className="admin-card">
         <div className="admin-card-header">
-          <div>
+          <div className="admin-card-heading">
             <h2 className="admin-card-title">Tenant Subscriptions</h2>
             <p className="admin-card-subtext">
               Plan enrollment, expiry tracking, and subscription notifications
             </p>
           </div>
           <div className="admin-filter-row">
-            <input
-              type="search"
-              aria-label="Filter subscriptions by studio name or slug"
+            <AdminSearchInput
+              ariaLabel="Filter subscriptions by studio name or slug"
               placeholder="Filter by studio name or slug..."
               value={s.query}
-              onChange={(e) => s.setQuery(e.target.value)}
-              className="sp-control sp-control--compact"
-              style={{ flex: '1 1 200px', minWidth: '180px' }}
+              onChange={s.setQuery}
             />
             <select
               aria-label="Filter subscriptions by plan category"
               value={s.planFilter}
               onChange={(e) => s.setPlanFilter(e.target.value)}
-              className="sp-control sp-control--compact sp-select"
-              style={{ width: 'auto' }}
+              className="sp-control sp-control--compact sp-select admin-filter-select"
             >
               <option value="all">All Tenants ({s.counts.total})</option>
               <option value="free">Free Plan Users ({s.counts.free})</option>
@@ -65,53 +62,51 @@ export function AdminSubscriptionsView({
           variant="error"
           message={s.notifyError}
           onDismiss={s.clearNotifyError}
-          style={{ margin: '0.75rem 1.25rem 0' }}
+          style={{ margin: '0.75rem 1.125rem 0' }}
         />
         <FormAlert
           variant="success"
           message={s.notifyMsg}
-          style={{ margin: '0.75rem 1.25rem 0' }}
+          style={{ margin: '0.75rem 1.125rem 0' }}
         />
         <div className="admin-table-wrap">
-          <table style={adminTableStyles.table}>
-            <thead style={adminTableStyles.thead}>
+          <table className="admin-table">
+            <thead>
               <tr>
                 {SUBSCRIPTION_COLUMNS.map((col) => {
                   const isCurrent = s.sortCol === col.key;
-                  const icon = isCurrent ? (s.sortDir === 'asc' ? '▲' : '▼') : '↕';
+                  const ariaSort = isCurrent
+                    ? s.sortDir === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none';
                   return (
-                    <th
-                      key={col.key}
-                      style={{ ...adminTableStyles.th, cursor: 'pointer', userSelect: 'none' }}
-                      onClick={() => s.handleSort(col.key)}
-                      title={`Sort by ${col.label}`}
-                    >
-                      <span
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                    <th key={col.key} className="admin-th" aria-sort={ariaSort}>
+                      <button
+                        type="button"
+                        onClick={() => s.handleSort(col.key)}
+                        aria-label={`Sort by ${col.label}`}
+                        className="admin-sort-btn"
                       >
-                        {col.label}
-                        <span
-                          style={{ fontSize: '0.7rem', color: isCurrent ? '#0284c7' : '#94a3b8' }}
-                        >
-                          {icon}
-                        </span>
-                      </span>
+                        <span>{col.label}</span>
+                        <SortIcon direction={isCurrent ? s.sortDir : null} />
+                      </button>
                     </th>
                   );
                 })}
-                <th style={adminTableStyles.thRight}>Actions</th>
+                <th className="admin-th admin-th--right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={adminTableStyles.emptyCell}>
+                  <td colSpan={7} className="admin-empty-cell">
                     Loading subscriptions...
                   </td>
                 </tr>
               ) : s.sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={adminTableStyles.emptyCell}>
+                  <td colSpan={7} className="admin-empty-cell">
                     No subscriptions matching filters.
                   </td>
                 </tr>

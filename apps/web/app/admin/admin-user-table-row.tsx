@@ -3,7 +3,7 @@
 import React from 'react';
 import { PlatformUserItem } from '@snapprint/contracts';
 import { resolveStudioContextLabel } from '@snapprint/domain';
-import { ADMIN_BADGE_CLASS, AdminBadgeTone, adminTableStyles } from './admin-table-styles';
+import { ADMIN_BADGE_CLASS, AdminBadgeTone } from './admin-table-styles';
 
 export interface AdminUserTableRowProps {
   user: PlatformUserItem;
@@ -31,25 +31,22 @@ export function AdminUserTableRow({
     user.status === 'active' ? 'success' : user.status === 'suspended' ? 'danger' : 'warning';
 
   return (
-    <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-      <td style={adminTableStyles.tdBold}>
-        <div>
-          {user.email} {isSelf && <span style={{ color: '#0284c7', fontWeight: 500 }}>(You)</span>}
-        </div>
+    <tr>
+      <td className="admin-td admin-td--bold">
+        {user.email}{' '}
+        {isSelf && <span style={{ color: 'var(--color-primary)', fontWeight: 500 }}>(You)</span>}
       </td>
-      <td style={adminTableStyles.td}>{user.name}</td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td">{user.name}</td>
+      <td className="admin-td">
         <span className={ADMIN_BADGE_CLASS[roleMeta.tone]}>{roleMeta.label}</span>
       </td>
-      <td style={adminTableStyles.td}>
-        <span style={{ fontSize: '0.8125rem', color: '#475569' }}>
-          {resolveStudioContextLabel(
-            user.role === 'platform_admin' ? 'platform_scope' : user.studioId,
-            user.studioName
-          )}
-        </span>
+      <td className="admin-td">
+        {resolveStudioContextLabel(
+          user.role === 'platform_admin' ? 'platform_scope' : user.studioId,
+          user.studioName
+        )}
       </td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td">
         <span className={ADMIN_BADGE_CLASS[statusTone]}>
           {user.status === 'active'
             ? 'Active'
@@ -58,14 +55,18 @@ export function AdminUserTableRow({
               : 'Pending'}
         </span>
       </td>
-      <td style={adminTableStyles.tdMuted}>{new Date(user.createdAt).toLocaleDateString()}</td>
-      <td style={adminTableStyles.tdRight}>
+      <td className="admin-td admin-td--muted">{new Date(user.createdAt).toLocaleDateString()}</td>
+      <td className="admin-td admin-td--right">
         {user.role === 'platform_admin' ? (
           <button
             type="button"
             disabled={isSelf || isToggling}
             onClick={() => onToggleStatus(user.id, nextStatus)}
-            title={isSelf ? 'Cannot suspend your own account' : undefined}
+            aria-label={
+              isSelf
+                ? 'Cannot suspend your own account'
+                : `${user.status === 'active' ? 'Suspend' : 'Activate'} ${user.email}`
+            }
             className={`admin-btn admin-btn--sm ${
               user.status === 'active' ? 'admin-btn--danger' : 'admin-btn--secondary'
             }`}
@@ -73,7 +74,7 @@ export function AdminUserTableRow({
             {isToggling ? 'Updating...' : user.status === 'active' ? 'Suspend' : 'Activate'}
           </button>
         ) : (
-          <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Tenant User</span>
+          <span className="admin-td--muted">Tenant User</span>
         )}
       </td>
     </tr>

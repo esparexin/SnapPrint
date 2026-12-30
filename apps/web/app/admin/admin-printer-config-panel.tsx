@@ -16,12 +16,6 @@ import {
 } from '../hooks/use-unsaved-changes-guard';
 import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
 import { AdminPrinterSizesPanel } from './admin-printer-sizes-panel';
-import {
-  adminBtnPrimary,
-  adminFormStackStyle,
-  adminHeaderBetweenStyle,
-  adminPrinterHeadingStyle,
-} from './admin-printer-styles';
 import { useAdminPrinterConfigForm } from './use-admin-printer-config-form';
 
 interface AdminPrinterConfigPanelProps {
@@ -67,14 +61,13 @@ export function AdminPrinterConfigPanel({
         e.preventDefault();
         void form.persist();
       }}
-      style={adminFormStackStyle}
+      className="admin-card admin-card--padded"
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
-      <div style={adminHeaderBetweenStyle}>
-        <div style={{ minWidth: 0 }}>
-          <h4 style={adminPrinterHeadingStyle}>{printer.name}</h4>
-          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-            Driver: {printer.driverName} &bull; Capability Source: {printer.capabilityProvenance}
-          </div>
+      <div style={{ minWidth: 0 }}>
+        <h4 className="admin-card-title">{printer.name}</h4>
+        <div className="admin-card-subtext">
+          Driver: {printer.driverName} &middot; Capability Source: {printer.capabilityProvenance}
         </div>
       </div>
       <FormAlert message={form.localError} />
@@ -109,7 +102,7 @@ export function AdminPrinterConfigPanel({
         onChange={form.setRates}
       />
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="submit" disabled={saving} style={adminBtnPrimary(saving)}>
+        <button type="submit" disabled={saving} className="admin-btn admin-btn--primary">
           {saving ? 'Saving...' : `Save ${printer.name} Configuration`}
         </button>
       </div>

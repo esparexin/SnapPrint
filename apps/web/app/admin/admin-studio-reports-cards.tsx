@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { AdminStudioPrintReportSummary } from '@snapprint/contracts';
-import { adminCardStyle, adminGridStyle } from './admin-printer-styles';
 
 const formatRs = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
 
@@ -36,14 +35,12 @@ export function AdminStudioReportsCards({ report }: { report: AdminStudioPrintRe
   ];
 
   return (
-    <div style={adminGridStyle(170)}>
+    <div className="admin-kpi-grid admin-kpi-grid--compact">
       {kpis.map((k) => (
-        <div key={k.label} style={adminCardStyle}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>{k.label}</div>
-          <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
-            {k.value}
-          </div>
-          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>{k.sub}</div>
+        <div key={k.label} className="admin-kpi-card">
+          <div className="admin-kpi-title">{k.label}</div>
+          <div className="admin-kpi-value">{k.value}</div>
+          <p className="admin-kpi-subtext">{k.sub}</p>
         </div>
       ))}
     </div>

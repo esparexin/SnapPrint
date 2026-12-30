@@ -8,7 +8,7 @@ import {
   validateCustomSizeFields,
 } from '../../src/form-validation';
 import { FormAlert, NumericInputField, SelectField, TextInputField } from '../components/form';
-import { adminBtnPrimary, adminGridStyle } from './admin-printer-styles';
+import { adminGridStyle } from './admin-printer-styles';
 
 interface AdminCustomSizeFormProps {
   printerId: string;
@@ -66,18 +66,9 @@ export function AdminCustomSizeForm({
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      noValidate
-      style={{
-        backgroundColor: '#f8fafc',
-        padding: '10px',
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0',
-      }}
-    >
-      <FormAlert message={submitError} style={{ marginBottom: '8px' }} />
-      <div style={{ ...adminGridStyle(110), alignItems: 'start' }}>
+    <form onSubmit={handleSubmit} noValidate className="admin-subpanel">
+      <FormAlert message={submitError} style={{ marginBottom: '0.5rem' }} />
+      <div style={{ ...adminGridStyle(120), alignItems: 'start' }}>
         <TextInputField
           id={`cps-name-${printerId}`}
           type="text"
@@ -132,7 +123,8 @@ export function AdminCustomSizeForm({
         <button
           type="submit"
           disabled={saving}
-          style={{ ...adminBtnPrimary(saving), marginTop: '20px' }}
+          className="admin-btn admin-btn--primary"
+          style={{ marginTop: '1.375rem' }}
         >
           {saving ? 'Adding...' : 'Add Custom Size'}
         </button>

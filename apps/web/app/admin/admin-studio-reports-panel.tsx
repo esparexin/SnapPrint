@@ -1,39 +1,38 @@
 'use client';
 
 import React from 'react';
-import { useAdminStudioReports } from './use-admin-studio-reports';
+import { FormAlert } from '../components/form';
 import {
-  adminCardStyle,
   adminGridStyle,
   adminReportColStyle,
   adminReportRowLineStyle,
-  adminSectionTitleStyle,
 } from './admin-printer-styles';
 import { AdminStudioReportsCards } from './admin-studio-reports-cards';
 import { AdminStudioReportsTables } from './admin-studio-reports-tables';
+import { useAdminStudioReports } from './use-admin-studio-reports';
 
 const formatRs = (minor: number) => `₹${(minor / 100).toFixed(2)}`;
 
 export function AdminStudioReportsPanel({ studioId }: { studioId: string | null }) {
   const { report, orders, jobs, orderSkip, jobSkip, setOrderSkip, setJobSkip, error } =
     useAdminStudioReports(studioId);
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <FormAlert variant="error" message={error} />;
 
   if (!report) {
     return (
-      <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+      <p style={{ fontSize: '0.875rem', color: 'var(--color-muted)', margin: 0 }}>
         Loading studio print activity report...
       </p>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
       <AdminStudioReportsCards report={report} />
 
       <div style={adminGridStyle(260)}>
-        <div style={adminCardStyle}>
-          <div style={adminSectionTitleStyle}>Mode &amp; Duplex Breakdown</div>
+        <div className="admin-card admin-card--padded">
+          <div className="admin-section-title">Mode &amp; Duplex Breakdown</div>
           <div style={adminReportColStyle}>
             <div>
               Monochrome Jobs: <strong>{report.pages.bwJobs}</strong> ({report.pages.bwPages} pages)
@@ -53,21 +52,27 @@ export function AdminStudioReportsPanel({ studioId }: { studioId: string | null 
           </div>
         </div>
 
-        <div style={adminCardStyle}>
-          <div style={adminSectionTitleStyle}>Printer-Wise Print Activity</div>
+        <div className="admin-card admin-card--padded">
+          <div className="admin-section-title">Printer-Wise Print Activity</div>
           {report.byPrinter.length === 0 ? (
-            <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}>
               No printer activity recorded yet.
             </div>
           ) : (
             <div style={adminReportColStyle}>
               {report.byPrinter.map((p) => (
                 <div key={p.printerId} style={adminReportRowLineStyle}>
-                  <span style={{ fontWeight: 600, color: '#0f172a', overflowWrap: 'anywhere' }}>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      color: 'var(--color-text)',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
                     {p.printerName}
                   </span>
                   <span style={{ color: '#475569', whiteSpace: 'nowrap' }}>
-                    {p.completedJobsCount}/{p.jobsCount} jobs &bull; {p.pagesPrinted} pages
+                    {p.completedJobsCount}/{p.jobsCount} jobs &middot; {p.pagesPrinted} pages
                   </span>
                 </div>
               ))}
@@ -75,19 +80,19 @@ export function AdminStudioReportsPanel({ studioId }: { studioId: string | null 
           )}
         </div>
 
-        <div style={adminCardStyle}>
-          <div style={adminSectionTitleStyle}>Paper-Size Activity</div>
+        <div className="admin-card admin-card--padded">
+          <div className="admin-section-title">Paper-Size Activity</div>
           {report.byPaperSize.length === 0 ? (
-            <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}>
               No paper-size activity recorded yet.
             </div>
           ) : (
             <div style={adminReportColStyle}>
               {report.byPaperSize.map((s) => (
                 <div key={s.paperSize} style={adminReportRowLineStyle}>
-                  <span style={{ fontWeight: 600, color: '#0f172a' }}>{s.label}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{s.label}</span>
                   <span style={{ color: '#475569', whiteSpace: 'nowrap' }}>
-                    {s.pagesPrinted} pages &bull; {formatRs(s.revenueMinor)}
+                    {s.pagesPrinted} pages &middot; {formatRs(s.revenueMinor)}
                   </span>
                 </div>
               ))}

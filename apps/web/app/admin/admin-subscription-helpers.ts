@@ -130,33 +130,6 @@ export interface SubscriptionColumnConfig {
   label: string;
 }
 
-export const subFilterStyles = {
-  input: {
-    flex: '1 1 200px',
-    minHeight: '44px',
-    padding: '0.5rem 0.75rem',
-    border: '1px solid #cbd5e1',
-    borderRadius: '0.375rem',
-    fontSize: '1rem',
-  } as CSSProperties,
-  select: {
-    minHeight: '44px',
-    padding: '0.5rem 0.75rem',
-    border: '1px solid #cbd5e1',
-    borderRadius: '0.375rem',
-    fontSize: '1rem',
-    backgroundColor: '#fff',
-  } as CSSProperties,
-  notify: {
-    color: '#15803d',
-    backgroundColor: '#f0fdf4',
-    padding: '0.5rem 0.75rem',
-    borderRadius: '0.375rem',
-    marginBottom: '0.5rem',
-    fontSize: '0.85rem',
-  } as CSSProperties,
-};
-
 export const SUBSCRIPTION_COLUMNS: SubscriptionColumnConfig[] = [
   { key: 'studio', label: 'Studio' },
   { key: 'category', label: 'Category' },

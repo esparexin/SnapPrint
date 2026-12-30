@@ -3,7 +3,6 @@
 import React from 'react';
 import { SelectField } from '../components/form';
 import { AdminPrinterCapsState, buildAdminPrinterSelects } from './admin-printer-selects';
-import { adminGridStyle } from './admin-printer-styles';
 
 interface AdminPrinterSelectGridProps {
   printerId: string;
@@ -15,12 +14,13 @@ export function AdminPrinterSelectGrid({ printerId, caps, onChange }: AdminPrint
   const selects = buildAdminPrinterSelects(printerId, caps, onChange);
 
   return (
-    <div style={adminGridStyle(170)}>
+    <div className="admin-printer-select-grid">
       {selects.map((f) => (
         <SelectField
           key={f.id}
           id={f.id}
           label={f.label}
+          compact
           value={f.value}
           onChange={(e) => f.onChange(e.target.value)}
         >

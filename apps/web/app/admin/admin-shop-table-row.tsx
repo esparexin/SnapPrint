@@ -7,7 +7,7 @@ import {
   AdminShopTablePrintersCell,
   AdminShopTableSubscriptionCell,
 } from './admin-shop-table-cells';
-import { ADMIN_BADGE_CLASS, adminTableStyles, STUDIO_STATUS_META } from './admin-table-styles';
+import { ADMIN_BADGE_CLASS, STUDIO_STATUS_META } from './admin-table-styles';
 
 export interface AdminShopTableRowProps {
   studio: PlatformStudioItem;
@@ -39,41 +39,39 @@ export function AdminShopTableRow({
         }
       }}
       tabIndex={0}
-      role="button"
       aria-label={`View details for ${studio.name}`}
-      title="Click row to view tenant details & manage subscriptions"
-      style={{ borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}
+      className="admin-table-row--clickable"
     >
-      <td style={adminTableStyles.tdBold}>{studio.name}</td>
-      <td style={adminTableStyles.tdMono}>
-        <div style={{ color: '#64748b' }}>/{studio.slug}</div>
-      </td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td admin-td--bold">{studio.name}</td>
+      <td className="admin-td admin-td--mono">/{studio.slug}</td>
+      <td className="admin-td">
         <span className={ADMIN_BADGE_CLASS[statusMeta.tone]}>{statusMeta.label}</span>
       </td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td">
         <AdminShopTableSubscriptionCell subscription={studio.subscription} />
       </td>
-      <td style={adminTableStyles.td}>
+      <td className="admin-td">
         <AdminShopTablePrintersCell printerCount={studio.printerCount} payment={studio.payment} />
       </td>
-      <td style={adminTableStyles.tdContact}>
+      <td className="admin-td admin-td--muted">
         {studio.ownerEmail ? (
           <div>
-            <strong style={{ color: '#0f172a' }}>{studio.ownerEmail}</strong>
-            {studio.ownerName && (
-              <div style={{ color: '#64748b', fontSize: '0.75rem' }}>{studio.ownerName}</div>
-            )}
+            <strong style={{ color: 'var(--color-text)', fontWeight: 600 }}>
+              {studio.ownerEmail}
+            </strong>
+            {studio.ownerName && <div>{studio.ownerName}</div>}
           </div>
         ) : studio.contactEmail ? (
           <div>{studio.contactEmail}</div>
         ) : (
-          <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>No email registered</span>
+          <span style={{ fontStyle: 'italic' }}>No email registered</span>
         )}
-        {studio.contactPhone && <div style={{ color: '#94a3b8' }}>{studio.contactPhone}</div>}
+        {studio.contactPhone && <div>{studio.contactPhone}</div>}
       </td>
-      <td style={adminTableStyles.tdMuted}>{new Date(studio.createdAt).toLocaleDateString()}</td>
-      <td style={adminTableStyles.tdRight}>
+      <td className="admin-td admin-td--muted">
+        {new Date(studio.createdAt).toLocaleDateString()}
+      </td>
+      <td className="admin-td admin-td--right" onClick={(e) => e.stopPropagation()}>
         <AdminShopTableActionsCell
           studio={studio}
           onInspect={onInspect}
