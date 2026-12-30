@@ -34,30 +34,15 @@ export async function listPlatformSubscriptions(
   const query = ListPlatformSubscriptionsQuerySchema.parse(queryInput);
   const [rawStudios, rawSubs] = await Promise.all([
     db
-      .collection<StudioDocument>(STUDIOS_COLLECTION)
-      .find(
-        {},
-        {
-          projection: {
-            _id: 0,
-            id: 1,
-            slug: 1,
-            name: 1,
-            status: 1,
-            ownerUserId: 1,
-            contactPhone: 1,
-            contactEmail: 1,
-            settings: 1,
-            payment: 1,
-            createdAt: 1,
-            updatedAt: 1,
-          },
-        }
-      )
+      .collection<Pick<StudioDocument, 'id' | 'slug' | 'name'>>(STUDIOS_COLLECTION)
+      .find({}, { projection: { _id: 0, id: 1, slug: 1, name: 1 } })
       .toArray(),
     db
       .collection('subscriptions')
-      .find({}, { projection: { _id: 0 } })
+      .find(
+        {},
+        { projection: { _id: 0, studioId: 1, plan: 1, status: 1, startsAt: 1, expiresAt: 1 } }
+      )
       .toArray(),
   ]);
 
@@ -137,11 +122,22 @@ export async function listPlatformSubscriptions(
 
   const limit = Math.min(query.limit ?? ADMIN_PAGE_SIZE_DEFAULT, ADMIN_PAGE_SIZE_MAX);
   const skip = query.skip ?? 0;
-  const pageDocs = filtered.slice(skip, skip + limit);
+  const pageIds = filtered.slice(skip, skip + limit).map((s) => s.id);
+  const fullPageStudios =
+    pageIds.length > 0
+      ? ((await db
+          .collection<StudioDocument>(STUDIOS_COLLECTION)
+          .find({ id: { $in: pageIds } }, { projection: { _id: 0, razorpayKeySecret: 0 } })
+          .toArray()) as unknown as StudioDocument[])
+      : [];
+  const studioById = new Map(fullPageStudios.map((s) => [s.id, s]));
+  const pageDocs = pageIds
+    .map((id) => studioById.get(id))
+    .filter((doc): doc is StudioDocument => Boolean(doc));
+
   const ownerIds = Array.from(
     new Set(pageDocs.map((s) => s.ownerUserId).filter(Boolean))
   ) as string[];
-  const pageIds = pageDocs.map((s) => s.id);
 
   const [owners, printers] = await Promise.all([
     ownerIds.length > 0

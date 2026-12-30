@@ -53,8 +53,14 @@ export const PlatformStudioItemSchema = z.object({
 });
 export type PlatformStudioItem = z.infer<typeof PlatformStudioItemSchema>;
 
+export const PlatformDirectoryStatusFilterSchema = z.enum([
+  ...StudioStatusSchema.options,
+  'pending_onboarding',
+]);
+export type PlatformDirectoryStatusFilter = z.infer<typeof PlatformDirectoryStatusFilterSchema>;
+
 export const ListPlatformStudiosQuerySchema = z.object({
-  status: StudioStatusSchema.optional(),
+  status: PlatformDirectoryStatusFilterSchema.optional(),
   sortDir: SortDirectionSchema.optional(),
   ...createPaginatedQueryShape(50),
 });
