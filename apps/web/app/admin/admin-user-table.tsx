@@ -89,7 +89,7 @@ export function AdminUserTable({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading && users.length === 0 ? (
               <tr>
                 <td colSpan={7} className="admin-empty-cell">
                   Loading users directory...

@@ -49,7 +49,7 @@ export function AdminPortalView({
           <>
             <AdminKpiGrid
               metrics={d.metrics}
-              loading={d.loading}
+              loading={d.metricsLoading}
               selectedFilter={d.statusFilter}
               onSelectFilter={d.handleKpiFilter}
             />
@@ -59,7 +59,7 @@ export function AdminPortalView({
               totalPages={d.totalPages}
               totalStudios={d.totalStudios}
               onPageChange={d.setPage}
-              loading={d.loading}
+              loading={d.directoryLoading}
               statusFilter={d.statusFilter}
               searchTerm={d.searchTerm}
               onFilterChange={d.handleDirectoryFilter}
@@ -73,6 +73,8 @@ export function AdminPortalView({
         {d.activeTab === 'printers_pricing' && (
           <AdminPrinterPricingView
             selectedStudioId={d.printerConfigStudioId}
+            subTab={d.printerSubTab}
+            onSelectSubTab={d.setPrinterSubTab}
             navGuardRef={activeNavGuardRef}
             onSelectStudioId={d.setPrinterConfigStudioId}
           />

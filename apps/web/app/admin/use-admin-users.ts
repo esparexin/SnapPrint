@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { PlatformUserCounts, PlatformUserScopeFilter } from '@snapprint/contracts';
-import { ADMIN_PAGE_SIZE_DEFAULT, ADMIN_STALE_MS } from '../../src/admin-requests';
+import {
+  ADMIN_PAGE_SIZE_DEFAULT,
+  ADMIN_REFERENCE_STALE_MS,
+  ADMIN_RETAIN_MS,
+} from '../../src/admin-requests';
 import { adminUsersRequest } from '../../src/admin-studio-directory';
 import { updatePlatformUserStatus } from '../../src/platform-admin-client';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
@@ -24,8 +28,11 @@ export function useAdminUsers(enabled: boolean) {
     limit: ADMIN_PAGE_SIZE_DEFAULT,
     skip: (page - 1) * ADMIN_PAGE_SIZE_DEFAULT,
   });
-  const res = useServerRequest(enabled && !pending ? req.key : null, req.load, {
-    staleMs: ADMIN_STALE_MS,
+  const res = useServerRequest(enabled ? req.key : null, req.load, {
+    staleMs: ADMIN_REFERENCE_STALE_MS,
+    retainMs: ADMIN_RETAIN_MS,
+    keepPrevious: true,
+    retainScope: 'users',
   });
 
   const total = res.data?.total ?? 0;
@@ -64,7 +71,8 @@ export function useAdminUsers(enabled: boolean) {
     page,
     setPage,
     totalPages,
-    loading: enabled && (pending || res.loading),
+    loading: enabled && res.loading,
+    fetching: enabled && (pending || res.fetching),
     error: actionError ?? (res.error instanceof Error ? res.error.message : null),
     togglingUserId,
     handleToggleStatus,

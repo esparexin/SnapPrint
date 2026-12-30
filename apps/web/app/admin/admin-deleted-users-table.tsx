@@ -81,7 +81,7 @@ export function AdminDeletedUsersTable({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading && users.length === 0 ? (
               <tr>
                 <td colSpan={6} className="admin-empty-cell">
                   Loading deleted accounts...

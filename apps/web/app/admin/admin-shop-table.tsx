@@ -64,6 +64,7 @@ export function AdminShopTable({
           >
             <option value="all">All Statuses</option>
             <option value="active">Active</option>
+            <option value="pending_onboarding">Pending Onboarding</option>
             <option value="onboarding">Onboarding</option>
             <option value="pending_review">Pending Review</option>
             <option value="suspended">Suspended</option>
@@ -76,26 +77,39 @@ export function AdminShopTable({
         <table className="admin-table">
           <thead>
             <tr>
-              <th className="admin-th">Studio Name</th>
-              <th className="admin-th">Storefront Slug</th>
-              <th className="admin-th">Status</th>
-              <th className="admin-th">Subscription</th>
-              <th className="admin-th">Printers &amp; Payments</th>
-              <th className="admin-th">Owner &amp; Contact</th>
-              <th className="admin-th">Created</th>
-              <th className="admin-th admin-th--right">Actions</th>
+              <th scope="col" className="admin-th">
+                Studio Name
+              </th>
+              <th scope="col" className="admin-th">
+                Status
+              </th>
+              <th scope="col" className="admin-th">
+                Subscription
+              </th>
+              <th scope="col" className="admin-th">
+                Printers &amp; Payments
+              </th>
+              <th scope="col" className="admin-th">
+                Owner &amp; Contact
+              </th>
+              <th scope="col" className="admin-th">
+                Created
+              </th>
+              <th scope="col" className="admin-th admin-th--right">
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading && studios.length === 0 ? (
               <tr>
-                <td colSpan={8} className="admin-empty-cell">
+                <td colSpan={7} className="admin-empty-cell">
                   Loading tenants directory...
                 </td>
               </tr>
             ) : studios.length === 0 ? (
               <tr>
-                <td colSpan={8} className="admin-empty-cell">
+                <td colSpan={7} className="admin-empty-cell">
                   No studios found matching the criteria.
                 </td>
               </tr>

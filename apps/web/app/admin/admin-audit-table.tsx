@@ -70,7 +70,7 @@ export function AdminAuditTable({
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {loading && displayedLogs.length === 0 ? (
               <tr>
                 <td colSpan={5} className="admin-empty-cell">
                   Loading audit logs...

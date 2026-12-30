@@ -1,19 +1,19 @@
 'use client';
 
 import React from 'react';
-import { PlatformMetricsResponse, StudioStatus } from '@snapprint/contracts';
+import { PlatformDirectoryStatusFilter, PlatformMetricsResponse } from '@snapprint/contracts';
 
 export interface AdminKpiGridProps {
   metrics: PlatformMetricsResponse | null;
   loading: boolean;
   selectedFilter?: string;
-  onSelectFilter?: (filter: StudioStatus | 'all') => void;
+  onSelectFilter?: (filter: PlatformDirectoryStatusFilter | 'all') => void;
 }
 
 export function AdminKpiGrid({
   metrics,
   loading,
-  selectedFilter,
+  selectedFilter = 'all',
   onSelectFilter,
 }: AdminKpiGridProps) {
   if (loading && !metrics) {
@@ -46,7 +46,7 @@ export function AdminKpiGrid({
     value: string | number;
     subtext: string;
     accentColor: string;
-    filter?: StudioStatus | 'all';
+    filter?: PlatformDirectoryStatusFilter | 'all';
   }> = [
     {
       title: 'Total Studios',
@@ -60,7 +60,7 @@ export function AdminKpiGrid({
       value: metrics?.onboardingStudios ?? 0,
       subtext: 'Awaiting setup or review',
       accentColor: '#b45309',
-      filter: 'onboarding',
+      filter: 'pending_onboarding',
     },
     {
       title: 'Suspended Studios',
@@ -80,24 +80,37 @@ export function AdminKpiGrid({
   return (
     <section aria-label="Overview Metrics" className="admin-kpi-grid">
       {cards.map((card) => {
-        const isClickable = Boolean(card.filter && onSelectFilter);
-        const isSelected = Boolean(card.filter && selectedFilter === card.filter);
+        const isInteractive = Boolean(card.filter && onSelectFilter);
+        const isActiveFilter = Boolean(
+          card.filter && card.filter !== 'all' && selectedFilter === card.filter
+        );
+        const isAllResetActive = card.filter === 'all' && selectedFilter === 'all';
+        const isSelected = isActiveFilter || isAllResetActive;
+
+        if (!isInteractive || !card.filter) {
+          return (
+            <div key={card.title} className="admin-kpi-card">
+              <div className="admin-kpi-header">
+                <span className="admin-kpi-title">{card.title}</span>
+              </div>
+              <div className="admin-kpi-value">{card.value}</div>
+              <p className="admin-kpi-subtext">{card.subtext}</p>
+            </div>
+          );
+        }
+
+        const targetFilter: PlatformDirectoryStatusFilter | 'all' =
+          card.filter === 'all' ? 'all' : selectedFilter === card.filter ? 'all' : card.filter;
+
         return (
-          <div
+          <button
             key={card.title}
-            role={isClickable ? 'button' : undefined}
-            tabIndex={isClickable ? 0 : undefined}
-            aria-pressed={isClickable ? isSelected : undefined}
-            onClick={() => {
-              if (isClickable && card.filter) onSelectFilter?.(card.filter);
-            }}
-            onKeyDown={(e) => {
-              if (isClickable && card.filter && (e.key === 'Enter' || e.key === ' ')) {
-                e.preventDefault();
-                onSelectFilter?.(card.filter);
-              }
-            }}
-            className={`admin-kpi-card${isClickable ? ' admin-kpi-card--interactive' : ''}`}
+            type="button"
+            aria-pressed={isSelected}
+            onClick={() => onSelectFilter?.(targetFilter)}
+            className={`admin-kpi-card admin-kpi-card--interactive${
+              isSelected ? ' admin-kpi-card--active' : ''
+            }`}
             style={{
               borderColor: isSelected ? card.accentColor : undefined,
               boxShadow: isSelected ? `0 0 0 2px ${card.accentColor}20` : undefined,
@@ -105,11 +118,11 @@ export function AdminKpiGrid({
           >
             <div className="admin-kpi-header">
               <span className="admin-kpi-title">{card.title}</span>
-              {isSelected && <span className="admin-badge admin-badge--info">Filtered</span>}
+              {isActiveFilter && <span className="admin-badge admin-badge--info">Filtered</span>}
             </div>
             <div className="admin-kpi-value">{card.value}</div>
             <p className="admin-kpi-subtext">{card.subtext}</p>
-          </div>
+          </button>
         );
       })}
     </section>

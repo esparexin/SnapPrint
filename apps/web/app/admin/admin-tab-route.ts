@@ -37,6 +37,34 @@ export function buildAdminTabUrl(
   return buildQueryTabUrl(pathname, search, hash, nextTab);
 }
 
+export function readAdminUrlParam(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get(key);
+}
+
+export function syncAdminUrlParams(updates: Record<string, string | null | undefined>): void {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  let changed = false;
+  for (const [k, v] of Object.entries(updates)) {
+    const next = v && v.trim() ? v.trim() : null;
+    const prev = params.get(k);
+    if (next === null) {
+      if (prev !== null) {
+        params.delete(k);
+        changed = true;
+      }
+    } else if (prev !== next) {
+      params.set(k, next);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const qs = params.toString();
+  const nextHref = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+  window.history.replaceState(null, '', nextHref);
+}
+
 export function getTabFetchRequirements(tab: AdminTabType) {
   return {
     needsMetrics: tab === 'overview',

@@ -42,8 +42,7 @@ export function AdminShopTableRow({
       aria-label={`View details for ${studio.name}`}
       className="admin-table-row--clickable"
     >
-      <td className="admin-td admin-td--bold">{studio.name}</td>
-      <td className="admin-td admin-td--mono">/{studio.slug}</td>
+      <td className="admin-td admin-td--bold admin-td--wrap">{studio.name}</td>
       <td className="admin-td">
         <span className={ADMIN_BADGE_CLASS[statusMeta.tone]}>{statusMeta.label}</span>
       </td>
@@ -53,7 +52,7 @@ export function AdminShopTableRow({
       <td className="admin-td">
         <AdminShopTablePrintersCell printerCount={studio.printerCount} payment={studio.payment} />
       </td>
-      <td className="admin-td admin-td--muted">
+      <td className="admin-td admin-td--muted admin-td--wrap">
         {studio.ownerEmail ? (
           <div>
             <strong style={{ color: 'var(--color-text)', fontWeight: 600 }}>

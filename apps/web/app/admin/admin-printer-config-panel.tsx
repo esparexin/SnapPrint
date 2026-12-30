@@ -1,6 +1,6 @@
 'use client';
 
-import React, { MutableRefObject } from 'react';
+import React, { MutableRefObject, useEffect } from 'react';
 import {
   AdminPrinterConfigItem,
   AdminUpdatePrinterRequest,
@@ -18,11 +18,19 @@ import { AdminPrinterSelectGrid } from './admin-printer-select-grid';
 import { AdminPrinterSizesPanel } from './admin-printer-sizes-panel';
 import { useAdminPrinterConfigForm } from './use-admin-printer-config-form';
 
+export interface AdminPrinterFormHandle {
+  isDirty: () => boolean;
+  persist: () => Promise<boolean>;
+  reset: () => void;
+}
+
 interface AdminPrinterConfigPanelProps {
   printer: AdminPrinterConfigItem;
   studioDefaultRates?: StudioPrintRatesContract;
   saving: boolean;
   navGuardRef?: MutableRefObject<NavGuardFn | null>;
+  registerFormHandle?: (printerId: string, handle: AdminPrinterFormHandle | null) => void;
+  onDirtyChange?: (printerId: string, dirty: boolean) => void;
   onSave: (printerId: string, patch: AdminUpdatePrinterRequest) => Promise<boolean | void>;
   onCreateCustomSize: (
     printerId: string,
@@ -37,6 +45,8 @@ export function AdminPrinterConfigPanel({
   studioDefaultRates,
   saving,
   navGuardRef,
+  registerFormHandle,
+  onDirtyChange,
   onSave,
   onCreateCustomSize,
   onToggleCustomSize,
@@ -48,7 +58,21 @@ export function AdminPrinterConfigPanel({
     onDiscard: form.resetDraft,
     saveTrigger: form.persist,
   });
-  useRegisterNavGuard(navGuardRef, guard.guardNavigation);
+  useRegisterNavGuard(registerFormHandle ? undefined : navGuardRef, guard.guardNavigation);
+
+  useEffect(() => {
+    onDirtyChange?.(printer.id, form.hasUnsavedChanges);
+  }, [onDirtyChange, printer.id, form.hasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!registerFormHandle) return;
+    registerFormHandle(printer.id, {
+      isDirty: () => form.hasUnsavedChanges,
+      persist: form.persist,
+      reset: form.resetDraft,
+    });
+    return () => registerFormHandle(printer.id, null);
+  });
 
   const acceptsColor =
     form.caps.isColor && (form.caps.printMode === 'color_only' || form.caps.printMode === 'both');
@@ -61,12 +85,10 @@ export function AdminPrinterConfigPanel({
         e.preventDefault();
         void form.persist();
       }}
-      className="admin-card admin-card--padded"
       style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}
     >
       <div style={{ minWidth: 0 }}>
-        <h4 className="admin-card-title">{printer.name}</h4>
-        <div className="admin-card-subtext">
+        <div className="admin-card-subtext" style={{ marginTop: 0 }}>
           Driver: {printer.driverName} &middot; Capability Source: {printer.capabilityProvenance}
         </div>
       </div>
@@ -106,7 +128,7 @@ export function AdminPrinterConfigPanel({
           {saving ? 'Saving...' : `Save ${printer.name} Configuration`}
         </button>
       </div>
-      <UnsavedChangesModal {...guard.modalProps} />
+      {!registerFormHandle && <UnsavedChangesModal {...guard.modalProps} />}
     </form>
   );
 }
