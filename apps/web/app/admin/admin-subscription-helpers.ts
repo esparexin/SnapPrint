@@ -1,19 +1,17 @@
 import { CSSProperties } from 'react';
-import { PlatformStudioItem, SubscriptionPlanDefinition } from '@snapprint/contracts';
+import {
+  PlatformStudioItem,
+  SortDirection,
+  SubscriptionPlanDefinition,
+  SubscriptionSortColumn,
+} from '@snapprint/contracts';
+import { formatSubscriptionDaysRemaining, resolveSubscriptionPlanLabel } from '@snapprint/domain';
 import { TierCounts } from './admin-subscription-tier-cards';
 
-export const PLAN_LABELS: Record<string, string> = {
-  free: 'Free Trial',
-  quarterly: 'Quarterly',
-  half_yearly: 'Half-Yearly',
-  yearly: 'Yearly',
-};
+export type { SortDirection, SubscriptionSortColumn };
 
 export function formatPlanLabel(plan?: string, catalog?: SubscriptionPlanDefinition[]): string {
-  if (!plan) return 'No Plan';
-  const match = catalog?.find((item) => item.id === plan);
-  if (match) return match.name;
-  return PLAN_LABELS[plan] || 'Custom Plan';
+  return resolveSubscriptionPlanLabel(plan, catalog);
 }
 
 export function formatPlanCategory(plan?: string): 'free' | 'paid' | 'none' {
@@ -22,16 +20,7 @@ export function formatPlanCategory(plan?: string): 'free' | 'paid' | 'none' {
 }
 
 export function formatDaysRemaining(expiresAt?: string, isActive = false): string {
-  if (!expiresAt) return '—';
-  const diff = new Date(expiresAt).getTime() - Date.now();
-  const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-  if (isActive) {
-    if (days > 1) return `${days}d remaining`;
-    if (days === 1) return '1d remaining';
-    return 'Expires today';
-  }
-  const overdue = Math.abs(days);
-  return overdue === 1 ? 'Expired yesterday' : `Expired ${overdue}d ago`;
+  return formatSubscriptionDaysRemaining(expiresAt, isActive);
 }
 
 export type SubscriptionBadgeState = 'active' | 'expired' | 'none';
@@ -82,11 +71,8 @@ export function computeTierCounts(studios: PlatformStudioItem[]): TierCounts {
     const p = s.subscription.plan;
     if (s.subscription.status === 'active') {
       c.active++;
-      if (p === 'free') {
-        c.free++;
-      } else {
-        c.paid++;
-      }
+      if (p === 'free') c.free++;
+      else c.paid++;
     } else {
       c.expired++;
     }
@@ -115,16 +101,6 @@ export function filterStudiosByPlan(
   });
 }
 
-export type SubscriptionSortColumn =
-  | 'studio'
-  | 'category'
-  | 'plan'
-  | 'startsAt'
-  | 'expiresAt'
-  | 'remaining';
-
-export type SortDirection = 'asc' | 'desc';
-
 export interface SubscriptionColumnConfig {
   key: SubscriptionSortColumn;
   label: string;
@@ -146,18 +122,20 @@ export function sortStudios(
 ): PlatformStudioItem[] {
   const mult = direction === 'asc' ? 1 : -1;
   return [...studios].sort((a, b) => {
-    if (column === 'studio') {
-      return mult * a.name.localeCompare(b.name);
-    }
+    if (column === 'studio') return mult * a.name.localeCompare(b.name);
     if (column === 'category') {
-      const catA = formatPlanCategory(a.subscription?.plan);
-      const catB = formatPlanCategory(b.subscription?.plan);
-      return mult * catA.localeCompare(catB);
+      return (
+        mult *
+        formatPlanCategory(a.subscription?.plan).localeCompare(
+          formatPlanCategory(b.subscription?.plan)
+        )
+      );
     }
     if (column === 'plan') {
-      const planA = formatPlanLabel(a.subscription?.plan);
-      const planB = formatPlanLabel(b.subscription?.plan);
-      return mult * planA.localeCompare(planB);
+      return (
+        mult *
+        formatPlanLabel(a.subscription?.plan).localeCompare(formatPlanLabel(b.subscription?.plan))
+      );
     }
     if (column === 'startsAt') {
       const tA = a.subscription?.startsAt ? new Date(a.subscription.startsAt).getTime() : 0;

@@ -2,10 +2,23 @@
 
 import { useState } from 'react';
 import { AdminUpdatePrinterRequest, CreateCustomPaperSizeRequest } from '@snapprint/contracts';
-import { adminRequestKey, ADMIN_STALE_MS } from '../../src/admin-requests';
+import {
+  ADMIN_STALE_MS,
+  ADMIN_STUDIO_OPTIONS_MAX,
+  adminRequestKey,
+} from '../../src/admin-requests';
+import { listPlatformStudioOptions } from '../../src/platform-admin-client';
+import * as api from '../../src/platform-admin-printer-client';
 import { browserRequests } from '../../src/request-store';
 import { useServerRequest } from '../hooks/use-server-request';
-import * as api from '../../src/platform-admin-printer-client';
+
+export function useAdminStudioOptions(enabled: boolean) {
+  return useServerRequest(
+    enabled ? adminRequestKey('studio-options', ADMIN_STUDIO_OPTIONS_MAX) : null,
+    (signal) => listPlatformStudioOptions({ limit: ADMIN_STUDIO_OPTIONS_MAX }, fetch, signal),
+    { staleMs: ADMIN_STALE_MS }
+  );
+}
 
 export function useAdminPrinterConfig(studioId: string | null) {
   const key = adminRequestKey('printers', studioId ?? '');

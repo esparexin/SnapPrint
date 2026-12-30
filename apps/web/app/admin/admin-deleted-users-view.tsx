@@ -1,16 +1,16 @@
 'use client';
 
 import React from 'react';
+import { FormAlert } from '../components/form';
 import { useAdminDeletedUsers } from '../hooks/use-admin-deleted-users';
 import { AdminDeletedUsersTable } from './admin-deleted-users-table';
-import { adminLayoutStyles } from './admin-layout-styles';
 
 export function AdminDeletedUsersView() {
-  const d = useAdminDeletedUsers(20);
+  const d = useAdminDeletedUsers();
 
   return (
-    <div>
-      {d.error && <div style={adminLayoutStyles.errorBanner}>{d.error}</div>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <FormAlert variant="error" message={d.error} />
       <AdminDeletedUsersTable
         users={d.users}
         loading={d.loading}
@@ -18,6 +18,7 @@ export function AdminDeletedUsersView() {
         page={d.page}
         totalPages={d.totalPages}
         searchTerm={d.searchTerm}
+        onSearchInput={d.handleSearchInput}
         onSearch={d.handleSearch}
         onPageChange={d.handlePageChange}
       />

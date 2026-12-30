@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { PlatformStudioItem } from '@snapprint/contracts';
+import { PlatformStudioOption } from '@snapprint/contracts';
 import { SelectField } from '../components/form';
 
 interface AdminStudioSelectorBarProps {
-  studios: PlatformStudioItem[];
+  studios: PlatformStudioOption[];
   selectedStudioId: string;
   subTab: 'config' | 'reports';
   loading: boolean;

@@ -1,14 +1,27 @@
 import {
   ConfirmPrinterCapabilityRequest,
+  ConfirmPrinterCapabilityResponse,
+  ConfirmPrinterCapabilityResponseSchema,
   CreateCustomPaperSizeRequest,
   CustomPaperSize,
+  CustomPaperSizeSchema,
+  DeleteCustomPaperSizeResponse,
+  DeleteCustomPaperSizeResponseSchema,
+  DeleteDeviceResponse,
+  DeleteDeviceResponseSchema,
+  PrinterConfigurationUpdateResponse,
+  PrinterConfigurationUpdateResponseSchema,
   StudioPaperSizesResponse,
   StudioPaperSizesResponseSchema,
+  ToggleCustomPaperSizeResponse,
+  ToggleCustomPaperSizeResponseSchema,
+  UnbindDeviceResponse,
+  UnbindDeviceResponseSchema,
   UpdateCustomPaperSizeRequest,
   UpdatePrinterConfigurationRequest,
 } from '@snapprint/contracts';
-import { requestApiJson } from './api-client.js';
-import { createPrinterError, PrinterApiError, StudioPrinter } from './printer-client.js';
+import { requestApiJson, SchemaParser } from './api-client.js';
+import { createPrinterError, PrinterApiError } from './printer-client.js';
 
 import { operatorRequestKey, STUDIO_RECONCILE_MS } from './operator-requests';
 import { browserRequests } from './request-store';
@@ -23,7 +36,8 @@ async function requestCapability<T>(
   fetchImpl: typeof fetch,
   body?: unknown,
   invalidatesPaperSizes = false,
-  skipInvalidation = false
+  skipInvalidation = false,
+  schema?: SchemaParser<T>
 ): Promise<T> {
   const fleetKey = operatorRequestKey(studioId, 'fleet');
   const sizesKey = operatorRequestKey(studioId, 'paper-sizes');
@@ -34,6 +48,7 @@ async function requestCapability<T>(
     fetchImpl,
     createError: createPrinterError,
     fallbackMessage,
+    schema,
   });
   if (!skipInvalidation) {
     if (invalidatesPaperSizes) browserRequests.invalidate(sizesKey);
@@ -47,19 +62,17 @@ export async function confirmPrinterCapability(
   printerId: string,
   payload: ConfirmPrinterCapabilityRequest,
   fetchImpl: typeof fetch = fetch
-): Promise<{
-  success: boolean;
-  printerId: string;
-  duplexSupport: string;
-  capabilityProvenance: string;
-}> {
+): Promise<ConfirmPrinterCapabilityResponse> {
   return requestCapability(
     studioId,
     'PATCH',
     `/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/capabilities/confirm`,
     'Failed to confirm printer capability',
     fetchImpl,
-    payload
+    payload,
+    false,
+    false,
+    ConfirmPrinterCapabilityResponseSchema
   );
 }
 
@@ -68,14 +81,17 @@ export async function unbindAgentDevice(
   deviceId: string,
   reason?: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; deviceId: string; status: string }> {
+): Promise<UnbindDeviceResponse> {
   return requestCapability(
     studioId,
     'POST',
     `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}/unbind`,
     'Failed to unbind workstation computer',
     fetchImpl,
-    { reason: reason || 'Workstation migration' }
+    { reason: reason || 'Workstation migration' },
+    false,
+    false,
+    UnbindDeviceResponseSchema
   );
 }
 
@@ -83,13 +99,17 @@ export async function deleteAgentDevice(
   studioId: string,
   deviceId: string,
   fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; deviceId: string }> {
+): Promise<DeleteDeviceResponse> {
   return requestCapability(
     studioId,
     'DELETE',
     `/studios/${encodeURIComponent(studioId)}/devices/${encodeURIComponent(deviceId)}`,
     'Failed to delete workstation device',
-    fetchImpl
+    fetchImpl,
+    undefined,
+    false,
+    false,
+    DeleteDeviceResponseSchema
   );
 }
 
@@ -137,7 +157,8 @@ export async function createCustomPaperSize(
     fetchImpl,
     payload,
     true,
-    skipInvalidation
+    skipInvalidation,
+    CustomPaperSizeSchema
   );
 }
 
@@ -156,7 +177,8 @@ export async function updateCustomPaperSize(
     fetchImpl,
     payload,
     true,
-    skipInvalidation
+    skipInvalidation,
+    CustomPaperSizeSchema
   );
 }
 
@@ -165,7 +187,7 @@ export async function toggleCustomPaperSize(
   id: string,
   isEnabled: boolean,
   fetchImpl: typeof fetch = fetch
-): Promise<{ success: boolean; id: string; isEnabled: boolean }> {
+): Promise<ToggleCustomPaperSizeResponse> {
   return requestCapability(
     studioId,
     'PATCH',
@@ -173,7 +195,9 @@ export async function toggleCustomPaperSize(
     'Failed to toggle custom paper size',
     fetchImpl,
     { isEnabled },
-    true
+    true,
+    false,
+    ToggleCustomPaperSizeResponseSchema
   );
 }
 
@@ -182,7 +206,7 @@ export async function deleteCustomPaperSize(
   id: string,
   fetchImpl: typeof fetch = fetch,
   skipInvalidation = false
-): Promise<{ success: boolean; id: string }> {
+): Promise<DeleteCustomPaperSizeResponse> {
   return requestCapability(
     studioId,
     'DELETE',
@@ -191,7 +215,8 @@ export async function deleteCustomPaperSize(
     fetchImpl,
     undefined,
     true,
-    skipInvalidation
+    skipInvalidation,
+    DeleteCustomPaperSizeResponseSchema
   );
 }
 
@@ -201,7 +226,7 @@ export async function updatePrinterConfiguration(
   payload: UpdatePrinterConfigurationRequest,
   fetchImpl: typeof fetch = fetch,
   skipInvalidation = false
-): Promise<{ success: boolean; printer: StudioPrinter }> {
+): Promise<PrinterConfigurationUpdateResponse> {
   return requestCapability(
     studioId,
     'PATCH',
@@ -210,6 +235,7 @@ export async function updatePrinterConfiguration(
     fetchImpl,
     payload,
     false,
-    skipInvalidation
+    skipInvalidation,
+    PrinterConfigurationUpdateResponseSchema
   );
 }

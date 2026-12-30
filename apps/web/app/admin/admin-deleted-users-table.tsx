@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DeletedUserItem } from '@snapprint/contracts';
 import { AdminDeletedUsersRow } from './admin-deleted-users-row';
 import { AdminSearchInput } from './admin-search-input';
@@ -13,6 +13,7 @@ export interface AdminDeletedUsersTableProps {
   page: number;
   totalPages: number;
   searchTerm: string;
+  onSearchInput?: (term: string) => void;
   onSearch: (term: string) => void;
   onPageChange: (newPage: number) => void;
 }
@@ -24,10 +25,20 @@ export function AdminDeletedUsersTable({
   page,
   totalPages,
   searchTerm,
+  onSearchInput,
   onSearch,
   onPageChange,
 }: AdminDeletedUsersTableProps) {
   const [searchInput, setSearchInput] = useState(searchTerm);
+
+  useEffect(() => {
+    setSearchInput(searchTerm);
+  }, [searchTerm]);
+
+  const handleChange = (val: string) => {
+    setSearchInput(val);
+    onSearchInput?.(val);
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +60,7 @@ export function AdminDeletedUsersTable({
             ariaLabel="Search deleted users"
             placeholder="Search email or name..."
             value={searchInput}
-            onChange={setSearchInput}
+            onChange={handleChange}
           />
           <button type="submit" className="admin-btn admin-btn--primary">
             Search

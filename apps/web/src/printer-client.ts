@@ -1,4 +1,5 @@
 import {
+  AgentPairingKeyResponseSchema,
   ApiValidationIssue,
   DeletePrinterResponse,
   DeletePrinterResponseSchema,
@@ -85,7 +86,8 @@ export async function generateAgentPairingKey(
     `/studios/${encodeURIComponent(studioId)}/agent/pairing-keys`,
     'Failed to generate agent pairing key',
     fetchImpl,
-    {}
+    {},
+    AgentPairingKeyResponseSchema
   );
 }
 

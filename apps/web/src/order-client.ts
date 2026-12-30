@@ -135,6 +135,7 @@ export async function fetchOperatorOrderQueue(
 ): Promise<OrderListResponse> {
   const params = new URLSearchParams();
   if (status) params.set('status', status);
+  if (options?.search) params.set('search', options.search);
   if (options?.limit !== undefined) params.set('limit', String(options.limit));
   if (options?.skip !== undefined) params.set('skip', String(options.skip));
   const query = params.toString();

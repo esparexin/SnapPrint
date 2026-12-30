@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { PlatformUserItem } from '@snapprint/contracts';
+import { PlatformUserCounts, PlatformUserScopeFilter } from '@snapprint/contracts';
 
-export type ScopeFilter = 'all' | 'platform_admin' | 'tenant';
+export type ScopeFilter = PlatformUserScopeFilter;
 
 const SCOPES: { id: ScopeFilter; label: string }[] = [
   { id: 'all', label: 'All Users' },
@@ -12,18 +12,12 @@ const SCOPES: { id: ScopeFilter; label: string }[] = [
 ];
 
 export interface AdminUserFilterTabsProps {
-  users: PlatformUserItem[];
+  counts: PlatformUserCounts;
   filter: ScopeFilter;
   onSelect: (f: ScopeFilter) => void;
 }
 
-export function AdminUserFilterTabs({ users, filter, onSelect }: AdminUserFilterTabsProps) {
-  const getCount = (id: ScopeFilter) => {
-    if (id === 'all') return users.length;
-    if (id === 'platform_admin') return users.filter((u) => u.role === 'platform_admin').length;
-    return users.filter((u) => u.role !== 'platform_admin').length;
-  };
-
+export function AdminUserFilterTabs({ counts, filter, onSelect }: AdminUserFilterTabsProps) {
   return (
     <div role="tablist" aria-label="Filter users by role" className="admin-tab-group">
       {SCOPES.map((sc) => {
@@ -37,7 +31,7 @@ export function AdminUserFilterTabs({ users, filter, onSelect }: AdminUserFilter
             onClick={() => onSelect(sc.id)}
             className="admin-tab-pill"
           >
-            {sc.label} ({getCount(sc.id)})
+            {sc.label} ({counts[sc.id]})
           </button>
         );
       })}

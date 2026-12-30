@@ -8,21 +8,27 @@ describe('Admin Portal Tab-Aware Lazy Loading & Consolidation Requirements', () 
     expect(req).toEqual({
       needsMetrics: true,
       needsStudios: true,
+      needsStudioOptions: false,
+      needsSubscriptions: false,
       needsAudit: false,
       needsUsers: false,
     });
   });
 
-  it('requires only studios for subscriptions and printers_pricing tabs', () => {
+  it('decouples subscriptions and printers_pricing tabs from paginated directory studios', () => {
     expect(getTabFetchRequirements('subscriptions')).toEqual({
       needsMetrics: false,
-      needsStudios: true,
+      needsStudios: false,
+      needsStudioOptions: false,
+      needsSubscriptions: true,
       needsAudit: false,
       needsUsers: false,
     });
     expect(getTabFetchRequirements('printers_pricing')).toEqual({
       needsMetrics: false,
-      needsStudios: true,
+      needsStudios: false,
+      needsStudioOptions: true,
+      needsSubscriptions: false,
       needsAudit: false,
       needsUsers: false,
     });
@@ -33,6 +39,8 @@ describe('Admin Portal Tab-Aware Lazy Loading & Consolidation Requirements', () 
     expect(req).toEqual({
       needsMetrics: false,
       needsStudios: false,
+      needsStudioOptions: false,
+      needsSubscriptions: false,
       needsAudit: false,
       needsUsers: false,
     });
@@ -43,6 +51,8 @@ describe('Admin Portal Tab-Aware Lazy Loading & Consolidation Requirements', () 
     expect(req).toEqual({
       needsMetrics: false,
       needsStudios: false,
+      needsStudioOptions: false,
+      needsSubscriptions: false,
       needsAudit: false,
       needsUsers: true,
     });
@@ -53,6 +63,8 @@ describe('Admin Portal Tab-Aware Lazy Loading & Consolidation Requirements', () 
     expect(req).toEqual({
       needsMetrics: false,
       needsStudios: false,
+      needsStudioOptions: false,
+      needsSubscriptions: false,
       needsAudit: true,
       needsUsers: false,
     });

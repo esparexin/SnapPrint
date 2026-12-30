@@ -37,7 +37,7 @@ describe('Printer Client Fleet Cache Eviction', () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          code: 'SNAP-1234',
+          code: 'SNAP-1234-ABCD',
           studioId: 'std_1',
           expiresAt: '2026-11-26T00:00:00.000Z',
           status: 'active',
@@ -60,7 +60,20 @@ describe('Printer Client Fleet Cache Eviction', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ devices: [] }) })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, printer: { id: 'prn_1', role: 'primary' } }),
+        json: async () => ({
+          success: true,
+          printer: {
+            id: 'prn_1',
+            studioId: 'std_1',
+            name: 'Printer 1',
+            driverName: 'Driver 1',
+            role: 'primary',
+            isColorSupported: false,
+            supportedPaperSizes: ['A4'],
+            status: 'online',
+            lastSeenAt: '2026-11-26T00:00:00.000Z',
+          },
+        }),
       })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ printers: [] }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ devices: [] }) });

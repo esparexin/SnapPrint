@@ -1,30 +1,32 @@
 'use client';
 
 import React, { MutableRefObject, useRef, useState } from 'react';
-import { PlatformStudioItem } from '@snapprint/contracts';
+import { PlatformStudioOption } from '@snapprint/contracts';
 import { FormAlert } from '../components/form';
-import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { adminRequestKey } from '../../src/admin-requests';
 import { browserRequests } from '../../src/request-store';
+import type { NavGuardFn } from '../hooks/use-unsaved-changes-guard';
 import { AdminPrinterConfigPanel } from './admin-printer-config-panel';
 import { AdminPrinterFleetPanel } from './admin-printer-fleet-panel';
 import { AdminStudioReportsPanel } from './admin-studio-reports-panel';
 import { AdminStudioSelectorBar } from './admin-studio-selector-bar';
-import { useAdminPrinterConfig } from './use-admin-printer-config';
+import { useAdminPrinterConfig, useAdminStudioOptions } from './use-admin-printer-config';
 
 interface AdminPrinterPricingViewProps {
-  studios: PlatformStudioItem[];
+  studios?: PlatformStudioOption[];
   selectedStudioId: string | null;
   navGuardRef?: MutableRefObject<NavGuardFn | null>;
   onSelectStudioId: (studioId: string) => void;
 }
 
 export function AdminPrinterPricingView({
-  studios,
+  studios: providedStudios,
   selectedStudioId,
   navGuardRef,
   onSelectStudioId,
 }: AdminPrinterPricingViewProps) {
+  const optionsQuery = useAdminStudioOptions(providedStudios === undefined);
+  const studios = providedStudios ?? optionsQuery.data?.studios ?? [];
   const effectiveStudioId = selectedStudioId || studios[0]?.id || null;
   const [subTab, setSubTab] = useState<'config' | 'reports'>('config');
   const localGuardRef = useRef<NavGuardFn | null>(null);
@@ -33,6 +35,13 @@ export function AdminPrinterPricingView({
     activeGuardRef.current ? activeGuardRef.current(run) : run();
   const mgr = useAdminPrinterConfig(effectiveStudioId);
 
+  if (providedStudios === undefined && optionsQuery.loading && studios.length === 0) {
+    return (
+      <p style={{ fontSize: '0.875rem', color: 'var(--color-muted)', margin: 0 }}>
+        Loading studio list...
+      </p>
+    );
+  }
   if (studios.length === 0) {
     return (
       <div className="admin-card admin-card--padded" style={{ color: 'var(--color-muted)' }}>
@@ -43,6 +52,8 @@ export function AdminPrinterPricingView({
 
   const activePrinter =
     mgr.data?.printers.find((p) => p.id === mgr.selectedPrinterId) || mgr.data?.printers[0] || null;
+  const errMsg =
+    mgr.error ?? (optionsQuery.error instanceof Error ? optionsQuery.error.message : null);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
@@ -50,7 +61,7 @@ export function AdminPrinterPricingView({
         studios={studios}
         selectedStudioId={effectiveStudioId || ''}
         subTab={subTab}
-        loading={mgr.loading}
+        loading={mgr.loading || optionsQuery.fetching}
         onSelectStudio={(id) =>
           guardAction(() => {
             mgr.clearMessages();
@@ -61,6 +72,7 @@ export function AdminPrinterPricingView({
         onRefresh={() =>
           guardAction(() => {
             mgr.reload();
+            browserRequests.invalidate(adminRequestKey('studio-options'));
             if (effectiveStudioId && subTab === 'reports') {
               browserRequests.invalidate(adminRequestKey('reports', effectiveStudioId));
             }
@@ -69,26 +81,13 @@ export function AdminPrinterPricingView({
       />
 
       {mgr.data && (
-        <div
-          className="admin-subpanel"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.5rem',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.8125rem',
-            color: '#334155',
-          }}
-        >
-          <div>
-            <strong>{mgr.data.studio.name}</strong> &middot; Devices:{' '}
-            {mgr.data.devices.filter((d) => d.isOnline).length}/{mgr.data.devices.length} online
-          </div>
+        <div className="admin-subpanel" style={{ fontSize: '0.8125rem', color: '#334155' }}>
+          <strong>{mgr.data.studio.name}</strong> &middot; Devices:{' '}
+          {mgr.data.devices.filter((d) => d.isOnline).length}/{mgr.data.devices.length} online
         </div>
       )}
 
-      <FormAlert variant="error" message={mgr.error} />
+      <FormAlert variant="error" message={errMsg} />
       <FormAlert variant="success" message={mgr.notice} />
 
       {mgr.loading && !mgr.data ? (

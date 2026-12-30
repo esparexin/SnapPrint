@@ -1,36 +1,52 @@
 'use client';
 
-import React, { useState } from 'react';
-import { PlatformUserItem } from '@snapprint/contracts';
+import React from 'react';
+import {
+  PlatformUserCounts,
+  PlatformUserItem,
+  PlatformUserScopeFilter,
+} from '@snapprint/contracts';
 import { PlusIcon } from './admin-icons';
-import { AdminUserFilterTabs, ScopeFilter } from './admin-user-filter-tabs';
+import { AdminSearchInput } from './admin-search-input';
+import { AdminTablePagination } from './admin-table-pagination';
+import { AdminUserFilterTabs } from './admin-user-filter-tabs';
 import { AdminUserTableRow } from './admin-user-table-row';
 
 export interface AdminUserTableProps {
   users: PlatformUserItem[];
+  counts: PlatformUserCounts;
+  scope: PlatformUserScopeFilter;
+  searchTerm: string;
+  page: number;
+  totalPages: number;
+  totalUsers: number;
   loading: boolean;
   currentUserId?: string;
   togglingUserId?: string | null;
+  onScopeChange: (scope: PlatformUserScopeFilter) => void;
+  onSearchChange: (search: string) => void;
+  onPageChange: (page: number) => void;
   onOpenCreateAdmin: () => void;
   onToggleStatus: (userId: string, targetStatus: 'active' | 'suspended') => void;
 }
 
 export function AdminUserTable({
   users,
+  counts,
+  scope,
+  searchTerm,
+  page,
+  totalPages,
+  totalUsers,
   loading,
   currentUserId,
   togglingUserId,
+  onScopeChange,
+  onSearchChange,
+  onPageChange,
   onOpenCreateAdmin,
   onToggleStatus,
 }: AdminUserTableProps) {
-  const [filter, setFilter] = useState<ScopeFilter>('all');
-
-  const filteredUsers = users.filter((u) => {
-    if (filter === 'platform_admin') return u.role === 'platform_admin';
-    if (filter === 'tenant') return u.role !== 'platform_admin';
-    return true;
-  });
-
   return (
     <section aria-label="Users and RBAC Directory" className="admin-card">
       <div className="admin-card-header">
@@ -40,8 +56,14 @@ export function AdminUserTable({
             Distinct governance for platform administrators and tenant/studio operators
           </p>
         </div>
-        <div className="admin-filter-row">
-          <AdminUserFilterTabs users={users} filter={filter} onSelect={setFilter} />
+        <div className="admin-filter-row" style={{ flexWrap: 'wrap' }}>
+          <AdminSearchInput
+            ariaLabel="Search users by name or email"
+            placeholder="Search name or email..."
+            value={searchTerm}
+            onChange={onSearchChange}
+          />
+          <AdminUserFilterTabs counts={counts} filter={scope} onSelect={onScopeChange} />
           <button
             type="button"
             onClick={onOpenCreateAdmin}
@@ -73,14 +95,14 @@ export function AdminUserTable({
                   Loading users directory...
                 </td>
               </tr>
-            ) : filteredUsers.length === 0 ? (
+            ) : users.length === 0 ? (
               <tr>
                 <td colSpan={7} className="admin-empty-cell">
                   No users found in this category.
                 </td>
               </tr>
             ) : (
-              filteredUsers.map((u) => (
+              users.map((u) => (
                 <AdminUserTableRow
                   key={u.id}
                   user={u}
@@ -93,6 +115,13 @@ export function AdminUserTable({
           </tbody>
         </table>
       </div>
+      <AdminTablePagination
+        currentPage={page}
+        totalPages={totalPages}
+        totalItems={totalUsers}
+        itemLabel="users"
+        onPageChange={onPageChange}
+      />
     </section>
   );
 }

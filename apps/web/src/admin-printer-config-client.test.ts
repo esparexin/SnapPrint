@@ -17,10 +17,12 @@ import {
 import { getTabFetchRequirements } from '../app/admin/use-admin-portal-data';
 
 describe('Platform Admin Printer & Reports Client', () => {
-  it('requests studios for printers_pricing tab in useAdminPortalData', () => {
+  it('requests studio options instead of paginated directory studios for printers_pricing tab', () => {
     expect(getTabFetchRequirements('printers_pricing')).toEqual({
       needsMetrics: false,
-      needsStudios: true,
+      needsStudios: false,
+      needsStudioOptions: true,
+      needsSubscriptions: false,
       needsAudit: false,
       needsUsers: false,
     });
@@ -64,6 +66,42 @@ describe('Platform Admin Printer & Reports Client', () => {
           byPaperSize: [],
         });
       if (path.endsWith('/orders')) return Response.json({ orders: [], total: 0 });
+      if (path.endsWith('/printers/prn_1'))
+        return Response.json({
+          success: true,
+          printer: {
+            id: 'prn_1',
+            studioId: 'std_1',
+            name: 'LaserJet',
+            driverName: 'HP Driver',
+            role: 'primary',
+            isColorSupported: false,
+            printMode: 'bw_only',
+            supportedPaperSizes: ['A4'],
+            duplexSupport: 'supported',
+            supportedDuplexSizes: ['A4'],
+            capabilityProvenance: 'manual_verified',
+            status: 'online',
+            isDefaultOsPrinter: true,
+            isEnabled: false,
+            assignmentType: 'agent_discovered',
+            customPaperSizes: [],
+            lastSeenAt: '2026-12-19T00:00:00.000Z',
+          },
+        });
+      if (path.endsWith('/paper-sizes'))
+        return Response.json({
+          id: 'cps_1',
+          studioId: 'std_1',
+          printerId: 'prn_1',
+          name: '12x18',
+          width: 12,
+          height: 18,
+          unit: 'in',
+          isEnabled: true,
+          createdAt: '2026-12-19T00:00:00.000Z',
+          updatedAt: '2026-12-19T00:00:00.000Z',
+        });
       return Response.json({ success: true });
     });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { PlatformStudioItem } from '@snapprint/contracts';
+import { PlatformStudioItem, SubscriptionCategoryFilter } from '@snapprint/contracts';
 import { FormAlert } from '../components/form';
 import { SortIcon } from './admin-icons';
 import { AdminSearchInput } from './admin-search-input';
@@ -9,11 +9,12 @@ import { AdminSubscriptionNotifyModals } from './admin-subscription-notify-modal
 import { SUBSCRIPTION_COLUMNS } from './admin-subscription-helpers';
 import { AdminSubscriptionTierCards } from './admin-subscription-tier-cards';
 import { AdminSubscriptionsTableRow } from './admin-subscriptions-table-row';
+import { AdminTablePagination } from './admin-table-pagination';
 import { useAdminSubscriptions } from './use-admin-subscriptions';
 
 export interface AdminSubscriptionsViewProps {
-  studios: PlatformStudioItem[];
-  loading: boolean;
+  studios?: PlatformStudioItem[];
+  loading?: boolean;
   onInspect: (studio: PlatformStudioItem) => void;
   onManageSubscription: (studio: PlatformStudioItem) => void;
 }
@@ -25,6 +26,7 @@ export function AdminSubscriptionsView({
   onManageSubscription,
 }: AdminSubscriptionsViewProps) {
   const s = useAdminSubscriptions(studios);
+  const isLoading = loading ?? s.loading;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -47,7 +49,7 @@ export function AdminSubscriptionsView({
             <select
               aria-label="Filter subscriptions by plan category"
               value={s.planFilter}
-              onChange={(e) => s.setPlanFilter(e.target.value)}
+              onChange={(e) => s.setPlanFilter(e.target.value as SubscriptionCategoryFilter)}
               className="sp-control sp-control--compact sp-select admin-filter-select"
             >
               <option value="all">All Tenants ({s.counts.total})</option>
@@ -60,7 +62,7 @@ export function AdminSubscriptionsView({
         </div>
         <FormAlert
           variant="error"
-          message={s.notifyError}
+          message={s.notifyError ?? s.error}
           onDismiss={s.clearNotifyError}
           style={{ margin: '0.75rem 1.125rem 0' }}
         />
@@ -74,14 +76,10 @@ export function AdminSubscriptionsView({
             <thead>
               <tr>
                 {SUBSCRIPTION_COLUMNS.map((col) => {
-                  const isCurrent = s.sortCol === col.key;
-                  const ariaSort = isCurrent
-                    ? s.sortDir === 'asc'
-                      ? 'ascending'
-                      : 'descending'
-                    : 'none';
+                  const active = s.sortCol === col.key;
+                  const sort = active ? (s.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
                   return (
-                    <th key={col.key} className="admin-th" aria-sort={ariaSort}>
+                    <th key={col.key} className="admin-th" aria-sort={sort}>
                       <button
                         type="button"
                         onClick={() => s.handleSort(col.key)}
@@ -89,7 +87,7 @@ export function AdminSubscriptionsView({
                         className="admin-sort-btn"
                       >
                         <span>{col.label}</span>
-                        <SortIcon direction={isCurrent ? s.sortDir : null} />
+                        <SortIcon direction={active ? s.sortDir : null} />
                       </button>
                     </th>
                   );
@@ -98,7 +96,7 @@ export function AdminSubscriptionsView({
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {isLoading ? (
                 <tr>
                   <td colSpan={7} className="admin-empty-cell">
                     Loading subscriptions...
@@ -125,6 +123,15 @@ export function AdminSubscriptionsView({
             </tbody>
           </table>
         </div>
+        {studios === undefined && (
+          <AdminTablePagination
+            currentPage={s.page}
+            totalPages={s.totalPages}
+            totalItems={s.total}
+            itemLabel="tenants"
+            onPageChange={s.setPage}
+          />
+        )}
       </section>
       <AdminSubscriptionNotifyModals
         pendingStudio={s.pendingNotifyStudio}

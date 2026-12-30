@@ -1,19 +1,25 @@
 import {
-  AdminPrinterConfigItem,
+  AdminStudioJobsReportQuery,
+  AdminStudioJobsReportResponse,
+  AdminStudioJobsReportResponseSchema,
+  AdminStudioOrdersReportQuery,
+  AdminStudioOrdersReportResponse,
+  AdminStudioOrdersReportResponseSchema,
   AdminStudioPrintReportSummary,
   AdminStudioPrintReportSummarySchema,
   AdminStudioPrintersResponse,
   AdminStudioPrintersResponseSchema,
   AdminUpdatePrinterRequest,
+  AdminUpdatePrinterRequestSchema,
+  AdminUpdatePrinterResponse,
+  AdminUpdatePrinterResponseSchema,
   CreateCustomPaperSizeRequest,
   CustomPaperSize,
-  AdminStudioOrdersReportQuery,
-  AdminStudioOrdersReportResponse,
-  AdminStudioOrdersReportResponseSchema,
-  AdminStudioJobsReportQuery,
-  AdminStudioJobsReportResponse,
-  AdminStudioJobsReportResponseSchema,
+  CustomPaperSizeSchema,
+  DeleteCustomPaperSizeResponse,
+  DeleteCustomPaperSizeResponseSchema,
   UpdateCustomPaperSizeRequest,
+  UpdateCustomPaperSizeRequestSchema,
 } from '@snapprint/contracts';
 import { adminRequestJson } from './platform-admin-client.js';
 import { adminRequestKey } from './admin-requests.js';
@@ -36,13 +42,18 @@ export async function adminUpdatePrinter(
   printerId: string,
   payload: AdminUpdatePrinterRequest,
   customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; printer: AdminPrinterConfigItem }> {
+): Promise<AdminUpdatePrinterResponse> {
+  const validated = AdminUpdatePrinterRequestSchema.parse(payload);
   return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}`,
-    { method: 'PATCH', body: JSON.stringify(payload) },
+    { method: 'PATCH', body: JSON.stringify(validated) },
     customFetch,
-    undefined,
-    [adminRequestKey('printers', studioId), adminRequestKey('reports', studioId, 'summary')]
+    AdminUpdatePrinterResponseSchema,
+    [
+      adminRequestKey('printers', studioId),
+      adminRequestKey('studio-options'),
+      adminRequestKey('reports', studioId, 'summary'),
+    ]
   );
 }
 
@@ -56,7 +67,7 @@ export async function adminCreateCustomPaperSize(
     `/admin/studios/${encodeURIComponent(studioId)}/printers/${encodeURIComponent(printerId)}/paper-sizes`,
     { method: 'POST', body: JSON.stringify(payload) },
     customFetch,
-    undefined,
+    CustomPaperSizeSchema,
     [adminRequestKey('printers', studioId), adminRequestKey('reports', studioId, 'summary')]
   );
 }
@@ -67,11 +78,12 @@ export async function adminUpdateCustomPaperSize(
   payload: UpdateCustomPaperSizeRequest,
   customFetch: typeof fetch = fetch
 ): Promise<CustomPaperSize> {
+  const validated = UpdateCustomPaperSizeRequestSchema.parse(payload);
   return adminRequestJson<CustomPaperSize>(
     `/admin/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(sizeId)}`,
-    { method: 'PATCH', body: JSON.stringify(payload) },
+    { method: 'PATCH', body: JSON.stringify(validated) },
     customFetch,
-    undefined,
+    CustomPaperSizeSchema,
     [adminRequestKey('printers', studioId), adminRequestKey('reports', studioId, 'summary')]
   );
 }
@@ -80,12 +92,12 @@ export async function adminDeleteCustomPaperSize(
   studioId: string,
   sizeId: string,
   customFetch: typeof fetch = fetch
-): Promise<{ success: boolean; id: string }> {
+): Promise<DeleteCustomPaperSizeResponse> {
   return adminRequestJson(
     `/admin/studios/${encodeURIComponent(studioId)}/paper-sizes/${encodeURIComponent(sizeId)}`,
     { method: 'DELETE' },
     customFetch,
-    undefined,
+    DeleteCustomPaperSizeResponseSchema,
     [adminRequestKey('printers', studioId), adminRequestKey('reports', studioId, 'summary')]
   );
 }

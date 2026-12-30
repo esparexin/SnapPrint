@@ -112,7 +112,7 @@ describe('Operator Printer Request & Form Stability (apps/web)', () => {
       }
       if (pathname.endsWith('/printers')) return new Response(JSON.stringify({ printers: [] }));
       if (pathname.endsWith('/devices')) return new Response(JSON.stringify({ devices: [] }));
-      return new Response(JSON.stringify({ success: true, printer: { id: 'prn_1' } }));
+      return new Response(JSON.stringify({ success: true, printer: SAMPLE_PRINTER }));
     });
     vi.stubGlobal('fetch', mockFetch);
 

@@ -136,7 +136,7 @@ describe('Printer Configuration Form State, Sanitization & Retry Idempotency (ap
           }
           deletedOnServer = true;
           ops.push('delete');
-          return jsonRes({ success: true });
+          return jsonRes({ success: true, id: 'cps_old_1' });
         }
         if (u.endsWith('/configuration') && init?.method === 'PATCH') {
           ops.push('patch');
