@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ADMIN_SEARCH_DEBOUNCE_MS } from '@snapprint/contracts';
 
-export function useDebouncedValue(value: string, delayMs: number = ADMIN_SEARCH_DEBOUNCE_MS) {
+export const SEARCH_DEBOUNCE_MS = 250;
+
+export function useDebouncedValue(value: string, delayMs: number = SEARCH_DEBOUNCE_MS) {
   const trimmed = value.trim();
   const [debouncedValue, setDebouncedValue] = useState(trimmed);
 

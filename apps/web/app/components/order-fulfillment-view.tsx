@@ -39,7 +39,8 @@ export function OrderFulfillmentView({ studioId, studioName, onClose }: OrderFul
     page,
     activeTab === 'orders',
     isLiveConnected,
-    searchTerm
+    searchTerm,
+    setPage
   );
   const retentionNowMs = useSharedRetentionClock(q.serverTime);
 

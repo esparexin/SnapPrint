@@ -6,7 +6,6 @@ export const ADMIN_REPORT_PAGE_SIZE = 10;
 export const ADMIN_PAGE_SIZE_MAX = 100;
 export const ADMIN_STUDIO_OPTIONS_MAX = 250;
 export const ADMIN_SEARCH_MAX_LENGTH = 100;
-export const ADMIN_SEARCH_DEBOUNCE_MS = 250;
 
 export const SortDirectionSchema = z.enum(['asc', 'desc']);
 export type SortDirection = z.infer<typeof SortDirectionSchema>;

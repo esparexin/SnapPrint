@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { OrderListResponse, OrderRecord, OrderStatus } from '@snapprint/contracts';
 import { fetchOperatorOrderQueue } from '../../src/order-client';
 import type { OrderQueueFilterTab } from '../components/order-queue-filter-bar';
@@ -27,7 +27,8 @@ export function useOperatorQueue(
   page: number,
   active: boolean,
   live: boolean,
-  searchTerm = ''
+  searchTerm = '',
+  onPageClamp?: (nextPage: number) => void
 ) {
   const { debouncedValue: debouncedSearch } = useDebouncedValue(searchTerm);
   const skip = Math.max(0, page - 1) * ORDERS_PAGE_SIZE;
@@ -51,6 +52,12 @@ export function useOperatorQueue(
     { staleMs: ORDER_POLL_MS, pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS }
   );
   const data = queue.data ?? browserRequests.snapshot<OrderListResponse>(key).data;
+
+  useEffect(() => {
+    if (!data || !onPageClamp) return;
+    const totalPages = Math.max(1, Math.ceil(data.totalCount / ORDERS_PAGE_SIZE));
+    if (page > totalPages) onPageClamp(totalPages);
+  }, [data, page, onPageClamp]);
   const [feedback, setFeedback] = useState<{ error?: string | null; success?: string | null }>({});
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   useAutoDismiss(feedback.success ?? null, () => setFeedback((f) => ({ ...f, success: null })));

@@ -4,7 +4,7 @@ import React from 'react';
 // @ts-expect-error -- @types/react-dom is not installed in @snapprint/web
 import { renderToStaticMarkup as untypedRenderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ADMIN_SEARCH_DEBOUNCE_MS } from '@snapprint/contracts';
+import { SEARCH_DEBOUNCE_MS } from '../app/hooks/use-debounced-value';
 import { AdminSearchInput } from '../app/admin/admin-search-input';
 import { OrderQueueFilterBar } from '../app/components/order-queue-filter-bar';
 import { PrintQueuePanel } from '../app/components/print-queue-panel';
@@ -26,7 +26,7 @@ afterEach(() => {
 describe('Platform-Wide Centralization, Debounce & Layout Regressions', () => {
   it('uses canonical debounce duration and prevents stale RequestStore responses from overwriting newer queries', async () => {
     vi.useFakeTimers();
-    expect(ADMIN_SEARCH_DEBOUNCE_MS).toBe(250);
+    expect(SEARCH_DEBOUNCE_MS).toBe(250);
     const store = new RequestStore();
     let oldSignal!: AbortSignal;
     let finishOld!: (val: { tag: string }) => void;

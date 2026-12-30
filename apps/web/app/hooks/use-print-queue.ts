@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StudioPrintJobsFilter } from '@snapprint/contracts';
 import { fetchStudioPrintJobs, requeueStudioPrintJob } from '../../src/print-queue-client';
 import {
@@ -44,6 +44,17 @@ export function usePrintQueue(studioId: string, live: boolean) {
       ),
     { staleMs: ORDER_POLL_MS, pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS }
   );
+
+  useEffect(() => {
+    setPage(1);
+    setSearchTermState('');
+  }, [studioId]);
+
+  useEffect(() => {
+    if (!jobs.data) return;
+    const totalPages = Math.max(1, Math.ceil(jobs.data.totalCount / PRINT_QUEUE_PAGE_SIZE));
+    if (page > totalPages) setPage(totalPages);
+  }, [jobs.data, page]);
 
   const setFilter = useCallback((next: StudioPrintJobsFilter) => {
     setFilterState(next);
