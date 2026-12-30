@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { adminRequestKey, ADMIN_REPORT_PAGE_SIZE, ADMIN_STALE_MS } from '../../src/admin-requests';
+import {
+  adminRequestKey,
+  ADMIN_REPORT_PAGE_SIZE,
+  ADMIN_RETAIN_MS,
+  ADMIN_STALE_MS,
+} from '../../src/admin-requests';
 import {
   getAdminStudioReportSummary,
   listAdminStudioOrders,
@@ -12,7 +17,13 @@ import { useServerRequest } from '../hooks/use-server-request';
 export function useAdminStudioReports(studioId: string | null) {
   const [orderSkip, setOrderSkip] = useState(0);
   const [jobSkip, setJobSkip] = useState(0);
-  const policy = { staleMs: ADMIN_STALE_MS };
+  const summaryPolicy = { staleMs: ADMIN_STALE_MS, retainMs: ADMIN_RETAIN_MS };
+  const tablePolicy = {
+    staleMs: ADMIN_STALE_MS,
+    retainMs: ADMIN_RETAIN_MS,
+    keepPrevious: true,
+    retainScope: studioId ?? 'none',
+  };
   const limit = ADMIN_REPORT_PAGE_SIZE;
 
   useEffect(() => {
@@ -23,17 +34,17 @@ export function useAdminStudioReports(studioId: string | null) {
   const summary = useServerRequest(
     studioId ? adminRequestKey('reports', studioId, 'summary') : null,
     (signal) => getAdminStudioReportSummary(studioId!, fetch, signal),
-    policy
+    summaryPolicy
   );
   const orders = useServerRequest(
     studioId ? adminRequestKey('reports', studioId, 'orders', limit, orderSkip) : null,
     (signal) => listAdminStudioOrders(studioId!, { limit, skip: orderSkip }, fetch, signal),
-    policy
+    tablePolicy
   );
   const jobs = useServerRequest(
     studioId ? adminRequestKey('reports', studioId, 'jobs', limit, jobSkip) : null,
     (signal) => listAdminStudioPrintJobs(studioId!, { limit, skip: jobSkip }, fetch, signal),
-    policy
+    tablePolicy
   );
 
   useEffect(() => {

@@ -17,7 +17,11 @@ export async function buildStudioDirectoryFilter(
   query: { status?: string; search?: string }
 ): Promise<Record<string, unknown>> {
   const filter: Record<string, unknown> = {};
-  if (query.status) filter.status = query.status;
+  if (query.status === 'pending_onboarding') {
+    filter.status = { $in: ['onboarding', 'pending_review'] };
+  } else if (query.status) {
+    filter.status = query.status;
+  }
   if (query.search) {
     const regex = { $regex: escapeRegex(query.search.trim()), $options: 'i' };
     const owners = await db
@@ -43,6 +47,7 @@ export async function listPlatformStudioOptions(
 ): Promise<ListPlatformStudioOptionsResponse> {
   const query = ListPlatformStudioOptionsQuerySchema.parse(queryInput);
   const limit = Math.min(query.limit ?? ADMIN_STUDIO_OPTIONS_MAX, ADMIN_STUDIO_OPTIONS_MAX);
+  const skip = Math.max(0, query.skip ?? 0);
   const filter: Record<string, unknown> = {};
 
   if (query.search) {
@@ -55,6 +60,7 @@ export async function listPlatformStudioOptions(
       .collection<StudioDocument>(STUDIOS_COLLECTION)
       .find(filter, { projection: { _id: 0, id: 1, slug: 1, name: 1, status: 1 } })
       .sort({ name: 1, id: 1 })
+      .skip(skip)
       .limit(limit)
       .toArray(),
     db.collection(STUDIOS_COLLECTION).countDocuments(filter),

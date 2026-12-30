@@ -2,30 +2,19 @@
 
 import { useState } from 'react';
 import { AdminUpdatePrinterRequest, CreateCustomPaperSizeRequest } from '@snapprint/contracts';
-import {
-  ADMIN_STALE_MS,
-  ADMIN_STUDIO_OPTIONS_MAX,
-  adminRequestKey,
-} from '../../src/admin-requests';
-import { listPlatformStudioOptions } from '../../src/platform-admin-client';
+import { ADMIN_RETAIN_MS, ADMIN_STALE_MS, adminRequestKey } from '../../src/admin-requests';
 import * as api from '../../src/platform-admin-printer-client';
 import { browserRequests } from '../../src/request-store';
 import { useServerRequest } from '../hooks/use-server-request';
 
-export function useAdminStudioOptions(enabled: boolean) {
-  return useServerRequest(
-    enabled ? adminRequestKey('studio-options', ADMIN_STUDIO_OPTIONS_MAX) : null,
-    (signal) => listPlatformStudioOptions({ limit: ADMIN_STUDIO_OPTIONS_MAX }, fetch, signal),
-    { staleMs: ADMIN_STALE_MS }
-  );
-}
+export { useAdminStudioOptions } from './use-admin-studio-options';
 
 export function useAdminPrinterConfig(studioId: string | null) {
   const key = adminRequestKey('printers', studioId ?? '');
   const query = useServerRequest(
     studioId ? key : null,
     (signal) => api.getAdminStudioPrinters(studioId!, fetch, signal),
-    { staleMs: ADMIN_STALE_MS }
+    { staleMs: ADMIN_STALE_MS, retainMs: ADMIN_RETAIN_MS }
   );
   const [selectedPrinterId, setSelectedPrinterId] = useState<string>('');
   const [saving, setSaving] = useState(false);
@@ -54,7 +43,8 @@ export function useAdminPrinterConfig(studioId: string | null) {
     data: query.data ?? null,
     selectedPrinterId,
     setSelectedPrinterId,
-    loading: query.loading || query.fetching,
+    loading: query.loading,
+    fetching: query.fetching,
     saving,
     error: error ?? (query.error instanceof Error ? query.error.message : null),
     notice,

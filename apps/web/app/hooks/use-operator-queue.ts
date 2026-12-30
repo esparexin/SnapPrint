@@ -49,7 +49,12 @@ export function useOperatorQueue(
         { limit: ORDERS_PAGE_SIZE, skip, search: debouncedSearch || undefined },
         signal
       ),
-    { staleMs: ORDER_POLL_MS, pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS }
+    {
+      staleMs: ORDER_POLL_MS,
+      pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS,
+      keepPrevious: true,
+      retainScope: studioId,
+    }
   );
   const data = queue.data ?? browserRequests.snapshot<OrderListResponse>(key).data;
 

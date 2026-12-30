@@ -23,7 +23,11 @@ export function listPlatformStudioOptions(
   signal?: AbortSignal
 ): Promise<ListPlatformStudioOptionsResponse> {
   return adminRequestJson(
-    `/admin/studios/options${buildQs({ search: query.search, limit: query.limit })}`,
+    `/admin/studios/options${buildQs({
+      search: query.search,
+      limit: query.limit,
+      skip: query.skip || undefined,
+    })}`,
     { method: 'GET', signal },
     customFetch,
     ListPlatformStudioOptionsResponseSchema

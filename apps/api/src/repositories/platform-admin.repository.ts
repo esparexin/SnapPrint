@@ -9,6 +9,7 @@ import {
   SubscriptionPlanId,
   SubscriptionStatus,
 } from '@snapprint/contracts';
+import { isSubscriptionActive } from '@snapprint/domain';
 import { STUDIOS_COLLECTION, StudioDocument } from './studio.repository.js';
 import { buildStudioDirectoryFilter } from './platform-admin-directory-query.repository.js';
 
@@ -27,48 +28,34 @@ export {
 export type { PlatformAuditLogDocument } from './platform-admin-audit.repository.js';
 
 export async function getPlatformMetrics(db: Db): Promise<PlatformMetricsResponse> {
-  const [
-    totalStudios,
-    activeStudios,
-    onboardingStudios,
-    suspendedStudios,
-    totalOrdersCount,
-    paymentAgg,
-  ] = await Promise.all([
-    db.collection(STUDIOS_COLLECTION).countDocuments({}),
-    db.collection(STUDIOS_COLLECTION).countDocuments({ status: 'active' }),
+  const [statusRows, totalOrdersCount, paymentAgg] = await Promise.all([
     db
       .collection(STUDIOS_COLLECTION)
-      .countDocuments({ status: { $in: ['onboarding', 'pending_review'] } }),
-    db.collection(STUDIOS_COLLECTION).countDocuments({ status: 'suspended' }),
+      .aggregate<{ _id: string; count: number }>([
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ])
+      .toArray(),
     db.collection('orders').countDocuments({}),
-    typeof db.collection('payments').aggregate === 'function'
-      ? db
-          .collection('payments')
-          .aggregate<{ total: number }>([
-            { $match: { status: { $in: ['SUCCEEDED', 'completed'] } } },
-            { $group: { _id: null, total: { $sum: '$amountMinor' } } },
-          ])
-          .toArray()
-      : db
-          .collection('payments')
-          .find(
-            { status: { $in: ['SUCCEEDED', 'completed'] } },
-            { projection: { _id: 0, amountMinor: 1 } }
-          )
-          .toArray()
-          .then((items) => [
-            {
-              _id: null,
-              total: items.reduce(
-                (s, p) => s + Number((p as Record<string, unknown>).amountMinor ?? 0),
-                0
-              ),
-            },
-          ]),
+    db
+      .collection('payments')
+      .aggregate<{ total: number }>([
+        { $match: { status: { $in: ['SUCCEEDED', 'completed'] } } },
+        { $group: { _id: null, total: { $sum: '$amountMinor' } } },
+      ])
+      .toArray(),
   ]);
 
-  const totalPaidVolumeMinor = paymentAgg[0]?.total ?? 0;
+  let totalStudios = 0,
+    activeStudios = 0,
+    onboardingStudios = 0,
+    suspendedStudios = 0;
+  for (const row of statusRows) {
+    const count = row.count ?? 0;
+    totalStudios += count;
+    if (row._id === 'active') activeStudios += count;
+    else if (row._id === 'onboarding' || row._id === 'pending_review') onboardingStudios += count;
+    else if (row._id === 'suspended') suspendedStudios += count;
+  }
 
   return {
     totalStudios,
@@ -76,7 +63,7 @@ export async function getPlatformMetrics(db: Db): Promise<PlatformMetricsRespons
     onboardingStudios,
     suspendedStudios,
     totalOrdersCount,
-    totalPaidVolumeMinor,
+    totalPaidVolumeMinor: paymentAgg[0]?.total ?? 0,
     currency: 'INR',
   };
 }
@@ -154,7 +141,7 @@ export async function listPlatformStudios(
   const [paginated, total] = await Promise.all([
     db
       .collection(STUDIOS_COLLECTION)
-      .find(filter, { projection: { _id: 0 } })
+      .find(filter, { projection: { _id: 0, razorpayKeySecret: 0 } })
       .sort({ createdAt: sortOrder, id: 1 })
       .skip(skip)
       .limit(limit)
@@ -198,29 +185,21 @@ export async function listPlatformStudios(
     if (sId) printerMap.set(sId, (printerMap.get(sId) ?? 0) + 1);
   }
 
-  const subMap = new Map<
-    string,
-    {
-      plan: SubscriptionPlanId;
-      status: SubscriptionStatus;
-      startsAt?: string;
-      expiresAt?: string;
-    }
-  >();
-  for (const sub of rawSubs) {
-    const s = sub as Record<string, unknown>;
+  const now = new Date();
+  const subMap = new Map<string, NonNullable<PlatformStudioItem['subscription']>>();
+  for (const raw of rawSubs) {
+    const s = raw as Record<string, unknown>;
     const sId = s.studioId as string | undefined;
-    if (sId && s.plan) {
-      const isAct = s.expiresAt
-        ? new Date(s.expiresAt as string).getTime() > Date.now()
-        : s.status === 'active';
-      subMap.set(sId, {
-        plan: s.plan as SubscriptionPlanId,
-        status: isAct ? 'active' : 'expired',
-        startsAt: s.startsAt ? toIsoString(s.startsAt) : undefined,
-        expiresAt: s.expiresAt ? toIsoString(s.expiresAt) : undefined,
-      });
-    }
+    if (!sId || !s.plan) continue;
+    const isAct = s.expiresAt
+      ? isSubscriptionActive(s.expiresAt as Date | string, now)
+      : s.status === 'active';
+    subMap.set(sId, {
+      plan: s.plan as SubscriptionPlanId,
+      status: isAct ? 'active' : 'expired',
+      startsAt: s.startsAt ? toIsoString(s.startsAt) : undefined,
+      expiresAt: s.expiresAt ? toIsoString(s.expiresAt) : undefined,
+    });
   }
 
   return ListPlatformStudiosResponseSchema.parse({

@@ -30,6 +30,7 @@ export const ListPlatformStudioOptionsQuerySchema = z.object({
     .max(ADMIN_STUDIO_OPTIONS_MAX)
     .default(ADMIN_STUDIO_OPTIONS_MAX)
     .optional(),
+  skip: z.coerce.number().int().nonnegative().default(0).optional(),
 });
 export type ListPlatformStudioOptionsQuery = z.infer<typeof ListPlatformStudioOptionsQuerySchema>;
 

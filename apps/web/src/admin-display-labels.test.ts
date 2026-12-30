@@ -66,7 +66,8 @@ describe('Issue #227 Regression: Admin Display Labels', () => {
         onManageStatus: vi.fn(),
       })
     );
-    expect(shopRowHtml).toContain('/vikram-xerox');
+    expect(shopRowHtml).toContain('Vikram Xerox');
+    expect(shopRowHtml).not.toContain('/vikram-xerox');
     expect(shopRowHtml).not.toContain('std_secret_01');
 
     const statusModalHtml = render(

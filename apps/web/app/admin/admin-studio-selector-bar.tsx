@@ -1,12 +1,19 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { PlatformStudioOption } from '@snapprint/contracts';
-import { SelectField } from '../components/form';
+import { ComboboxOption, SearchableCombobox } from '../components/searchable-combobox';
 
 interface AdminStudioSelectorBarProps {
   studios: PlatformStudioOption[];
   selectedStudioId: string;
+  selectedStudio?: PlatformStudioOption | null;
+  searchValue?: string;
+  onSearchChange?: (search: string) => void;
+  totalCount?: number;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  optionsError?: string | null;
   subTab: 'config' | 'reports';
   loading: boolean;
   onSelectStudio: (studioId: string) => void;
@@ -14,18 +21,40 @@ interface AdminStudioSelectorBarProps {
   onRefresh: () => void;
 }
 
+function toStudioComboboxOption(s: PlatformStudioOption): ComboboxOption {
+  const count = s.printerCount ?? 0;
+  return {
+    value: s.id,
+    label: `${s.name} (/${s.slug})`,
+    meta: `${s.status} · ${count} ${count === 1 ? 'printer' : 'printers'}`,
+  };
+}
+
 export function AdminStudioSelectorBar({
   studios,
   selectedStudioId,
+  selectedStudio,
+  searchValue = '',
+  onSearchChange = () => {},
+  totalCount,
+  hasMore = false,
+  onLoadMore,
+  optionsError = null,
   subTab,
   loading,
   onSelectStudio,
   onSelectSubTab,
   onRefresh,
 }: AdminStudioSelectorBarProps) {
+  const options = useMemo(() => studios.map(toStudioComboboxOption), [studios]);
+  const selectedOpt = useMemo(() => {
+    const match = studios.find((s) => s.id === selectedStudioId) ?? selectedStudio;
+    return match ? toStudioComboboxOption(match) : null;
+  }, [studios, selectedStudio, selectedStudioId]);
+
   return (
     <div
-      className="admin-card admin-card--padded"
+      className="admin-card admin-card--padded admin-card--overflow-visible"
       style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -34,20 +63,25 @@ export function AdminStudioSelectorBar({
         justifyContent: 'space-between',
       }}
     >
-      <SelectField
-        id="admin-studio-selector"
-        label="Studio Workspace"
-        compact
-        value={selectedStudioId}
-        onChange={(e) => onSelectStudio(e.target.value)}
-        wrapperStyle={{ flex: '1 1 280px', minWidth: 0 }}
-      >
-        {studios.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name} (/{s.slug} - {s.status} - {s.printerCount ?? 0} printers)
-          </option>
-        ))}
-      </SelectField>
+      <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+        <SearchableCombobox
+          id="admin-studio-selector"
+          label="Studio Workspace"
+          options={options}
+          value={selectedStudioId}
+          selectedOption={selectedOpt}
+          searchValue={searchValue}
+          onSearchChange={onSearchChange}
+          onSelect={onSelectStudio}
+          placeholder="Search studio by name or slug..."
+          loading={loading}
+          error={optionsError}
+          emptyMessage="No matching studios found."
+          totalCount={totalCount}
+          hasMore={hasMore}
+          onLoadMore={onLoadMore}
+        />
+      </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
         <div role="tablist" aria-label="Studio Printer Views" className="admin-tab-group">

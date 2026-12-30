@@ -42,7 +42,12 @@ export function usePrintQueue(studioId: string, live: boolean) {
         fetch,
         signal
       ),
-    { staleMs: ORDER_POLL_MS, pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS }
+    {
+      staleMs: ORDER_POLL_MS,
+      pollMs: live ? STUDIO_RECONCILE_MS : ORDER_POLL_MS,
+      keepPrevious: true,
+      retainScope: studioId,
+    }
   );
 
   useEffect(() => {

@@ -1,13 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { PlatformStudioItem, StudioStatus } from '@snapprint/contracts';
-import { ADMIN_STALE_MS, adminRequestKey } from '../../src/admin-requests';
+import { PlatformDirectoryStatusFilter, PlatformStudioItem } from '@snapprint/contracts';
+import { ADMIN_RETAIN_MS, ADMIN_STALE_MS, adminRequestKey } from '../../src/admin-requests';
 import * as adminClient from '../../src/platform-admin-client';
 import { browserRequests } from '../../src/request-store';
 import type { TabNavGuardRef } from '../hooks/tab-route-store';
 import { useServerRequest } from '../hooks/use-server-request';
-import { getTabFetchRequirements } from './admin-tab-route';
+import {
+  AdminTabType,
+  getTabFetchRequirements,
+  readAdminUrlParam,
+  syncAdminUrlParams,
+} from './admin-tab-route';
 import { useAdminAudit } from './use-admin-audit';
 import { useAdminDirectory } from './use-admin-directory';
 import { useAdminTabRoute } from './use-admin-tab-route';
@@ -16,12 +21,17 @@ import { useAdminUsers } from './use-admin-users';
 export { getTabFetchRequirements };
 
 export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
-  const { activeTab, setActiveTab } = useAdminTabRoute(navGuardRef);
+  const { activeTab, setActiveTab: pushTab } = useAdminTabRoute(navGuardRef);
   const [selectedStudio, setSelectedStudio] = useState<PlatformStudioItem | null>(null);
   const [inspectStudio, setInspectStudio] = useState<PlatformStudioItem | null>(null);
   const [overrideSubStudio, setOverrideSubStudio] = useState<PlatformStudioItem | null>(null);
   const [showCreateAdmin, setShowCreateAdmin] = useState(false);
-  const [printerConfigStudioId, setPrinterConfigStudioId] = useState<string | null>(null);
+  const [printerConfigStudioId, setPrinterConfigStudioIdState] = useState<string | null>(() =>
+    readAdminUrlParam('studioId')
+  );
+  const [printerSubTab, setPrinterSubTabState] = useState<'config' | 'reports'>(() =>
+    readAdminUrlParam('subTab') === 'reports' ? 'reports' : 'config'
+  );
   const req = getTabFetchRequirements(activeTab);
   const directory = useAdminDirectory(activeTab, req.needsStudios);
   const usersState = useAdminUsers(req.needsUsers);
@@ -29,8 +39,32 @@ export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
   const metrics = useServerRequest(
     req.needsMetrics ? adminRequestKey('metrics') : null,
     (signal) => adminClient.getPlatformMetrics(fetch, signal),
-    { staleMs: ADMIN_STALE_MS }
+    { staleMs: ADMIN_STALE_MS, retainMs: ADMIN_RETAIN_MS }
   );
+
+  const setActiveTab = (tab: AdminTabType) => {
+    pushTab(tab);
+    syncAdminUrlParams({
+      status:
+        tab === 'overview' && directory.statusFilter !== 'all' ? directory.statusFilter : null,
+      page: tab === 'overview' && directory.page > 1 ? String(directory.page) : null,
+      filter: null,
+      studioId: tab === 'printers_pricing' ? printerConfigStudioId : null,
+      subTab: tab === 'printers_pricing' && printerSubTab !== 'config' ? printerSubTab : null,
+    });
+  };
+
+  const setPrinterConfigStudioId = (studioId: string | null) => {
+    setPrinterConfigStudioIdState(studioId);
+    if (activeTab === 'printers_pricing') syncAdminUrlParams({ studioId });
+  };
+
+  const setPrinterSubTab = (subTab: 'config' | 'reports') => {
+    setPrinterSubTabState(subTab);
+    if (activeTab === 'printers_pricing') {
+      syncAdminUrlParams({ subTab: subTab === 'config' ? null : subTab });
+    }
+  };
 
   const loadData = () => {
     if (req.needsMetrics) browserRequests.invalidate(adminRequestKey('metrics'));
@@ -50,8 +84,10 @@ export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
   };
 
   const openPrinterConfig = (studioId: string) => {
-    setPrinterConfigStudioId(studioId);
-    setActiveTab('printers_pricing');
+    setPrinterConfigStudioIdState(studioId);
+    setPrinterSubTabState('config');
+    pushTab('printers_pricing');
+    syncAdminUrlParams({ status: null, page: null, filter: null, studioId, subTab: null });
   };
 
   const rawError =
@@ -65,6 +101,8 @@ export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
     setActiveTab,
     ...directory,
     metrics: metrics.data ?? null,
+    metricsLoading: metrics.loading,
+    directoryLoading: directory.loading,
     usersState,
     auditState,
     loading: directory.loading || metrics.loading || usersState.loading || auditState.loading,
@@ -78,10 +116,12 @@ export function useAdminPortalData(navGuardRef?: TabNavGuardRef) {
     showCreateAdmin,
     setShowCreateAdmin,
     loadData,
-    handleKpiFilter: (status: StudioStatus | 'all') =>
+    handleKpiFilter: (status: PlatformDirectoryStatusFilter | 'all') =>
       directory.handleDirectoryFilter(status, directory.searchTerm),
     printerConfigStudioId,
     setPrinterConfigStudioId,
+    printerSubTab,
+    setPrinterSubTab,
     openPrinterConfig,
   };
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   browserRequests,
   RequestKey,
@@ -10,10 +10,15 @@ import {
 
 const SERVER_SNAPSHOT = { fetching: false };
 
+export interface UseServerRequestPolicy<T> extends RequestPolicy<T> {
+  keepPrevious?: boolean;
+  retainScope?: string;
+}
+
 export function useServerRequest<T>(
   key: RequestKey | null,
   load: (signal: AbortSignal) => Promise<T>,
-  policy: RequestPolicy<T> = {}
+  policy: UseServerRequestPolicy<T> = {}
 ) {
   const serialized = key && JSON.stringify(key);
   const stableKey = useMemo(
@@ -22,7 +27,8 @@ export function useServerRequest<T>(
   );
   const binding = useMemo(() => ({ load }), [stableKey]);
   binding.load = load;
-  const { staleMs, retainMs, pollMs } = policy;
+  const { staleMs, retainMs, pollMs, keepPrevious = false, retainScope = 'default' } = policy;
+  const lastResolvedRef = useRef<{ scope: string; data: T } | null>(null);
   const subscribe = useCallback(
     (listener: () => void) =>
       stableKey
@@ -52,9 +58,28 @@ export function useServerRequest<T>(
     [stableKey, binding, retainMs]
   );
 
+  if (!stableKey || (lastResolvedRef.current && lastResolvedRef.current.scope !== retainScope)) {
+    lastResolvedRef.current = null;
+  }
+  if (snapshot.data !== undefined) {
+    lastResolvedRef.current = { scope: retainScope, data: snapshot.data };
+  }
+
+  const canUsePrevious = Boolean(
+    keepPrevious &&
+      stableKey &&
+      snapshot.data === undefined &&
+      snapshot.error === undefined &&
+      lastResolvedRef.current?.scope === retainScope
+  );
+  const resolvedData =
+    snapshot.data ?? (canUsePrevious ? lastResolvedRef.current?.data : undefined);
+
   return {
     ...snapshot,
-    loading: Boolean(stableKey && snapshot.data === undefined && snapshot.error === undefined),
+    data: resolvedData,
+    isPlaceholderData: canUsePrevious,
+    loading: Boolean(stableKey && resolvedData === undefined && snapshot.error === undefined),
     refresh,
   };
 }

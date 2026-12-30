@@ -30,7 +30,11 @@ export function AdminSubscriptionsView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <AdminSubscriptionTierCards counts={s.counts} />
+      <AdminSubscriptionTierCards
+        counts={s.counts}
+        selectedFilter={s.planFilter}
+        onSelectFilter={s.setPlanFilter}
+      />
       <section aria-label="Tenant Subscriptions" className="admin-card">
         <div className="admin-card-header">
           <div className="admin-card-heading">
@@ -77,9 +81,9 @@ export function AdminSubscriptionsView({
               <tr>
                 {SUBSCRIPTION_COLUMNS.map((col) => {
                   const active = s.sortCol === col.key;
-                  const sort = active ? (s.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+                  const dir = active ? (s.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
                   return (
-                    <th key={col.key} className="admin-th" aria-sort={sort}>
+                    <th key={col.key} scope="col" className="admin-th" aria-sort={dir}>
                       <button
                         type="button"
                         onClick={() => s.handleSort(col.key)}
@@ -92,20 +96,18 @@ export function AdminSubscriptionsView({
                     </th>
                   );
                 })}
-                <th className="admin-th admin-th--right">Actions</th>
+                <th scope="col" className="admin-th admin-th--right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
-              {isLoading ? (
+              {(isLoading && s.sorted.length === 0) || s.sorted.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="admin-empty-cell">
-                    Loading subscriptions...
-                  </td>
-                </tr>
-              ) : s.sorted.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="admin-empty-cell">
-                    No subscriptions matching filters.
+                    {isLoading && s.sorted.length === 0
+                      ? 'Loading subscriptions...'
+                      : 'No subscriptions matching filters.'}
                   </td>
                 </tr>
               ) : (
