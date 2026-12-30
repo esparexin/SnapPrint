@@ -1,5 +1,9 @@
 import { Db } from 'mongodb';
-import { OrderStatus, StudioMetricsResponse, StudioMetricsResponseSchema } from '@snapprint/contracts';
+import {
+  OrderStatus,
+  StudioMetricsResponse,
+  StudioMetricsResponseSchema,
+} from '@snapprint/contracts';
 import { isOpenOrderStatus } from '@snapprint/domain';
 import { ORDERS_COLLECTION, OrderDocument } from './order.repository.js';
 

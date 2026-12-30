@@ -14,10 +14,7 @@ import { getDb } from './db.js';
 import { operatorDocumentRoutes } from './order-document-routes.js';
 import { operatorRetryRoutes } from './order-retry-routes.js';
 import { requireStudioPermission } from './plugins/authorization.js';
-import {
-  findOrderById,
-  updateOrderStatus,
-} from './repositories/order.repository.js';
+import { findOrderById, updateOrderStatus } from './repositories/order.repository.js';
 import { enforceOrderItemsNotExpiredForPrint } from './repositories/print-job-retention.repository.js';
 import {
   buildOrderStatusAuditEvent,
